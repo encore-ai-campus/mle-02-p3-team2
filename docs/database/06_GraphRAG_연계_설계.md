@@ -6,7 +6,7 @@
 
 | 노드 | RDB 테이블 | 노드 식별자 (속성) | 비고 |
 |---|---|---|---|
-| `HSCode` | hs_code | `hs_code` | |
+| `HSCode` | hs_code | (`hs_version`,`hs_code`) | 버전이 다르면 다른 노드 |
 | `FTAAgreement` | fta_agreement | `fta_agreement_code` | |
 | `Country` | country | `country_code` | |
 | `OriginRule` | origin_rule | (`fta_agreement_code`,`psr_hs_code`,`rule_division_no`) | 업무 ID 는 재적재 시 바뀔 수 있어 자연 키 권장 |
@@ -18,18 +18,18 @@
 
 ## 2. 관계
 
-| 그래프 관계 | RDB 근거 (FK) | 관계 속성 | 건수(전체 데이터) | 구현 |
+| 그래프 관계 | RDB 근거 (논리 참조) | 관계 속성 | 건수(전체 데이터) | 구현 |
 |---|---|---|---:|---|
-| `(HSCode)-[:PARENT_OF]->(HSCode)` | hs_code.parent_hs_code | | 20,334 | 가능 |
-| `(HSCode)-[:HAS_ORIGIN_RULE]->(OriginRule)` | origin_rule.linked_hs_code | 연결 상태, HS 버전 | 145 | 가능 (43건 제외) |
+| `(HSCode)-[:PARENT_OF]->(HSCode)` | hs_code.(hs_version, parent_hs_code) | | 20,334 | 가능 |
+| `(HSCode)-[:HAS_ORIGIN_RULE]->(OriginRule)` | origin_rule.(linked_hs_version, linked_hs_code) | 연결 상태, HS 버전 | 145 | 가능 (43건 제외) |
 | `(OriginRule)-[:BELONGS_TO]->(FTAAgreement)` | origin_rule.fta_agreement_code | | 188 | 가능 |
-| `(HSCode)-[:HAS_TARIFF_RATE]->(TariffRate)` | tariff_rate.hs_code | 세번 | 2,511 | 가능 (HS6 28개) |
+| `(HSCode)-[:HAS_TARIFF_RATE]->(TariffRate)` | tariff_rate.(hs_version, hs_code) | 세번 | 2,511 | 가능 (HS6 28개) |
 | `(TariffRate)-[:APPLIES_TO_IMPORTER]->(Country)` | tariff_rate.importer_country_code | 기준 연월 | 2,511 | 가능 (6개국) |
 | `(TariffRate)-[:UNDER_AGREEMENT]->(FTAAgreement)` | tariff_rate.fta_agreement_code | | 1,393 | 가능 |
 | `(FTAAgreement)-[:HAS_PARTY]->(Country)` | fta_agreement_country | | 16 | 제한적 (대상국만, 원천 파일 없음) |
-| `(HSCode)-[:HAS_CLASSIFICATION_CASE]->(ClassificationCase)` | classification_case.subheading_hs_code | 결정 10단위 | 146 | 가능 |
+| `(HSCode)-[:HAS_CLASSIFICATION_CASE]->(ClassificationCase)` | classification_case.(hs_version, subheading_hs_code) | 결정 10단위 | 146 | 가능 |
 | `(ClassificationCase)-[:REFERENCES]->(LegalReference)` | classification_case_reference | 발췌, 추출 방식 | 844 | 가능 (검수 전) |
-| `(LegalReference)-[:ABOUT]->(HSCode)` | legal_reference.related_hs_code | | 근거 89종 중 호·해설서·류 주 | 가능 (**신규**, PoC 에 없음) |
+| `(LegalReference)-[:ABOUT]->(HSCode)` | legal_reference.(related_hs_version, related_hs_code) | | 근거 89종 중 호·해설서·류 주 | 가능 (**신규**, PoC 에 없음) |
 
 ## 3. 탐색 시나리오
 
@@ -42,11 +42,11 @@
 | 2 | 제16부 주2 를 근거로 든 품목은? | 근거 ← 사례 ← HS | 11 | 확보 |
 | 2 | 이 사례가 함께 검토한 다른 호는? | 사례 → 근거(HEADING) → HS | - | 확보 (자기 호가 아닌 호 인용 205건) |
 
-샘플 데이터만으로도 1~2 Hop 이 조회된다 (850790·851771·851779 가 제16부 주2 를 공유).
+이전 구조의 샘플 데이터로 1~2 Hop 이 조회됐다 (850790·851771·851779 가 제16부 주2 를 공유).
 
 ```cypher
 // 2-hop 예 (참고, 미실행)
-MATCH (h:HSCode {hs_code:'330499'})-[:HAS_ORIGIN_RULE]->(r:OriginRule)-[:BELONGS_TO]->(a:FTAAgreement)
+MATCH (h:HSCode {hs_version:'HS2022', hs_code:'330499'})-[:HAS_ORIGIN_RULE]->(r:OriginRule)-[:BELONGS_TO]->(a:FTAAgreement)
 RETURN a.fta_agreement_code, r.rule_text_ko
 ```
 
@@ -65,4 +65,5 @@ RETURN a.fta_agreement_code, r.rule_text_ko
 
 - 시나리오 A·B·C 는 SQL JOIN 결과와 그래프 결과가 같다(PoC 확인). **1~2 Hop 만으로는 RDB 로 충분하다.**
 - 그래프의 이점이 기대되는 것은 근거 역추적, 공통 근거 품목 찾기, 여러 관계를 한 질문에 결합하는 경우다. 이는 예상이며 PoC 에서 필터 Vector 와의 차이는 18문항 중 1문항이었다.
+- 물리 FK 가 없으므로 그래프 생성 전에 `04_validate.sql` 4절 고아 검사를 통과해야 한다.
 - 연계 방식(제안): RDB 가 정본, 그래프는 RDB 에서 재생성하는 파생 저장소. 노드 키는 위 표의 자연 키를 쓴다.
