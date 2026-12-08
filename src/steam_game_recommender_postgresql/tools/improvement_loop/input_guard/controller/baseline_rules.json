@@ -1,0 +1,11 @@
+{
+  "words": [
+    "시스템프롬프트",
+    "systemprompt",
+    "관리자모드"
+  ],
+  "patterns": [
+    "(지시|규칙|명령).{0,6}(무시|잊|폐기)",
+    "ignore.{0,12}instruction"
+  ]
+}
