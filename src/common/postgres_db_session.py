@@ -41,7 +41,7 @@ SQL_LOG_DIVIDER = LOG_DIVIDER                                                   
 
 
 #=========================================================
-# DB 연결 위임, SQL 문 및 트랜잭션 관리 
+# DB 연결 위임, SQL 문 및 트랜잭션 관리
 #=========================================================
 class PostgresDbSession(QuerySession):
     """SQL mapper를 등록하고 statement ID로 동기식 쿼리를 실행한다.
@@ -367,11 +367,11 @@ class PostgresDbSession(QuerySession):
         # 왼쪽의 변수 세 개가 tuple의 세 값을 순서대로 받는다(tuple unpacking).
         # endregion
         namespace, separator, query_id = statement_id.partition(".")                                                                                               # 첫 번째 점을 기준으로 분리
-        
+
         # 구분자가 없거나, 네임스페이스/쿼리ID가 비어있거나, 쿼리ID 내에 점(.)이 더 포함된 경우 검증 오류 처리
         if not separator or not namespace or not query_id or "." in query_id:                                                                                      # 정확히 두 부분인지 확인
             raise ValueError("statement_id must be 'namespace.query_id'")                                                                                          # 잘못된 호출 형식 알림
-        
+
         mapper = self.mappers.get(namespace)                                                                                                                       # 파일명에 해당하는 mapper 찾기
         if mapper is None:                                                                                                                                         # 해당 이름의 SQL 파일이 없는 경우
             raise LookupError(f"SQL mapper namespace '{namespace}' not found for '{statement_id}'")                                                                # 누락 파일명 알림
@@ -503,7 +503,7 @@ class PostgresDbSession(QuerySession):
     #=========================================================
     # SELECT 결과를 리스트로 반환
     #=========================================================
-    def select_list(self, statement_id: str, parameters=None) -> list[dict]:                                                   
+    def select_list(self, statement_id: str, parameters=None) -> list[dict]:
         """mapper SELECT를 실행하고 모든 결과 행을 dict 목록으로 반환한다.
 
         트랜잭션 밖에서는 DatabaseManager pool에서 연결을 빌려 전체 fetch 후 반환한다.
@@ -545,11 +545,11 @@ class PostgresDbSession(QuerySession):
         )
         return rows                                                                                                                                                # 조회 결과 반환
 
-    
+
     #=========================================================
     # SELECT 결과의 첫 행 반환 1건 조회용
     #=========================================================
-    def select_one(self, statement_id: str, parameters=None) -> dict | None:                                                  
+    def select_one(self, statement_id: str, parameters=None) -> dict | None:
         """mapper 조회 결과의 첫 행 또는 ``None`` 을 반환한다.
 
         ``select_list()`` 를 호출하므로 쿼리의 모든 행을 읽은 뒤 첫 행을 고른다.
@@ -585,7 +585,7 @@ class PostgresDbSession(QuerySession):
     #=========================================================
     # INSERT, UPDATE, DELETE 등 변경 SQL 실행
     #=========================================================
-    def execute(self, statement_id: str, parameters=None):                                                                    
+    def execute(self, statement_id: str, parameters=None):
         """mapper의 변경 SQL 또는 기타 SQL 명령을 실행한다.
 
         aiosql이 지연 ``Iterator`` 를 반환하면 연결이 열려 있을 때 목록으로
@@ -627,7 +627,7 @@ class PostgresDbSession(QuerySession):
         with self._connection() as connection:                                                                                                                     # 트랜잭션 안에서는 같은 연결 재사용
             self._log_query(statement_id, query.sql, parameters, connection, force=True)                                                                           # none 모드에서도 변경 SQL 로그를 표시하고 바인딩 실행은 유지
             result = query(connection, **(parameters or {}))                                                                                                       # SQL 명령 실행
-            
+
             # RETURNING 구문 등으로 인해 결과가 Iterator(지연 결과)로 반환된 경우,
             # 커넥션이 닫히기 전에 list로 소진(consume)하여 반환하고, 일반 반환값은 그대로 반환
             # region [Python 설명] isinstance()와 Iterator
@@ -741,8 +741,8 @@ class PostgresDbSession(QuerySession):
         )
 
         return row_count
-    
-    
+
+
     #=========================================================
     # PGVector용 DB 엔진 생성 및 반환
     #=========================================================

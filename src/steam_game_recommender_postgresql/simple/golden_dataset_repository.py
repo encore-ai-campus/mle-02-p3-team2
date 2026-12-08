@@ -28,6 +28,8 @@ def load_search_scope_game_ids() -> list[str]:
 # ==============================================================
 def load_golden_questions() -> dict[str, str]:
     """화면과 CLI에서 골든 질문 한 건을 고를 수 있게 문항 ID와 질문만 읽습니다."""
+    if not GOLDEN_DATASET_PATH.exists():                                                                     # 저장소에 없는 파일: 직접 입력만 사용
+        return {}
     with GOLDEN_DATASET_PATH.open(encoding="utf-8") as file:
         items = [json.loads(line) for line in file if line.strip()]                                          # 빈 줄을 건너뛴 JSONL 한 줄 = 문항 하나
     return {item["sample_id"]: item["question"] for item in items}

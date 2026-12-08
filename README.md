@@ -38,8 +38,10 @@ mle-02-p3-team2/
 ## Steam 참고 구현
 
 `steam_game_recommender_postgresql` 은 팀원이 RAG·GraphRAG 구현을 참고할 수 있는 사례다.
-실행에는 별도의 PostgreSQL·Neo4j 데이터, `.env` 설정, 골든 데이터 파일(`notebooks/59-8-2_steam_golden_*`)이 필요하며
-이 파일들은 저장소에 포함되지 않는다. 평가 모듈 사용법은 [Steam 평가 README](src/steam_game_recommender_postgresql/evaluation/README.md) 를 본다.
+실행에는 별도의 PostgreSQL·Neo4j 데이터와 `.env` 설정이 필요하다. 검색 범위를 정하는 manifest
+(`notebooks/59-8-2_steam_golden_manifest.json`, 게임 ID와 해시)는 저장소에 포함된다. 골든 문항 파일
+(`notebooks/59-8-2_steam_golden_dataset.jsonl`)은 게임 소개 원문의 재배포 조건이 확인되지 않아 포함하지 않으며,
+없으면 화면에서 질문을 직접 입력한다(CLI `--sample-id` 와 골든 평가는 파일이 있어야 한다). 평가 모듈 사용법은 [Steam 평가 README](src/steam_game_recommender_postgresql/evaluation/README.md) 를 본다.
 
 ## simple 과 simple_graph 의 역할
 

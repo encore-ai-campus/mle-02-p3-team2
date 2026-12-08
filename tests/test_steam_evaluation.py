@@ -105,3 +105,11 @@ def test_integrated_analysis_without_rankings(tmp_path, monkeypatch, capsys):
 
 def test_search_loop_evaluator_imports():
     importlib.import_module("steam_game_recommender_postgresql.tools.improvement_loop.search.controller.evaluate")
+
+
+@pytest.mark.parametrize("module_name", ["simple", "simple_graph"])
+def test_screen_opens_without_golden_dataset(module_name, tmp_path, monkeypatch):
+    repository = importlib.import_module(f"steam_game_recommender_postgresql.{module_name}.golden_dataset_repository")
+    monkeypatch.setattr(repository, "GOLDEN_DATASET_PATH", tmp_path / "없는파일.jsonl")
+    assert repository.load_golden_questions() == {}
+    assert len(repository.load_search_scope_game_ids()) == 200  # manifest 는 저장소에 포함
