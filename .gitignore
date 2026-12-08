@@ -54,5 +54,8 @@ data/*
 !data/.gitkeep
 notebooks/runs/
 
+# Steam 골든 데이터셋: 게임 소개 원문이 포함되어 재배포 조건 미확인 (manifest 는 공유)
+notebooks/59-8-2_steam_golden_dataset.jsonl
+
 # 개인 개발 관리·AI 협업 문서 (팀 공유 문서는 docs/)
 /local_docs/

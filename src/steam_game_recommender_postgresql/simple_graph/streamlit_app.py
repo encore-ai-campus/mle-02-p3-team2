@@ -47,6 +47,8 @@ def main() -> None:
         # 사용자가 칸의 내용을 직접 고쳐도 선택 값은 그대로이므로 재실행 때 칸이 다시 덮어써지지 않는다.
         # endregion
         # --------------------------------------------------------------
+        if not questions:                                                                  # 골든 데이터셋은 저장소에 포함하지 않음
+            st.caption("골든 데이터셋 파일이 없어 직접 입력만 사용할 수 있습니다.")
         selected = st.selectbox("질문 선택", ["직접 입력", *questions])                                                                # 선택된 항목 문자열 (*questions: dict 키를 하나씩 펼쳐 리스트에 추가)
         if selected != st.session_state.get("previous_golden"):                                                                # 선택이 바뀐 경우에만 질문 칸을 채움
             st.session_state["question_text"] = questions.get(selected, "")                                                    # 선택한 질문 문장을 입력 칸 값으로 저장 (없으면 "")

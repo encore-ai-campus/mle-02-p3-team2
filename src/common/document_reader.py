@@ -290,4 +290,3 @@ class DocumentReader:
         (첫 매개변수 이름이 ``self`` 가 아닌 ``selft`` 지만 Python은 첫 인자를 이름과 무관하게 인스턴스로 전달한다.)
         """
         print("구현 예정")
-
