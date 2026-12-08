@@ -1,0 +1,32 @@
+# 공유 정책: DATA_LICENSE.md. data/ 는 허용한 파일만 추적한다 (새 파일은 기본 제외).
+data/raw/*
+!data/raw/hs_code_kr.xlsx
+!data/raw/hs_unit_names.xlsx
+!data/raw/country_tariffs.zip
+
+data/processed/*
+!data/processed/hs_codes.csv
+!data/processed/hs_hierarchy.csv
+!data/processed/tariff_rates.csv
+!data/processed/source_registry.csv
+!data/processed/countries.csv
+!data/processed/target_hs6.csv
+!data/processed/tariff_coverage.csv
+!data/processed/psr_labels_seen.csv
+
+data/graph/
+data/cache/
+
+# 이용허락 미확인 원문(FTA 포털·CLIP)이나 그 발췌가 포함된 문서·결과
+references/03_원본_데이터_구조_및_샘플.md
+references/05_데이터별_GraphRAG_활용_가능성.md
+reports/04_2hop_탐색_검증.md
+reports/07_1hop_2hop_탐색_샘플.md
+reports/08_사용자_중심_질문답변_샘플.md
+tests/graph_2hop_samples.csv
+tests/rag_answers.jsonl
+
+*.sql
+__pycache__/
+.venv/
+.env

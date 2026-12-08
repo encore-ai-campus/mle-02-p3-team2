@@ -59,6 +59,3 @@ notebooks/59-8-2_steam_golden_dataset.jsonl
 
 # 개인 개발 관리·AI 협업 문서 (팀 공유 문서는 docs/)
 /local_docs/
-
-# 개인 PoC 원천 데이터 (재배포 조건 미확인, 팀 공유 제외)
-/research/
