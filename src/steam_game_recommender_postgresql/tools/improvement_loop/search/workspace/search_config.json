@@ -1,0 +1,5 @@
+{
+  "rrf_c": 60,
+  "graph_concept_top_k": 5,
+  "graph_candidate_k": 20
+}

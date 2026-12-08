@@ -1,0 +1,61 @@
+[project]
+name = "trade-compliance-assistant"
+version = "0.1.0"
+description = "GraphRAG 기반 무역 업무 지원 AI 서비스"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "aiosql>=15.0",
+    "certifi>=2026.7.22",
+    "kiwipiepy==0.24.1",
+    "langchain==1.4.3",
+    "langchain-core==1.6.7",
+    "langchain-openai==1.6.7",
+    "langchain-postgres==0.0.19",
+    "langfuse==5.2.0",
+    "neo4j>=6.0.0",
+    "openai==3.3.0",
+    "oracledb>=3",
+    "pandas>=3.0",
+    "pgvector>=0.3.6",
+    "psycopg-pool>=3.3.0",
+    "psycopg[binary]>=3.3",
+    "pydantic>=2.14.4",
+    "pymupdf>=1.28.2",
+    "pypdf>=6.19.0",
+    "python-dotenv>=1",
+    "rank-bm25==0.2.2",
+    "rapidocr>=3.10.0",
+    "sqlalchemy>=2.1",
+    "streamlit>=1.57",
+    "supabase>=2.31.0",
+    "winrt-runtime>=4.0.3 ; sys_platform == 'win32'",
+    "winrt-windows-foundation>=4!10.0.28000.2705 ; sys_platform == 'win32'",
+    "winrt-windows-foundation-collections>=4!10.0.28000.2705 ; sys_platform == 'win32'",
+    "winrt-windows-globalization>=4!10.0.28000.2705 ; sys_platform == 'win32'",
+    "winrt-windows-graphics-imaging>=4!10.0.28000.2705 ; sys_platform == 'win32'",
+    "winrt-windows-media-ocr>=4!10.0.28000.2705 ; sys_platform == 'win32'",
+    "winrt-windows-storage-streams>=4!10.0.28000.2705 ; sys_platform == 'win32'",
+]
+
+[project.optional-dependencies]
+evaluation = [
+    "deepeval==4.3.4",
+    "ragas==0.4.4",
+]
+
+[build-system]
+requires = ["uv_build>=0.12.17,<0.13.0"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-root = "src"
+module-name = ["common", "trade_compliance_assistant"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[dependency-groups]
+dev = [
+    "pytest>=8",
+]
