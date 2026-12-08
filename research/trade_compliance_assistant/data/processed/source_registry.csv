@@ -1,0 +1,9 @@
+﻿source_id,title,provider,url,license
+SRC_HS_KR,관세청_HS부호_20260101,관세청,https://www.data.go.kr/data/15049722/fileData.do,공공누리 제1유형
+SRC_HS_KR_PREFIX,HS부호 10단위 앞 6자리에서 보완한 소호,관세청,https://www.data.go.kr/data/15049722/fileData.do,공공누리 제1유형
+SRC_HS_UNIT,관세청_HS부호 단위별 품목명_20260101,관세청,https://www.data.go.kr/data/15130660/fileData.do,공공누리 제1유형
+SRC_TARIFF,관세청_국가별 관세율표_20251231,관세청,https://www.data.go.kr/data/15051176/fileData.do,공공누리 제1유형
+SRC_PSR,FTA 포털 협정별 원산지결정기준,관세청,https://www.customs.go.kr/ftaportalkor/ad/ftaTrtyPsr/psr.do,공공누리 표시 미확인
+SRC_FTA_STATUS,FTA 포털 FTA 발효현황,관세청,https://www.customs.go.kr/ftaportalkor/cm/cntnts/cntntsView.do?mi=3310&cntntsId=986,공공누리 표시 미확인
+SRC_CLIP,관세법령정보포털 품목분류 국내사례,관세청 관세평가분류원 등,https://unipass.customs.go.kr/clip/index.do?opnurl=/prlstclsfsrch/openULS0203002S.do,재배포 조건 미확인
+SRC_UN_CORR,UNSD HS2022 conversion and correlation tables,UN Statistics Division,https://unstats.un.org/unsd/classifications/Econ,재배포 조건 미확인

@@ -1,0 +1,35 @@
+﻿check,value,basis
+hs_codes.rows,20431,
+hs_codes.duplicate_keys,0,hs_code
+hs_codes.empty_values,parent_code=97;name_ko=14;name_en=14;valid_from=7962;valid_to=7962,
+tariff_rates.rows,2511,
+tariff_rates.duplicate_keys,0,tariff_id
+tariff_rates.empty_values,origin=1118;agreement_id=1118;rate_pct_derived=240;note=2271,
+origin_rules.rows,188,
+origin_rules.duplicate_keys,0,rule_id
+origin_rules.empty_values,rule_text_en=80;rule_tags_derived=2,
+classification_cases.rows,146,
+classification_cases.duplicate_keys,0,case_id
+classification_cases.empty_values,,
+legal_references.rows,844,
+legal_references.duplicate_keys,0,case_id+ref_id
+legal_references.empty_values,,
+hs.digit_counts,10=11327;2=97;4=1228;5=1024;6=5613;7=52;8=918;9=172,
+hs.leading_zero_codes,1982,문자열 보존 확인
+hs.non_numeric,0,
+link.target_hs6_with_tariff,28/28,대상 HS6 중 해당 데이터가 연결된 코드 (대상은 사례 보유 기준 선정이므로 case 는 정의상 100%)
+link.target_hs6_with_origin_rule,28/28,대상 HS6 중 해당 데이터가 연결된 코드 (대상은 사례 보유 기준 선정이므로 case 는 정의상 100%)
+link.target_hs6_with_case,28/28,대상 HS6 중 해당 데이터가 연결된 코드 (대상은 사례 보유 기준 선정이므로 case 는 정의상 100%)
+link.target_hs6_with_all_three,28/28,
+psr.version_link_status,verified_1to1=89;same_version=56;changed_not_linked=43,
+psr.hs6_by_agreement,KORAS=28/28;KORCN=26/28;KOREU=25/28;KORIN=25/28;KORUS=26/28;KORVN=26/28;RCEP=28/28,
+psr.listed_code_equals_query,188/188,포털이 돌려준 품목번호가 조회한 HS6 와 같은 행
+link.tariff_hs6_vs_hs2022.USA,5612/5772,국가 관세율표 전체의 고유 HS6 중 관세청 HS 6단위 목록에 있는 비율
+link.tariff_hs6_vs_hs2022.EU,5612/5717,국가 관세율표 전체의 고유 HS6 중 관세청 HS 6단위 목록에 있는 비율
+link.tariff_hs6_vs_hs2022.CHN,5612/5615,국가 관세율표 전체의 고유 HS6 중 관세청 HS 6단위 목록에 있는 비율
+link.tariff_hs6_vs_hs2022.VNM,5612/5785,국가 관세율표 전체의 고유 HS6 중 관세청 HS 6단위 목록에 있는 비율
+link.tariff_hs6_vs_hs2022.JPN,5611/5611,국가 관세율표 전체의 고유 HS6 중 관세청 HS 6단위 목록에 있는 비율
+link.tariff_hs6_vs_hs2022.IND,5610/5613,국가 관세율표 전체의 고유 HS6 중 관세청 HS 6단위 목록에 있는 비율
+link.recent_cases_parsed_to_hs2022,673/700,2022년 이후 목록 사례 중 결정세번이 단일 코드이고 HS2022 6단위에 있는 비율 (나머지는 복수세번 표기 등)
+legal.cases_with_reference,146/146,
+legal.distinct_references,89,

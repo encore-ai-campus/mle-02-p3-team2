@@ -1,0 +1,5 @@
+﻿scenario,pattern,paths,start_hs6,source_traceable,sql_rows,sql_equals_graph
+A,HAS_ORIGIN_RULE -> BELONGS_TO,145,28,145,145,True
+B,HAS_CLASSIFICATION_CASE -> REFERENCES,844,28,844,844,True
+C,HAS_TARIFF_RATE -> APPLIES_TO_IMPORTER,2511,28,2511,2511,True
+ALL,A·B·C 모두 성립하는 HS6,,28,,,
