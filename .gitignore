@@ -53,3 +53,6 @@ tmp/
 data/*
 !data/.gitkeep
 notebooks/runs/
+
+# 개인 개발 관리·AI 협업 문서 (팀 공유 문서는 docs/)
+/local_docs/
