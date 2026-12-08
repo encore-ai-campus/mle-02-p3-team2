@@ -1,16 +1,24 @@
--- [검토용 초안 · 미실행] 수출입 관세·FTA GraphRAG 테이블 생성 DDL (PostgreSQL)
--- 대상: database postgres / schema trade_compliance_assistant (기존 스키마 사용, 생성·삭제하지 않음)
--- 실행 순서: 01_create_tables → 02_create_indexes → 03_insert_sample_data → 04_validate
--- 실행 전 확인 (같은 이름의 객체가 있으면 IF NOT EXISTS 가 조용히 건너뛰고, COMMENT ON 은 덮어쓴다):
---   SELECT table_name FROM information_schema.tables WHERE table_schema = 'trade_compliance_assistant';
--- 물리 FK: 설계 가이드 기본값은 '미생성' 이다. 이번 작업 지시에 따라 포함했다 (docs/database/07 참조).
+-- 수출입 관세·FTA GraphRAG 테이블 생성 DDL (PostgreSQL)
+-- 대상: database postgres / schema trade_compliance_assistant (사용자가 만든 기존 스키마. 생성·삭제하지 않음)
+-- 실행 순서: 01_create_tables → 02_create_indexes → (시험 적재) → 04_validate
+-- 안전장치: 스키마가 없거나 같은 이름의 테이블이 하나라도 있으면 중단하고 전체를 롤백한다.
+-- 물리 FK 는 만들지 않는다 (설계 가이드 5절). 논리 관계는 docs/database/03 3절, 고아 검사는 04_validate 4절.
 
 BEGIN;
 
 DO $$
+DECLARE
+    v_existing text;
 BEGIN
     IF to_regnamespace('trade_compliance_assistant') IS NULL THEN
         RAISE EXCEPTION 'schema trade_compliance_assistant 가 없습니다. 접속 대상을 확인하세요.';
+    END IF;
+    SELECT string_agg(c.relname, ', ') INTO v_existing
+    FROM pg_class c
+    WHERE c.relnamespace = to_regnamespace('trade_compliance_assistant')
+      AND c.relname IN ('data_source', 'country', 'fta_agreement', 'fta_agreement_country', 'hs_code', 'hs_code_correlation', 'legal_reference', 'classification_case', 'classification_case_reference', 'tariff_rate', 'origin_rule', 'origin_rule_tag');
+    IF v_existing IS NOT NULL THEN
+        RAISE EXCEPTION '이미 존재하는 객체가 있습니다: %. 구조를 비교한 뒤 진행하세요.', v_existing;
     END IF;
 END $$;
 
@@ -86,9 +94,7 @@ CREATE TABLE IF NOT EXISTS trade_compliance_assistant.fta_agreement (
     update_date              timestamptz DEFAULT now() NOT NULL,
     update_user_id           varchar(50) NOT NULL,
     CONSTRAINT fta_agreement_pkey PRIMARY KEY (fta_agreement_code),
-    CONSTRAINT ck_fta_agreement_psr_hs_version CHECK (psr_hs_version IN ('HS2007','HS2012','HS2017','HS2022')),
-    CONSTRAINT fk_fta_agreement_data_source FOREIGN KEY (data_source_code)
-        REFERENCES trade_compliance_assistant.data_source (data_source_code)
+    CONSTRAINT ck_fta_agreement_psr_hs_version CHECK (psr_hs_version IN ('HS2007','HS2012','HS2017','HS2022'))
 );
 COMMENT ON TABLE trade_compliance_assistant.fta_agreement IS 'FTA 협정 정보';
 COMMENT ON COLUMN trade_compliance_assistant.fta_agreement.fta_agreement_code IS '협정 코드';
@@ -110,11 +116,7 @@ CREATE TABLE IF NOT EXISTS trade_compliance_assistant.fta_agreement_country (
     create_user_id           varchar(50) NOT NULL,
     update_date              timestamptz DEFAULT now() NOT NULL,
     update_user_id           varchar(50) NOT NULL,
-    CONSTRAINT fta_agreement_country_pkey PRIMARY KEY (fta_agreement_code, country_code),
-    CONSTRAINT fk_fta_agreement_country_agreement FOREIGN KEY (fta_agreement_code)
-        REFERENCES trade_compliance_assistant.fta_agreement (fta_agreement_code),
-    CONSTRAINT fk_fta_agreement_country_country FOREIGN KEY (country_code)
-        REFERENCES trade_compliance_assistant.country (country_code)
+    CONSTRAINT fta_agreement_country_pkey PRIMARY KEY (fta_agreement_code, country_code)
 );
 COMMENT ON TABLE trade_compliance_assistant.fta_agreement_country IS '협정 당사국 매핑';
 COMMENT ON COLUMN trade_compliance_assistant.fta_agreement_country.fta_agreement_code IS '협정 코드';
@@ -126,13 +128,13 @@ COMMENT ON COLUMN trade_compliance_assistant.fta_agreement_country.update_user_i
 
 -- ===== hs_code : HS 품목 코드 =====
 CREATE TABLE IF NOT EXISTS trade_compliance_assistant.hs_code (
+    hs_version               varchar(6) NOT NULL,
     hs_code                  varchar(10) NOT NULL,
     parent_hs_code           varchar(10),
     code_length              smallint GENERATED ALWAYS AS (length(hs_code)) STORED,
     hs_level                 varchar(20) NOT NULL,
     name_ko                  text,
     name_en                  text,
-    hs_version               varchar(6) NOT NULL,
     valid_from               date,
     valid_to                 date,
     data_source_code         varchar(30) NOT NULL,
@@ -140,24 +142,21 @@ CREATE TABLE IF NOT EXISTS trade_compliance_assistant.hs_code (
     create_user_id           varchar(50) NOT NULL,
     update_date              timestamptz DEFAULT now() NOT NULL,
     update_user_id           varchar(50) NOT NULL,
-    CONSTRAINT hs_code_pkey PRIMARY KEY (hs_code),
+    CONSTRAINT hs_code_pkey PRIMARY KEY (hs_version, hs_code),
+    CONSTRAINT ck_hs_code_version CHECK (hs_version ~ '^HS[0-9]{4}$'),
     CONSTRAINT ck_hs_code_code CHECK (hs_code ~ '^[0-9]{2,10}$'),
     CONSTRAINT ck_hs_code_level CHECK (hs_level IN ('INTERNATIONAL','KR_NATIONAL')),
     CONSTRAINT ck_hs_code_parent CHECK (parent_hs_code IS NULL OR (parent_hs_code <> hs_code AND starts_with(hs_code, parent_hs_code))),
-    CONSTRAINT ck_hs_code_period CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_from <= valid_to),
-    CONSTRAINT fk_hs_code_parent FOREIGN KEY (parent_hs_code)
-        REFERENCES trade_compliance_assistant.hs_code (hs_code),
-    CONSTRAINT fk_hs_code_data_source FOREIGN KEY (data_source_code)
-        REFERENCES trade_compliance_assistant.data_source (data_source_code)
+    CONSTRAINT ck_hs_code_period CHECK (valid_from IS NULL OR valid_to IS NULL OR valid_from <= valid_to)
 );
 COMMENT ON TABLE trade_compliance_assistant.hs_code IS 'HS 품목 코드';
+COMMENT ON COLUMN trade_compliance_assistant.hs_code.hs_version IS 'HS 버전';
 COMMENT ON COLUMN trade_compliance_assistant.hs_code.hs_code IS 'HS 코드';
 COMMENT ON COLUMN trade_compliance_assistant.hs_code.parent_hs_code IS '상위 HS 코드';
 COMMENT ON COLUMN trade_compliance_assistant.hs_code.code_length IS '코드 자릿수';
 COMMENT ON COLUMN trade_compliance_assistant.hs_code.hs_level IS '코드 체계 구분';
 COMMENT ON COLUMN trade_compliance_assistant.hs_code.name_ko IS '품목명(한글)';
 COMMENT ON COLUMN trade_compliance_assistant.hs_code.name_en IS '품목명(영문)';
-COMMENT ON COLUMN trade_compliance_assistant.hs_code.hs_version IS 'HS 버전';
 COMMENT ON COLUMN trade_compliance_assistant.hs_code.valid_from IS '적용 시작일';
 COMMENT ON COLUMN trade_compliance_assistant.hs_code.valid_to IS '적용 종료일';
 COMMENT ON COLUMN trade_compliance_assistant.hs_code.data_source_code IS '출처 코드';
@@ -168,6 +167,7 @@ COMMENT ON COLUMN trade_compliance_assistant.hs_code.update_user_id IS '수정�
 
 -- ===== hs_code_correlation : HS 버전 연계 정보 =====
 CREATE TABLE IF NOT EXISTS trade_compliance_assistant.hs_code_correlation (
+    hs_version               varchar(6) NOT NULL,
     hs_code                  varchar(10) NOT NULL,
     target_hs_version        varchar(6) NOT NULL,
     target_hs_code           varchar(6) NOT NULL,
@@ -177,17 +177,15 @@ CREATE TABLE IF NOT EXISTS trade_compliance_assistant.hs_code_correlation (
     create_user_id           varchar(50) NOT NULL,
     update_date              timestamptz DEFAULT now() NOT NULL,
     update_user_id           varchar(50) NOT NULL,
-    CONSTRAINT hs_code_correlation_pkey PRIMARY KEY (hs_code, target_hs_version, target_hs_code),
+    CONSTRAINT hs_code_correlation_pkey PRIMARY KEY (hs_version, hs_code, target_hs_version, target_hs_code),
+    CONSTRAINT ck_hs_code_correlation_source CHECK (hs_version ~ '^HS[0-9]{4}$' AND hs_version <> target_hs_version),
     CONSTRAINT ck_hs_code_correlation_version CHECK (target_hs_version IN ('HS2007','HS2012','HS2017')),
     CONSTRAINT ck_hs_code_correlation_type CHECK (relationship_type IN ('1:1','1:n','n:1','n:n')),
-    CONSTRAINT ck_hs_code_correlation_target CHECK (target_hs_code ~ '^[0-9]{6}$'),
-    CONSTRAINT fk_hs_code_correlation_hs_code FOREIGN KEY (hs_code)
-        REFERENCES trade_compliance_assistant.hs_code (hs_code),
-    CONSTRAINT fk_hs_code_correlation_data_source FOREIGN KEY (data_source_code)
-        REFERENCES trade_compliance_assistant.data_source (data_source_code)
+    CONSTRAINT ck_hs_code_correlation_target CHECK (target_hs_code ~ '^[0-9]{6}$')
 );
 COMMENT ON TABLE trade_compliance_assistant.hs_code_correlation IS 'HS 버전 연계 정보';
-COMMENT ON COLUMN trade_compliance_assistant.hs_code_correlation.hs_code IS 'HS2022 코드(6자리)';
+COMMENT ON COLUMN trade_compliance_assistant.hs_code_correlation.hs_version IS 'HS 버전';
+COMMENT ON COLUMN trade_compliance_assistant.hs_code_correlation.hs_code IS 'HS 코드(6자리)';
 COMMENT ON COLUMN trade_compliance_assistant.hs_code_correlation.target_hs_version IS '대상 HS 버전';
 COMMENT ON COLUMN trade_compliance_assistant.hs_code_correlation.target_hs_code IS '대상 버전 HS 코드';
 COMMENT ON COLUMN trade_compliance_assistant.hs_code_correlation.relationship_type IS '대응 유형';
@@ -202,20 +200,21 @@ CREATE TABLE IF NOT EXISTS trade_compliance_assistant.legal_reference (
     legal_reference_code     varchar(40) NOT NULL,
     reference_type           varchar(20) NOT NULL,
     label                    varchar(200) NOT NULL,
+    related_hs_version       varchar(6),
     related_hs_code          varchar(10),
     create_date              timestamptz DEFAULT now() NOT NULL,
     create_user_id           varchar(50) NOT NULL,
     update_date              timestamptz DEFAULT now() NOT NULL,
     update_user_id           varchar(50) NOT NULL,
     CONSTRAINT legal_reference_pkey PRIMARY KEY (legal_reference_code),
-    CONSTRAINT ck_legal_reference_type CHECK (reference_type IN ('GENERAL_RULE','NOTE','HEADING','EXPLANATORY_NOTE','STATUTE')),
-    CONSTRAINT fk_legal_reference_hs_code FOREIGN KEY (related_hs_code)
-        REFERENCES trade_compliance_assistant.hs_code (hs_code)
+    CONSTRAINT ck_legal_reference_hs CHECK ((related_hs_version IS NULL) = (related_hs_code IS NULL)),
+    CONSTRAINT ck_legal_reference_type CHECK (reference_type IN ('GENERAL_RULE','NOTE','HEADING','EXPLANATORY_NOTE','STATUTE'))
 );
 COMMENT ON TABLE trade_compliance_assistant.legal_reference IS '분류 판단 근거';
 COMMENT ON COLUMN trade_compliance_assistant.legal_reference.legal_reference_code IS '판단 근거 코드';
 COMMENT ON COLUMN trade_compliance_assistant.legal_reference.reference_type IS '근거 유형';
 COMMENT ON COLUMN trade_compliance_assistant.legal_reference.label IS '근거 명칭';
+COMMENT ON COLUMN trade_compliance_assistant.legal_reference.related_hs_version IS '관련 HS 버전';
 COMMENT ON COLUMN trade_compliance_assistant.legal_reference.related_hs_code IS '관련 HS 코드';
 COMMENT ON COLUMN trade_compliance_assistant.legal_reference.create_date IS '등록 일시';
 COMMENT ON COLUMN trade_compliance_assistant.legal_reference.create_user_id IS '등록자 ID';
@@ -242,13 +241,7 @@ CREATE TABLE IF NOT EXISTS trade_compliance_assistant.classification_case (
     update_date              timestamptz DEFAULT now() NOT NULL,
     update_user_id           varchar(50) NOT NULL,
     CONSTRAINT classification_case_pkey PRIMARY KEY (classification_case_id),
-    CONSTRAINT uk_classification_case_source_case_no UNIQUE (source_case_no),
-    CONSTRAINT fk_classification_case_decided_hs FOREIGN KEY (decided_hs_code)
-        REFERENCES trade_compliance_assistant.hs_code (hs_code),
-    CONSTRAINT fk_classification_case_subheading_hs FOREIGN KEY (subheading_hs_code)
-        REFERENCES trade_compliance_assistant.hs_code (hs_code),
-    CONSTRAINT fk_classification_case_data_source FOREIGN KEY (data_source_code)
-        REFERENCES trade_compliance_assistant.data_source (data_source_code)
+    CONSTRAINT uk_classification_case_source_case_no UNIQUE (source_case_no)
 );
 COMMENT ON TABLE trade_compliance_assistant.classification_case IS '품목분류 사례';
 COMMENT ON COLUMN trade_compliance_assistant.classification_case.classification_case_id IS '분류 사례 ID';
@@ -279,11 +272,7 @@ CREATE TABLE IF NOT EXISTS trade_compliance_assistant.classification_case_refere
     create_user_id           varchar(50) NOT NULL,
     update_date              timestamptz DEFAULT now() NOT NULL,
     update_user_id           varchar(50) NOT NULL,
-    CONSTRAINT classification_case_reference_pkey PRIMARY KEY (classification_case_id, legal_reference_code),
-    CONSTRAINT fk_classification_case_reference_case FOREIGN KEY (classification_case_id)
-        REFERENCES trade_compliance_assistant.classification_case (classification_case_id),
-    CONSTRAINT fk_classification_case_reference_reference FOREIGN KEY (legal_reference_code)
-        REFERENCES trade_compliance_assistant.legal_reference (legal_reference_code)
+    CONSTRAINT classification_case_reference_pkey PRIMARY KEY (classification_case_id, legal_reference_code)
 );
 COMMENT ON TABLE trade_compliance_assistant.classification_case_reference IS '사례별 판단 근거 매핑';
 COMMENT ON COLUMN trade_compliance_assistant.classification_case_reference.classification_case_id IS '분류 사례 ID';
@@ -297,8 +286,8 @@ COMMENT ON COLUMN trade_compliance_assistant.classification_case_reference.updat
 
 -- ===== tariff_rate : 국가별 관세율 =====
 CREATE TABLE IF NOT EXISTS trade_compliance_assistant.tariff_rate (
-    tariff_rate_id           varchar(20) DEFAULT trade_compliance_assistant.fn_get_biz_id('tariff_rate') NOT NULL,
     importer_country_code    varchar(3) NOT NULL,
+    tariff_rate_id           varchar(20) DEFAULT trade_compliance_assistant.fn_get_biz_id('tariff_rate') NOT NULL,
     national_tariff_code     varchar(12) NOT NULL,
     hs_code                  varchar(10) GENERATED ALWAYS AS (left(national_tariff_code, 6)) STORED,
     rate_type                varchar(20) NOT NULL,
@@ -318,28 +307,19 @@ CREATE TABLE IF NOT EXISTS trade_compliance_assistant.tariff_rate (
     create_user_id           varchar(50) NOT NULL,
     update_date              timestamptz DEFAULT now() NOT NULL,
     update_user_id           varchar(50) NOT NULL,
-    CONSTRAINT tariff_rate_pkey PRIMARY KEY (tariff_rate_id),
+    CONSTRAINT tariff_rate_pkey PRIMARY KEY (importer_country_code, tariff_rate_id),
+    CONSTRAINT uk_tariff_rate_tariff_rate_id UNIQUE (tariff_rate_id),
     CONSTRAINT uk_tariff_rate_source UNIQUE (importer_country_code, source_file_name, source_row_no, source_column_name),
     CONSTRAINT ck_tariff_rate_code CHECK (national_tariff_code ~ '^[0-9]{6,12}$'),
     CONSTRAINT ck_tariff_rate_type CHECK (rate_type IN ('MFN','BASE','PROVISIONAL','FTA')),
     CONSTRAINT ck_tariff_rate_fta CHECK ((rate_type = 'FTA') = (fta_agreement_code IS NOT NULL)),
     CONSTRAINT ck_tariff_rate_origin CHECK ((rate_type = 'FTA') = (origin_country_code IS NOT NULL)),
     CONSTRAINT ck_tariff_rate_percent CHECK (rate_percent IS NULL OR rate_percent >= 0),
-    CONSTRAINT ck_tariff_rate_period CHECK (tariff_period_raw ~ '^[0-9]{4}([0-9]{2})?$'),
-    CONSTRAINT fk_tariff_rate_importer FOREIGN KEY (importer_country_code)
-        REFERENCES trade_compliance_assistant.country (country_code),
-    CONSTRAINT fk_tariff_rate_origin FOREIGN KEY (origin_country_code)
-        REFERENCES trade_compliance_assistant.country (country_code),
-    CONSTRAINT fk_tariff_rate_hs_code FOREIGN KEY (hs_code)
-        REFERENCES trade_compliance_assistant.hs_code (hs_code),
-    CONSTRAINT fk_tariff_rate_agreement FOREIGN KEY (fta_agreement_code)
-        REFERENCES trade_compliance_assistant.fta_agreement (fta_agreement_code),
-    CONSTRAINT fk_tariff_rate_data_source FOREIGN KEY (data_source_code)
-        REFERENCES trade_compliance_assistant.data_source (data_source_code)
+    CONSTRAINT ck_tariff_rate_period CHECK (tariff_period_raw ~ '^[0-9]{4}([0-9]{2})?$')
 );
 COMMENT ON TABLE trade_compliance_assistant.tariff_rate IS '국가별 관세율';
-COMMENT ON COLUMN trade_compliance_assistant.tariff_rate.tariff_rate_id IS '관세율 ID';
 COMMENT ON COLUMN trade_compliance_assistant.tariff_rate.importer_country_code IS '수입국 코드';
+COMMENT ON COLUMN trade_compliance_assistant.tariff_rate.tariff_rate_id IS '관세율 ID';
 COMMENT ON COLUMN trade_compliance_assistant.tariff_rate.national_tariff_code IS '수입국 세번';
 COMMENT ON COLUMN trade_compliance_assistant.tariff_rate.hs_code IS 'HS 6자리 코드';
 COMMENT ON COLUMN trade_compliance_assistant.tariff_rate.rate_type IS '세율 유형';
@@ -362,10 +342,11 @@ COMMENT ON COLUMN trade_compliance_assistant.tariff_rate.update_user_id IS '수�
 
 -- ===== origin_rule : 원산지결정기준 =====
 CREATE TABLE IF NOT EXISTS trade_compliance_assistant.origin_rule (
-    origin_rule_id           varchar(20) DEFAULT trade_compliance_assistant.fn_get_biz_id('origin_rule') NOT NULL,
     fta_agreement_code       varchar(10) NOT NULL,
+    origin_rule_id           varchar(20) DEFAULT trade_compliance_assistant.fn_get_biz_id('origin_rule') NOT NULL,
     psr_hs_code              varchar(6) NOT NULL,
     rule_division_no         smallint NOT NULL,
+    linked_hs_version        varchar(6),
     linked_hs_code           varchar(10),
     version_link_status      varchar(20) NOT NULL,
     correlation_detail       varchar(500) NOT NULL,
@@ -379,24 +360,21 @@ CREATE TABLE IF NOT EXISTS trade_compliance_assistant.origin_rule (
     create_user_id           varchar(50) NOT NULL,
     update_date              timestamptz DEFAULT now() NOT NULL,
     update_user_id           varchar(50) NOT NULL,
-    CONSTRAINT origin_rule_pkey PRIMARY KEY (origin_rule_id),
+    CONSTRAINT origin_rule_pkey PRIMARY KEY (fta_agreement_code, origin_rule_id),
+    CONSTRAINT uk_origin_rule_origin_rule_id UNIQUE (origin_rule_id),
+    CONSTRAINT ck_origin_rule_linked_version CHECK ((linked_hs_version IS NULL) = (linked_hs_code IS NULL)),
     CONSTRAINT uk_origin_rule_natural UNIQUE (fta_agreement_code, psr_hs_code, rule_division_no),
     CONSTRAINT ck_origin_rule_status CHECK (version_link_status IN ('same_version','verified_1to1','changed_not_linked')),
     CONSTRAINT ck_origin_rule_link CHECK ((version_link_status = 'changed_not_linked') = (linked_hs_code IS NULL)),
-    CONSTRAINT ck_origin_rule_linked_code CHECK (linked_hs_code IS NULL OR linked_hs_code = psr_hs_code),
-    CONSTRAINT fk_origin_rule_agreement FOREIGN KEY (fta_agreement_code)
-        REFERENCES trade_compliance_assistant.fta_agreement (fta_agreement_code),
-    CONSTRAINT fk_origin_rule_hs_code FOREIGN KEY (linked_hs_code)
-        REFERENCES trade_compliance_assistant.hs_code (hs_code),
-    CONSTRAINT fk_origin_rule_data_source FOREIGN KEY (data_source_code)
-        REFERENCES trade_compliance_assistant.data_source (data_source_code)
+    CONSTRAINT ck_origin_rule_linked_code CHECK (linked_hs_code IS NULL OR linked_hs_code = psr_hs_code)
 );
 COMMENT ON TABLE trade_compliance_assistant.origin_rule IS '원산지결정기준';
-COMMENT ON COLUMN trade_compliance_assistant.origin_rule.origin_rule_id IS '원산지기준 ID';
 COMMENT ON COLUMN trade_compliance_assistant.origin_rule.fta_agreement_code IS '협정 코드';
+COMMENT ON COLUMN trade_compliance_assistant.origin_rule.origin_rule_id IS '원산지기준 ID';
 COMMENT ON COLUMN trade_compliance_assistant.origin_rule.psr_hs_code IS '협정 기준 품목번호';
 COMMENT ON COLUMN trade_compliance_assistant.origin_rule.rule_division_no IS '품목 구분 번호';
-COMMENT ON COLUMN trade_compliance_assistant.origin_rule.linked_hs_code IS '연결 HS2022 코드';
+COMMENT ON COLUMN trade_compliance_assistant.origin_rule.linked_hs_version IS '연결 HS 버전';
+COMMENT ON COLUMN trade_compliance_assistant.origin_rule.linked_hs_code IS '연결 HS 코드';
 COMMENT ON COLUMN trade_compliance_assistant.origin_rule.version_link_status IS 'HS 버전 연결 상태';
 COMMENT ON COLUMN trade_compliance_assistant.origin_rule.correlation_detail IS '연계표 대응 내역';
 COMMENT ON COLUMN trade_compliance_assistant.origin_rule.item_name_ko IS '품목명(한글)';
@@ -412,18 +390,18 @@ COMMENT ON COLUMN trade_compliance_assistant.origin_rule.update_user_id IS '수�
 
 -- ===== origin_rule_tag : 원산지기준 유형 태그 =====
 CREATE TABLE IF NOT EXISTS trade_compliance_assistant.origin_rule_tag (
+    fta_agreement_code       varchar(10) NOT NULL,
     origin_rule_id           varchar(20) NOT NULL,
     tag_code                 varchar(20) NOT NULL,
     create_date              timestamptz DEFAULT now() NOT NULL,
     create_user_id           varchar(50) NOT NULL,
     update_date              timestamptz DEFAULT now() NOT NULL,
     update_user_id           varchar(50) NOT NULL,
-    CONSTRAINT origin_rule_tag_pkey PRIMARY KEY (origin_rule_id, tag_code),
-    CONSTRAINT ck_origin_rule_tag_code CHECK (tag_code IN ('CC','CTH','CTSH','RVC','WO','ALTERNATIVE','EXCEPTION')),
-    CONSTRAINT fk_origin_rule_tag_rule FOREIGN KEY (origin_rule_id)
-        REFERENCES trade_compliance_assistant.origin_rule (origin_rule_id)
+    CONSTRAINT origin_rule_tag_pkey PRIMARY KEY (fta_agreement_code, origin_rule_id, tag_code),
+    CONSTRAINT ck_origin_rule_tag_code CHECK (tag_code IN ('CC','CTH','CTSH','RVC','WO','ALTERNATIVE','EXCEPTION'))
 );
 COMMENT ON TABLE trade_compliance_assistant.origin_rule_tag IS '원산지기준 유형 태그';
+COMMENT ON COLUMN trade_compliance_assistant.origin_rule_tag.fta_agreement_code IS '협정 코드';
 COMMENT ON COLUMN trade_compliance_assistant.origin_rule_tag.origin_rule_id IS '원산지기준 ID';
 COMMENT ON COLUMN trade_compliance_assistant.origin_rule_tag.tag_code IS '기준 유형 태그';
 COMMENT ON COLUMN trade_compliance_assistant.origin_rule_tag.create_date IS '등록 일시';
