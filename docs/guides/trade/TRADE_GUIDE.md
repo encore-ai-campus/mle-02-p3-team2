@@ -3,7 +3,7 @@
 수출입 담당자의 질문에 관세율, FTA·원산지결정기준, 품목분류 사례, 수입규제, 전략물자 자료를 근거로 답한다.
 참고용 정보이며 법적 효력이 없고, FTA 적용 여부나 품목분류를 확정하지 않는다.
 
-코드 위치: `src/trade_compliance_assistant_postgresql/`
+코드 위치: `src/trade_compliance_assistant_postgresql/` (PostgreSQL 판). Oracle 판 `src/trade_compliance_assistant/` 은 [Oracle 판 가이드](ORACLE_GUIDE.md)를 본다.
 
 ## 1. 패키지
 
