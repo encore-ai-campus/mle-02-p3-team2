@@ -59,6 +59,6 @@
 | HS 연계표 | UN Statistics Division <https://unstats.un.org/unsd/classifications/Econ> (재배포 조건 미확인) | `data/raw/un_hs*.xlsx` |
 | 파생물 | 위 원문에서 생성 | `data/graph/`, `data/cache/`, tests/rag_answers.jsonl |
 
-원문이나 발췌가 들어 있어 함께 제외한 문서·결과: `references/03`, `references/05`, `reports/04`, `reports/07`, `reports/08`, `tests/graph_2hop_samples.csv`. 공유 문서 안의 해당 링크는 열리지 않는다.
+원문이나 발췌가 들어 있어 함께 제외한 문서·결과: `references/03`, `references/05`, `reports/04`, `reports/07`, `reports/08`, `tests/graph_2hop_samples.csv`. 공유 문서에서는 해당 파일을 링크 없이 `(Git 미포함)` 으로 표시한다.
 
 `.env`, API 키, DB 접속 정보, 원문이 든 SQL, `local_docs/` 도 공유하지 않는다.
