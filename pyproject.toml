@@ -53,7 +53,7 @@ build-backend = "uv_build"
 
 [tool.uv.build-backend]
 module-root = "src"
-module-name = ["common", "trade_compliance_assistant"]
+module-name = ["common", "trade_compliance_assistant_postgresql"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

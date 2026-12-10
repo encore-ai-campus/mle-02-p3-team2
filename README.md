@@ -3,7 +3,7 @@
 
 ## 프로젝트명
 
-Trade Compliance Assistant (패키지명: `trade_compliance_assistant`)
+Trade Compliance Assistant (패키지명: `trade_compliance_assistant_postgresql`. DB 별로 패키지를 나누며 `trade_compliance_assistant` 는 Oracle 버전용 이름이고 아직 없다)
 
 ## 프로젝트 목적
 
@@ -22,7 +22,7 @@ mle-02-p3-team2/
 │   │   ├── simple_project_graph/      # 객체지향 실전 참조: GraphRAG
 │   │   ├── evaluation/
 │   │   └── tools/                     # 그래프 적재, 개선 루프, Simple Project 평가
-│   └── trade_compliance_assistant/
+│   └── trade_compliance_assistant_postgresql/
 │       ├── data_pipeline/             # 데이터 수집·전처리
 │       ├── simple/
 │       ├── simple_graph/
@@ -96,7 +96,7 @@ uv run streamlit run src/steam_game_recommender_postgresql/simple_project_graph/
 
 ## 평가 모듈
 
-`src/trade_compliance_assistant/evaluation/` 은 검색·답변 구현과 독립적인 평가 전용 패키지다. 전달받은 레코드만 평가한다.
+`src/trade_compliance_assistant_postgresql/evaluation/` 은 검색·답변 구현과 독립적인 평가 전용 패키지다. 전달받은 레코드만 평가한다.
 
 | 단계 | 내용 | 상태 |
 |---|---|---|
@@ -107,5 +107,5 @@ uv run streamlit run src/steam_game_recommender_postgresql/simple_project_graph/
 | 5 | 결과 분석·Improvement Loop | 미구현 |
 
 `simple`, `simple_graph` 는 아직 구현 전이라 실제 연동은 없다. 입력 형식, 채점 항목, GraphRAG 평가의 한계와 후속 과제는
-[평가 모듈 README](src/trade_compliance_assistant/evaluation/README.md) 를 따른다.
+[평가 모듈 README](src/trade_compliance_assistant_postgresql/evaluation/README.md) 를 따른다.
 RAGAS 등 선택 의존성은 `uv sync --extra evaluation`, 테스트는 `uv run pytest` 로 실행한다.
