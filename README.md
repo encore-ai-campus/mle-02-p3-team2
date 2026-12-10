@@ -23,10 +23,13 @@ mle-02-p3-team2/
 │   │   ├── evaluation/
 │   │   └── tools/                     # 그래프 적재, 개선 루프, Simple Project 평가
 │   └── trade_compliance_assistant_postgresql/
-│       ├── data_pipeline/             # 데이터 수집·전처리
-│       ├── simple/
-│       ├── simple_graph/
-│       └── evaluation/
+│       ├── data_pipeline/             # 벡터 색인, Neo4j 적재 도구
+│       ├── simple/                    # RAG
+│       ├── simple_graph/              # GraphRAG
+│       ├── simple_project/            # 실전판 RAG (LangGraph·Agent·Guardrails)
+│       ├── simple_project_graph/      # 실전판 GraphRAG (Supervisor·Multi-hop)
+│       ├── evaluation/                # 평가
+│       └── tools/                     # 평가 연동
 ├── data/
 ├── docs/                              # 팀 공유 문서 (docs/INDEX.md)
 ├── notebooks/
@@ -61,23 +64,22 @@ uv run streamlit run src/steam_game_recommender_postgresql/simple_project_graph/
 구조는 [Simple Project 구조](docs/guides/simple_project/SIMPLE_PROJECT_ARCHITECTURE.md),
 검증 결과와 한계는 [검증 보고서](docs/reports/simple_project/VERIFICATION_REPORT.md)를 본다.
 
-## simple 과 simple_graph 의 역할
+## 무역 업무 서비스
 
-- `simple`: 관계형 DB 기반 검색 및 RAG
-- `simple_graph`: 그래프 DB 기반 검색 및 GraphRAG
+| 패키지 | 내용 |
+|---|---|
+| `simple` | 관세율·원산지기준·분류 사례·수입규제·전략물자를 PostgreSQL 에서 조회·검색해 근거와 함께 답한다 |
+| `simple_graph` | `simple` 에 Neo4j 관계 탐색을 더한다 |
+| `simple_project` | LangGraph 워크플로, Verification Agent, NeMo Guardrails, 고급 RAG, Langfuse |
+| `simple_project_graph` | `simple_project` 에 Supervisor 와 Multi-hop 관계 추론을 더한다 |
 
-두 패키지는 함수 중심으로 개발하고 Controller, Service, Repository 계층을 분리하며, SQL·Cypher Mapper는 코드와 분리한다.
+객체지향으로 Controller·Service·Repository 를 나누고 SQL·Cypher 는 코드와 분리한다.
 
-## 개발 예정 사항
+```bash
+uv run streamlit run src/trade_compliance_assistant_postgresql/simple_project/streamlit_app.py
+```
 
-- 업무 기능 및 세부 설계
-- 데이터 수집·전처리
-- DB 스키마 및 그래프 모델 설계
-- RAG 및 GraphRAG 구현
-- 사용자 화면 구현
-- 무역 업무 개발 전에 DB 연결 설정 분리 방식 결정: 현재 `.env` 의 `DB_URL`·`NEO4J_URI`·`NEO4J_USERNAME`·`NEO4J_PASSWORD`·`NEO4J_DATABASE`
-  는 한 벌이고 Common 과 Steam 참고 구현이 같은 이름을 읽는다. 두 업무가 서로 다른 DB 를 쓰면 한 `.env` 로 함께 실행할 수 없고,
-  값을 바꾸면 다른 쪽이 잘못된 DB 에 접속할 수 있다.
+설치·설정과 전체 명령은 [구조와 실행 가이드](docs/guides/trade/TRADE_GUIDE.md), 검증 결과는 [검증 보고서](docs/reports/trade/VERIFICATION_REPORT.md)를 본다.
 
 ## 문서
 
@@ -92,20 +94,11 @@ uv run streamlit run src/steam_game_recommender_postgresql/simple_project_graph/
 
 ## 현재 상태
 
-프로젝트 골격, 공통 모듈, 평가 모듈 구성 단계. 무역 `simple`·`simple_graph` 는 미구현이다.
+무역 업무의 네 패키지를 구현했다. RAG 두 패키지는 실제 DB·API 로 확인했다.
+그래프 두 패키지는 Neo4j 적재 전이라 관계 탐색 결과는 아직 검증하지 않았다.
 
 ## 평가 모듈
 
-`src/trade_compliance_assistant_postgresql/evaluation/` 은 검색·답변 구현과 독립적인 평가 전용 패키지다. 전달받은 레코드만 평가한다.
-
-| 단계 | 내용 | 상태 |
-|---|---|---|
-| 1 | 검색 지표(Hit Rate, MRR, Recall@K), 입력·인용 검증 (API 없음) | 구현 |
-| 2 | RAGAS 평가 | 코드 구현, 실제 호출 미검증 |
-| 3 | 무역 업무 LLM Judge | 코드 구현, 실제 호출 미검증 |
-| 4 | Simple RAG ↔ GraphRAG 비교와 편향 평가 | 코드 구현, 실제 호출 미검증 |
-| 5 | 결과 분석·Improvement Loop | 미구현 |
-
-`simple`, `simple_graph` 는 아직 구현 전이라 실제 연동은 없다. 입력 형식, 채점 항목, GraphRAG 평가의 한계와 후속 과제는
+`src/trade_compliance_assistant_postgresql/evaluation/` 은 검색·답변 구현과 독립적인 평가 전용 패키지다.
+네 업무 패키지의 실행 결과는 `tools/evaluate.py` 가 평가 입력으로 연결한다. 사용 방법은
 [평가 모듈 README](src/trade_compliance_assistant_postgresql/evaluation/README.md) 를 따른다.
-RAGAS 등 선택 의존성은 `uv sync --extra evaluation`, 테스트는 `uv run pytest` 로 실행한다.

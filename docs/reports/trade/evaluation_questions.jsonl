@@ -1,0 +1,6 @@
+{"sample_id": "Q01", "question": "베트남에 HS 330499 화장품을 수출할 때 관세율은 얼마인가요?", "gold": ["TARIFF:VNM:330499"], "question_types": ["tariff"], "answerable": true}
+{"sample_id": "Q02", "question": "호주에 HS 870323 승용차를 수출할 때 RCEP 세율은 어떻게 되나요?", "gold": ["TARIFF:AUS:870323"], "question_types": ["tariff"], "answerable": true}
+{"sample_id": "Q03", "question": "HS 330499의 한-베트남 FTA와 RCEP 원산지결정기준을 비교해 줘", "gold": ["PSR:KORVN:20261210_000072", "PSR:RCEP:20261210_000071"], "question_types": ["origin"], "answerable": true}
+{"sample_id": "Q04", "question": "HS 850760 리튬이온 전지는 전략물자에 해당하나요?", "gold": ["CONTROL:8507609000"], "question_types": ["general"], "answerable": true}
+{"sample_id": "Q05", "question": "인도가 한국산 제품에 부과하고 있는 반덤핑 조치를 알려줘", "gold": [], "question_types": ["general"], "answerable": true}
+{"sample_id": "Q06", "question": "태국에 라면을 수출할 때 관세율 알려줘", "gold": [], "question_types": ["tariff"], "answerable": false}
