@@ -95,7 +95,7 @@ uv run streamlit run src/trade_compliance_assistant_postgresql/simple_project/st
 ## 현재 상태
 
 무역 업무의 네 패키지를 구현했다. RAG 두 패키지는 실제 DB·API 로 확인했다.
-그래프 두 패키지는 Neo4j 적재 전이라 관계 탐색 결과는 아직 검증하지 않았다.
+그래프 두 패키지는 Neo4j 에 적재한 `TC_` 그래프(노드 22,563, 관계 32,053)를 사용한다.
 
 ## 평가 모듈
 

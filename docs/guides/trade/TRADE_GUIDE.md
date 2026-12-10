@@ -73,7 +73,7 @@ simple_project_graph
 |---|---|
 | `TC_HS`, `TC_CASE`, `TC_LEGAL`, `TC_ORIGIN_RULE`, `TC_AGREEMENT`, `TC_COUNTRY`, `TC_MEASURE`, `TC_CONTROL` (모두 `TC_NODE`) | `TC_PARENT_OF`(품목 계층), `TC_HAS_CASE`, `TC_REFERENCES`(사례→분류 근거), `TC_HAS_ORIGIN_RULE`, `TC_BELONGS_TO`(원산지기준→협정), `TC_HAS_PARTY`, `TC_MAY_BE_CONTROLLED_AS`, `TC_IMPOSES`(나라→조치) |
 
-원천에서 연결이 확인된 것만 관계로 만든다. 관계 탐색은 직접 관계(품목→원산지기준→협정→당사국, 나라→협정·규제)와
+원천에서 연결이 확인된 것만 관계로 만든다. 관계 탐색은 직접 관계(품목 계층, 품목→원산지기준→협정→당사국, 나라→협정·규제)와
 Multi-hop(사례→같은 분류 근거→다른 사례→다른 품목, 품목→통제번호→다른 품목)이다.
 
 ## 6. 설치와 설정
@@ -107,7 +107,7 @@ uv run python -m trade_compliance_assistant_postgresql.simple_project.main "질�
 ```bash
 # 벡터 색인: 먼저 대상·예상 비용 확인, --execute 로 생성 (유료)
 uv run python -m trade_compliance_assistant_postgresql.data_pipeline.build_vector_index [--execute] [--include-hs]
-# 그래프: 기본은 계획만 출력. 적재는 DB 에 쓰므로 팀 합의 후 실행
+# 그래프: 기본은 계획만 출력. 적재는 DB 에 쓰므로 팀 합의 후 실행 (현재 DB 에는 적재돼 있다)
 uv run python -m trade_compliance_assistant_postgresql.data_pipeline.load_graph
 uv run python -m trade_compliance_assistant_postgresql.data_pipeline.load_graph --execute --confirm-database <DB 이름>
 uv run python -m trade_compliance_assistant_postgresql.data_pipeline.load_graph --verify
@@ -119,11 +119,13 @@ uv run python -m trade_compliance_assistant_postgresql.data_pipeline.load_graph 
 uv run python -m trade_compliance_assistant_postgresql.tools.evaluate --packages simple_project --ragas   # 유료
 uv run pytest -q                                     # 유료 API 를 호출하지 않는다
 TRADE_DB_INTEGRATION=1 uv run pytest tests/trade -q  # 실제 PostgreSQL 읽기 전용 확인
+TRADE_NEO4J_INTEGRATION=1 uv run pytest tests/trade -q  # 적재된 그래프와 PostgreSQL 대조, 관계 탐색 (읽기)
 ```
 
 ## 8. 알려진 제약
 
-- 그래프가 적재되기 전에는 그래프 패키지가 관계 탐색 없이 답하고 그 사실을 알린다.
+- 그래프가 적재되지 않은 DB 에서는 그래프 패키지가 관계 탐색 없이 답하고 그 사실을 알린다.
+- 그래프 적재는 추가·갱신만 하므로 PostgreSQL 에서 없어진 데이터는 그래프에 남는다.
 - 품명만 있는 질문은 HS 코드를 추정한다. 품명 임베딩이 없어 키워드·BM25 로 후보를 찾는다.
 - 한국 수입 관세율의 세율 구분 부호는 뜻이 확인되지 않았다.
 - 무역규제 조치에는 HS 코드가 없어 품목 이름으로만 좁힌다.

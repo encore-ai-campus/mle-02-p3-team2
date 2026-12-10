@@ -6,6 +6,22 @@
 MATCH (N:TC_HS)
 RETURN count(N) AS HS_NODES
 
+// name: select_hierarchy_paths
+// 품목의 상위 분류(위에서부터)와 바로 아래 세번
+MATCH (H:TC_HS)
+WHERE H.KEY IN $HS_KEYS
+OPTIONAL MATCH P = (:TC_HS)-[:TC_PARENT_OF*1..7]->(H)
+WITH H, P
+ORDER BY length(P) DESC
+WITH H, head(collect(P)) AS LONGEST
+WITH H, [N IN coalesce(nodes(LONGEST), [H]) | {key: N.KEY, name: N.NAME}] AS LINEAGE
+OPTIONAL MATCH (H)-[:TC_PARENT_OF]->(C:TC_HS)
+WITH H, LINEAGE, C
+ORDER BY C.KEY
+WITH H, LINEAGE, collect(CASE WHEN C IS NULL THEN null ELSE {key: C.KEY, name: C.NAME} END) AS CHILDREN
+RETURN H.KEY AS HS_KEY, LINEAGE, CHILDREN[0..$LIMIT_COUNT] AS CHILDREN, size(CHILDREN) AS CHILD_COUNT
+ORDER BY HS_KEY
+
 // name: select_agreement_paths
 // 품목 → 원산지결정기준 → 협정 → 당사국. 국가·협정이 지정되면 그것만 따라간다.
 MATCH (H:TC_HS)-[:TC_HAS_ORIGIN_RULE]->(R:TC_ORIGIN_RULE)-[:TC_BELONGS_TO]->(A:TC_AGREEMENT)
