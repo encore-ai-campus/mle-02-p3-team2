@@ -182,9 +182,10 @@ class EvaluationController:
         if include_judge:                                                                                            # 양방향 비교도 승인된 Judge 평가에 포함
             assert self.judge_evaluator is not None                                                                  # 초기 검사를 통과한 Judge 사용
 
-            # 첫 레코드에 reference 가 있는지로 비교 답변(B)을 읽을 key 를 정해 전체 문항에 적용한다.
-            answer_key = "reference" if copied_records and "reference" in copied_records[0] else "reference_answer"
-            position_bias = self.judge_evaluator.evaluate_position_bias(copied_records, answer_b_key=answer_key)     # 문항당 Judge 2회 -> 판정 행과 비율
+            # 비교 답변(B)은 레코드마다 reference, 없으면 reference_answer 를 쓴다 (두 key 가 섞여 있어도 동작).
+            compared = [{**record, "reference": record.get("reference", record.get("reference_answer", ""))}
+                        for record in copied_records]
+            position_bias = self.judge_evaluator.evaluate_position_bias(compared, answer_b_key="reference")           # 문항당 Judge 2회 -> 판정 행과 비율
 
             for index, row in enumerate(position_bias["rows"]):                                                      # 양방향 결과를 해당 답변·Judge 행에 연결
                 judge_rows[index]["position_bias"] = row

@@ -18,14 +18,17 @@ mle-02-p3-team2/
 │   ├── steam_game_recommender_postgresql/  # 참고용 RAG·GraphRAG 구현 사례
 │   │   ├── simple/
 │   │   ├── simple_graph/
+│   │   ├── simple_project/            # 객체지향 실전 참조: RAG
+│   │   ├── simple_project_graph/      # 객체지향 실전 참조: GraphRAG
 │   │   ├── evaluation/
-│   │   └── tools/                     # 그래프 적재, 개선 루프
+│   │   └── tools/                     # 그래프 적재, 개선 루프, Simple Project 평가
 │   └── trade_compliance_assistant/
 │       ├── data_pipeline/             # 데이터 수집·전처리
 │       ├── simple/
 │       ├── simple_graph/
 │       └── evaluation/
 ├── data/
+├── docs/                              # 팀 공유 문서 (docs/INDEX.md)
 ├── notebooks/
 ├── tests/
 ├── logs/
@@ -42,6 +45,20 @@ mle-02-p3-team2/
 (`notebooks/59-8-2_steam_golden_manifest.json`, 게임 ID와 해시)는 저장소에 포함된다. 골든 문항 파일
 (`notebooks/59-8-2_steam_golden_dataset.jsonl`)은 게임 소개 원문의 재배포 조건이 확인되지 않아 포함하지 않으며,
 없으면 화면에서 질문을 직접 입력한다(CLI `--sample-id` 와 골든 평가는 파일이 있어야 한다). 평가 모듈 사용법은 [Steam 평가 README](src/steam_game_recommender_postgresql/evaluation/README.md) 를 본다.
+
+### 객체지향 실전 참조 구현 (Simple Project)
+
+`simple_project`(PostgreSQL RAG)와 `simple_project_graph`(Neo4j GraphRAG)는 LangGraph 워크플로, Supervisor·Verification Agent,
+NeMo Guardrails, 고급 RAG(Query Rewriting·Decomposition·HyDE·Corrective RAG), Langfuse 추적을 객체지향으로 구현한 참고용 코드다.
+DB 는 읽기만 한다.
+
+```bash
+uv run streamlit run src/steam_game_recommender_postgresql/simple_project/streamlit_app.py
+uv run streamlit run src/steam_game_recommender_postgresql/simple_project_graph/streamlit_app.py
+```
+
+필요한 설정, CLI·평가 명령, 읽는 순서는 [실행·학습 가이드](docs/guides/simple_project/SIMPLE_PROJECT_STUDY_GUIDE.md),
+검증 결과와 한계는 [이관·검증 보고서](docs/reports/simple_project/MIGRATION_REPORT.md)를 본다.
 
 ## simple 과 simple_graph 의 역할
 
