@@ -87,6 +87,9 @@ class TradeGraphRepository:
     def is_loaded(self) -> bool:
         return self.select("select_loaded_count")[0]["HS_NODES"] > 0
 
+    def hierarchy_paths(self, hs_keys: list[str], child_limit: int) -> list[dict]:
+        return self.select("select_hierarchy_paths", {"HS_KEYS": hs_keys, "LIMIT_COUNT": child_limit})
+
     def agreement_paths(self, hs_keys: list[str], country_keys: list[str], agreement_keys: list[str],
                         limit: int) -> list[dict]:
         return self.select("select_agreement_paths", {"HS_KEYS": hs_keys, "COUNTRY_KEYS": country_keys,

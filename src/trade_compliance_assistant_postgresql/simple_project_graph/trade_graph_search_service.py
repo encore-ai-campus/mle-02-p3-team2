@@ -1,6 +1,7 @@
 """그래프 검색 Service: 기본 검색 결과의 품목·국가·사례에서 출발해 Neo4j 의 관계를 따라갑니다.
 
-    검색 결과 ─┬ 직접 관계 : 품목 → 원산지결정기준 → 협정 → 당사국,  나라 → 협정·무역규제
+    검색 결과 ─┬ 직접 관계 : 품목 계층(상위 분류·하위 세번),
+              │              품목 → 원산지결정기준 → 협정 → 당사국,  나라 → 협정·무역규제
               └ Multi-hop : 사례 → 분류 근거 ← 다른 사례 → 다른 품목,  품목 → 통제번호 ← 다른 품목
     결과 = 관계 경로(graph_paths) + 경로에 나온 대상의 근거 문서
 
@@ -22,6 +23,7 @@ logger = logging.getLogger(__name__)
 MAX_AGREEMENT_PATHS = 12
 MAX_RELATED_CASES = 3
 MAX_CONTROL_PATHS = 6
+MAX_CHILDREN = 8                                                     # 계층 경로에 이름을 적는 하위 세번 수
 
 
 def label(key: str) -> str:
@@ -50,6 +52,9 @@ class TradeGraphSearchService(TradeSearchService):
         country_keys = [f"COUNTRY:{code}" for code in analysis["importers"] if code != "KOR"]
         agreement_keys = [f"FTA:{code}" for code in analysis["agreements"]]
         paths = []
+
+        if hs_keys and "classification" in analysis["topics"]:
+            paths += self.hierarchy_paths(hs_keys)
 
         if hs_keys:
             paths += self.agreement_paths(hs_keys, country_keys, agreement_keys)
@@ -93,6 +98,21 @@ class TradeGraphSearchService(TradeSearchService):
         return self.corpus.by_id.get(doc_id)
 
     # ---------------------------------------------------------------- 직접 관계
+    def hierarchy_paths(self, hs_keys: list[str]) -> list[dict]:
+        paths = []
+
+        for row in self.graph.hierarchy_paths(hs_keys, MAX_CHILDREN):
+            lineage = " → ".join(f"{label(node['key'])} {node['name'] or ''}".strip() for node in row["LINEAGE"])
+            text = f"품목 계층: {lineage}"
+
+            if row["CHILD_COUNT"]:
+                children = ", ".join(f"{label(node['key'])} {node['name'] or ''}".strip() for node in row["CHILDREN"])
+                text += f" / 하위 세번 {row['CHILD_COUNT']}개: {children}"
+            else:
+                text += " / 하위 세번 없음"
+            paths.append({"kind": "hierarchy", "text": text, "ids": [row["HS_KEY"]]})
+        return paths
+
     def agreement_paths(self, hs_keys: list[str], country_keys: list[str], agreement_keys: list[str]) -> list[dict]:
         rows = self.graph.agreement_paths(hs_keys, country_keys, agreement_keys, MAX_AGREEMENT_PATHS)
         paths = []
