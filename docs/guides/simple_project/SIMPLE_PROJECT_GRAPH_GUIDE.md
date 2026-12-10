@@ -1,6 +1,6 @@
-# Simple Project GraphRAG 개발 가이드
+# Simple Project GraphRAG 구조
 
-공통 규칙은 [공통 가이드](SIMPLE_PROJECT_COMMON_GUIDE.md), RAG 구조는 [RAG 가이드](SIMPLE_PROJECT_RAG_GUIDE.md). 이 문서는 `simple_project_graph` 가 **다른 부분만** 정한다.
+전체 구조는 [Simple Project 구조](SIMPLE_PROJECT_ARCHITECTURE.md), RAG 는 [RAG 구조](SIMPLE_PROJECT_RAG_GUIDE.md). 이 문서는 `simple_project_graph` 가 **다른 부분만** 설명한다.
 
 ## 1. RAG 클래스를 상속해 바꾸는 곳
 
@@ -31,4 +31,4 @@ START → input_guard ─→ supervisor ─┬→ search_worker      (전략에 
 - Supervisor 는 검색 전략(`hybrid`·`multihop`)을 LLM 으로 요청당 1회 고르고, 다음 작업은 코드가 정한다. 실패하면 `hybrid`. 방문 상한 12회.
 - Multi-hop 은 질문에 이름이 나온 게임에서 개념을 거쳐 연결된 게임을 찾는다. 없으면 `hybrid` 로 대체하고 기록한다.
 - 그래프는 읽기만 한다. 노드·관계·인덱스를 만들지 않는다.
-- 부모의 노드를 그래프에 등록할 때는 `input_schema=GraphRecommendState` 를 지정한다. 지정하지 않으면 LangGraph 가 부모의 타입 주석에 없는 `evidence` 를 노드에 넘기지 않는다.
+- 부모의 노드는 `input_schema=GraphRecommendState` 로 등록되어 있다. 지정하지 않으면 LangGraph 가 부모의 타입 주석에 없는 `evidence` 를 노드에 넘기지 않는다.

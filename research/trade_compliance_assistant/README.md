@@ -4,8 +4,8 @@
 
 - **[자료 검토 목차 (references)](references/00_자료_검토_목차.md)** — 출처 URL, 원본 구조, 제약
 - **[강사 제출용 검증보고서](reports/06_강사_제출용_검증보고서.md)**
-- **[쉬운 질문·답변 샘플 20개 (처음 보는 사람용)](reports/08_사용자_중심_질문답변_샘플.md)**
-- **[1-hop·2-hop 탐색 샘플 20개](reports/07_1hop_2hop_탐색_샘플.md)**
+- **쉬운 질문·답변 샘플 20개 (처음 보는 사람용) (Git 미포함)**
+- **1-hop·2-hop 탐색 샘플 20개 (Git 미포함)**
 - [진행 기록](PROGRESS.md) · [재현 명령](references/02_데이터_다운로드_및_수집방법.md)
 
 | 폴더 | 내용 |
@@ -15,7 +15,7 @@
 | `data/graph/` | nodes·edges CSV (Git 제외, `build_graph.py` 로 생성) |
 | `scripts/`, `tests/`, `reports/`, `references/` | 코드, 질문·결과, 보고서, 검토 자료 |
 
-**공유 범위와 출처:** [DATA_LICENSE.md](DATA_LICENSE.md). 이용허락이 확인되지 않은 자료는 Git 에 없어 일부 링크가 열리지 않는다.
+**공유 범위와 출처:** [DATA_LICENSE.md](DATA_LICENSE.md). 이용허락이 확인되지 않은 자료는 Git 에 없고 `(Git 미포함)` 으로 표시한다.
 
 실행 환경은 저장소의 uv 환경을 쓴다(`openpyxl`, `networkx` 를 `uv add` 로 추가). `requirements.txt` 는 단독 설치용 목록이다.
 PoC 스크립트는 저장소 주석 가이드의 우측 주석 정렬 규칙까지는 적용하지 않았다.

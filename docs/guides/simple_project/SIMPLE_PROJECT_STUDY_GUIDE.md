@@ -1,6 +1,6 @@
 # Simple Project 실행·학습 가이드
 
-Steam 게임 추천 RAG·GraphRAG 를 **객체지향으로** 읽는 안내서다. 규칙은 [공통 가이드](SIMPLE_PROJECT_COMMON_GUIDE.md).
+Steam 게임 추천 RAG·GraphRAG 를 **객체지향으로** 읽는 안내서다. 전체 구조는 [Simple Project 구조](SIMPLE_PROJECT_ARCHITECTURE.md).
 
 ## 1. 실행
 
@@ -105,4 +105,4 @@ GraphRAG:  GameGraphController      ▷ RequestController
 1. 위험한 질문은 왜 DB 에 접속하지 않는가? (`GameRepository.session` 이 처음 쓸 때 접속한다)
 2. 두 사람이 동시에 질문하면 왜 결과가 섞이지 않는가? (객체를 요청마다 새로 만든다)
 3. `AdvancedSearchService` 는 왜 `GameSearchService` 를 상속하지 않고 받아서 쓰는가? (검색 방법을 **바꾸는** 것이 아니라 검색을 **여러 번 다르게 부르는** 것이다. 그래서 GraphRAG 검색에도 그대로 붙는다)
-4. 상속한 LangGraph 노드에서 `input_schema` 를 지정하지 않으면 무슨 일이 생기는가? ([GraphRAG 가이드](SIMPLE_PROJECT_GRAPH_GUIDE.md) 2절)
+4. 상속한 LangGraph 노드에서 `input_schema` 를 지정하지 않으면 무슨 일이 생기는가? ([GraphRAG 구조](SIMPLE_PROJECT_GRAPH_GUIDE.md) 2절)

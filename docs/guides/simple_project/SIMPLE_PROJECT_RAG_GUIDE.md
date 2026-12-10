@@ -1,6 +1,6 @@
-# Simple Project RAG 개발 가이드 (PostgreSQL)
+# Simple Project RAG 구조 (PostgreSQL)
 
-공통 규칙은 [공통 가이드](SIMPLE_PROJECT_COMMON_GUIDE.md). 이 문서는 `simple_project` 의 구조를 정한다.
+전체 구조는 [Simple Project 구조](SIMPLE_PROJECT_ARCHITECTURE.md). 이 문서는 `simple_project` 를 설명한다.
 
 ## 1. 파일과 클래스
 

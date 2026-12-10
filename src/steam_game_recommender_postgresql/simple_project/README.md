@@ -1,6 +1,6 @@
 # Steam Simple Project (PostgreSQL RAG)
 
-LangGraph 워크플로, 근거 검증 Agent, Guardrails, 고급 RAG 를 갖춘 RAG 를 객체지향으로 구현한 팀 참조 코드입니다. 구조와 규칙은 `docs/guides/simple_project/`. 원본 저장소에서 이관했으며 코드 주석의 "Lite Project" 는 원본 저장소에만 있는 함수 중심 구현을 가리킵니다.
+LangGraph 워크플로, 근거 검증 Agent, Guardrails, 고급 RAG 를 갖춘 RAG 를 객체지향으로 구현한 팀 참조 코드입니다. 구조 설명은 `docs/guides/simple_project/`. 원본 저장소에서 이관했으며 코드 주석의 "Lite Project" 는 원본 저장소에만 있는 함수 중심 구현을 가리킵니다.
 
 ## 실행
 

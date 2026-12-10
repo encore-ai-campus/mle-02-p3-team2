@@ -58,7 +58,8 @@ uv run streamlit run src/steam_game_recommender_postgresql/simple_project_graph/
 ```
 
 필요한 설정, CLI·평가 명령, 읽는 순서는 [실행·학습 가이드](docs/guides/simple_project/SIMPLE_PROJECT_STUDY_GUIDE.md),
-검증 결과와 한계는 [이관·검증 보고서](docs/reports/simple_project/MIGRATION_REPORT.md)를 본다.
+구조는 [Simple Project 구조](docs/guides/simple_project/SIMPLE_PROJECT_ARCHITECTURE.md),
+검증 결과와 한계는 [검증 보고서](docs/reports/simple_project/VERIFICATION_REPORT.md)를 본다.
 
 ## simple 과 simple_graph 의 역할
 
@@ -74,6 +75,13 @@ uv run streamlit run src/steam_game_recommender_postgresql/simple_project_graph/
 - DB 스키마 및 그래프 모델 설계
 - RAG 및 GraphRAG 구현
 - 사용자 화면 구현
+- 무역 업무 개발 전에 DB 연결 설정 분리 방식 결정: 현재 `.env` 의 `DB_URL`·`NEO4J_URI`·`NEO4J_USERNAME`·`NEO4J_PASSWORD`·`NEO4J_DATABASE`
+  는 한 벌이고 Common 과 Steam 참고 구현이 같은 이름을 읽는다. 두 업무가 서로 다른 DB 를 쓰면 한 `.env` 로 함께 실행할 수 없고,
+  값을 바꾸면 다른 쪽이 잘못된 DB 에 접속할 수 있다.
+
+## 문서
+
+팀 문서 목록은 [docs/INDEX.md](docs/INDEX.md) 에 있다. 데이터 출처와 이용 조건은 [DATA_LICENSE.md](research/trade_compliance_assistant/DATA_LICENSE.md) 를 본다.
 
 ## 환경설정 관리 방법
 

@@ -30,7 +30,7 @@ advanced.run("decompose", question, search_only=False)
 | Corrective RAG | `_corrective` | `retrieve` → 채점 → 모두 무관하면 검색어를 바꿔 `retrieve` 한 번 더 |
 | Self-RAG 응용 | `GameVerificationService.review` | 생성 후 검증, 재생성 또는 `research` 1회 |
 
-## 2. 지키는 것
+## 2. 모든 기법에 공통인 동작
 
 - 재순위화와 답변은 항상 **사용자의 원래 질문** 기준이다.
 - 만든 검색어·하위 질문·가상 문서는 답변 근거에 넣지 않는다. 가상 문서는 결과에도 담지 않고 글자 수만 남긴다.
