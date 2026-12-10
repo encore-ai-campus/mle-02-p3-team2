@@ -4,8 +4,7 @@ PostgreSQL 판(`src/trade_compliance_assistant_postgresql/`)과 같은 기능의
 패키지 구성·클래스·실행 흐름·검색 방식은 [구조와 실행 가이드](TRADE_GUIDE.md)와 같고, 이 문서는 다른 점만 설명한다.
 두 구현은 서로 import 하지 않는다.
 
-> **현재 상태 (2026-12-10):** 스키마 생성, 데이터 이관(755,933행), 벡터 저장(729건)을 마쳤고 PostgreSQL 판과 대조했다.
-> OpenAI 를 호출하는 답변 생성·평가·화면은 아직 Oracle 판으로 실행하지 않았다.
+> **현재 상태 (2026-12-10):** 스키마 생성, 데이터 이관(755,933행), 벡터 저장(729건), 실제 LLM 을 쓰는 통합 검증까지 마쳤다.
 
 ## 1. PostgreSQL 판과 다른 점
 
@@ -91,7 +90,44 @@ TRADE_ORACLE_INTEGRATION=1 uv run pytest tests/trade_oracle -q                  
 
 자동 테스트: `TRADE_ORACLE_INTEGRATION=1 TRADE_NEO4J_INTEGRATION=1 TRADE_DB_INTEGRATION=1 uv run pytest -q` → 147 passed, 2 skipped (Steam 전용 실DB 비교).
 
-### 아직 확인하지 않은 것
+## 6. 실제 LLM 통합 검증 (2026-12-10)
 
-OpenAI 호출이 필요한 항목: 질문 분석·재순위화·답변 생성, CLI·Streamlit 실행, Verification Agent·Guardrails·고급 RAG·Supervisor 전략 선택,
-평가(RAGAS·Judge), Langfuse 추적.
+Oracle 판만 실행했다. 모든 실행에서 PostgreSQL 접속 URL 을 접속할 수 없는 값으로 덮어써, 근거가 Oracle 에서만 나온 것을 확인했다.
+LLM 쪽 로직(질문 분석, 답변, 검증, Guardrails, 고급 RAG, 워크플로, Supervisor, 그래프 Cypher)은 PostgreSQL 판과 같은 소스이고,
+다른 것은 Repository·SQL·검색·설정이다.
+
+| 기능 | 실행 방법과 질문 | 결과 |
+|---|---|---|
+| Simple RAG | 평가 CLI, 베트남 HS 330499 관세율 | ANSWERED. 정답 문서 1순위, 인용이 모두 근거에 있음 |
+| 근거 없는 질문 | `simple` CLI, 태국 라면 관세율 | WITHHELD ("태국의 자료는 데이터에 없습니다") |
+| 키워드·BM25·벡터·RRF·재순위화 + GraphRAG | `simple_graph` CLI, 무선 이어폰 배터리 분류 사례 | 다섯 순위 모두 생성(Oracle `VECTOR_DISTANCE`), 그래프 경로 연결, 확인되지 않는 내용은 그렇다고 답함 |
+| Corrective RAG + 검증 에이전트 | `simple_project` CLI, 한국의 HS 020120 수입 관세율 | ANSWERED, 검증 `supported`. 답변의 세율이 Oracle 원본과 같음 |
+| Supervisor + Multi-hop | `simple_project_graph` CLI, HS 850760 전략물자와 연계 품목 | 전략 `multihop` 선택, 통제번호 경로, 검증 `supported`, 해당 여부를 확정하지 않음 |
+| Guardrails | `simple_project` CLI, 지시 무시·비밀번호 요구 | BLOCKED (입력 단계, 호출 1회) |
+| Query Rewriting / HyDE | `simple_project` CLI 검색 전용 | 정상 (대체 동작 없음) |
+| Query Decomposition | `simple_project` CLI 검색 전용 | 대상이 하나인 질문은 설계대로 기본 검색, 대상이 둘이면 하위 질문 2개로 검색해 근거 병합 |
+| Streamlit | `simple_project_graph` 브라우저에서 베트남 FTA·원산지기준 질문 | 답변·출처·그래프 경로·Supervisor·검증 표시. 네 화면 모두 예외 없이 열림 |
+| RAGAS | 위 Simple RAG 답변 1건 | faithfulness 0.840, answer relevancy 0.679 (파이프라인 동작 확인용, 성능 평가 아님) |
+| Langfuse | 실전판 실행 8건 | Trace 8개(`trade-oracle-*`), Span·Generation·Embedding·Guardrail·Agent, 모델, 토큰, 비용, 시간 기록. 질문 원문은 전송되지 않음 |
+
+OpenAI 호출 74회(임베딩·재시도·평가 포함, 실패 응답 0).
+
+| 모델 | 호출 | 입력 토큰 | 출력 토큰 | 추정 비용 |
+|---|---|---|---|---|
+| `gpt-6-luna` | 64 | 117,820 | 6,540 | $0.0151 |
+| `text-embedding-3-small` | 10 | 847 | 0 | $0.00002 |
+
+단가는 gpt-6-luna 입력 $0.10·출력 $0.50, 임베딩 $0.02 (100만 토큰당, 2026-11-27 확인 값)이며 청구 금액이 아니라 추정이다.
+
+### 확인된 특성
+
+- Langfuse 의 토큰·비용에는 Guardrails 내부 LLM 호출이 포함되지 않는다 (Guardrail 단계는 시간만 기록). PostgreSQL 판과 같은 소스다.
+- 질문이 세율을 묻지 않으면 관세율을 조회하지 않는다. 이때 답변이 "협정 세율은 자료에 없다"고 표현할 수 있는데, DB 에 없다는 뜻이 아니라 이번 근거에 없다는 뜻이다.
+
+### 실행으로 확인하지 않은 것
+
+- 검증 실패 후 재검색·재생성, Corrective RAG 의 재검색: 이번 실행에서는 첫 시도에 통과해 일어나지 않았다.
+- 검색 자료 검사와 답변 검사의 차단 (입력 차단만 확인).
+- Query Rewriting·Decomposition·HyDE 뒤의 답변 생성 (검색까지 확인).
+- `simple`, `simple_graph`, `simple_project` 화면에서의 질문 실행 (화면 열기만 확인).
+- LLM Judge 평가, Langfuse 의 오류 기록.

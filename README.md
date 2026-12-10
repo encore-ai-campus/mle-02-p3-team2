@@ -3,7 +3,7 @@
 
 ## 프로젝트명
 
-Trade Compliance Assistant (패키지명: PostgreSQL 판 `trade_compliance_assistant_postgresql`, Oracle 판 `trade_compliance_assistant`. Oracle 판은 데이터 이관까지 확인했고 답변 생성은 아직 실행 전이다: [Oracle 판 가이드](docs/guides/trade/ORACLE_GUIDE.md))
+Trade Compliance Assistant (패키지명: PostgreSQL 판 `trade_compliance_assistant_postgresql`, Oracle 판 `trade_compliance_assistant`. Oracle 판은 데이터 이관과 실제 LLM 통합 검증을 마쳤다: [Oracle 판 가이드](docs/guides/trade/ORACLE_GUIDE.md))
 
 ## 프로젝트 목적
 
