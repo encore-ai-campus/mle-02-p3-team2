@@ -1,4 +1,4 @@
-# 무역 업무 평가 모듈 (`trade_compliance_assistant.evaluation`)
+# 무역 업무 평가 모듈 (`trade_compliance_assistant_postgresql.evaluation`)
 
 검색·답변 구현과 독립적인 평가 전용 패키지다. DB 조회와 답변 생성을 하지 않고 전달받은 레코드만 평가한다.
 `simple`, `simple_graph` 는 아직 구현 전이므로 아래 입력 계약은 **두 모듈이 맞춰야 할 형식**이며 실제 연동은 확인되지 않았다.
@@ -33,7 +33,7 @@
 ```python
 import asyncio
 from pathlib import Path
-from trade_compliance_assistant.evaluation import EvaluationConfig, EvaluationController
+from trade_compliance_assistant_postgresql.evaluation import EvaluationConfig, EvaluationController
 
 controller = EvaluationController(EvaluationConfig())          # 1단계: API 호출 없음
 asyncio.run(controller.run_evaluation(records, Path("notebooks/runs/<새 실행 폴더>")))

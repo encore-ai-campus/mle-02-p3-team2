@@ -13,7 +13,7 @@
 | [07 DB 설계 검토사항](database/07_DB_설계_검토사항.md) | 결정·검토 항목, 데이터 위험, DB 적용 절차 |
 | [데이터 PoC](../research/trade_compliance_assistant/README.md) | 구현 가능성 검증 자료와 보고서 |
 | [데이터 출처 및 이용 조건](../research/trade_compliance_assistant/DATA_LICENSE.md) | 공유 가능한 데이터와 출처 표시 |
-| [평가 모듈](../src/trade_compliance_assistant/evaluation/README.md) | 입력 형식, 지표, 사용 방법 |
+| [평가 모듈](../src/trade_compliance_assistant_postgresql/evaluation/README.md) | 입력 형식, 지표, 사용 방법 |
 
 ## Steam 참고 구현
 

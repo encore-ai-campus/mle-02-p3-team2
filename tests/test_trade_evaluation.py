@@ -6,11 +6,11 @@ from types import SimpleNamespace
 
 import pytest
 
-from trade_compliance_assistant.evaluation import (
+from trade_compliance_assistant_postgresql.evaluation import (
     CitationValidator, EvaluationConfig, EvaluationController, LlmJudgeEvaluator, PairwisePick,
     RagasEvaluator, RetrievalEvaluator, select_criteria,
 )
-from trade_compliance_assistant.evaluation import judge_service
+from trade_compliance_assistant_postgresql.evaluation import judge_service
 
 
 class _MockMetric:
