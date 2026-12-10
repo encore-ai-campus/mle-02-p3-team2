@@ -150,7 +150,8 @@ class DatabaseManager:                                                          
     # 인스턴스 속성
     connection: Any                                                                                                  # 마지막으로 생성한 DB 연결
 
-    def __init__(self, connection: Any = None, *, autocommit: bool = False, read_only: bool = False) -> None:
+    def __init__(self, connection: Any = None, *, autocommit: bool = False, read_only: bool = False,
+                 db_url: str | None = None) -> None:
         """``.env`` 를 읽고 빈 pool 저장소를 준비한다. 이 시점에는 DB에 접속하지 않는다.
 
         Args:
@@ -159,11 +160,14 @@ class DatabaseManager:                                                          
                 검색 같은 단건 조회 전용 manager에만 쓴다. 기본값 False(기존 동작)는 그대로다.
             read_only: True면 새 연결마다 ``SET default_transaction_read_only = on`` 을 걸어 쓰기 SQL을 DB가 거부한다.
                 ``PostgresDbSession`` 도 이 manager로는 ``execute``·``execute_many``·``transaction`` 을 거부한다.
+            db_url: 접속 URL. 생략하면 pool 을 만들 때 환경변수 ``DB_URL`` 을 읽는다(기존 동작).
+                한 저장소에서 업무마다 다른 DB 를 쓸 때 지정한다.
         """
         load_dotenv()                                                                                                # DB_URL 등을 .env에서 읽음
         self.connection = connection                                                                                 # 마지막으로 생성한 DB 연결
         self.autocommit = autocommit                                                                                 # 연결 생성 옵션(생성 후 바꾸지 않는다)
         self.read_only = read_only
+        self.db_url = db_url
         # camelCase/snake_case row_factory별 pool을 manager 생명주기 동안 보관한다.
         self._pools: dict[bool, ConnectionPool] = {}
         self._pool_lock = RLock()                                                                                    # 동시 Streamlit 요청이 같은 pool을 중복 생성하지 않게 보호
@@ -203,7 +207,7 @@ class DatabaseManager:                                                          
             configure = _configure_read_only_connection if self.read_only else _configure_connection
             # Pool 객체는 연결 관리 틀이다. 실제 min_size 연결 준비는 open/wait에서 완료된다.
             pool = ConnectionPool(
-                conninfo=os.getenv("DB_URL"),
+                conninfo=self.db_url or os.getenv("DB_URL"),
                 min_size=min_size,
                 max_size=max_size,
                 kwargs=connect_kwargs,
