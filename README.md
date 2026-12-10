@@ -3,7 +3,7 @@
 
 ## 프로젝트명
 
-Trade Compliance Assistant (패키지명: `trade_compliance_assistant_postgresql`. DB 별로 패키지를 나누며 `trade_compliance_assistant` 는 Oracle 버전용 이름이고 아직 없다)
+Trade Compliance Assistant (패키지명: PostgreSQL 판 `trade_compliance_assistant_postgresql`, Oracle 판 `trade_compliance_assistant`. Oracle 판은 데이터 적재 전이다: [Oracle 판 가이드](docs/guides/trade/ORACLE_GUIDE.md))
 
 ## 프로젝트 목적
 
