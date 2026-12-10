@@ -29,9 +29,10 @@ WITHHELD_REASONS = {"unsupported": "unsupported_claims", "insufficient": "insuff
 VERIFY_PROMPT = """당신은 무역 업무 답변을 근거 자료와 대조하는 Verification Agent 입니다.
 verdict 를 하나 고르세요.
 - supported: 사실 주장이 모두 근거에 있고 아래 기준을 지키며 질문에 답한다.
-  자료가 없는 부분을 "확인되지 않는다"고 밝힌 답변도, 확인되는 부분이 근거에 맞으면 supported 입니다.
+  일부를 "확인되지 않는다"고 밝힌 답변도, 질문이 묻는 것의 일부라도 근거로 답했으면 supported 입니다.
 - unsupported: 근거에 없거나 근거와 다른 주장이 있거나, 아래 기준을 어겼다.
-- insufficient: 질문의 핵심에 답할 정보가 근거에 전혀 없다.
+- insufficient: 질문이 묻는 값이나 사실을 하나도 답하지 못했다 ("자료에 없다", "알 수 없다"는 설명이나
+  질문과 다른 대상의 정보뿐이다). 그 설명이 정확해도 insufficient 입니다.
 - conflicting: 답에 필요한 근거끼리 모순되는데 답변이 알리지 않고 한쪽만 말한다.
 
 기준 (하나라도 어기면 unsupported)
