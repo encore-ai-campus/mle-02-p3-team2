@@ -14,7 +14,8 @@ from trade_compliance_assistant.data_pipeline import source_catalog as catalog
 from trade_compliance_assistant.data_pipeline.tariff_rate_parser import (parse_korean_rate,
                                                                                             parse_rate)
 from trade_compliance_assistant.simple.question_analysis_service import codes_in_question
-from trade_compliance_assistant.simple.result_view import EXAMPLE_GROUPS, rate_comparison, short_rate
+from trade_compliance_assistant.simple.result_view import (EXAMPLE_GROUPS, PRESENTATION_QUESTIONS, rate_comparison,
+                                                                           rate_summary, short_rate)
 from trade_compliance_assistant.simple.trade_answer_service import (TradeAnswerService, build_notices,
                                                                                      check_answer, readable_answer)
 from trade_compliance_assistant.simple.trade_repository import rate_value
@@ -153,6 +154,48 @@ def test_rate_comparison_puts_general_and_agreement_rates_side_by_side():
     assert rows[1]["한-베트남"] == "-"                                  # 자료가 없는 칸을 0% 로 채우지 않는다
 
 
+@pytest.mark.parametrize("claim", [
+    "일반 관세율은 0%, 한-베트남 협정세율은 30%입니다.",
+    "미국의 일반 관세율은 30%입니다.",
+    "상의의 관세율은 30%, 하의는 0%입니다.",
+    "한-베트남 협정세율은 30%입니다.",
+    "베트남의 품목번호는 한국 번호 8715.00-0000으로 확정됩니다.",
+    "FTA 세율은 무조건 적용됩니다.",
+    "일반 관세율은 7%입니다.",
+    "일반 관세는 무관세입니다.",
+    "미국 일반 세율은 Free입니다.",
+])
+def test_structured_tariffs_reject_generated_rate_claims(claim):
+    document = tariff("VNM", "베트남", [("87150000", "MFN", None, "30%", "종가 30%", "AD_VALOREM"),
+                                        ("87150000", "KORVN", "KORVN", "0%", "종가 0%", "AD_VALOREM")])
+    document["text"] = "일반 30%, 한-베트남 0%, 87150000"
+    assert check_answer(f"{claim} [TARIFF:VNM:871500]", "질문", [document])
+
+
+def test_structured_tariff_answer_can_explain_conditions_without_making_rate_claims():
+    document = tariff("VNM", "베트남", [("87150000", "MFN", None, "30%", "종가 30%", "AD_VALOREM")])
+    document["text"] = "일반 30%"
+    answer = "관세율은 협정과 원산지 조건에 따라 달라질 수 있습니다. [TARIFF:VNM:871500]"
+    assert check_answer(answer, "질문", [document]) == []
+    negated = "협정 세율은 자동으로 적용되는 것은 아닙니다. [TARIFF:VNM:871500]"
+    assert check_answer(negated, "질문", [document]) == []
+    contradicted = negated + " 협정 세율은 무조건 적용됩니다."
+    assert check_answer(contradicted, "질문", [document])
+
+
+def test_rate_table_preserves_country_code_component_and_agreement_connections():
+    vietnam = tariff("VNM", "베트남", [("87150000", "MFN", None, "30%", "종가 30%", "AD_VALOREM"),
+                                         ("87150000", "KORVN", "KORVN", "0%", "종가 0%", "AD_VALOREM"),
+                                         ("87150000", "RCEP", "RCEP", "18%", "종가 18%", "AD_VALOREM")])
+    usa = tariff("USA", "미국", [("8715000000", "MFN", None, "5%", "종가 5%", "AD_VALOREM")])
+    rows = rate_comparison([vietnam, usa], [{"hs6": "871500", "component": "세트 전체"}])
+    assert rows[0]["나라"] == "베트남" and rows[0]["그 나라 번호"] == "87150000"
+    assert rows[0]["품목"] == "세트 전체" and rows[0]["일반 세율"] == "30%"
+    assert rows[0]["한-베트남"] == "0%" and rows[0]["RCEP"] == "18%"
+    assert rows[1]["나라"] == "미국" and rows[1]["일반 세율"] == "5%"
+    assert rows[1]["한-베트남"] == "-" and rows[1]["RCEP"] == "-"
+
+
 def test_korean_rate_codes_are_not_called_general_rate_and_unparsed_rate_keeps_source_text():
     korea = tariff("KOR", "대한민국", [("8715000000", "A", None, "관세율(%) 5", "종가 5%", "AD_VALOREM")])
     row = rate_comparison([korea], [])[0]
@@ -192,13 +235,22 @@ def test_question_set_is_consistent_with_its_sources():
             assert item["sources"] and item["expected_tariffs"], item["id"]
 
 
-def test_screen_examples_are_in_the_question_set():
-    questions = {item["question"] for item in json.loads(QUESTION_SET.read_text(encoding="utf-8"))["questions"]}
+def test_screen_examples_are_the_verified_ones():
+    record = json.loads(QUESTION_SET.with_name("SCREEN_EXAMPLES.json").read_text(encoding="utf-8"))
     examples = [question for group in EXAMPLE_GROUPS.values() for question in group]
-    assert not [question for question in examples if question not in questions]
+    # 화면에는 실제 실행에서 통과한 질문만, 같은 유형 이름으로 올린다
+    assert {name: group for name, group in EXAMPLE_GROUPS.items()} == {
+        name: [item["question"] for item in record["examples"] if item["group"] == name] for name in EXAMPLE_GROUPS}
+    assert len(examples) == len(record["examples"])
+    assert all(item["statuses"] and set(item["statuses"]) == {"ANSWERED"} for item in record["examples"])
+    assert not [item for item in record["excluded"] if item["question"] in examples]
     # HS 번호를 직접 적는 예시는 직접 조회 유형에만 둔다
     assert not [q for name, group in EXAMPLE_GROUPS.items() if name != "HS 코드 직접 조회" for q in group
                 if codes_in_question(q)]
+    failure = next(item for item in json.loads(QUESTION_SET.read_text(encoding="utf-8"))["questions"]
+                   if item["id"] == "F01")
+    assert failure["question"] not in examples
+    assert "실패" in failure["answer_accuracy"]
 
 
 def intro_only_app():
@@ -215,10 +267,157 @@ def test_intro_is_collapsed_static_and_matches_the_example_cases():
     intro = app.expander[0]
     assert intro.label == "이 프로그램은 왜 필요한가요?"
     assert not intro.proto.expanded
-    text = " ".join([*(element.value for element in intro.markdown), *(element.value for element in intro.warning),
+    text = " ".join([*(element.value for element in intro.markdown), *(element.value for element in intro.info),
                      *(element.value for element in intro.caption)])
 
-    for expected in ("8542.31", "연번 57", "6109.10", "6104.62", "6108.91", "연번 475", "HS 코드를 몰라도", "중소기업",
-                     "685건", "대신하지 않습니다"):
+    for expected in ("연번 57", "연번 475", "하나로 분류", "각각 따로 분류", "HS 코드를 몰라도", "중소기업",
+                     "대신하지 않는", "상품 질문 → 분류 사례 찾기 → 관세율 확인 → 쉬운 답변"):
         assert expected in text
+    assert "8542.31" not in text and "6109.10" not in text
+    sources = app.expander[1]
+    assert sources.label == "사용 데이터 및 공식 출처" and not sources.proto.expanded
+    source_text = " ".join([*(element.value for element in sources.markdown), *(element.value for element in sources.warning)])
+    for expected in ("685개", "674,545건", "12곳", "8542.31", "6109.10", "2025년", "2026년", "원산지", "기준일"):
+        assert expected in source_text
+    assert len(app.selectbox) == 2 and len(app.text_area) == 1
+    app.selectbox[1].select(EXAMPLE_GROUPS["일상적인 세트상품 분류"][0]).run()
+    assert not app.exception and app.text_area[0].value == EXAMPLE_GROUPS["일상적인 세트상품 분류"][0]
     assert "GraphRAG" not in text and "그래프" not in text
+
+
+# ---------------------------------------------------------------- 관세율 한눈에 보기
+def test_rate_summary_says_when_agreement_rate_is_not_lower():
+    china = tariff("CHN", "중국", [("6402991000", "MFN", None, "10%", "종가 10%", "AD_VALOREM"),
+                                  ("6402991000", "KORCN", "KORCN", "10.8%", "종가 10.8%", "AD_VALOREM"),
+                                  ("6402991000", "RCEP", "RCEP", "19.2%", "종가 19.2%", "AD_VALOREM")])
+    line = rate_summary([china], [])[0]
+    assert "협정을 이용해도 일반 세율(10%)보다 낮아지지 않습니다" in line and "가장 낮습니다" not in line
+
+
+def test_rate_summary_reads_us_free_list_only_when_it_includes_korea():
+    korea_free = tariff("USA", "미국", [("6304920000", "MFN", None, "6.3%", "종가 6.3%", "AD_VALOREM"),
+                                       ("6304920000", "KORUS", "KORUS", "Free (AU,BH, KR, MA)", "조건", "CONDITIONAL")])
+    assert "한-미(0%)가 가장 낮습니다" in rate_summary([korea_free], [])[0]
+    # 무관세 목록에 한국이 없고 한국산에 별도 세율이 붙은 표기 (미국 8704.31)
+    korea_taxed = tariff("USA", "미국", [("8704310120", "MFN", None, "25%", "종가 25%", "AD_VALOREM"),
+                                        ("8704310120", "KORUS", "KORUS", "Free (A+,AU,SG)25% (KR)", "조건", "CONDITIONAL")])
+    line = rate_summary([korea_taxed], [])[0]
+    assert "0%" not in line and "비교에서 뺐으니" in line
+
+
+def test_rate_summary_does_not_pick_one_value_when_national_codes_differ_or_rate_is_unclear():
+    differing = tariff("CHN", "중국", [("4202121000", "MFN", None, "10%", "종가 10%", "AD_VALOREM"),
+                                      ("4202129000", "MFN", None, "6%", "종가 6%", "AD_VALOREM")])
+    assert "세부 번호에 따라 세율이 다릅니다" in rate_summary([differing], [])[0]
+    unclear = tariff("AUS", "호주", [("2105000052", "BASE", None, "4% DCS:Free", "숫자 해석 없음", "UNVERIFIED")])
+    assert "자동으로 비교하지 않았습니다" in rate_summary([unclear], [])[0]
+    truncated = {**differing, "national_count": 21, "shown_count": 6}
+    assert "일부만 조회" in rate_summary([truncated], [])[0]
+
+
+def test_rate_summary_orders_countries_only_when_every_general_rate_is_known():
+    china = tariff("CHN", "중국", [("8423100000", "MFN", None, "6%", "종가 6%", "AD_VALOREM")])
+    mexico = tariff("MEX", "멕시코", [("8423100201", "BASE", None, "15%", "종가 15%", "AD_VALOREM")])
+    assert rate_summary([mexico, china], [])[0].endswith("일반 세율이 낮은 순서: 중국 6%, 멕시코 15%")
+    unknown = tariff("AUS", "호주", [("8423100000", "BASE", None, "x", "숫자 해석 없음", "UNVERIFIED")])
+    assert not any("낮은 순서" in line for line in rate_summary([china, unknown], []))
+    assert rate_summary([tariff("KOR", "대한민국", [("1", "A", None, "5", "종가 5%", "AD_VALOREM")])], []) == []
+
+
+@pytest.mark.parametrize("claim", [
+    "일반 세율만 비교하면 중국보다 베트남, 베트남보다 인도의 세율이 낮은 순서입니다.",       # 실제 응답에서 나온 반대 서술
+    "협정 세율 자료에서는 중국과 베트남이 인도보다 낮게 표시되어 있습니다.",
+    "미국은 인도보다 관세가 저렴합니다.",
+])
+def test_generated_country_ranking_is_withheld(claim):
+    document = tariff("CHN", "중국", [("2105000000", "MFN", None, "12%", "종가 12%", "AD_VALOREM")])
+    document["text"] = "일반 12%"
+    problems = check_answer(f"{claim} [TARIFF:CHN:871500]", "질문", [document])
+    assert any("높낮이" in problem for problem in problems)
+
+
+@pytest.mark.parametrize("sentence", [
+    "아니요. 협정에 따른 세율이 일반 세율보다 항상 유리한 것은 아닙니다.",
+    "조건이 맞으면 더 낮은 협정 세율을 적용받을 가능성이 있습니다.",
+    "중국과 인도 중 어느 쪽이 낮은지는 위의 관세율 요약에서 확인하세요.",
+])
+def test_conditions_and_pointers_to_the_summary_are_not_withheld(sentence):
+    document = tariff("CHN", "중국", [("2105000000", "MFN", None, "12%", "종가 12%", "AD_VALOREM")])
+    document["text"] = "일반 12%"
+    assert check_answer(f"{sentence} [TARIFF:CHN:871500]", "질문", [document]) == []
+
+
+# ---------------------------------------------------------------- 6자리를 넘는 품목번호
+def stroller_documents() -> list[dict]:
+    case = {"id": "CASE:376", "kind": "case", "text": "변경 전 번호 6307.90-9000, 변경 후 번호 8715.00-0000 (2019.11.25)",
+            "decision": {"decided_codes": ["8715.00-0000"]}}
+    vietnam = tariff("VNM", "베트남", [("87150000", "MFN", None, "30%", "종가 30%", "AD_VALOREM")])
+    return [case, {**vietnam, "text": "세번 87150000, 일반 30%"}]
+
+
+@pytest.mark.parametrize("sentence", [
+    "관세청 결정 사례에서는 8715.00-0000(유모차의 부분품)으로 분류했습니다.",
+    "한국 번호는 8715.00-0000입니다.",
+    "베트남에서 조회한 번호는 87150000입니다.",
+    "한국 결정 번호는 8715.00-0000이고, 베트남 번호는 87150000입니다.",
+    "관세율 자료는 2025.12.31 기준입니다.",
+])
+def test_long_code_found_in_evidence_with_the_right_country_is_allowed(sentence):
+    assert check_answer(f"{sentence} [TARIFF:VNM:871500]", "질문", stroller_documents()) == []
+
+
+@pytest.mark.parametrize(("sentence", "reason"), [
+    ("관세청은 8715.00-1234로 분류했습니다.", "근거에 없는 품목번호"),
+    ("베트남 번호는 87150099입니다.", "근거에 없는 품목번호"),
+    ("대만 번호는 87150000123입니다.", "근거에 없는 품목번호"),
+    ("베트남의 품목번호는 한국 번호 8715.00-0000으로 확정됩니다.", "어느 나라 번호인지"),
+    ("베트남에 수출할 때는 8715.00-0000을 씁니다.", "어느 나라 번호인지"),
+    ("미국 번호는 87150000입니다.", "어느 나라 번호인지"),
+    ("번호는 8715.00-0000입니다.", "어느 나라 번호인지"),
+])
+def test_long_code_without_evidence_or_with_wrong_country_is_withheld(sentence, reason):
+    # 인용을 앞에 둬서, 문장에 "사례" 표시가 따로 없는 경우도 확인한다
+    problems = check_answer(f"[TARIFF:VNM:871500]\n{sentence}", "질문", stroller_documents())
+    assert any(reason in problem for problem in problems), problems
+
+
+# ---------------------------------------------------------------- 발표용 대표 질문
+def test_presentation_questions_are_existing_examples_without_codes():
+    assert [label.split("(")[1] for label, _, _ in PRESENTATION_QUESTIONS] == ["1홉)", "2홉)", "2홉)"]
+    assert all(question in EXAMPLE_GROUPS[group] for _, group, question in PRESENTATION_QUESTIONS)
+
+
+def test_presentation_question_click_fills_the_form_and_clears_the_result_without_running():
+    from streamlit.testing.v1 import AppTest
+
+    app = AppTest.from_function(intro_only_app, default_timeout=60).run()      # run=None 이라 실행하면 오류가 난다
+
+    for number in (2, 0, 1, 1):
+        _, group, question = PRESENTATION_QUESTIONS[number]
+        app.session_state["result"] = {"error": "이전 결과"}
+        app.button(key=f"presentation_{number}").click().run()
+        assert not app.exception and not app.error
+        assert (app.selectbox[0].value, app.selectbox[1].value, app.text_area[0].value) == (group, question, question)
+        assert "result" not in app.session_state
+
+    app.text_area[0].input("직접 고쳐 쓴 질문").run()
+    assert app.text_area[0].value == "직접 고쳐 쓴 질문"
+    app.selectbox[0].select("나라·협정별 관세율 비교").run()                  # 유형을 바꾸면 기존처럼 직접 입력으로
+    assert not app.exception and app.selectbox[1].value == "직접 입력" and app.text_area[0].value == ""
+    example = EXAMPLE_GROUPS["나라·협정별 관세율 비교"][0]
+    app.selectbox[1].select(example).run()
+    assert not app.exception and app.text_area[0].value == example
+
+
+def test_model_answer_toggles_without_running_and_keeps_the_question():
+    from streamlit.testing.v1 import AppTest
+
+    app = AppTest.from_function(intro_only_app, default_timeout=60).run()      # run=None 이라 실행하면 오류가 난다
+    app.text_area[0].input("입력해 둔 질문").run()
+
+    for number in range(len(PRESENTATION_QUESTIONS)):
+        app.button(key=f"model_answer_{number}").click().run()
+        assert not app.exception and app.text_area[0].value == "입력해 둔 질문"
+        assert any("사전에 작성한 모범답변" in box.value for box in app.info)
+        app.button(key=f"model_answer_{number}").click().run()
+        assert not any("사전에 작성한 모범답변" in box.value for box in app.info)

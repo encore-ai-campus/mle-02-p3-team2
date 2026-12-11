@@ -3,7 +3,7 @@
 실행 위치: 프로젝트 루트
   uv run python -m trade_compliance_assistant.simple.main "HS 330499 를 베트남에 수출할 때 관세율은?"
   uv run python -m trade_compliance_assistant.simple.main "질문" --search-only
-검색 전용에서도 질문 분석·임베딩·재순위화·HS 후보 선택은 OpenAI API 로 실행합니다.
+검색 전용에서도 질문 분석·임베딩·HS 후보 선택(관세율 질문)은 OpenAI API 로 실행합니다.
 """
 
 import argparse
