@@ -6,6 +6,7 @@
 | [데이터 출처와 수집 방법](DATA_SOURCES.md) | 원천 7개 파일의 제공 기관·이용 조건·받은 방법·가공 |
 | [발표용 대표 질문](PRESENTATION_QUESTIONS.md) | 대표 질문 11개, 기대 답변·원문 위치·관세율 |
 | [최종 발표 질문 5개의 실행 검증](FINAL_QUESTIONS_RUN.md) | 답변, 검색 근거, 관세율 SQL 결과 |
+| [화면 예시 19문항의 실행 검증](SCREEN_EXAMPLES_RUN.md) ([JSON](SCREEN_EXAMPLES.json)) | 질문·답변 전문, 기대 답변, 근거, 제외 사유 |
 | [대표 질문의 실제 답변](PRESENTATION_ANSWERS.md) | 대표 11개의 답변 전문과 질문별 판정 |
 | [평가용 질문 세트](QUESTION_SET.md) ([JSON](QUESTION_SET.json)) | 질문 40개, 예상 탐색 경로, 검증 상태 |
 | [복합상품·세트상품 품목분류 및 관세율 판단 지원 — 개발 범위](trade_classification_development_scope.md) | 개발 방향과 업무 범위의 기준 |

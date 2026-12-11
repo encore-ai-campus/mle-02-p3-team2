@@ -217,23 +217,33 @@ class TradeRepository:
         return documents
 
     # ---------------------------------------------------------------- 관세율 (SQL 정확 조회)
-    def rates(self, territory: str, hs6: str) -> list[dict]:
-        """세율 행 목록. 구성 요소는 각 행의 components 에 모은다."""
+    def rates_for(self, territories: list[str], hs6_codes: list[str]) -> dict[tuple[str, str], list[dict]]:
+        """{(관세 영역, HS 6자리): 세율 행 목록} 을 SQL 한 번으로 읽는다. 구성 요소는 각 행의 components 에 모은다."""
         entries: dict[str, dict] = {}
+        parameters = {"TERRITORIES_JSON": json.dumps(list(territories)),
+                      "HS6_JSON": json.dumps(list(dict.fromkeys(hs6_codes)))}
 
-        for row in self.select("select_rates", {"TERRITORY_CODE": territory, "HS6_CODE": hs6}):
+        for row in self.select("select_rates", parameters):
             entry = entries.get(row["tariff_entry_id"])
 
             if entry is None:
-                entry = entries[row["tariff_entry_id"]] = {**row, "territory": territory, "hs6": hs6, "components": []}
+                entry = entries[row["tariff_entry_id"]] = {**row, "territory": row["territory_code"],
+                                                           "hs6": row["hs6_code"], "components": []}
 
             if row["component_no"] is not None:
                 entry["components"].append(row)
-        return list(entries.values())
+        grouped: dict[tuple[str, str], list[dict]] = {}
 
-    def tariff_document(self, territory: str, hs6: str, prefix: str = "") -> dict | None:
+        for entry in entries.values():
+            grouped.setdefault((entry["territory"], entry["hs6"]), []).append(entry)
+        return grouped
+
+    def rates(self, territory: str, hs6: str) -> list[dict]:
+        return self.rates_for([territory], [hs6]).get((territory, hs6), [])
+
+    def tariff_document(self, territory: str, hs6: str, prefix: str = "", rates: list[dict] | None = None) -> dict | None:
         """한 관세 영역·HS 6자리의 관세율 근거. prefix 를 주면 그 세번만 (없으면 6자리 전체)."""
-        rates = self.rates(territory, hs6)
+        rates = self.rates(territory, hs6) if rates is None else rates
         narrowed = [rate for rate in rates if rate["national_code_raw"].startswith(prefix)]
         rates = narrowed or rates
 

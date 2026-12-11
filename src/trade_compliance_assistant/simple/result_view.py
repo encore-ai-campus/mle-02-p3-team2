@@ -2,11 +2,15 @@
 
 제목 아래의 접힌 소개 영역(render_intro)은 고정된 설명이며 DB·API 를 부르지 않습니다.
 위에는 사용자가 바로 필요한 것을, 아래 "상세 보기"에는 확인용 정보를 둡니다.
-  답변 → 구성품별 분류 후보 → 나라별 관세율 비교 → 공식 출처 → 더 확인할 것
+  관세율 한눈에 보기(세율을 조회한 경우) → 답변 → 구성품별 분류 후보 → 나라별 관세율 비교 → 공식 출처 → 더 확인할 것
   상세 보기: 근거 원문, 유사 결정 사례(RAG), 관세율 SQL 조회 결과, 검색 점수
 """
 
+import json
 import logging
+import re
+from decimal import Decimal
+from pathlib import Path
 from time import perf_counter
 
 import pandas as pd
@@ -18,85 +22,58 @@ from .trade_answer_service import AGREEMENT_NAMES, readable_answer, source_label
 EXAMPLE_GROUPS = {
     "일상적인 세트상품 분류": [
         "컴퓨터 CPU와 냉각팬을 한 상자에 담아 팔면 따로 분류하나요?",
-        "유모차에 씌우는 햇빛가리개와 뒤쪽 커버를 세트로 팔면 각각 분류해야 하나요?",
-        "LED 시계와 무선충전기가 한 제품으로 포장돼 있으면 시계인가요, 충전기인가요?",
-        "아기가 놀 수도 있고 바닥에 깔 수도 있는 접이식 매트는 어떤 상품으로 분류하나요?",
-    ],
-    "구성품별 개별 분류": [
+        "TV에 연결하는 사운드바와 서브우퍼를 한 상자에 담아 팔면 각각 분류해야 하나요?",
         "상의와 하의가 한 벌로 포장된 실내복은 하나의 상품으로 분류하나요?",
-        "픽업트럭 위에 캠핑용 캠퍼를 얹어 고정한 차는 차와 캠핑 장비를 따로 분류하나요?",
-        "캐러멜을 입힌 팝콘과 초콜릿을 입힌 팝콘은 같은 품목인가요?",
+        "중고 픽업트럭에 캠핑용 캠퍼를 얹어 고정한 차량은 캠핑카 한 대로 분류하나요?",
     ],
-    "품목분류 판단 기준": [
-        "여러 물건을 한 상자에 포장하면 무조건 하나의 품목으로 신고하나요?",
-        "세트상품에서 '본질적인 특성'은 어떻게 판단하나요?",
-        "조립하지 않은 부품 상태로 수입해도 완성품으로 분류하나요?",
+    "무엇으로 분류할지 헷갈리는 상품": [
+        "게임할 때 진동하는 조끼는 옷으로 분류하나요, 게임용품으로 분류하나요?",
+        "카메라가 달린 선글라스는 선글라스로 분류하나요, 카메라로 분류하나요?",
+        "근육을 풀어주는 딱딱한 마사지볼은 운동용품으로 분류하나요?",
+        "전도성 잉크 인쇄가 없는 스마트폰 앞면 강화유리는 전화기 부품으로 분류하나요, 유리로 분류하나요?",
     ],
     "품목분류와 관세율 함께 확인": [
+        "팥앙금으로 만든 양갱을 중국에 수출하면 어떤 상품으로 분류되고 관세율은 얼마인가요?",
+        "플레이스테이션에 연결하는 VR 헤드셋 세트를 베트남에 수출하면 어떤 상품으로 분류되고 관세율은 얼마인가요?",
         "유모차용 햇빛가리개와 커버 세트를 베트남에 수출하면 어떤 품목이고 관세율은 얼마인가요?",
         "상의와 하의가 든 실내복 세트를 베트남에 수출하면 각각 관세율이 얼마인가요?",
-        "마이크 달린 블루투스 이어폰을 인도에 수출하면 관세율이 얼마인가요?",
+        "플라스틱 옷걸이를 일본에 수출하면 관세율이 얼마인가요?",
     ],
-    "국가별 관세율 비교": [
+    "상품끼리 관세율 비교": [
+        "캐러멜 팝콘과 초콜릿 팝콘은 중국에 수출할 때 관세율이 다른가요?",
+        "소파에 까는 면 매트와 합성섬유 매트를 미국에 수출하면 관세율이 서로 다른가요?",
+    ],
+    "나라·협정별 관세율 비교": [
+        "얼려 먹는 과일주스 아이스바를 중국, 인도, 베트남에 수출하려는데 어느 나라의 관세율이 낮은가요?",
+        "체지방도 재는 체중계를 중국, 대만, 멕시코에 수출하면 관세율이 어떻게 다른가요?",
         "마이크 달린 블루투스 이어폰을 미국과 인도에 수출할 때 관세율을 비교해 주세요.",
-        "유모차용 커버 세트를 베트남에 수출할 때 일반 관세율과 한국 FTA 세율은 얼마나 차이 나나요?",
-        "유모차용 커버 세트를 중국과 유럽연합에 수출하면 관세율이 어떻게 다른가요?",
-    ],
-    "판단이 어려운 질문": [
-        "유모차용 커버 세트를 태국에 수출하면 관세율이 얼마인가요?",
-        "가방을 수출하려는데 관세가 얼마인가요?",
-        "휴대폰 모양 장난감에 게임 기능이 있으면 완구인가요, 게임기인가요?",
-    ],
-    "HS 코드 직접 조회": [
-        "HS 330499 화장품을 베트남에 수출할 때 관세율은?",
-        "HS 330499 화장품을 한국으로 수입할 때 관세율은?",
-    ],
-    "전문 산업용 상품": [
-        "스퍼터링 타겟과 백킹 플레이트가 일체로 결합된 물품은 어떻게 분류하나요?",
+        "바디클렌저를 베트남에 수출할 때 FTA를 이용하면 관세가 얼마나 달라지나요?",
     ],
 }
-# 소개 영역의 글. 건수와 나라는 DB 적재 결과(docs/DATA_SOURCES.md)이므로 데이터를 다시 적재하면 함께 고친다.
-INTRO_TITLE = "이 프로그램은 왜 필요한가요?"
-INTRO_BACKGROUND = """
-#### 수출입의 첫 관문, 상품 번호 찾기
-
-물건을 수출하거나 수입하려면 상품마다 **HS 코드**(나라끼리 함께 쓰는 상품 분류 번호)를 정해야 하고, 이 번호에 따라 관세가 달라집니다.
-그런데 번호의 설명은 어려운 용어로 되어 있고, 공식 결정 사례·분류 규칙·나라별 세율표는 서로 다른 곳에 흩어져 있습니다.
-
-#### 한 상자에 담으면 번호도 하나일까요?
-
-아닙니다. 하나로 분류하기도 하고, 구성품마다 나누기도 합니다. 둘 다 **실제 관세청 결정**입니다.
-
-| | CPU + 냉각팬 세트 | 상의 + 하의 실내복 세트 |
-|---|---|---|
-| 파는 모습 | 한 상자에 담아 판매 | 한 벌로 포장해 판매 |
-| 결정 | **하나의 번호**로 분류 | 상의와 하의를 **따로** 분류 |
-| HS 코드 | 8542.31 (CPU 의 번호) | 상의 6109.10<br>하의 6104.62 또는 6108.91 |
-| 이유 | 세트의 핵심이 CPU 이기 때문 | 서로 다른 번호의 옷은 세트라도 나누는 규칙이 있기 때문 |
-| 근거 | 품목분류 변경고시 연번 57 | 품목분류 변경고시 연번 475 |
-
-#### 그래서 만들었습니다
-
-**HS 코드를 몰라도 됩니다.** 상품 이름, 구성품, 보낼 나라를 평소 말로 물으면 다음을 알려 줍니다.
-
-- 비슷한 상품의 공식 결정 사례
-- HS 코드 후보와 그 이유 (하나로 분류하는지, 구성품마다 나누는지)
-- 나라별 일반 관세율과 한국 FTA 협정 세율
-- 근거가 된 공식 원문. 자료가 없으면 지어내지 않고 답을 보류합니다.
-
-주로 **중소기업의 수출입 담당자**와 **무역을 처음 시작하는 분**을 위한 프로그램입니다.
-
-#### 이렇게 처리합니다
-"""
-INTRO_STEPS = [
-    ("① 질문", "평소 말로 상품과 나라를 묻습니다"),
-    ("② 사례 검색", "공식 품목분류 결정과 분류 규칙을 찾습니다"),
-    ("③ HS 코드 후보", "찾은 사례를 바탕으로 번호 후보를 고릅니다"),
-    ("④ 관세율 조회", "나라를 물었으면 그 번호의 세율을 데이터베이스에서 찾습니다"),
-    ("⑤ 답변과 출처", "AI 가 쉬운 말로 답하고 원문 출처를 보여 줍니다"),
+# 대표 질문의 모범답변 (미리 작성한 화면 표시용 글)
+MODEL_ANSWERS_PATH = Path(__file__).resolve().parents[3] / "docs" / "trade_oracle" / "MODEL_ANSWERS.json"
+# 발표용 대표 질문: (화면 이름, 질문 유형, 질문). 질문과 유형은 EXAMPLE_GROUPS 에 있는 것만 쓴다.
+PRESENTATION_QUESTIONS = [
+    ("① 품목분류 확인 (1홉)", "일상적인 세트상품 분류",
+     "TV에 연결하는 사운드바와 서브우퍼를 한 상자에 담아 팔면 각각 분류해야 하나요?"),
+    ("② 품목분류 및 관세율 확인 (2홉)", "품목분류와 관세율 함께 확인",
+     "팥앙금으로 만든 양갱을 중국에 수출하면 어떤 상품으로 분류되고 관세율은 얼마인가요?"),
+    ("③ 관세율 비교 (2홉)", "상품끼리 관세율 비교",
+     "소파에 까는 면 매트와 합성섬유 매트를 미국에 수출하면 관세율이 서로 다른가요?"),
 ]
+# 소개 영역의 글. 건수와 나라는 DB 적재 결과(docs/trade_oracle/DATA_SOURCES.md)이므로 데이터를 다시 적재하면 함께 고친다.
+INTRO_TITLE = "이 프로그램은 왜 필요한가요?"
+NOTICE_URL = "https://www.law.go.kr/LSW/flDownload.do?flSeq=169130593"   # 품목분류 변경고시 별표 (연번 전체가 담긴 파일)
+INTRO_BACKGROUND = """
+해외에 상품을 판매하려면 상품의 분류 번호(HS 코드)와 관세율을 알아야 합니다.
+여러 상품을 한 상자에 담아도 어떤 것은 하나로, 어떤 것은 각각 따로 분류합니다.
+분류 방법에 따라 관세도 달라질 수 있습니다.
+"""
 INTRO_DATA = """
-#### 어떤 자료를 쓰나요
+**2026-12-11 수집·적재 기준** · 실시간 조회 건수가 아닙니다.
+
+- 공식 품목분류 결정 연번 **685개** · 국내외 관세율 **674,545건** · 국가 및 관세 영역 **12곳**
+- 상품을 분류할 때 적용하는 공식 규칙을 함께 사용합니다.
 
 | 공식 자료 | 담긴 것 | 쓰는 곳 |
 |---|---|---|
@@ -104,15 +81,24 @@ INTRO_DATA = """
 | 관세법 별표 [관세율표](http://www.law.go.kr/BYL/grtFile/law0015562022123119186KC_000000E.hwp) (2022년 말 개정) | 해석에 관한 통칙, 부·류의 주 (분류 규칙) | 판단 이유 설명 |
 | 관세청 [HS 부호](https://www.data.go.kr/data/15049722/fileData.do) (2026년) | 번호와 품목 이름 | 번호 후보의 이름 |
 | 관세청 [국가별 관세율표](https://www.data.go.kr/data/15051176/fileData.do) (2025년 말) · [한국 관세율표](https://www.data.go.kr/data/15051179/fileData.do) (2026년) | 12곳의 HS 코드와 세율: 한국, 미국, 중국, 일본, 유럽연합, 베트남, 인도, 호주, 싱가포르, 말레이시아, 대만, 멕시코 | 관세율 조회 |
+
+공공데이터는 출처 표시가 필요하며, 관세율표는 법적 효력이 없는 참고자료입니다. 고시와 법령의 이용 근거, 자료별 상세 기준일·수집 범위와 한계는 프로젝트의 `docs/trade_oracle/DATA_SOURCES.md`를 확인하세요.
+
+**사례의 세부 내용**
+
+- 연번 57: CPU와 냉각팬 세트는 CPU의 역할을 기준으로 하나로 분류한 사례입니다. 사례의 품목번호는 8542.31입니다.
+- 연번 475: 실내복 상의는 6109.10, 하의는 형태에 따라 6104.62 또는 6108.91로 각각 분류한 사례입니다. 서로 다른 번호에 해당하는 의류에 적용되는 규정을 따랐습니다.
 """
 INTRO_LIMITS = """**이 프로그램은 공식 품목분류나 통관 신고를 대신하지 않습니다.**
 
 - 알려 주는 HS 코드는 후보이며, AI 의 설명은 틀릴 수 있습니다. 정확한 분류는 관세청이나 관세사에게 확인하세요.
 - 결정 사례는 분류가 바뀐 것을 알린 고시만 담고 있어 없는 상품이 많고, 그 뒤에 다시 바뀌었을 수 있습니다.
-- 관세율은 법적 효력이 없는 참고자료입니다. FTA 세율은 원산지 조건과 증빙을 갖춰야 적용됩니다."""
+- 관세율은 법적 효력이 없는 참고자료입니다. 자료의 기준일과 실제 적용 시점의 세율을 확인하세요.
+- FTA 세율은 원산지 조건과 증빙을 갖춰야 적용됩니다. 수집한 국가·관세 영역과 사례의 범위에는 한계가 있습니다."""
 STATUS_LABELS = {"ANSWERED": "정상 응답", "SEARCH_ONLY": "검색만 실행", "WITHHELD": "응답 보류"}
 GENERAL_KINDS = {"MFN": "", "BASE": "기본 "}                                # 일반 세율로 보여 줄 수 있는 종류
-RATE_TEXT_LIMIT = 60
+SIMPLE_PERCENT = re.compile(r"종가 (\d+(?:\.\d+)?)%")
+US_FREE_LIST = re.compile(r"Free \(([^()]*)\)")                           # 미국 특혜 칸: 괄호 안 나라만 무관세
 
 
 def table(rows: list[dict], **options) -> None:
@@ -123,18 +109,73 @@ def dotted(hs6: str) -> str:
     return f"{hs6[:4]}.{hs6[4:]}"
 
 
+def render_case_links(number: int) -> None:
+    """소개 사례 카드의 공식 결정 원문 링크와 사례 질문 링크."""
+    group = "일상적인 세트상품 분류"
+    question = EXAMPLE_GROUPS[group][(0, 2)[number]]
+    st.markdown(f"[공식 결정 원문 보기]({NOTICE_URL})")
+    st.button(":blue[이 사례 질문하기]", key=f"case_question_{number}", type="tertiary",
+              on_click=choose_question, args=(group, question))
+
+
 def render_intro() -> None:
 
     with st.expander(INTRO_TITLE, expanded=False):
-        st.markdown(INTRO_BACKGROUND, unsafe_allow_html=True)               # 표 칸의 줄바꿈(<br>)에 필요. 고정 문구만 넣는다
+        st.markdown(INTRO_BACKGROUND)
+        st.markdown("**실제 관세청 결정 사례** · 비슷한 상품이라도 구성과 용도에 따라 결과가 달라질 수 있습니다.")
+        left, right = st.columns(2)
 
-        for column, (name, text) in zip(st.columns(len(INTRO_STEPS)), INTRO_STEPS):
+        with left.container(border=True):
+            st.markdown("🖥️ **CPU와 냉각팬 세트**  \n하나로 분류")
+            st.caption("공식 결정 사례 연번 57")
+            render_case_links(0)
 
-            with column.container(border=True, height="stretch"):
-                st.markdown(f"**{name}**")
-                st.caption(text)
+        with right.container(border=True):
+            st.markdown("👕 **상의와 하의 실내복 세트**  \n각각 따로 분류")
+            st.caption("공식 결정 사례 연번 475")
+            render_case_links(1)
+        st.markdown("**이 프로그램이 알려주는 것**  \n"
+                    "📦 하나로 분류할지, 각각 나눌지  ·  🔎 품목분류 번호 후보  \n"
+                    "🌐 수출입 관세율  ·  🤝 FTA로 관세를 줄일 가능성  ·  📄 판단에 사용한 공식 자료")
+        st.info("HS 코드를 몰라도 됩니다. 상품 이름과 구성품, 수출할 나라를 알려주세요.")
+        st.caption("중소기업 수출입 담당자와 무역 초보자를 위한 프로그램입니다.")
+        st.caption("상품 질문 → 분류 사례 찾기 → 관세율 확인 → 쉬운 답변")
+        st.caption("이 프로그램은 공식 품목분류나 통관 신고를 대신하지 않는 참고용 서비스입니다.")
+
+    with st.expander("사용 데이터 및 공식 출처", expanded=False):
         st.markdown(INTRO_DATA)
         st.warning(INTRO_LIMITS)
+
+
+def choose_question(group: str, question: str) -> None:
+    """대표 질문을 누르면 유형·예시·입력 칸을 맞추고 이전 결과를 지운다. 실행은 하지 않는다."""
+    st.session_state.update(question_group=group, example_question=question,
+                            previous_example=question, question_text=question)
+    st.session_state.pop("result", None)
+
+
+def render_presentation_questions() -> None:
+    st.markdown("**발표용 대표 질문** · 누르면 아래 입력 칸에 채워집니다. '질문하기'를 눌러야 실행합니다.")
+
+    answers = json.loads(MODEL_ANSWERS_PATH.read_text(encoding="utf-8"))["answers"]
+
+    for number, (label, group, question) in enumerate(PRESENTATION_QUESTIONS):
+        left, right = st.columns([5, 1])
+        # on_click 은 다음 재실행 전에 불리므로, 아래 선택 칸을 그리기 전에 값을 바꿀 수 있다
+        left.button(f"{label} — :blue[{question}]", key=f"presentation_{number}", type="tertiary",
+                    on_click=choose_question, args=(group, question))
+        opened = f"model_answer_open_{number}"
+        right.button(":blue[[모범답변 닫기]]" if st.session_state.get(opened) else ":blue[[모범답변 보기]]",
+                     key=f"model_answer_{number}", type="tertiary", on_click=toggle, args=(opened,))
+
+        if st.session_state.get(opened):                              # 저장해 둔 글만 보여 준다 (API·DB 호출 없음)
+            with st.container(border=True):
+                st.info("공식 자료와 검증 결과를 바탕으로 사전에 작성한 모범답변입니다. 실시간 RAG 실행 결과와는 구분됩니다.")
+                st.markdown(answers[question].replace("~", "\\~"))
+
+
+def toggle(key: str) -> None:
+    st.session_state[key] = not st.session_state.get(key, False)
 
 
 def run_app(title: str, run) -> None:
@@ -143,9 +184,11 @@ def run_app(title: str, run) -> None:
     st.caption("상품 이름과 구성, 보낼 나라를 평소 말로 물어보세요. HS 번호를 몰라도 됩니다. "
                "참고용 정보이며 법적 효력이 없고, 품목분류와 FTA 적용 여부를 확정하지 않습니다.")
     render_intro()
+    render_presentation_questions()
     left, right = st.columns([1, 3])
-    group = left.selectbox("질문 유형", list(EXAMPLE_GROUPS))
-    selected = right.selectbox("예시 질문 (고른 뒤 고쳐 써도 됩니다)", ["직접 입력", *EXAMPLE_GROUPS[group]])
+    group = left.selectbox("질문 유형", list(EXAMPLE_GROUPS), key="question_group")
+    selected = right.selectbox("예시 질문 (고른 뒤 고쳐 써도 됩니다)", ["직접 입력", *EXAMPLE_GROUPS[group]],
+                               key="example_question")
 
     if selected != st.session_state.get("previous_example"):          # 선택이 바뀐 경우에만 입력 칸을 덮어쓴다
         st.session_state["question_text"] = "" if selected == "직접 입력" else selected
@@ -159,10 +202,13 @@ def run_app(title: str, run) -> None:
 
     if search_clicked or answer_clicked:                              # 버튼을 누른 실행에서만 부른다 (중복 호출 방지)
         try:
-            with st.spinner("실행 중입니다. 첫 실행은 자료를 읽느라 더 걸립니다."):
+            with st.status("실행 중입니다") as status:
                 started = perf_counter()
-                result = run(question, search_only=search_clicked)
+                # 단계 이름은 Controller 가 그 단계를 시작할 때 알려 준다
+                result = run(question, search_only=search_clicked,
+                             progress=lambda step: status.update(label=step))
                 st.session_state["result"] = result | {"question": question, "seconds": perf_counter() - started}
+                status.update(label="실행 완료", state="complete")
         except Exception as error:
             logging.getLogger(__name__).error("화면 실행 실패: %s", type(error).__name__)
             st.session_state["result"] = {"error": type(error).__name__}   # 접속 정보가 섞일 수 있는 메시지는 담지 않는다
@@ -182,10 +228,21 @@ def render_result(result: dict) -> None:
     st.text(result["question"])
     answer = result.get("answer", "")
 
+    if status != "WITHHELD":                                         # 보류한 답에는 비교 결론을 먼저 내세우지 않는다
+        render_rate_summary(result["documents"], result["hs_candidates"])
+
     if status != "SEARCH_ONLY":
         st.subheader("답변")
-        # 날짜 범위의 ~ 가 취소선이 되지 않게 한다
-        st.markdown(readable_answer(answer, result["documents"]).replace("~", "\\~"))
+        readable = readable_answer(answer, result["documents"]).replace("~", "\\~")
+        conclusion, separator, remainder = readable.partition("\n\n")
+
+        if conclusion and not conclusion.lstrip().startswith(("#", "|", "-")):
+            st.info(conclusion, title="핵심 결론")
+
+            if separator and remainder.strip():
+                st.markdown(remainder)
+        else:
+            st.markdown(readable)
 
     for problem in result["problems"]:
         st.error(f"보류 사유: {problem}")
@@ -211,13 +268,12 @@ def render_candidates(candidates: list[dict]) -> None:
 # 한국 세율은 구분 부호의 뜻을 모르므로 "일반 세율"이라고 부르지 않고 부호 그대로 보여 준다.
 # ==============================================================
 def short_rate(rate: dict) -> str:
-    """숫자로 해석된 단순 세율은 숫자만, 나머지는 원문 앞부분."""
+    """숫자로 해석된 단순 세율은 숫자만, 나머지는 조건을 보존한 원문."""
     value = rate["value"]
 
     if rate["form"] == "AD_VALOREM" and value.startswith("종가 ") and value.endswith("%"):
         return value.removeprefix("종가 ")
-    raw = rate["raw"]
-    return raw if len(raw) <= RATE_TEXT_LIMIT else raw[:RATE_TEXT_LIMIT] + "…"
+    return rate["raw"]
 
 
 def rate_comparison(documents: list[dict], candidates: list[dict]) -> list[dict]:
@@ -259,12 +315,132 @@ def rate_comparison(documents: list[dict], candidates: list[dict]) -> list[dict]
     return [{name: row.get(name, "-") for name in names} for row in rows]
 
 
+# ==============================================================
+# 관세율 한눈에 보기
+# 답변 문장(LLM)은 세율을 말하지 않으므로, "어느 쪽이 낮은가"는 SQL 조회값으로 코드가 계산한다.
+# 숫자 하나로 확정할 수 없는 표기(조건부·복합, 번호마다 다른 값)는 비교하지 않고 표를 보라고 안내한다.
+# ==============================================================
+def percent_of(rate: dict) -> Decimal | None:
+
+    if rate["form"] == "AD_VALOREM" and (match := SIMPLE_PERCENT.fullmatch(rate["value"])):
+        return Decimal(match.group(1))
+
+    # 괄호 하나로 끝나는 Free 목록에 KR 이 있을 때만 0. "Free (...) 25% (KR)" 는 여기에 걸리지 않는다.
+    if rate["agreement"] == "KORUS" and (match := US_FREE_LIST.fullmatch(rate["raw"].strip())):
+
+        if "KR" in [name.strip() for name in match.group(1).split(",")]:
+            return Decimal(0)
+    return None
+
+
+def percent_text(value: Decimal) -> str:
+    return f"{value.normalize():f}%"
+
+
+def compared_rates(rates: list[dict]) -> tuple[Decimal | None, dict[str, Decimal], list[str]]:
+    """한 국가 번호의 (일반 세율, {협정 이름: 세율}, 숫자로 비교할 수 없는 협정 이름)."""
+    general = next((rate for kind in ("MFN", "BASE") for rate in rates
+                    if not rate["agreement"] and rate["rate_kind"] == kind), None)
+    agreements, unclear = {}, []
+
+    for rate in rates:
+
+        if not rate["agreement"]:
+            continue
+        name = AGREEMENT_NAMES.get(rate["agreement"], rate["agreement"])
+
+        if (value := percent_of(rate)) is None:
+            unclear.append(name)
+        else:
+            agreements[name] = value
+    return (percent_of(general) if general else None), agreements, unclear
+
+
+def rate_sentence(general: Decimal, agreements: dict[str, Decimal], unclear: list[str]) -> str:
+    listed = " · ".join([f"일반 {percent_text(general)}",
+                         *(f"{name} {percent_text(value)}" for name, value in agreements.items())])
+    skipped = f" {'·'.join(unclear)} 세율은 조건이 붙은 표기라 비교에서 뺐으니 아래 표를 확인하세요." if unclear else ""
+
+    if not agreements:
+        return f"{listed}." + (skipped or " 이 자료에는 비교할 협정 세율이 없습니다.")
+    lowest = min(agreements.values())
+
+    if lowest < general:
+        names = "·".join(name for name, value in agreements.items() if value == lowest)
+        meaning = f"원산지 조건을 갖추면 {names}({percent_text(lowest)})가 가장 낮습니다."
+    else:
+        meaning = f"협정을 이용해도 일반 세율({percent_text(general)})보다 낮아지지 않습니다."
+    higher = [name for name, value in agreements.items() if value > general]
+
+    if higher:
+        meaning += f" {'·'.join(higher)} 세율은 일반 세율보다 높습니다."
+    return f"{listed}. {meaning}{skipped}"
+
+
+def rate_summary(documents: list[dict], candidates: list[dict]) -> list[str]:
+    components: dict[str, list[str]] = {}
+
+    for item in candidates:
+        components.setdefault(item["hs6"], []).append(item["component"])
+    lines: list[str] = []
+    generals: dict[str, list[tuple[str, Decimal | None]]] = {}
+    bests: dict[str, list[tuple[str, Decimal | None]]] = {}                # 협정까지 이용했을 때 가장 낮은 값
+
+    for document in (doc for doc in documents if doc["kind"] == "tariff"):
+        _, territory, hs6 = document["id"].split(":")
+
+        if territory == "KOR":                                       # 한국 세율 구분 부호는 뜻을 몰라 비교하지 않는다
+            continue
+        by_code: dict[str, list[dict]] = {}
+
+        for rate in document["rates"]:
+            by_code.setdefault(rate["national_code"], []).append(rate)
+        country = document.get("territory_name", territory)
+        label = f"{country} · {', '.join(components.get(hs6, [])) or '품목'}({dotted(hs6)})"
+        results = [compared_rates(rates) for rates in by_code.values()]
+        general = best = None
+
+        if document.get("national_count", 0) > document.get("shown_count", 0):
+            text = "해당하는 번호가 많아 일부만 조회했습니다. 상품에 맞는 번호를 먼저 확인해야 합니다."
+        elif any(result != results[0] for result in results):
+            text = "그 나라의 세부 번호에 따라 세율이 다릅니다. 아래 표에서 상품에 맞는 번호를 확인하세요."
+        elif any(rate["rate_kind"] == "PROVISIONAL" for rate in document["rates"]):
+            text = "잠정 세율이 함께 있어 자동으로 비교하지 않았습니다. 아래 표를 확인하세요."
+        elif results[0][0] is None:
+            text = "일반 세율에 조건이 붙어 있어 자동으로 비교하지 않았습니다. 아래 표의 원문을 확인하세요."
+        else:
+            general, agreements, unclear = results[0]
+            best = None if unclear else min([general, *agreements.values()])
+            text = rate_sentence(general, agreements, unclear)
+        lines.append(f"{label}: {text}")
+        generals.setdefault(hs6, []).append((country, general))
+        bests.setdefault(hs6, []).append((country, best))
+    return [*country_order(generals, "일반 세율이 낮은 순서"),
+            *country_order(bests, "원산지 조건을 갖춰 가장 낮은 세율을 적용받는 경우의 순서"), *lines]
+
+
+def country_order(by_code: dict[str, list[tuple[str, Decimal | None]]], title: str) -> list[str]:
+    """모든 나라의 값이 확인된 번호만 나라끼리 순서를 말한다."""
+    return [f"{dotted(hs6)} {title}: " + ", ".join(
+                f"{country} {percent_text(value)}" for country, value in sorted(values, key=lambda item: item[1]))
+            for hs6, values in by_code.items() if len(values) > 1 and all(value is not None for _, value in values)]
+
+
+def render_rate_summary(documents: list[dict], candidates: list[dict]) -> None:
+
+    if lines := rate_summary(documents, candidates):
+        st.subheader("관세율 한눈에 보기")
+        st.markdown("\n".join(f"- {line}" for line in lines).replace("~", "\\~"))
+        st.caption("조회한 관세율 자료를 프로그램이 비교한 것입니다. 품목번호가 후보이므로 세율도 확정값이 아닙니다.")
+
+
 def render_rate_comparison(documents: list[dict], candidates: list[dict]) -> None:
     rows = rate_comparison(documents, candidates)
 
     if not rows:
         return
-    st.subheader("나라별 관세율 비교")
+    st.subheader("조회된 나라별 관세율 비교")
+    st.caption("검색된 후보의 원천 자료를 보여 줍니다. 답변에서 실제 상품에 적용된다고 확정한 결과는 아닙니다.")
     table(rows)
 
     for document in (doc for doc in documents if doc["kind"] == "tariff"):
@@ -279,13 +455,13 @@ def render_rate_comparison(documents: list[dict], candidates: list[dict]) -> Non
 
 
 def render_sources(documents: list[dict], answer: str) -> None:
-    """답변이 실제로 근거로 든 것을 먼저 보여 준다. 답변이 없으면(검색만 실행) 전부 보여 준다."""
-    cited = [doc for doc in documents if f"{doc['id']}]" in answer]
+    """답변에 인용되었거나 세율 비교표에 실제 표시된 자료를 보여 준다."""
+    cited = [doc for doc in documents if f"{doc['id']}]" in answer or doc["kind"] == "tariff"]
     shown = cited or documents
 
     if not shown:
         return
-    st.subheader("공식 출처" if cited else "검색한 공식 자료")
+    st.subheader("답변과 조회표의 공식 출처" if cited else "검색한 공식 자료")
 
     for doc in shown:
         link = f" · [공식 원문 열기]({doc['source']['url']})" if doc["source"]["url"] else ""
@@ -372,8 +548,6 @@ def render_chunks(result: dict) -> None:
         st.caption("이번 실행에서는 문서 검색을 하지 않았습니다.")
         return
 
-    if result["reranking_skipped"]:
-        st.warning("재순위화를 수행하지 못해 RRF 순위를 사용했습니다.")
     table([{"구분": hit["group"], "최종 순위": hit["final_rank"], "근거로 사용": "예" if hit["used"] else "",
             "위치": hit["unit_locator"],
             "벡터 유사도": None if hit["similarity"] is None else round(hit["similarity"], 4),
