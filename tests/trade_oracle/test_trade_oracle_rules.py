@@ -2,10 +2,10 @@
 
 from decimal import Decimal
 
-from trade_compliance_assistant.simple.question_analysis_service import codes_in_question
-from trade_compliance_assistant.simple.trade_answer_service import build_notices, check_answer
-from trade_compliance_assistant.simple.trade_repository import format_rate, number
-from trade_compliance_assistant.simple.trade_search_service import rrf_fusion
+from trade_compliance_assistant.simple_project.question_analysis_service import codes_in_question
+from trade_compliance_assistant.simple_project.trade_answer_service import build_notices, check_answer
+from trade_compliance_assistant.simple_project.trade_repository import format_rate, number
+from trade_compliance_assistant.simple_project.trade_search_service import rrf_fusion
 
 AGREEMENTS = {"RCEP": "RCEP", "KORVN": "한-베트남 FTA"}
 

@@ -3,7 +3,21 @@
 
 ## 프로젝트명
 
-Trade Compliance Assistant (패키지명: PostgreSQL 판 `trade_compliance_assistant_postgresql`, Oracle 판 `trade_compliance_assistant`. Oracle 판은 데이터 이관과 실제 LLM 통합 검증을 마쳤다: [Oracle 판 가이드](docs/guides/trade/ORACLE_GUIDE.md))
+Trade Compliance Assistant (패키지명: PostgreSQL 판 `trade_compliance_assistant_postgresql`, Oracle 판 `trade_compliance_assistant`)
+
+## Oracle Simple RAG (품목분류·관세)
+
+HS 코드를 몰라도 상품과 나라를 평소 말로 물으면, 공식 품목분류 결정 사례를 찾아 HS 코드 후보와 관세율을 출처와 함께 답한다.
+`.env` 의 `ORACLE_*` 와 `OPENAI_API_KEY` 가 필요하다.
+
+```bash
+uv sync --locked
+uv run streamlit run src/trade_compliance_assistant/simple/streamlit_app.py
+uv run python -m trade_compliance_assistant.simple.main "유모차용 햇빛가리개와 커버 세트를 베트남에 수출하면 관세율은?"
+```
+
+문서: [docs/trade_oracle/](docs/trade_oracle/README.md). `trade_compliance_assistant` 의 `simple_graph`, `simple_project`,
+`simple_project_graph` 는 이전 DB 모델용이라 현재 Oracle DB 에서는 동작하지 않는다.
 
 ## 프로젝트 목적
 

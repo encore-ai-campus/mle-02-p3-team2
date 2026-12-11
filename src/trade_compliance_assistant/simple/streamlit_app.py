@@ -1,4 +1,4 @@
-"""무역 업무 RAG 화면.
+"""품목분류·관세 RAG 화면.
 
 실행 위치: 프로젝트 루트
 실행 명령: uv run streamlit run src/trade_compliance_assistant/simple/streamlit_app.py
@@ -10,4 +10,4 @@ from trade_compliance_assistant.simple.result_view import run_app
 from trade_compliance_assistant.simple.trade_controller import answer_trade_question
 
 logging.basicConfig(level=logging.INFO)
-run_app("무역 업무 지원 (RAG)", answer_trade_question)
+run_app("품목분류·관세 지원 (Oracle RAG)", answer_trade_question)

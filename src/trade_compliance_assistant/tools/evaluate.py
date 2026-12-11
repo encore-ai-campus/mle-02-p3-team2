@@ -1,7 +1,8 @@
 """네 업무 패키지의 실행 결과를 evaluation 패키지의 입력 레코드로 만들어 평가합니다.
 
 실행 위치: 프로젝트 루트
-  uv run python -m trade_compliance_assistant.tools.evaluate --packages simple simple_project
+  uv run python -m trade_compliance_assistant.tools.evaluate --packages simple_project
+TC_ 모델용 도구입니다. TCA_ 모델로 다시 만든 simple 은 대상이 아닙니다 (평가 질문: docs/trade_oracle/QUESTION_SET.md).
   ... --ragas                # 정상 답변에 RAGAS Faithfulness·Answer Relevancy (유료 호출 추가)
   ... --questions Q01 Q03    # 일부 문항만
 
@@ -27,7 +28,6 @@ QUESTIONS = ROOT / "docs" / "reports" / "trade" / "evaluation_questions.jsonl"
 OUTPUT = ROOT / "logs" / BASE / "evaluation"
 # 패키지 -> (모듈, 진입 함수)
 ENTRY_POINTS = {
-    "simple": ("simple.trade_controller", "answer_trade_question"),
     "simple_graph": ("simple_graph.trade_graph_controller", "answer_trade_graph_question"),
     "simple_project": ("simple_project.trade_controller", "answer_trade_question"),
     "simple_project_graph": ("simple_project_graph.trade_graph_controller", "answer_trade_graph_question"),
@@ -71,7 +71,7 @@ def collect(questions: list[dict], packages: list[str]) -> list[dict]:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="무역 업무 평가")
-    parser.add_argument("--packages", nargs="+", default=["simple"], choices=ENTRY_POINTS)
+    parser.add_argument("--packages", nargs="+", default=["simple_project"], choices=ENTRY_POINTS)
     parser.add_argument("--questions", nargs="+", help="문항 ID (생략하면 전체)")
     parser.add_argument("--ragas", action="store_true", help="RAGAS 채점 (유료)")
     args = parser.parse_args()

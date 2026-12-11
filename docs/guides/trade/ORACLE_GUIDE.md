@@ -1,5 +1,7 @@
 # 무역 업무 Oracle 판 가이드
 
+> **이 문서는 이전 `TC_` 모델 구현의 기록이다.** 그 테이블은 DB 에서 제거돼 여기의 명령은 지금 실행할 수 없다. 현재 구현은 [Oracle Simple RAG 가이드](../../trade_oracle/ORACLE_GUIDE.md)를 본다.
+
 PostgreSQL 판(`src/trade_compliance_assistant_postgresql/`)과 같은 기능의 Oracle 구현이다: `src/trade_compliance_assistant/`.
 패키지 구성·클래스·실행 흐름·검색 방식은 [구조와 실행 가이드](TRADE_GUIDE.md)와 같고, 이 문서는 다른 점만 설명한다.
 두 구현은 서로 import 하지 않는다.

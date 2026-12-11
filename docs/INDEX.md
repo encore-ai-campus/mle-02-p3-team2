@@ -1,11 +1,20 @@
 # 팀 문서 목록
 
+## 무역 Oracle Simple RAG (품목분류·관세, TCA_ 모델)
+
+| 문서 | 내용 |
+|---|---|
+| [문서 목록](trade_oracle/README.md) | 소개, 데이터 출처, DB 설계·ERD, 질문 세트, 발표 질문, 검증 결과 |
+| [실행 가이드](trade_oracle/ORACLE_GUIDE.md) | 처리 흐름, 실행 명령, 데이터, 검증, 한계 |
+| [최종 발표 질문 검증](trade_oracle/FINAL_QUESTIONS_RUN.md) | 답변, 검색 근거, 관세율 SQL 결과 |
+| [SQL 실행 안내](../database/oracle/trade_compliance_assistant/README.md) | 관리자용·일반 사용자용 SQL 구분 |
+
 ## 무역 업무 (본 프로젝트)
 
 | 문서 | 내용 |
 |---|---|
 | [구조와 실행 가이드](guides/trade/TRADE_GUIDE.md) | 패키지·클래스, 검색 방식, 설치·실행·평가 명령, 제약 |
-| [Oracle 판 가이드](guides/trade/ORACLE_GUIDE.md) | PostgreSQL 판과 다른 점, DDL, 이관 순서, 검증 상태 |
+| [Oracle 판 가이드 (이전 TC_ 모델)](guides/trade/ORACLE_GUIDE.md) | 2026-12-10 구현 기록. 현재 구현은 위의 Oracle Simple RAG |
 | [검증 보고서](reports/trade/VERIFICATION_REPORT.md) | 실제 검증 결과, 데이터 상태, 미검증 항목 |
 | [01 원천데이터 분석](database/01_원천데이터_분석.md) | 파일 목록, 컬럼, 연결 키, 데이터 품질 |
 | [02 논리 데이터 모델](database/02_논리_데이터_모델.md) | 엔티티, 관계, 정규화 |
