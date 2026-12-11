@@ -9,10 +9,10 @@ import numpy as np
 import pytest
 
 from trade_compliance_assistant.data_pipeline.verify_graph import build_expected
-from trade_compliance_assistant.simple.config import PROJECT_ROOT
-from trade_compliance_assistant.simple.question_analysis_service import QuestionAnalysis
-from trade_compliance_assistant.simple.trade_repository import TradeRepository
-from trade_compliance_assistant.simple.trade_search_service import TradeSearchService
+from trade_compliance_assistant.simple_project.config import PROJECT_ROOT
+from trade_compliance_assistant.simple_project.question_analysis_service import QuestionAnalysis
+from trade_compliance_assistant.simple_project.trade_repository import TradeRepository
+from trade_compliance_assistant.simple_project.trade_search_service import TradeSearchService
 
 pytestmark = pytest.mark.skipif(os.getenv("TRADE_ORACLE_INTEGRATION") != "1", reason="TRADE_ORACLE_INTEGRATION=1 일 때만 실행")
 

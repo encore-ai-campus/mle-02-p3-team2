@@ -12,7 +12,7 @@ from neo4j import READ_ACCESS
 
 from common.neo4j_db_session import Neo4jDbSession
 
-from ..simple.trade_repository import create_session
+from ..simple_project.trade_repository import create_session
 from ..simple_graph.trade_graph_repository import create_driver
 
 NODE_QUERIES = {"TC_HS": "node_hs", "TC_CASE": "node_case", "TC_LEGAL": "node_legal",

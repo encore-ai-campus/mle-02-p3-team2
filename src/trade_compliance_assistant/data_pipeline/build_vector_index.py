@@ -19,7 +19,7 @@ import oracledb
 from openai import OpenAI
 
 from ..simple.config import DB_SCHEMA, EMBEDDING_DIMENSION, EMBEDDING_MODEL, PROJECT_ROOT
-from ..simple.trade_repository import TradeRepository
+from ..simple_project.trade_repository import TradeRepository
 from .oracle_connection import connect
 
 BATCH_SIZE = 100                                                    # 임베딩 요청 하나에 담는 문서 수

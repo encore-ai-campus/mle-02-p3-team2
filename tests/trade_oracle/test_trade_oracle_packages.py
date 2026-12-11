@@ -1,4 +1,8 @@
-"""Oracle 판 네 업무 패키지의 구조 약속: 공통 파일은 내용이 같고, 서로 import 하지 않는다. Supervisor 의 작업 순서."""
+"""Oracle 판 업무 패키지의 구조 약속: 서로 import 하지 않고, TC_ 모델을 쓰는 세 패키지의 공통 파일은 내용이 같다.
+
+simple 은 TCA_ 모델로 다시 개발해 파일을 공유하지 않는다 (test_trade_tca_simple.py 에서 검증).
+Supervisor 의 작업 순서도 확인한다.
+"""
 
 import re
 from decimal import Decimal
@@ -8,15 +12,16 @@ from pathlib import Path
 import pytest
 
 from trade_compliance_assistant.data_pipeline.apply_ddl import DDL_PATH, statements
-from trade_compliance_assistant.simple.trade_repository import python_value
+from trade_compliance_assistant.simple_project.trade_repository import python_value
 from trade_compliance_assistant.simple_project_graph.trade_supervisor_service import next_action
 
 ROOT = Path(__file__).resolve().parents[2] / "src" / "trade_compliance_assistant"
 ALL = ("simple", "simple_graph", "simple_project", "simple_project_graph")
+TC_MODEL = ("simple_graph", "simple_project", "simple_project_graph")   # 같은 TC_ 구현을 공유하는 패키지
 GRAPH = ("simple_graph", "simple_project_graph")
 PROJECT = ("simple_project", "simple_project_graph")
 SHARED = [
-    *((name, ALL) for name in ("config.py", "trade_repository.py", "trade_repository.sql", "question_analysis_service.py",
+    *((name, TC_MODEL) for name in ("config.py","trade_repository.py", "trade_repository.sql", "question_analysis_service.py",
                                "trade_search_service.py", "trade_answer_service.py", "result_view.py")),
     *((name, GRAPH) for name in ("trade_graph_repository.py", "trade_graph_repository.cypher",
                                  "trade_graph_search_service.py", "trade_graph_answer_service.py")),
