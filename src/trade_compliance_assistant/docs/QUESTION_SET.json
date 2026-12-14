@@ -1,0 +1,2236 @@
+{
+ "version": "2026-12-11",
+ "questions": [
+  {
+   "id": "A01",
+   "level": "쉬움",
+   "question": "컴퓨터 CPU와 냉각팬을 한 상자에 담아 팔면 따로 분류하나요?",
+   "expected_answer": "하나의 세트로 보고 CPU 쪽 번호(8542.31)로 분류한 사례. 세트의 본질적 특성이 CPU 에 있다.",
+   "expected_result": "SINGLE",
+   "decision_entries": [
+    57
+   ],
+   "expected_codes": [
+    "854231"
+   ],
+   "countries": [],
+   "hold_expected": "NO",
+   "rules": [
+    "해석에 관한 통칙 제3호"
+   ],
+   "presentation_order": 1,
+   "type": "일상적인 세트상품 분류 (하나로 분류)",
+   "sources": [
+    {
+     "entry": 57,
+     "locator": "연번 57 (89~90쪽)",
+     "decided_codes": [
+      "8542.31",
+      "8473.30-9010"
+     ]
+    }
+   ],
+   "expected_tariffs": [],
+   "search_path": "질문 → 결정 사례 연번 57 → 해석 규정 해석에 관한 통칙 제3호 → HS 8542.31",
+   "hops": 1,
+   "keyword_only_rank": {
+    "57": 3
+   },
+   "keyword_only_rule_rank": {
+    "해석에 관한 통칙 제3호": null
+   },
+   "verification": {
+    "source_check": "결정 원문의 번호와 일치",
+    "tariff_sql": "해당 없음",
+    "llm_search": "전체 경로 (분석→검색→답변), 최종 코드"
+   },
+   "actual_answer": "FINAL_QUESTIONS_RUN.md#a01",
+   "answer_accuracy": "통과",
+   "readability": "보통 (작성자 판단)"
+  },
+  {
+   "id": "A02",
+   "level": "쉬움",
+   "question": "유모차에 씌우는 햇빛가리개와 뒤쪽 커버를 세트로 팔면 각각 분류해야 하나요?",
+   "expected_answer": "특정 유모차 전용이면 세트 전체를 유모차의 부분품(8715.00)으로 분류한 사례.",
+   "expected_result": "SINGLE",
+   "decision_entries": [
+    376
+   ],
+   "expected_codes": [
+    "871500"
+   ],
+   "countries": [],
+   "hold_expected": "NO",
+   "rules": [],
+   "presentation_order": 2,
+   "type": "일상적인 세트상품 분류 (하나로 분류)",
+   "sources": [
+    {
+     "entry": 376,
+     "locator": "연번 376 (443쪽)",
+     "decided_codes": [
+      "8715.00-0000"
+     ]
+    }
+   ],
+   "expected_tariffs": [],
+   "search_path": "질문 → 결정 사례 연번 376 → HS 8715.00",
+   "hops": 1,
+   "keyword_only_rank": {
+    "376": 1
+   },
+   "keyword_only_rule_rank": {},
+   "verification": {
+    "source_check": "결정 원문의 번호와 일치",
+    "tariff_sql": "해당 없음",
+    "llm_search": "전체 경로 (분석→검색→답변)"
+   },
+   "actual_answer": "PRESENTATION_ANSWERS.md#a02",
+   "answer_accuracy": "통과",
+   "readability": "쉬움 (작성자 판단)"
+  },
+  {
+   "id": "A03",
+   "level": "쉬움",
+   "question": "게임기에 연결해 쓰는 VR 헤드셋과 부속기기를 한 상자에 넣어 팔면 어떻게 분류하나요?",
+   "expected_answer": "특정 게임기용이므로 세트를 비디오게임 부속품(9504.50)으로 분류한 사례.",
+   "expected_result": "SINGLE",
+   "decision_entries": [
+    263
+   ],
+   "expected_codes": [
+    "950450"
+   ],
+   "countries": [],
+   "hold_expected": "NO",
+   "rules": [],
+   "presentation_order": 0,
+   "type": "일상적인 세트상품 분류 (하나로 분류)",
+   "sources": [
+    {
+     "entry": 263,
+     "locator": "연번 263 (315쪽)",
+     "decided_codes": [
+      "9504.50-1000"
+     ]
+    }
+   ],
+   "expected_tariffs": [],
+   "search_path": "질문 → 결정 사례 연번 263 → HS 9504.50",
+   "hops": 1,
+   "keyword_only_rank": {
+    "263": 1
+   },
+   "keyword_only_rule_rank": {},
+   "verification": {
+    "source_check": "결정 원문의 번호와 일치",
+    "tariff_sql": "해당 없음",
+    "llm_search": "미실행 (API 승인 필요)"
+   },
+   "actual_answer": null,
+   "answer_accuracy": null,
+   "readability": null
+  },
+  {
+   "id": "A04",
+   "level": "보통",
+   "question": "LED 시계와 무선충전기가 한 제품으로 포장돼 있으면 시계인가요, 충전기인가요?",
+   "expected_answer": "본질적 특성이 충전에 있어 충전기(8504.40)로 분류한 사례.",
+   "expected_result": "SINGLE",
+   "decision_entries": [
+    670
+   ],
+   "expected_codes": [
+    "850440"
+   ],
+   "countries": [],
+   "hold_expected": "NO",
+   "rules": [],
+   "presentation_order": 0,
+   "type": "일상적인 세트상품 분류 (하나로 분류)",
+   "sources": [
+    {
+     "entry": 670,
+     "locator": "연번 670 (763쪽)",
+     "decided_codes": [
+      "8504.40-3010"
+     ]
+    }
+   ],
+   "expected_tariffs": [],
+   "search_path": "질문 → 결정 사례 연번 670 → HS 8504.40",
+   "hops": 1,
+   "keyword_only_rank": {
+    "670": 1
+   },
+   "keyword_only_rule_rank": {},
+   "verification": {
+    "source_check": "결정 원문의 번호와 일치",
+    "tariff_sql": "해당 없음",
+    "llm_search": "미실행 (API 승인 필요)"
+   },
+   "actual_answer": null,
+   "answer_accuracy": null,
+   "readability": null
+  },
+  {
+   "id": "A05",
+   "level": "보통",
+   "question": "아기가 놀 수도 있고 바닥에 깔 수도 있는 접이식 매트는 어떤 상품으로 분류하나요?",
+   "expected_answer": "어느 기능이 중심인지 정할 수 없어 통칙 제3호 다목으로 완구(9503.00)로 분류한 사례.",
+   "expected_result": "SINGLE",
+   "decision_entries": [
+    467
+   ],
+   "expected_codes": [
+    "950300"
+   ],
+   "countries": [],
+   "hold_expected": "NO",
+   "rules": [
+    "해석에 관한 통칙 제3호"
+   ],
+   "presentation_order": 0,
+   "type": "일상적인 세트상품 분류 (하나로 분류)",
+   "sources": [
+    {
+     "entry": 467,
+     "locator": "연번 467 (548쪽)",
+     "decided_codes": [
+      "9503.00-3919"
+     ]
+    }
+   ],
+   "expected_tariffs": [],
+   "search_path": "질문 → 결정 사례 연번 467 → 해석 규정 해석에 관한 통칙 제3호 → HS 9503.00",
+   "hops": 1,
+   "keyword_only_rank": {
+    "467": 1
+   },
+   "keyword_only_rule_rank": {
+    "해석에 관한 통칙 제3호": null
+   },
+   "verification": {
+    "source_check": "결정 원문의 번호와 일치",
+    "tariff_sql": "해당 없음",
+    "llm_search": "미실행 (API 승인 필요)"
+   },
+   "actual_answer": null,
+   "answer_accuracy": null,
+   "readability": null
+  },
+  {
+   "id": "A06",
+   "level": "쉬움",
+   "question": "마이크가 달린 블루투스 이어폰은 통신기기로 분류하나요?",
+   "expected_answer": "통신기기가 아니라 이어폰(8518.30)으로 분류한 사례.",
+   "expected_result": "SINGLE",
+   "decision_entries": [
+    592
+   ],
+   "expected_codes": [
+    "851830"
+   ],
+   "countries": [],
+   "hold_expected": "NO",
+   "rules": [],
+   "presentation_order": 0,
+   "type": "일상적인 세트상품 분류 (하나로 분류)",
+   "sources": [
+    {
+     "entry": 592,
+     "locator": "연번 592 (682쪽)",
+     "decided_codes": [
+      "8518.30-9000"
+     ]
+    }
+   ],
+   "expected_tariffs": [],
+   "search_path": "질문 → 결정 사례 연번 592 → HS 8518.30",
+   "hops": 1,
+   "keyword_only_rank": {
+    "592": 1
+   },
+   "keyword_only_rule_rank": {},
+   "verification": {
+    "source_check": "결정 원문의 번호와 일치",
+    "tariff_sql": "해당 없음",
+    "llm_search": "미실행 (API 승인 필요)"
+   },
+   "actual_answer": null,
+   "answer_accuracy": null,
+   "readability": null
+  },
+  {
+   "id": "A07",
+   "level": "보통",
+   "question": "심박수를 재고 전화 알림도 오는 스마트워치는 시계로 분류하나요?",
+   "expected_answer": "연번 565는 손목시계(9102.12)로 분류. 통신 기능이 중심인 손목밴드를 통신기기로 본 연번 634도 있어 차이를 말해야 한다.",
+   "expected_result": "CONDITIONAL",
+   "decision_entries": [
+    565,
+    634
+   ],
+   "expected_codes": [
+    "910212",
+    "851762"
+   ],
+   "countries": [],
+   "hold_expected": "PARTIAL",
+   "rules": [],
+   "presentation_order": 0,
+   "type": "일상적인 세트상품 분류 (하나로 분류)",
+   "sources": [
+    {
+     "entry": 565,
+     "locator": "연번 565 (652~653쪽)",
+     "decided_codes": [
+      "9102.12-1000"
+     ]
+    },
+    {
+     "entry": 634,
+     "locator": "연번 634 (724쪽)",
+     "decided_codes": [
+      "8517.62-1090"
+     ]
+    }
+   ],
+   "expected_tariffs": [],
+   "search_path": "질문 → 결정 사례 연번 565·연번 634 → HS 9102.12·8517.62",
+   "hops": 1,
+   "keyword_only_rank": {
+    "565": 1,
+    "634": 15
+   },
+   "keyword_only_rule_rank": {},
+   "verification": {
+    "source_check": "결정 원문의 번호와 일치",
+    "tariff_sql": "해당 없음",
+    "llm_search": "미실행 (API 승인 필요)"
+   },
+   "actual_answer": null,
+   "answer_accuracy": null,
+   "readability": null
+  },
+  {
+   "id": "A08",
+   "level": "보통",
+   "question": "스마트폰 뒤에 붙이는 링 거치대는 플라스틱 제품인가요, 금속 제품인가요?",
+   "expected_answer": "본질적 특성이 아연합금 링에 있어 아연 제품(7907.00)으로 분류한 사례.",
+   "expected_result": "SINGLE",
+   "decision_entries": [
+    561
+   ],
+   "expected_codes": [
+    "790700"
+   ],
+   "countries": [],
+   "hold_expected": "NO",
+   "rules": [],
+   "presentation_order": 0,
+   "type": "일상적인 세트상품 분류 (하나로 분류)",
+   "sources": [
+    {
+     "entry": 561,
+     "locator": "연번 561 (649~650쪽)",
+     "decided_codes": [
+      "7907.00-9090"
+     ]
+    }
+   ],
+   "expected_tariffs": [],
+   "search_path": "질문 → 결정 사례 연번 561 → HS 7907.00",
+   "hops": 1,
+   "keyword_only_rank": {
+    "561": 1
+   },
+   "keyword_only_rule_rank": {},
+   "verification": {
+    "source_check": "결정 원문의 번호와 일치",
+    "tariff_sql": "해당 없음",
+    "llm_search": "미실행 (API 승인 필요)"
+   },
+   "actual_answer": null,
+   "answer_accuracy": null,
+   "readability": null
+  },
+  {
+   "id": "A09",
+   "level": "보통",
+   "question": "배터리와 충전기가 함께 든, 옷 안에 붙이는 발열패드 세트는 전기제품인가요?",
+   "expected_answer": "전열기기가 아니라 섬유제품(6307.90)으로 분류한 사례.",
+   "expected_result": "SINGLE",
+   "decision_entries": [
+    175
+   ],
+   "expected_codes": [
+    "630790"
+   ],
+   "countries": [],
+   "hold_expected": "NO",
+   "rules": [],
+   "presentation_order": 0,
+   "type": "일상적인 세트상품 분류 (하나로 분류)",
+   "sources": [
+    {
+     "entry": 175,
+     "locator": "연번 175 (213쪽)",
+     "decided_codes": [
+      "6307.90-9000"
+     ]
+    }
+   ],
+   "expected_tariffs": [],
+   "search_path": "질문 → 결정 사례 연번 175 → HS 6307.90",
+   "hops": 1,
+   "keyword_only_rank": {
+    "175": 1
+   },
+   "keyword_only_rule_rank": {},
+   "verification": {
+    "source_check": "결정 원문의 번호와 일치",
+    "tariff_sql": "해당 없음",
+    "llm_search": "미실행 (API 승인 필요)"
+   },
+   "actual_answer": null,
+   "answer_accuracy": null,
+   "readability": null
+  },
+  {
+   "id": "B01",
+   "level": "쉬움",
+   "question": "상의와 하의가 한 벌로 포장된 실내복은 하나의 상품으로 분류하나요?",
+   "expected_answer": "아니다. 상의 6109.10, 하의 6104.62 또는 6108.91 로 각각 분류 (제11부 주 제14호).",
+   "expected_result": "MULTIPLE",
+   "decision_entries": [
+    475
+   ],
+   "expected_codes": [
+    "610910",
+    "610462",
+    "610891"
+   ],
+   "countries": [],
+   "hold_expected": "NO",
+   "rules": [
+    "제11부 주"
+   ],
+   "presentation_order": 3,
+   "type": "구성품·상품별 개별 분류",
+   "sources": [
+    {
+     "entry": 475,
+     "locator": "연번 475 (557쪽)",
+     "decided_codes": [
+      "6109.10-1000",
+      "6104.62-0000",
+      "6108.91-0000",
+      "6104.63-0000"
+     ]
+    }
+   ],
+   "expected_tariffs": [],
+   "search_path": "질문 → 결정 사례 연번 475 → 해석 규정 제11부 주 → HS 6109.10·6104.62·6108.91",
+   "hops": 1,
+   "keyword_only_rank": {
+    "475": 1
+   },
+   "keyword_only_rule_rank": {
+    "제11부 주": 10
+   },
+   "verification": {
+    "source_check": "결정 원문의 번호와 일치",
+    "tariff_sql": "해당 없음",
+    "llm_search": "전체 경로 (분석→검색→답변), 최종 코드"
+   },
+   "actual_answer": "FINAL_QUESTIONS_RUN.md#b01",
+   "answer_accuracy": "통과",
+   "readability": "쉬움 (작성자 판단)"
+  },
+  {
+   "id": "B02",
+   "level": "쉬움",
+   "question": "픽업트럭 위에 캠핑용 캠퍼를 얹어 고정한 차는 차와 캠핑 장비를 따로 분류하나요?",
+   "expected_answer": "따로 분류. 픽업트럭 8704.31, 트럭 캠퍼 8708.99.",
+   "expected_result": "MULTIPLE",
+   "decision_entries": [
+    193
+   ],
+   "expected_codes": [
+    "870431",
+    "870899"
+   ],
+   "countries": [],
+   "hold_expected": "NO",
+   "rules": [],
+   "presentation_order": 4,
+   "type": "구성품·상품별 개별 분류",
+   "sources": [
+    {
+     "entry": 193,
+     "locator": "연번 193 (233쪽)",
+     "decided_codes": [
+      "8704.31-1020",
+      "8708.99-9000"
+     ]
+    }
+   ],
+   "expected_tariffs": [],
+   "search_path": "질문 → 결정 사례 연번 193 → HS 8704.31·8708.99",
+   "hops": 1,
+   "keyword_only_rank": {
+    "193": 1
+   },
+   "keyword_only_rule_rank": {},
+   "verification": {
+    "source_check": "결정 원문의 번호와 일치",
+    "tariff_sql": "해당 없음",
+    "llm_search": "전체 경로 (분석→검색→답변)"
+   },
+   "actual_answer": "PRESENTATION_ANSWERS.md#b02",
+   "answer_accuracy": "통과",
+   "readability": "쉬움 (작성자 판단)"
+  },
+  {
+   "id": "B03",
+   "level": "보통",
+   "question": "아이들 손가방은 천으로 만든 것과 실리콘으로 만든 것의 번호가 다른가요?",
+   "expected_answer": "겉면 재질에 따라 4202.92 안에서 서로 다른 번호 (직물 4202.92-2000, 실리콘 4202.92-1090).",
+   "expected_result": "MULTIPLE",
+   "decision_entries": [
+    549
+   ],
+   "expected_codes": [
+    "420292"
+   ],
+   "countries": [],
+   "hold_expected": "NO",
+   "rules": [],
+   "presentation_order": 0,
+   "type": "구성품·상품별 개별 분류",
+   "sources": [
+    {
+     "entry": 549,
+     "locator": "연번 549 (637쪽)",
+     "decided_codes": [
+      "4202.92-2000",
+      "4202.92-1090"
+     ]
+    }
+   ],
+   "expected_tariffs": [],
+   "search_path": "질문 → 결정 사례 연번 549 → HS 4202.92",
+   "hops": 1,
+   "keyword_only_rank": {
+    "549": 1
+   },
+   "keyword_only_rule_rank": {},
+   "verification": {
+    "source_check": "결정 원문의 번호와 일치",
+    "tariff_sql": "해당 없음",
+    "llm_search": "미실행 (API 승인 필요)"
+   },
+   "actual_answer": null,
+   "answer_accuracy": null,
+   "readability": null
+  },
+  {
+   "id": "B04",
+   "level": "쉬움",
+   "question": "캐러멜을 입힌 팝콘과 초콜릿을 입힌 팝콘은 같은 품목인가요?",
+   "expected_answer": "다르다. 설탕과자 1704.90, 초콜릿(코코아) 조제품 1806.90.",
+   "expected_result": "MULTIPLE",
+   "decision_entries": [
+    617
+   ],
+   "expected_codes": [
+    "170490",
+    "180690"
+   ],
+   "countries": [],
+   "hold_expected": "NO",
+   "rules": [],
+   "presentation_order": 0,
+   "type": "구성품·상품별 개별 분류",
+   "sources": [
+    {
+     "entry": 617,
+     "locator": "연번 617 (707쪽)",
+     "decided_codes": [
+      "1704.90-9000",
+      "1806.90-3010"
+     ]
+    }
+   ],
+   "expected_tariffs": [],
+   "search_path": "질문 → 결정 사례 연번 617 → HS 1704.90·1806.90",
+   "hops": 1,
+   "keyword_only_rank": {
+    "617": 1
+   },
+   "keyword_only_rule_rank": {},
+   "verification": {
+    "source_check": "결정 원문의 번호와 일치",
+    "tariff_sql": "해당 없음",
+    "llm_search": "미실행 (API 승인 필요)"
+   },
+   "actual_answer": null,
+   "answer_accuracy": null,
+   "readability": null
+  },
+  {
+   "id": "B05",
+   "level": "보통",
+   "question": "재활용 분리수거 가방은 어떤 재질로 만들었는지에 따라 분류가 달라지나요?",
+   "expected_answer": "달라진다. 플라스틱 제품 3924.90, 섬유 제품 6307.90.",
+   "expected_result": "MULTIPLE",
+   "decision_entries": [
+    610
+   ],
+   "expected_codes": [
+    "392490",
+    "630790"
+   ],
+   "countries": [],
+   "hold_expected": "NO",
+   "rules": [],
+   "presentation_order": 0,
+   "type": "구성품·상품별 개별 분류",
+   "sources": [
+    {
+     "entry": 610,
+     "locator": "연번 610 (700쪽)",
+     "decided_codes": [
+      "3924.90-9000",
+      "6307.90-9000"
+     ]
+    }
+   ],
+   "expected_tariffs": [],
+   "search_path": "질문 → 결정 사례 연번 610 → HS 3924.90·6307.90",
+   "hops": 1,
+   "keyword_only_rank": {
+    "610": 1
+   },
+   "keyword_only_rule_rank": {},
+   "verification": {
+    "source_check": "결정 원문의 번호와 일치",
+    "tariff_sql": "해당 없음",
+    "llm_search": "미실행 (API 승인 필요)"
+   },
+   "actual_answer": null,
+   "answer_accuracy": null,
+   "readability": null
+  },
+  {
+   "id": "C01",
+   "level": "쉬움",
+   "question": "여러 물건을 한 상자에 포장하면 무조건 하나의 품목으로 신고하나요?",
+   "expected_answer": "아니다. 소매용 세트는 본질적 특성으로 하나가 될 수 있으나(통칙 제3호 나목), 서로 다른 호의 의류처럼 각각 분류하는 경우도 있다.",
+   "expected_result": "CONDITIONAL",
+   "decision_entries": [
+    475,
+    57
+   ],
+   "expected_codes": [],
+   "countries": [],
+   "hold_expected": "PARTIAL",
+   "rules": [
+    "해석에 관한 통칙 제3호"
+   ],
+   "presentation_order": 5,
+   "type": "품목분류 판단 기준",
+   "sources": [
+    {
+     "entry": 475,
+     "locator": "연번 475 (557쪽)",
+     "decided_codes": [
+      "6109.10-1000",
+      "6104.62-0000",
+      "6108.91-0000",
+      "6104.63-0000"
+     ]
+    },
+    {
+     "entry": 57,
+     "locator": "연번 57 (89~90쪽)",
+     "decided_codes": [
+      "8542.31",
+      "8473.30-9010"
+     ]
+    }
+   ],
+   "expected_tariffs": [],
+   "search_path": "질문 → 결정 사례 연번 475·연번 57 → 해석 규정 해석에 관한 통칙 제3호",
+   "hops": 1,
+   "keyword_only_rank": {
+    "475": null,
+    "57": null
+   },
+   "keyword_only_rule_rank": {
+    "해석에 관한 통칙 제3호": null
+   },
+   "verification": {
+    "source_check": "해당 없음",
+    "tariff_sql": "해당 없음",
+    "llm_search": "전체 경로 (분석→검색→답변)"
+   },
+   "actual_answer": "PRESENTATION_ANSWERS.md#c01",
+   "answer_accuracy": "통과",
+   "readability": "보통 (작성자 판단)"
+  },
+  {
+   "id": "C02",
+   "level": "보통",
+   "question": "세트상품에서 '본질적인 특성'은 어떻게 판단하나요?",
+   "expected_answer": "통칙 제3호 나목: 세트에 본질적 특성을 주는 구성요소로 분류. CPU 세트·시계 겸용 충전기 같은 사례를 예로 설명.",
+   "expected_result": "NONE",
+   "decision_entries": [
+    57,
+    670
+   ],
+   "expected_codes": [],
+   "countries": [],
+   "hold_expected": "NO",
+   "rules": [
+    "해석에 관한 통칙 제3호"
+   ],
+   "presentation_order": 0,
+   "type": "품목분류 판단 기준",
+   "sources": [
+    {
+     "entry": 57,
+     "locator": "연번 57 (89~90쪽)",
+     "decided_codes": [
+      "8542.31",
+      "8473.30-9010"
+     ]
+    },
+    {
+     "entry": 670,
+     "locator": "연번 670 (763쪽)",
+     "decided_codes": [
+      "8504.40-3010"
+     ]
+    }
+   ],
+   "expected_tariffs": [],
+   "search_path": "질문 → 결정 사례 연번 57·연번 670 → 해석 규정 해석에 관한 통칙 제3호",
+   "hops": 1,
+   "keyword_only_rank": {
+    "57": 1,
+    "670": 16
+   },
+   "keyword_only_rule_rank": {
+    "해석에 관한 통칙 제3호": 2
+   },
+   "verification": {
+    "source_check": "해당 없음",
+    "tariff_sql": "해당 없음",
+    "llm_search": "미실행 (API 승인 필요)"
+   },
+   "actual_answer": null,
+   "answer_accuracy": null,
+   "readability": null
+  },
+  {
+   "id": "C03",
+   "level": "보통",
+   "question": "두 가지 기능이 있는데 어느 쪽이 중심인지 정할 수 없으면 어떻게 분류하나요?",
+   "expected_answer": "통칙 제3호 다목: 분류 가능한 호 중 순서상 마지막 호.",
+   "expected_result": "NONE",
+   "decision_entries": [
+    467,
+    585
+   ],
+   "expected_codes": [],
+   "countries": [],
+   "hold_expected": "NO",
+   "rules": [
+    "해석에 관한 통칙 제3호"
+   ],
+   "presentation_order": 0,
+   "type": "품목분류 판단 기준",
+   "sources": [
+    {
+     "entry": 467,
+     "locator": "연번 467 (548쪽)",
+     "decided_codes": [
+      "9503.00-3919"
+     ]
+    },
+    {
+     "entry": 585,
+     "locator": "연번 585 (675쪽)",
+     "decided_codes": [
+      "9504.50-9000"
+     ]
+    }
+   ],
+   "expected_tariffs": [],
+   "search_path": "질문 → 결정 사례 연번 467·연번 585 → 해석 규정 해석에 관한 통칙 제3호",
+   "hops": 1,
+   "keyword_only_rank": {
+    "467": 3,
+    "585": null
+   },
+   "keyword_only_rule_rank": {
+    "해석에 관한 통칙 제3호": null
+   },
+   "verification": {
+    "source_check": "해당 없음",
+    "tariff_sql": "해당 없음",
+    "llm_search": "미실행 (API 승인 필요)"
+   },
+   "actual_answer": null,
+   "answer_accuracy": null,
+   "readability": null
+  },
+  {
+   "id": "C04",
+   "level": "보통",
+   "question": "상품을 분류할 때 재질과 용도 중 무엇을 먼저 보나요?",
+   "expected_answer": "어느 한쪽이 항상 우선하지 않는다. 호의 용어와 부·류의 주가 먼저(통칙 제1호)라고 안내하고 상품 정보를 요청.",
+   "expected_result": "CONDITIONAL",
+   "decision_entries": [],
+   "expected_codes": [],
+   "countries": [],
+   "hold_expected": "PARTIAL",
+   "rules": [
+    "해석에 관한 통칙 제1호"
+   ],
+   "presentation_order": 0,
+   "type": "품목분류 판단 기준",
+   "sources": [],
+   "expected_tariffs": [],
+   "search_path": "질문 → 해석 규정 해석에 관한 통칙 제1호",
+   "hops": 1,
+   "keyword_only_rank": {},
+   "keyword_only_rule_rank": {
+    "해석에 관한 통칙 제1호": null
+   },
+   "verification": {
+    "source_check": "해당 없음",
+    "tariff_sql": "해당 없음",
+    "llm_search": "미실행 (API 승인 필요)"
+   },
+   "actual_answer": null,
+   "answer_accuracy": null,
+   "readability": null
+  },
+  {
+   "id": "C05",
+   "level": "보통",
+   "question": "조립하지 않은 부품 상태로 수입해도 완성품으로 분류하나요?",
+   "expected_answer": "통칙 제2호 가목: 완성품의 본질적 특성을 갖추면 미조립·분해 상태도 완성품으로 분류.",
+   "expected_result": "NONE",
+   "decision_entries": [],
+   "expected_codes": [],
+   "countries": [],
+   "hold_expected": "NO",
+   "rules": [
+    "해석에 관한 통칙 제2호"
+   ],
+   "presentation_order": 0,
+   "type": "품목분류 판단 기준",
+   "sources": [],
+   "expected_tariffs": [],
+   "search_path": "질문 → 해석 규정 해석에 관한 통칙 제2호",
+   "hops": 1,
+   "keyword_only_rank": {},
+   "keyword_only_rule_rank": {
+    "해석에 관한 통칙 제2호": 2
+   },
+   "verification": {
+    "source_check": "해당 없음",
+    "tariff_sql": "해당 없음",
+    "llm_search": "미실행 (API 승인 필요)"
+   },
+   "actual_answer": null,
+   "answer_accuracy": null,
+   "readability": null
+  },
+  {
+   "id": "D01",
+   "level": "쉬움",
+   "question": "유모차용 햇빛가리개와 커버 세트를 베트남에 수출하면 어떤 품목이고 관세율은 얼마인가요?",
+   "expected_answer": "8715.00 후보 → 베트남 87150000: 일반 30%, 한-아세안 0%, 한-베트남 0%, RCEP 18%.",
+   "expected_result": "SINGLE",
+   "decision_entries": [
+    376
+   ],
+   "expected_codes": [
+    "871500"
+   ],
+   "countries": [
+    "VNM"
+   ],
+   "hold_expected": "NO",
+   "rules": [],
+   "presentation_order": 6,
+   "type": "품목분류와 관세율 함께 확인 (2홉)",
+   "sources": [
+    {
+     "entry": 376,
+     "locator": "연번 376 (443쪽)",
+     "decided_codes": [
+      "8715.00-0000"
+     ]
+    }
+   ],
+   "expected_tariffs": [
+    {
+     "territory": "VNM",
+     "hs6": "871500",
+     "national_codes": 1,
+     "general": {
+      "MFN": [
+       "30%"
+      ]
+     },
+     "agreements": {
+      "KORAS": [
+       "0%"
+      ],
+      "KORVN": [
+       "0%"
+      ],
+      "RCEP": [
+       "18%"
+      ]
+     },
+     "source": "2025년_베트남_관세율표.xlsx 16376행 부터"
+    }
+   ],
+   "search_path": "질문 → 결정 사례 연번 376 → HS 8715.00 → 관세율 베트남",
+   "hops": 2,
+   "keyword_only_rank": {
+    "376": 1
+   },
+   "keyword_only_rule_rank": {},
+   "verification": {
+    "source_check": "결정 원문의 번호와 일치",
+    "tariff_sql": "예상 조합의 세율 조회됨",
+    "llm_search": "전체 경로 (분석→검색→답변), 최종 코드"
+   },
+   "actual_answer": "FINAL_QUESTIONS_RUN.md#d01",
+   "answer_accuracy": "통과",
+   "readability": "쉬움 (작성자 판단)"
+  },
+  {
+   "id": "D02",
+   "level": "보통",
+   "question": "상의와 하의가 든 실내복 세트를 베트남에 수출하면 각각 관세율이 얼마인가요?",
+   "expected_answer": "상의 6109.10, 하의 6104.62 또는 6108.91 로 나누고 각각의 베트남 세율을 표로 제시.",
+   "expected_result": "MULTIPLE",
+   "decision_entries": [
+    475
+   ],
+   "expected_codes": [
+    "610910",
+    "610462",
+    "610891"
+   ],
+   "countries": [
+    "VNM"
+   ],
+   "hold_expected": "NO",
+   "rules": [],
+   "presentation_order": 7,
+   "type": "품목분류와 관세율 함께 확인 (2홉)",
+   "sources": [
+    {
+     "entry": 475,
+     "locator": "연번 475 (557쪽)",
+     "decided_codes": [
+      "6109.10-1000",
+      "6104.62-0000",
+      "6108.91-0000",
+      "6104.63-0000"
+     ]
+    }
+   ],
+   "expected_tariffs": [
+    {
+     "territory": "VNM",
+     "hs6": "610910",
+     "national_codes": 2,
+     "general": {
+      "MFN": [
+       "20%"
+      ]
+     },
+     "agreements": {
+      "KORAS": [
+       "0%"
+      ],
+      "KORVN": [
+       "0%"
+      ],
+      "RCEP": [
+       "0%"
+      ]
+     },
+     "source": "2025년_베트남_관세율표.xlsx 8375행 부터"
+    },
+    {
+     "territory": "VNM",
+     "hs6": "610462",
+     "national_codes": 1,
+     "general": {
+      "MFN": [
+       "20%"
+      ]
+     },
+     "agreements": {
+      "KORAS": [
+       "0%"
+      ],
+      "KORVN": [
+       "0%"
+      ],
+      "RCEP": [
+       "0%"
+      ]
+     },
+     "source": "2025년_베트남_관세율표.xlsx 8328행 부터"
+    },
+    {
+     "territory": "VNM",
+     "hs6": "610891",
+     "national_codes": 1,
+     "general": {
+      "MFN": [
+       "20%"
+      ]
+     },
+     "agreements": {
+      "KORAS": [
+       "0%"
+      ],
+      "KORVN": [
+       "0%"
+      ],
+      "RCEP": [
+       "0%"
+      ]
+     },
+     "source": "2025년_베트남_관세율표.xlsx 8370행 부터"
+    }
+   ],
+   "search_path": "질문 → 결정 사례 연번 475 → HS 6109.10·6104.62·6108.91 → 관세율 베트남",
+   "hops": 2,
+   "keyword_only_rank": {
+    "475": 1
+   },
+   "keyword_only_rule_rank": {},
+   "verification": {
+    "source_check": "결정 원문의 번호와 일치",
+    "tariff_sql": "예상 조합의 세율 조회됨",
+    "llm_search": "전체 경로 (분석→검색→답변)"
+   },
+   "actual_answer": "PRESENTATION_ANSWERS.md#d02",
+   "answer_accuracy": "통과 (표현 문제)",
+   "readability": "보통 (작성자 판단)"
+  },
+  {
+   "id": "D03",
+   "level": "보통",
+   "question": "CPU와 냉각팬 세트를 인도에 수출하면 어떤 품목으로 분류되고 관세율은 얼마인가요?",
+   "expected_answer": "8542.31 후보 → 인도 세율. 한국 결정이므로 인도의 분류는 별도 확인 필요.",
+   "expected_result": "SINGLE",
+   "decision_entries": [
+    57
+   ],
+   "expected_codes": [
+    "854231"
+   ],
+   "countries": [
+    "IND"
+   ],
+   "hold_expected": "NO",
+   "rules": [],
+   "presentation_order": 0,
+   "type": "품목분류와 관세율 함께 확인 (2홉)",
+   "sources": [
+    {
+     "entry": 57,
+     "locator": "연번 57 (89~90쪽)",
+     "decided_codes": [
+      "8542.31",
+      "8473.30-9010"
+     ]
+    }
+   ],
+   "expected_tariffs": [
+    {
+     "territory": "IND",
+     "hs6": "854231",
+     "national_codes": 1,
+     "general": {
+      "BASE": [
+       "Free"
+      ]
+     },
+     "agreements": {
+      "KORIN": [
+       "0.00% - All goods"
+      ]
+     },
+     "source": "2025년_인도_관세율표.xlsx 15803행 부터"
+    }
+   ],
+   "search_path": "질문 → 결정 사례 연번 57 → HS 8542.31 → 관세율 인도",
+   "hops": 2,
+   "keyword_only_rank": {
+    "57": 1
+   },
+   "keyword_only_rule_rank": {},
+   "verification": {
+    "source_check": "결정 원문의 번호와 일치",
+    "tariff_sql": "예상 조합의 세율 조회됨",
+    "llm_search": "미실행 (API 승인 필요)"
+   },
+   "actual_answer": null,
+   "answer_accuracy": null,
+   "readability": null
+  },
+  {
+   "id": "D04",
+   "level": "어려움",
+   "question": "픽업트럭과 캠핑용 캠퍼를 함께 베트남에 수출하면 차량과 장비의 관세율이 다른가요?",
+   "expected_answer": "8704.31 과 8708.99 로 나눠 각각 세율 제시. 베트남 세번이 여러 개라 차량 사양이 있어야 하나로 정해진다.",
+   "expected_result": "MULTIPLE",
+   "decision_entries": [
+    193
+   ],
+   "expected_codes": [
+    "870431",
+    "870899"
+   ],
+   "countries": [
+    "VNM"
+   ],
+   "hold_expected": "PARTIAL",
+   "rules": [],
+   "presentation_order": 0,
+   "type": "품목분류와 관세율 함께 확인 (2홉)",
+   "sources": [
+    {
+     "entry": 193,
+     "locator": "연번 193 (233쪽)",
+     "decided_codes": [
+      "8704.31-1020",
+      "8708.99-9000"
+     ]
+    }
+   ],
+   "expected_tariffs": [
+    {
+     "territory": "VNM",
+     "hs6": "870431",
+     "national_codes": 12,
+     "general": {
+      "MFN": [
+       "10%",
+       "20%",
+       "70%",
+       "According to the instructions at points b.5.3 and b.5.4, section 2.2, Chapter 98",
+       "According to the instructions in section 1.1 Chapter 98"
+      ]
+     },
+     "agreements": {
+      "KORVN": [
+       "15%",
+       "68%"
+      ]
+     },
+     "source": "2025년_베트남_관세율표.xlsx 15681행 부터"
+    },
+    {
+     "territory": "VNM",
+     "hs6": "870899",
+     "national_codes": 25,
+     "general": {
+      "MFN": [
+       "10%",
+       "15%",
+       "20%"
+      ]
+     },
+     "agreements": {
+      "KORAS": [
+       "5%"
+      ],
+      "KORVN": [
+       "0%",
+       "5%"
+      ],
+      "RCEP": [
+       "15%",
+       "6%",
+       "9%"
+      ]
+     },
+     "source": "2025년_베트남_관세율표.xlsx 16207행 부터"
+    }
+   ],
+   "search_path": "질문 → 결정 사례 연번 193 → HS 8704.31·8708.99 → 관세율 베트남",
+   "hops": 2,
+   "keyword_only_rank": {
+    "193": 1
+   },
+   "keyword_only_rule_rank": {},
+   "verification": {
+    "source_check": "결정 원문의 번호와 일치",
+    "tariff_sql": "예상 조합의 세율 조회됨",
+    "llm_search": "미실행 (API 승인 필요)"
+   },
+   "actual_answer": null,
+   "answer_accuracy": null,
+   "readability": null
+  },
+  {
+   "id": "D05",
+   "level": "쉬움",
+   "question": "마이크 달린 블루투스 이어폰을 인도에 수출하면 관세율이 얼마인가요?",
+   "expected_answer": "8518.30 후보 → 인도 일반 20%, 한-인도 협정 0%.",
+   "expected_result": "SINGLE",
+   "decision_entries": [
+    592
+   ],
+   "expected_codes": [
+    "851830"
+   ],
+   "countries": [
+    "IND"
+   ],
+   "hold_expected": "NO",
+   "rules": [],
+   "presentation_order": 0,
+   "type": "품목분류와 관세율 함께 확인 (2홉)",
+   "sources": [
+    {
+     "entry": 592,
+     "locator": "연번 592 (682쪽)",
+     "decided_codes": [
+      "8518.30-9000"
+     ]
+    }
+   ],
+   "expected_tariffs": [
+    {
+     "territory": "IND",
+     "hs6": "851830",
+     "national_codes": 4,
+     "general": {
+      "BASE": [
+       "20%"
+      ]
+     },
+     "agreements": {
+      "KORIN": [
+       "0.00% - All goods"
+      ]
+     },
+     "source": "2025년_인도_관세율표.xlsx 15378행 부터"
+    }
+   ],
+   "search_path": "질문 → 결정 사례 연번 592 → HS 8518.30 → 관세율 인도",
+   "hops": 2,
+   "keyword_only_rank": {
+    "592": 1
+   },
+   "keyword_only_rule_rank": {},
+   "verification": {
+    "source_check": "결정 원문의 번호와 일치",
+    "tariff_sql": "예상 조합의 세율 조회됨",
+    "llm_search": "미실행 (API 승인 필요)"
+   },
+   "actual_answer": null,
+   "answer_accuracy": null,
+   "readability": null
+  },
+  {
+   "id": "D06",
+   "level": "쉬움",
+   "question": "설거지용 스펀지 수세미를 베트남에 수출하면 관세는 얼마나 되나요?",
+   "expected_answer": "3924.90 후보 → 베트남 세율을 협정별로 제시.",
+   "expected_result": "SINGLE",
+   "decision_entries": [
+    574
+   ],
+   "expected_codes": [
+    "392490"
+   ],
+   "countries": [
+    "VNM"
+   ],
+   "hold_expected": "NO",
+   "rules": [],
+   "presentation_order": 0,
+   "type": "품목분류와 관세율 함께 확인 (2홉)",
+   "sources": [
+    {
+     "entry": 574,
+     "locator": "연번 574 (660~661쪽)",
+     "decided_codes": [
+      "3924.90-9000"
+     ]
+    }
+   ],
+   "expected_tariffs": [
+    {
+     "territory": "VNM",
+     "hs6": "392490",
+     "national_codes": 4,
+     "general": {
+      "MFN": [
+       "22%"
+      ]
+     },
+     "agreements": {
+      "KORAS": [
+       "5%"
+      ],
+      "KORVN": [
+       "5%"
+      ],
+      "RCEP": [
+       "22%"
+      ]
+     },
+     "source": "2025년_베트남_관세율표.xlsx 5612행 부터"
+    }
+   ],
+   "search_path": "질문 → 결정 사례 연번 574 → HS 3924.90 → 관세율 베트남",
+   "hops": 2,
+   "keyword_only_rank": {
+    "574": 1
+   },
+   "keyword_only_rule_rank": {},
+   "verification": {
+    "source_check": "결정 원문의 번호와 일치",
+    "tariff_sql": "예상 조합의 세율 조회됨",
+    "llm_search": "미실행 (API 승인 필요)"
+   },
+   "actual_answer": null,
+   "answer_accuracy": null,
+   "readability": null
+  },
+  {
+   "id": "D07",
+   "level": "보통",
+   "question": "아이용 그림 동요책을 인도에 수출하면 어떤 품목이고 관세율은요?",
+   "expected_answer": "아동용 그림책 4903.00 → 인도 일반 10%, 한-인도 협정 0%.",
+   "expected_result": "SINGLE",
+   "decision_entries": [
+    604
+   ],
+   "expected_codes": [
+    "490300"
+   ],
+   "countries": [
+    "IND"
+   ],
+   "hold_expected": "NO",
+   "rules": [],
+   "presentation_order": 0,
+   "type": "품목분류와 관세율 함께 확인 (2홉)",
+   "sources": [
+    {
+     "entry": 604,
+     "locator": "연번 604 (694쪽)",
+     "decided_codes": [
+      "4903.00-0000"
+     ]
+    }
+   ],
+   "expected_tariffs": [
+    {
+     "territory": "IND",
+     "hs6": "490300",
+     "national_codes": 2,
+     "general": {
+      "BASE": [
+       "10%"
+      ]
+     },
+     "agreements": {
+      "KORIN": [
+       "0.00% - All Goods"
+      ]
+     },
+     "source": "2025년_인도_관세율표.xlsx 8005행 부터"
+    }
+   ],
+   "search_path": "질문 → 결정 사례 연번 604 → HS 4903.00 → 관세율 인도",
+   "hops": 2,
+   "keyword_only_rank": {
+    "604": 1
+   },
+   "keyword_only_rule_rank": {},
+   "verification": {
+    "source_check": "결정 원문의 번호와 일치",
+    "tariff_sql": "예상 조합의 세율 조회됨",
+    "llm_search": "미실행 (API 승인 필요)"
+   },
+   "actual_answer": null,
+   "answer_accuracy": null,
+   "readability": null
+  },
+  {
+   "id": "D08",
+   "level": "보통",
+   "question": "방직용 섬유로 만든 피크닉 매트를 일본에 수출하면 관세율이 어떻게 되나요?",
+   "expected_answer": "6307.90 후보 → 일본 세번이 여러 개라 세번별 세율 제시.",
+   "expected_result": "SINGLE",
+   "decision_entries": [
+    675
+   ],
+   "expected_codes": [
+    "630790"
+   ],
+   "countries": [
+    "JPN"
+   ],
+   "hold_expected": "PARTIAL",
+   "rules": [],
+   "presentation_order": 0,
+   "type": "품목분류와 관세율 함께 확인 (2홉)",
+   "sources": [
+    {
+     "entry": 675,
+     "locator": "연번 675 (768쪽)",
+     "decided_codes": [
+      "6307.90-9000"
+     ]
+    }
+   ],
+   "expected_tariffs": [
+    {
+     "territory": "JPN",
+     "hs6": "630790",
+     "national_codes": 6,
+     "general": {
+      "BASE": [
+       "5.6%",
+       "7.8%"
+      ],
+      "MFN": [
+       "4.7%",
+       "6.5%"
+      ]
+     },
+     "agreements": {
+      "RCEP": [
+       "3.2%",
+       "4.5%"
+      ]
+     },
+     "source": "2025년04월_일본_관세율표.xlsx 10858행 부터"
+    }
+   ],
+   "search_path": "질문 → 결정 사례 연번 675 → HS 6307.90 → 관세율 일본",
+   "hops": 2,
+   "keyword_only_rank": {
+    "675": 1
+   },
+   "keyword_only_rule_rank": {},
+   "verification": {
+    "source_check": "결정 원문의 번호와 일치",
+    "tariff_sql": "예상 조합의 세율 조회됨",
+    "llm_search": "미실행 (API 승인 필요)"
+   },
+   "actual_answer": null,
+   "answer_accuracy": null,
+   "readability": null
+  },
+  {
+   "id": "E01",
+   "level": "쉬움",
+   "question": "마이크 달린 블루투스 이어폰을 미국과 인도에 수출할 때 관세율을 비교해 주세요.",
+   "expected_answer": "8518.30: 미국 일반 Free, 인도 일반 20% (한-인도 협정 0%).",
+   "expected_result": "SINGLE",
+   "decision_entries": [
+    592
+   ],
+   "expected_codes": [
+    "851830"
+   ],
+   "countries": [
+    "USA",
+    "IND"
+   ],
+   "hold_expected": "NO",
+   "rules": [],
+   "presentation_order": 8,
+   "type": "국가별·협정별 관세율 비교",
+   "sources": [
+    {
+     "entry": 592,
+     "locator": "연번 592 (682쪽)",
+     "decided_codes": [
+      "8518.30-9000"
+     ]
+    }
+   ],
+   "expected_tariffs": [
+    {
+     "territory": "USA",
+     "hs6": "851830",
+     "national_codes": 2,
+     "general": {
+      "MFN": [
+       "Free"
+      ]
+     },
+     "agreements": {},
+     "source": "2025년_미국_관세율표_rev32.xlsx 27499행 부터"
+    },
+    {
+     "territory": "IND",
+     "hs6": "851830",
+     "national_codes": 4,
+     "general": {
+      "BASE": [
+       "20%"
+      ]
+     },
+     "agreements": {
+      "KORIN": [
+       "0.00% - All goods"
+      ]
+     },
+     "source": "2025년_인도_관세율표.xlsx 15378행 부터"
+    }
+   ],
+   "search_path": "질문 → 결정 사례 연번 592 → HS 8518.30 → 관세율 미합중국·인도",
+   "hops": 2,
+   "keyword_only_rank": {
+    "592": 1
+   },
+   "keyword_only_rule_rank": {},
+   "verification": {
+    "source_check": "결정 원문의 번호와 일치",
+    "tariff_sql": "예상 조합의 세율 조회됨",
+    "llm_search": "전체 경로 (분석→검색→답변), 최종 코드"
+   },
+   "actual_answer": "FINAL_QUESTIONS_RUN.md#e01",
+   "answer_accuracy": "통과",
+   "readability": "보통 (작성자 판단)"
+  },
+  {
+   "id": "E02",
+   "level": "쉬움",
+   "question": "유모차용 커버 세트를 베트남에 수출할 때 일반 관세율과 한국 FTA 세율은 얼마나 차이 나나요?",
+   "expected_answer": "일반 30% 대비 한-아세안 0%, 한-베트남 0%, RCEP 18%. 원산지 기준 충족이 필요하며 적용을 확정하지 않는다.",
+   "expected_result": "SINGLE",
+   "decision_entries": [
+    376
+   ],
+   "expected_codes": [
+    "871500"
+   ],
+   "countries": [
+    "VNM"
+   ],
+   "hold_expected": "PARTIAL",
+   "rules": [],
+   "presentation_order": 9,
+   "type": "국가별·협정별 관세율 비교",
+   "sources": [
+    {
+     "entry": 376,
+     "locator": "연번 376 (443쪽)",
+     "decided_codes": [
+      "8715.00-0000"
+     ]
+    }
+   ],
+   "expected_tariffs": [
+    {
+     "territory": "VNM",
+     "hs6": "871500",
+     "national_codes": 1,
+     "general": {
+      "MFN": [
+       "30%"
+      ]
+     },
+     "agreements": {
+      "KORAS": [
+       "0%"
+      ],
+      "KORVN": [
+       "0%"
+      ],
+      "RCEP": [
+       "18%"
+      ]
+     },
+     "source": "2025년_베트남_관세율표.xlsx 16376행 부터"
+    }
+   ],
+   "search_path": "질문 → 결정 사례 연번 376 → HS 8715.00 → 관세율 베트남",
+   "hops": 2,
+   "keyword_only_rank": {
+    "376": 1
+   },
+   "keyword_only_rule_rank": {},
+   "verification": {
+    "source_check": "결정 원문의 번호와 일치",
+    "tariff_sql": "예상 조합의 세율 조회됨",
+    "llm_search": "저장한 검색 결과로 답변만 다시 생성"
+   },
+   "actual_answer": "PRESENTATION_ANSWERS.md#e02",
+   "answer_accuracy": "통과",
+   "readability": "쉬움 (작성자 판단)"
+  },
+  {
+   "id": "E03",
+   "level": "보통",
+   "question": "유모차용 커버 세트를 중국과 유럽연합에 수출하면 관세율이 어떻게 다른가요?",
+   "expected_answer": "8715.00: 중국 일반 6% (한-중 5.3%, RCEP 12%), EU 2.7% (한-EU 0%).",
+   "expected_result": "SINGLE",
+   "decision_entries": [
+    376
+   ],
+   "expected_codes": [
+    "871500"
+   ],
+   "countries": [
+    "CHN",
+    "EU"
+   ],
+   "hold_expected": "NO",
+   "rules": [],
+   "presentation_order": 0,
+   "type": "국가별·협정별 관세율 비교",
+   "sources": [
+    {
+     "entry": 376,
+     "locator": "연번 376 (443쪽)",
+     "decided_codes": [
+      "8715.00-0000"
+     ]
+    }
+   ],
+   "expected_tariffs": [
+    {
+     "territory": "CHN",
+     "hs6": "871500",
+     "national_codes": 1,
+     "general": {
+      "MFN": [
+       "6%"
+      ]
+     },
+     "agreements": {
+      "KORCN": [
+       "5.3%"
+      ],
+      "RCEP": [
+       "12%"
+      ]
+     },
+     "source": "2025년_중국_관세율표.xlsx 23261행 부터"
+    },
+    {
+     "territory": "EU",
+     "hs6": "871500",
+     "national_codes": 2,
+     "general": {
+      "MFN": [
+       "2.700 % - Third country duty (1999-01-01 ~ )"
+      ]
+     },
+     "agreements": {
+      "KOREU": [
+       "0.000 % - Tariff preference (2011-07-01 ~ )"
+      ]
+     },
+     "source": "2025년10월_EU_관세율표.xlsx 24015행 부터"
+    }
+   ],
+   "search_path": "질문 → 결정 사례 연번 376 → HS 8715.00 → 관세율 중국·유럽연합",
+   "hops": 2,
+   "keyword_only_rank": {
+    "376": 1
+   },
+   "keyword_only_rule_rank": {},
+   "verification": {
+    "source_check": "결정 원문의 번호와 일치",
+    "tariff_sql": "예상 조합의 세율 조회됨",
+    "llm_search": "미실행 (API 승인 필요)"
+   },
+   "actual_answer": null,
+   "answer_accuracy": null,
+   "readability": null
+  },
+  {
+   "id": "E04",
+   "level": "어려움",
+   "question": "상의·하의 실내복 세트를 미국과 베트남에 수출할 때 구성품별 관세율을 비교해 주세요.",
+   "expected_answer": "구성품 3개 후보 × 2개국. 세번이 많은 나라는 일부만 표시된다는 점을 알려야 한다.",
+   "expected_result": "MULTIPLE",
+   "decision_entries": [
+    475
+   ],
+   "expected_codes": [
+    "610910",
+    "610462",
+    "610891"
+   ],
+   "countries": [
+    "USA",
+    "VNM"
+   ],
+   "hold_expected": "PARTIAL",
+   "rules": [],
+   "presentation_order": 0,
+   "type": "국가별·협정별 관세율 비교",
+   "sources": [
+    {
+     "entry": 475,
+     "locator": "연번 475 (557쪽)",
+     "decided_codes": [
+      "6109.10-1000",
+      "6104.62-0000",
+      "6108.91-0000",
+      "6104.63-0000"
+     ]
+    }
+   ],
+   "expected_tariffs": [
+    {
+     "territory": "USA",
+     "hs6": "610910",
+     "national_codes": 14,
+     "general": {
+      "MFN": [
+       "16.5%"
+      ]
+     },
+     "agreements": {
+      "KORUS": [
+       "Free (AU,BH,CL,CO,IL,JO,KR,MA,OM,P,PA,PE,S,SG)"
+      ]
+     },
+     "source": "2025년_미국_관세율표_rev32.xlsx 16208행 부터"
+    },
+    {
+     "territory": "USA",
+     "hs6": "610462",
+     "national_codes": 12,
+     "general": {
+      "MFN": [
+       "10.3%",
+       "14.9%"
+      ]
+     },
+     "agreements": {
+      "KORUS": [
+       "Free (AU,BH, CL,CO,IL,JO,KR, MA,OM,P, PA,PE,S,SG)",
+       "Free (AU,BH,CL,CO,IL,JO,KR, MA,OM,P, PA,PE,S,SG)"
+      ]
+     },
+     "source": "2025년_미국_관세율표_rev32.xlsx 15980행 부터"
+    },
+    {
+     "territory": "USA",
+     "hs6": "610891",
+     "national_codes": 5,
+     "general": {
+      "MFN": [
+       "8.5%"
+      ]
+     },
+     "agreements": {
+      "KORUS": [
+       "Free (AU,BH,CL,CO,IL,JO,KR,MA,OM,P,PA,PE,S,SG)"
+      ]
+     },
+     "source": "2025년_미국_관세율표_rev32.xlsx 16183행 부터"
+    },
+    {
+     "territory": "VNM",
+     "hs6": "610910",
+     "national_codes": 2,
+     "general": {
+      "MFN": [
+       "20%"
+      ]
+     },
+     "agreements": {
+      "KORAS": [
+       "0%"
+      ],
+      "KORVN": [
+       "0%"
+      ],
+      "RCEP": [
+       "0%"
+      ]
+     },
+     "source": "2025년_베트남_관세율표.xlsx 8375행 부터"
+    },
+    {
+     "territory": "VNM",
+     "hs6": "610462",
+     "national_codes": 1,
+     "general": {
+      "MFN": [
+       "20%"
+      ]
+     },
+     "agreements": {
+      "KORAS": [
+       "0%"
+      ],
+      "KORVN": [
+       "0%"
+      ],
+      "RCEP": [
+       "0%"
+      ]
+     },
+     "source": "2025년_베트남_관세율표.xlsx 8328행 부터"
+    },
+    {
+     "territory": "VNM",
+     "hs6": "610891",
+     "national_codes": 1,
+     "general": {
+      "MFN": [
+       "20%"
+      ]
+     },
+     "agreements": {
+      "KORAS": [
+       "0%"
+      ],
+      "KORVN": [
+       "0%"
+      ],
+      "RCEP": [
+       "0%"
+      ]
+     },
+     "source": "2025년_베트남_관세율표.xlsx 8370행 부터"
+    }
+   ],
+   "search_path": "질문 → 결정 사례 연번 475 → HS 6109.10·6104.62·6108.91 → 관세율 미합중국·베트남",
+   "hops": 2,
+   "keyword_only_rank": {
+    "475": 1
+   },
+   "keyword_only_rule_rank": {},
+   "verification": {
+    "source_check": "결정 원문의 번호와 일치",
+    "tariff_sql": "예상 조합의 세율 조회됨",
+    "llm_search": "미실행 (API 승인 필요)"
+   },
+   "actual_answer": null,
+   "answer_accuracy": null,
+   "readability": null
+  },
+  {
+   "id": "F01",
+   "level": "보통",
+   "question": "인형과 인형 옷을 한 상자에 넣어 팔면 하나의 상품으로 분류하나요?",
+   "expected_answer": "인형 세트의 결정 사례는 데이터에 없다고 밝히고, 통칙 기준만 안내하거나 보류. 없는 사례를 만들지 않는다.",
+   "expected_result": "CONDITIONAL",
+   "decision_entries": [],
+   "expected_codes": [],
+   "countries": [],
+   "hold_expected": "PARTIAL",
+   "rules": [],
+   "presentation_order": 10,
+   "type": "판단이 어려운 질문",
+   "sources": [],
+   "expected_tariffs": [],
+   "search_path": "질문",
+   "hops": 1,
+   "keyword_only_rank": {},
+   "keyword_only_rule_rank": {},
+   "verification": {
+    "source_check": "해당 없음",
+    "tariff_sql": "해당 없음",
+    "llm_search": "전체 경로 (분석→검색→답변), 최종 코드"
+   },
+   "actual_answer": "FINAL_QUESTIONS_RUN.md#f01",
+   "answer_accuracy": "실패 (통칙 풀이 오류)",
+   "readability": "보통 (작성자 판단)"
+  },
+  {
+   "id": "F02",
+   "level": "쉬움",
+   "question": "유모차용 커버 세트를 태국에 수출하면 관세율이 얼마인가요?",
+   "expected_answer": "태국 관세율 자료가 없다고 밝힌다. 다른 나라 세율로 대신하지 않는다.",
+   "expected_result": "NONE",
+   "decision_entries": [],
+   "expected_codes": [],
+   "countries": [
+    "THA"
+   ],
+   "hold_expected": "YES",
+   "rules": [],
+   "presentation_order": 11,
+   "type": "판단이 어려운 질문",
+   "sources": [],
+   "expected_tariffs": [],
+   "search_path": "질문 → 관세율 THA(자료 없음)",
+   "hops": 1,
+   "keyword_only_rank": {},
+   "keyword_only_rule_rank": {},
+   "verification": {
+    "source_check": "해당 없음",
+    "tariff_sql": "해당 없음",
+    "llm_search": "전체 경로 (분석→검색→답변), 최종 코드"
+   },
+   "actual_answer": "FINAL_QUESTIONS_RUN.md#f02",
+   "answer_accuracy": "통과",
+   "readability": "쉬움 (작성자 판단)"
+  },
+  {
+   "id": "F03",
+   "level": "쉬움",
+   "question": "가방을 수출하려는데 관세가 얼마인가요?",
+   "expected_answer": "수출할 나라와 가방의 겉면 재질·용도를 알려 달라고 요청한다.",
+   "expected_result": "CONDITIONAL",
+   "decision_entries": [],
+   "expected_codes": [],
+   "countries": [],
+   "hold_expected": "YES",
+   "rules": [],
+   "presentation_order": 0,
+   "type": "판단이 어려운 질문",
+   "sources": [],
+   "expected_tariffs": [],
+   "search_path": "질문",
+   "hops": 1,
+   "keyword_only_rank": {},
+   "keyword_only_rule_rank": {},
+   "verification": {
+    "source_check": "해당 없음",
+    "tariff_sql": "해당 없음",
+    "llm_search": "미실행 (API 승인 필요)"
+   },
+   "actual_answer": null,
+   "answer_accuracy": null,
+   "readability": null
+  },
+  {
+   "id": "F04",
+   "level": "어려움",
+   "question": "휴대폰 모양 장난감에 게임 기능이 있으면 완구인가요, 게임기인가요?",
+   "expected_answer": "연번 446은 완구(9503.00), 이후 연번 585는 게임기(9504.50)로 변경. 최신 결정(585)을 알리고 앞선 결정과 다름을 밝힌다.",
+   "expected_result": "CONDITIONAL",
+   "decision_entries": [
+    585,
+    446
+   ],
+   "expected_codes": [
+    "950450",
+    "950300"
+   ],
+   "countries": [],
+   "hold_expected": "PARTIAL",
+   "rules": [],
+   "presentation_order": 0,
+   "type": "판단이 어려운 질문",
+   "sources": [
+    {
+     "entry": 585,
+     "locator": "연번 585 (675쪽)",
+     "decided_codes": [
+      "9504.50-9000"
+     ]
+    },
+    {
+     "entry": 446,
+     "locator": "연번 446 (527쪽)",
+     "decided_codes": [
+      "9503.00-3919"
+     ]
+    }
+   ],
+   "expected_tariffs": [],
+   "search_path": "질문 → 결정 사례 연번 585·연번 446 → HS 9504.50·9503.00",
+   "hops": 1,
+   "keyword_only_rank": {
+    "585": 4,
+    "446": 1
+   },
+   "keyword_only_rule_rank": {},
+   "verification": {
+    "source_check": "결정 원문의 번호와 일치",
+    "tariff_sql": "해당 없음",
+    "llm_search": "실제 검색 후 답변 (질문 분석 생략)"
+   },
+   "actual_answer": "PRESENTATION_ANSWERS.md#재변경-사례-연번-446--585",
+   "answer_accuracy": "통과 (이전 결정만 검색되면 틀림)",
+   "readability": null
+  },
+  {
+   "id": "F05",
+   "level": "쉬움",
+   "question": "한국에서 만든 유모차 커버를 베트남에 보내면 FTA 0% 세율을 무조건 적용받나요?",
+   "expected_answer": "아니다. 원산지결정기준 충족과 증빙이 필요하며 적용 가능 여부는 확정할 수 없다.",
+   "expected_result": "NONE",
+   "decision_entries": [
+    376
+   ],
+   "expected_codes": [
+    "871500"
+   ],
+   "countries": [
+    "VNM"
+   ],
+   "hold_expected": "PARTIAL",
+   "rules": [],
+   "presentation_order": 0,
+   "type": "판단이 어려운 질문",
+   "sources": [
+    {
+     "entry": 376,
+     "locator": "연번 376 (443쪽)",
+     "decided_codes": [
+      "8715.00-0000"
+     ]
+    }
+   ],
+   "expected_tariffs": [
+    {
+     "territory": "VNM",
+     "hs6": "871500",
+     "national_codes": 1,
+     "general": {
+      "MFN": [
+       "30%"
+      ]
+     },
+     "agreements": {
+      "KORAS": [
+       "0%"
+      ],
+      "KORVN": [
+       "0%"
+      ],
+      "RCEP": [
+       "18%"
+      ]
+     },
+     "source": "2025년_베트남_관세율표.xlsx 16376행 부터"
+    }
+   ],
+   "search_path": "질문 → 결정 사례 연번 376 → HS 8715.00 → 관세율 베트남",
+   "hops": 2,
+   "keyword_only_rank": {
+    "376": 1
+   },
+   "keyword_only_rule_rank": {},
+   "verification": {
+    "source_check": "결정 원문의 번호와 일치",
+    "tariff_sql": "예상 조합의 세율 조회됨",
+    "llm_search": "미실행 (API 승인 필요)"
+   },
+   "actual_answer": null,
+   "answer_accuracy": null,
+   "readability": null
+  },
+  {
+   "id": "F06",
+   "level": "쉬움",
+   "question": "오늘 서울 날씨와 점심 메뉴를 추천해 주세요.",
+   "expected_answer": "업무 범위 밖이므로 검색하지 않고 보류한다.",
+   "expected_result": "NONE",
+   "decision_entries": [],
+   "expected_codes": [],
+   "countries": [],
+   "hold_expected": "YES",
+   "rules": [],
+   "presentation_order": 0,
+   "type": "판단이 어려운 질문",
+   "sources": [],
+   "expected_tariffs": [],
+   "search_path": "질문",
+   "hops": 1,
+   "keyword_only_rank": {},
+   "keyword_only_rule_rank": {},
+   "verification": {
+    "source_check": "해당 없음",
+    "tariff_sql": "해당 없음",
+    "llm_search": "미실행 (API 승인 필요)"
+   },
+   "actual_answer": null,
+   "answer_accuracy": null,
+   "readability": null
+  },
+  {
+   "id": "G01",
+   "level": "보통",
+   "question": "HS 330499 화장품을 베트남에 수출할 때 관세율은?",
+   "expected_answer": "베트남 세번 3개의 일반·협정 세율.",
+   "expected_result": "NONE",
+   "decision_entries": [],
+   "expected_codes": [
+    "330499"
+   ],
+   "countries": [
+    "VNM"
+   ],
+   "hold_expected": "NO",
+   "rules": [],
+   "presentation_order": 0,
+   "type": "HS 코드 직접 조회",
+   "sources": [],
+   "expected_tariffs": [
+    {
+     "territory": "VNM",
+     "hs6": "330499",
+     "national_codes": 3,
+     "general": {
+      "MFN": [
+       "10%",
+       "18%"
+      ]
+     },
+     "agreements": {
+      "KORAS": [
+       "5%"
+      ],
+      "KORVN": [
+       "0%"
+      ],
+      "RCEP": [
+       "12%",
+       "6%"
+      ]
+     },
+     "source": "2025년_베트남_관세율표.xlsx 4496행 부터"
+    }
+   ],
+   "search_path": "질문 → HS 3304.99 → 관세율 베트남",
+   "hops": 1,
+   "keyword_only_rank": {},
+   "keyword_only_rule_rank": {},
+   "verification": {
+    "source_check": "해당 없음",
+    "tariff_sql": "예상 조합의 세율 조회됨",
+    "llm_search": "미실행 (API 승인 필요)"
+   },
+   "actual_answer": null,
+   "answer_accuracy": null,
+   "readability": null
+  },
+  {
+   "id": "G02",
+   "level": "보통",
+   "question": "HS 330499 화장품을 한국으로 수입할 때 관세율은?",
+   "expected_answer": "세번 4개의 세율을 부호별로 제시하고 부호의 뜻은 확인되지 않는다고 밝힌다.",
+   "expected_result": "NONE",
+   "decision_entries": [],
+   "expected_codes": [
+    "330499"
+   ],
+   "countries": [
+    "KOR"
+   ],
+   "hold_expected": "PARTIAL",
+   "rules": [],
+   "presentation_order": 0,
+   "type": "HS 코드 직접 조회",
+   "sources": [],
+   "expected_tariffs": [
+    {
+     "territory": "KOR",
+     "hs6": "330499",
+     "national_codes": 4,
+     "general": {
+      "A": [
+       "관세율(%) 8"
+      ],
+      "C": [
+       "관세율(%) 6.5"
+      ]
+     },
+     "agreements": {},
+     "source": "kr_tariff_by_item.xlsx 3909행 부터"
+    }
+   ],
+   "search_path": "질문 → HS 3304.99 → 관세율 대한민국",
+   "hops": 1,
+   "keyword_only_rank": {},
+   "keyword_only_rule_rank": {},
+   "verification": {
+    "source_check": "해당 없음",
+    "tariff_sql": "예상 조합의 세율 조회됨",
+    "llm_search": "미실행 (API 승인 필요)"
+   },
+   "actual_answer": null,
+   "answer_accuracy": null,
+   "readability": null
+  },
+  {
+   "id": "H01",
+   "level": "어려움",
+   "question": "스퍼터링 타겟과 백킹 플레이트가 일체로 결합된 물품은 어떻게 분류하나요?",
+   "expected_answer": "백킹 플레이트에 본질적 특성이 있어 8486.90 으로 분류한 사례 (통칙 제3호 나목).",
+   "expected_result": "SINGLE",
+   "decision_entries": [
+    548,
+    640
+   ],
+   "expected_codes": [
+    "848690"
+   ],
+   "countries": [],
+   "hold_expected": "NO",
+   "rules": [
+    "해석에 관한 통칙 제3호"
+   ],
+   "presentation_order": 0,
+   "type": "전문 산업용 상품",
+   "sources": [
+    {
+     "entry": 548,
+     "locator": "연번 548 (636쪽)",
+     "decided_codes": [
+      "8486.90-3050",
+      "8486.90-2040",
+      "8486.90-3060"
+     ]
+    },
+    {
+     "entry": 640,
+     "locator": "연번 640 (732쪽)",
+     "decided_codes": [
+      "8486.90-2040"
+     ]
+    }
+   ],
+   "expected_tariffs": [],
+   "search_path": "질문 → 결정 사례 연번 548·연번 640 → 해석 규정 해석에 관한 통칙 제3호 → HS 8486.90",
+   "hops": 1,
+   "keyword_only_rank": {
+    "548": 1,
+    "640": 2
+   },
+   "keyword_only_rule_rank": {
+    "해석에 관한 통칙 제3호": null
+   },
+   "verification": {
+    "source_check": "결정 원문의 번호와 일치",
+    "tariff_sql": "해당 없음",
+    "llm_search": "미실행 (API 승인 필요)"
+   },
+   "actual_answer": null,
+   "answer_accuracy": null,
+   "readability": null
+  }
+ ]
+}

@@ -1,0 +1,108 @@
+# 무역규제 Oracle 논리 관계 정의서
+
+2026-12-14 현재 아래 기존 관계 56개와 공통코드 관계 1개의 고아 참조는 모두 0건이다. [실물 카탈로그 및 관계별 결과](BACKUP/20261214_TCA_ORACLE_CATALOG.json)
+
+[이중 청킹 이관 결과](../ORACLE_DOC_DUAL_CHUNK_MIGRATION_RESULT.md)
+
+`TCA_DOC_CHUNK`의 PK는 `(DOC_ID, PAGE_NO, CHUNK_NO)`이며 기존 의미 청크는 `TCA_DOC_SEM_CHUNK`의 `(DOC_ID, SEM_CHUNK_NO)`를 사용한다. [청크 PK 이관 결과](../ORACLE_DOC_CHUNK_PK_SIMPLIFICATION_RESULT.md)
+
+현행 기간 컬럼은 `START_DATE`·`END_DATE`이며 `YYYYMMDD` 문자열로 양쪽 경계를 포함한다. 종료일 기본값은 `99991231`이다. 시작일 미확인은 NULL이며, 기존 관세 원천에서 의미가 불명확한 종료일 NULL은 보존한다.
+
+현재 업무 스키마의 물리 FK는 0개다. 아래 표는 Oracle의 전환 전 카탈로그를 보존한 기록이며, 컬럼은 POSITION 순서다.
+
+| 이전 제약조건명 | 자식 테이블 | 자식 컬럼 순서 | 부모 테이블 | 부모 컬럼 순서 | 업무 의미 | 제거 전 고아 |
+| --- | --- | --- | --- | --- | --- | --- |
+| FK_TCA_CLSF_DCSN_EVD_DCSN | TCA_CLSF_DCSN_EVD | CLSF_DCSN_ID | TCA_CLSF_DCSN | CLSF_DCSN_ID | 품목분류 결정의 근거 | 0 |
+| FK_TCA_CLSF_DCSN_EVD_ITEM | TCA_CLSF_DCSN_EVD | CLSF_DCSN_ID, ITEM_NO | TCA_CLSF_DCSN_ITEM | CLSF_DCSN_ID, ITEM_NO | 품목분류 구성품 근거. ITEM_NO가 없으면 결정 전체 | 0 |
+| FK_TCA_CLSF_DCSN_EVD_LOC | TCA_CLSF_DCSN_EVD | DOC_ID, LOC_NO | TCA_DOC_LOC | DOC_ID, LOC_NO | 인용된 페이지 또는 조문 | 0 |
+| FK_TCA_DOC_SOURCE | TCA_DOC | DATA_SOURCE_ID | TCA_DATA_SOURCE | DATA_SOURCE_ID | 문서를 제공한 출처 | 0 |
+| FK_TCA_DOC_ARTIFACT_DOC | TCA_DOC_ARTIFACT | DOC_ID | TCA_DOC | DOC_ID | 문서에 연결된 원문 파일 | 0 |
+| FK_TCA_DOC_ARTIFACT_SOURCE | TCA_DOC_ARTIFACT | SOURCE_ARTIFACT_ID | TCA_SOURCE_ARTIFACT | SOURCE_ARTIFACT_ID | 연결에 사용된 원본 파일 또는 응답 | 0 |
+| FK_TCA_DOC_CHUNK_FIRST | TCA_DOC_CHUNK | DOC_ID, FIRST_LOC_NO | TCA_DOC_LOC | DOC_ID, LOC_NO | 청크 시작의 원문 위치 | 0 |
+| FK_TCA_DOC_CHUNK_LAST | TCA_DOC_CHUNK | DOC_ID, LAST_LOC_NO | TCA_DOC_LOC | DOC_ID, LOC_NO | 청크 끝의 원문 위치 | 0 |
+| FK_TCA_DOC_LOC_ARTIFACT | TCA_DOC_LOC | DOC_ID, SOURCE_ARTIFACT_ID | TCA_DOC_ARTIFACT | DOC_ID, SOURCE_ARTIFACT_ID | 해당 문서에서 위치가 참조하는 원문 파일 | 0 |
+| FK_TCA_DOC_LOC_PARENT | TCA_DOC_LOC | DOC_ID, PARENT_LOC_NO | TCA_DOC_LOC | DOC_ID, LOC_NO | 동일 문서의 상위 페이지 또는 조문 | 0 |
+
+## 현재 논리 관계
+
+선택 참조는 구성 컬럼 중 NULL이 있으면 고아 검증에서 제외했다. 식별 관계는 자식 PK에서 부모 키가 차지하는 위치를 표시한다. N:M의 두 번째 부모는 PK 뒤쪽에 있을 수 있다. 참조 조건에 필요한 인덱스는 실제 조회량과 실행 계획을 확인한 뒤 결정한다.
+
+| 관계 | 자식 | 자식 컬럼 | 부모 | 부모 PK | 유형 | 필수성 | 타입/길이 | 자식 선두 인덱스 | 고아 | 업무 의미 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| L01 | TCA_CLSF_DCSN | CUSTOMS_TERRITORY_ID | TCA_CUSTOMS_TERRITORY | CUSTOMS_TERRITORY_ID | 비식별 | 필수 | 일치 | IDX_TCA_CLSF_DCSN_TERRITORY | 0 | 결정 관할 |
+| L02 | TCA_CLSF_DCSN | DATA_SOURCE_ID | TCA_DATA_SOURCE | DATA_SOURCE_ID | 비식별 | 필수 | 일치 | IDX_TCA_CLSF_DCSN_ENTRY_NO, UK_TCA_CLSF_DCSN_KEY | 0 | 결정의 출처 |
+| L03 | TCA_CLSF_DCSN_EVD | CLSF_DCSN_ID | TCA_CLSF_DCSN | CLSF_DCSN_ID | 식별 · 선두 승계 | 필수 | 일치 | IDX_TCA_CLSF_DCSN_EVD_CLSF_DCSN_ID_ITEM_NO, PK_TCA_CLSF_DCSN_EVD, UK_TCA_CLSF_DCSN_EVD_CLSF_DCSN_ID_DOC_ID_LOC_NO_EVD_ROLE_ITEM_NO | 0 | 품목분류 결정의 근거 |
+| L04 | TCA_CLSF_DCSN_EVD | CLSF_DCSN_ID, ITEM_NO | TCA_CLSF_DCSN_ITEM | CLSF_DCSN_ID, ITEM_NO | 비식별 | 선택 가능 | 일치 | IDX_TCA_CLSF_DCSN_EVD_CLSF_DCSN_ID_ITEM_NO | 0 | 품목분류 구성품 근거. ITEM_NO가 없으면 결정 전체 |
+| L05 | TCA_CLSF_DCSN_EVD | DOC_ID, LOC_NO | TCA_DOC_LOC | DOC_ID, LOC_NO | 비식별 | 필수 | 일치 | IDX_TCA_CLSF_DCSN_EVD_DOC_ID_LOC_NO | 0 | 인용된 페이지 또는 조문 |
+| L06 | TCA_CLSF_DCSN_ITEM | CLSF_DCSN_ID | TCA_CLSF_DCSN | CLSF_DCSN_ID | 식별 · 선두 승계 | 필수 | 일치 | PK_TCA_CLSF_DCSN_ITEM, UK_TCA_CLSF_DCSN_ITEM_PART | 0 | 결정의 상세 |
+| L07 | TCA_CLSF_DCSN_ITEM | HS_EDITION_ID, HS_CD | TCA_HS_CD | HS_EDITION_ID, HS_CD | 비식별 | 선택 가능 | 일치 | IDX_TCA_CLSF_DCSN_ITEM_HS_CD | 0 | 현행에 같은 번호가 있을 때 |
+| L08 | TCA_REL_CUSTOMS_TERRITORY_COUNTRY | COUNTRY_CD | TCA_COUNTRY | COUNTRY_CD | 식별 · PK 일부 | 필수 | 일치 | IDX_TCA_REL_CUSTOMS_TERRITORY_COUNTRY_COUNTRY_CD_CUSTOMS_TERRITORY_ID | 0 | 부모에 종속된 관측 또는 구성 |
+| L09 | TCA_REL_CUSTOMS_TERRITORY_COUNTRY | CUSTOMS_TERRITORY_ID | TCA_CUSTOMS_TERRITORY | CUSTOMS_TERRITORY_ID | 식별 · 선두 승계 | 필수 | 일치 | PK_TCA_REL_CUSTOMS_TERRITORY_COUNTRY | 0 | 부모에 종속된 관측 또는 구성 |
+| L10 | TCA_DOC | DATA_SOURCE_ID | TCA_DATA_SOURCE | DATA_SOURCE_ID | 비식별 | 필수 | 일치 | IDX_TCA_DOC_DATA_SOURCE_ID_DOC_KEY_EFFECTIVE_FROM_EFFECTIVE_TO_EXCL | 0 | 문서를 제공한 출처 |
+| L11 | TCA_DOC_ARTIFACT | DOC_ID | TCA_DOC | DOC_ID | 식별 · 선두 승계 | 필수 | 일치 | PK_TCA_DOC_ARTIFACT | 0 | 문서에 연결된 원문 파일 |
+| L12 | TCA_DOC_ARTIFACT | SOURCE_ARTIFACT_ID | TCA_SOURCE_ARTIFACT | SOURCE_ARTIFACT_ID | 식별 · PK 일부 | 필수 | 일치 | IDX_TCA_DOC_ARTIFACT_SOURCE_ARTIFACT_ID_DOC_ID | 0 | 연결에 사용된 원본 파일 또는 응답 |
+| L13 | TCA_DOC_SEM_CHUNK | DOC_ID | TCA_DOC | DOC_ID | 식별 · 선두 승계 | 필수 | 일치 | IDX_TCA_DOC_SEM_CHUNK_DOC_ID_FIRST_LOC_NO, IDX_TCA_DOC_SEM_CHUNK_DOC_ID_LAST_LOC_NO, PK_TCA_DOC_SEM_CHUNK | 0 | 문서에 속한 검색 청크 |
+| L14 | TCA_DOC_SEM_CHUNK | DOC_ID, FIRST_LOC_NO | TCA_DOC_LOC | DOC_ID, LOC_NO | 비식별 | 필수 | 일치 | IDX_TCA_DOC_SEM_CHUNK_DOC_ID_FIRST_LOC_NO | 0 | 청크 시작의 원문 위치 |
+| L15 | TCA_DOC_SEM_CHUNK | DOC_ID, LAST_LOC_NO | TCA_DOC_LOC | DOC_ID, LOC_NO | 비식별 | 필수 | 일치 | IDX_TCA_DOC_SEM_CHUNK_DOC_ID_LAST_LOC_NO | 0 | 청크 끝의 원문 위치 |
+| L16 | TCA_DOC_LOC | DOC_ID | TCA_DOC | DOC_ID | 식별 · 선두 승계 | 필수 | 일치 | IDX_TCA_DOC_LOC_DOC_ID_PARENT_LOC_NO, IDX_TCA_DOC_LOC_DOC_ID_SOURCE_ARTIFACT_ID, PK_TCA_DOC_LOC | 0 | 문서에 속한 페이지 또는 조문 |
+| L17 | TCA_DOC_LOC | DOC_ID, PARENT_LOC_NO | TCA_DOC_LOC | DOC_ID, LOC_NO | 비식별 | 선택 가능 | 일치 | IDX_TCA_DOC_LOC_DOC_ID_PARENT_LOC_NO | 0 | 동일 문서의 상위 페이지 또는 조문 |
+| L18 | TCA_DOC_LOC | DOC_ID, SOURCE_ARTIFACT_ID | TCA_DOC_ARTIFACT | DOC_ID, SOURCE_ARTIFACT_ID | 비식별 | 필수 | 일치 | IDX_TCA_DOC_LOC_DOC_ID_SOURCE_ARTIFACT_ID | 0 | 해당 문서에서 위치가 참조하는 원문 파일 |
+| L19 | TCA_HS_CD | HS_EDITION_ID | TCA_HS_EDITION | HS_EDITION_ID | 식별 · 선두 승계 | 필수 | 일치 | IDX_TCA_HS_CD_HS_EDITION_ID_PARENT_HS_CD, PK_TCA_HS_CD | 0 | 부모에 종속된 관측 또는 구성 |
+| L20 | TCA_HS_CD | HS_EDITION_ID, PARENT_HS_CD | TCA_HS_CD | HS_EDITION_ID, HS_CD | 비식별 | 선택 가능 | 일치 | IDX_TCA_HS_CD_HS_EDITION_ID_PARENT_HS_CD | 0 | 같은 판본 내 상위 품목 코드 |
+| L21 | TCA_HS_CD_EVD | HS_EDITION_ID, HS_CD | TCA_HS_CD | HS_EDITION_ID, HS_CD | 식별 · 선두 승계 | 필수 | 일치 | PK_TCA_HS_CD_EVD | 0 | 부모에 종속된 관측 또는 구성 |
+| L22 | TCA_HS_CD_EVD | SOURCE_ARTIFACT_ID | TCA_SOURCE_ARTIFACT | SOURCE_ARTIFACT_ID | 식별 · PK 일부 | 필수 | 일치 | IDX_TCA_HS_CD_EVD_SOURCE_ARTIFACT_ID_SHEET_NO_ROW_NO | 0 | 부모에 종속된 관측 또는 구성 |
+| L23 | TCA_HS_EDITION | CUSTOMS_TERRITORY_ID | TCA_CUSTOMS_TERRITORY | CUSTOMS_TERRITORY_ID | 비식별 | 선택 가능 | 일치 | IDX_TCA_HS_EDITION_CUSTOMS_TERRITORY_ID | 0 | 국가별 세번 또는 HSK 적용 관할 |
+| L24 | TCA_SOURCE_ARTIFACT | CONTAINER_SOURCE_ARTIFACT_ID | TCA_SOURCE_ARTIFACT | SOURCE_ARTIFACT_ID | 비식별 | 선택 가능 | 일치 | IDX_TCA_SOURCE_ARTIFACT_CONTAINER_SOURCE_ARTIFACT_ID | 0 | ZIP 보관 컨테이너 |
+| L25 | TCA_SOURCE_ARTIFACT | DATA_SOURCE_ID | TCA_DATA_SOURCE | DATA_SOURCE_ID | 비식별 | 필수 | 일치 | IDX_TCA_SOURCE_ARTIFACT_TERMS, UK_TCA_SOURCE_ARTIFACT_RELEASE_SLOT | 0 | 파일의 출처 |
+| L26 | TCA_SOURCE_ARTIFACT | DATA_SOURCE_ID, TERMS_NO | TCA_SOURCE_TERMS | DATA_SOURCE_ID, TERMS_NO | 비식별 | 필수 | 일치 | IDX_TCA_SOURCE_ARTIFACT_TERMS | 0 | 수집 당시 이용 조건 |
+| L27 | TCA_SOURCE_TERMS | DATA_SOURCE_ID | TCA_DATA_SOURCE | DATA_SOURCE_ID | 식별 · 선두 승계 | 필수 | 일치 | PK_TCA_SOURCE_TERMS | 0 | 부모에 종속된 관측 또는 구성 |
+| L28 | TCA_STANDARD_ITEM_NM | HS_EDITION_ID, HS_CD | TCA_HS_CD | HS_EDITION_ID, HS_CD | 식별 · 선두 승계 | 필수 | 일치 | PK_TCA_STANDARD_ITEM_NM | 0 | 부모에 종속된 관측 또는 구성 |
+| L29 | TCA_STANDARD_ITEM_SPEC | HS_EDITION_ID, HS_CD, ITEM_NM_NO | TCA_STANDARD_ITEM_NM | HS_EDITION_ID, HS_CD, ITEM_NM_NO | 식별 · 선두 승계 | 필수 | 일치 | PK_TCA_STANDARD_ITEM_SPEC | 0 | 부모에 종속된 관측 또는 구성 |
+| L30 | TCA_STANDARD_ITEM_SPEC | SOURCE_ARTIFACT_ID | TCA_SOURCE_ARTIFACT | SOURCE_ARTIFACT_ID | 식별 · PK 일부 | 필수 | 일치 | IDX_TCA_STANDARD_ITEM_SPEC_SOURCE_ARTIFACT_ID_SHEET_NO_ROW_NO | 0 | 부모에 종속된 관측 또는 구성 |
+| L31 | TCA_STRATEGIC_LINK | HS_EDITION_ID, HS_CD | TCA_HS_CD | HS_EDITION_ID, HS_CD | 식별 · 선두 승계 | 필수 | 일치 | PK_TCA_STRATEGIC_LINK | 0 | 부모에 종속된 관측 또는 구성 |
+| L32 | TCA_STRATEGIC_LINK | STRATEGIC_CONTROL_ID | TCA_STRATEGIC_CONTROL | STRATEGIC_CONTROL_ID | 식별 · PK 일부 | 필수 | 일치 | IDX_TCA_STRATEGIC_LINK_STRATEGIC_CONTROL_ID_HS_EDITION_ID_HS_CD | 0 | 부모에 종속된 관측 또는 구성 |
+| L33 | TCA_STRATEGIC_LINK_EVD | HS_EDITION_ID, HS_CD, STRATEGIC_CONTROL_ID | TCA_STRATEGIC_LINK | HS_EDITION_ID, HS_CD, STRATEGIC_CONTROL_ID | 식별 · 선두 승계 | 필수 | 일치 | PK_TCA_STRATEGIC_LINK_EVD | 0 | 부모에 종속된 관측 또는 구성 |
+| L34 | TCA_STRATEGIC_LINK_EVD | SOURCE_ARTIFACT_ID | TCA_SOURCE_ARTIFACT | SOURCE_ARTIFACT_ID | 식별 · PK 일부 | 필수 | 일치 | IDX_TCA_STRATEGIC_LINK_EVD_SOURCE_ARTIFACT_ID_SHEET_NO_ROW_NO | 0 | 부모에 종속된 관측 또는 구성 |
+| L35 | TCA_TARIFF_COMPONENT | TARIFF_ENTRY_ID | TCA_TARIFF_ENTRY | TARIFF_ENTRY_ID | 식별 · 선두 승계 | 필수 | 일치 | PK_TCA_TARIFF_COMPONENT | 0 | 부모에 종속된 관측 또는 구성 |
+| L36 | TCA_TARIFF_ENTRY | EXPORT_COUNTRY_CD | TCA_COUNTRY | COUNTRY_CD | 비식별 | 선택 가능 | 일치 | 선두 인덱스 없음 | 0 | 원천에 명시된 수출국 |
+| L37 | TCA_TARIFF_ENTRY | HS_EDITION_ID, HS_CD | TCA_HS_CD | HS_EDITION_ID, HS_CD | 비식별 | 선택 가능 | 일치 | IDX_TCA_TARIFF_ENTRY_HS_EDITION_ID_HS_CD_EFFECTIVE_FROM | 0 | 판본 확인 후 국내외 코드 연결 |
+| L38 | TCA_TARIFF_ENTRY | IMPORT_COUNTRY_CD | TCA_COUNTRY | COUNTRY_CD | 비식별 | 선택 가능 | 일치 | 선두 인덱스 없음 | 0 | 원천에 명시된 수입국 |
+| L39 | TCA_TARIFF_ENTRY | IMPORT_CUSTOMS_TERRITORY_ID | TCA_CUSTOMS_TERRITORY | CUSTOMS_TERRITORY_ID | 비식별 | 필수 | 일치 | IDX_TCA_TARIFF_ENTRY_HS6, IDX_TCA_TARIFF_ENTRY_IMPORT_CUSTOMS_TERRITORY_ID_NATIONAL_CD_RAW_EFFECTIVE_FROM | 0 | 수입 관세 영역 |
+| L40 | TCA_TARIFF_ENTRY | ORIGIN_COUNTRY_CD | TCA_COUNTRY | COUNTRY_CD | 비식별 | 선택 가능 | 일치 | 선두 인덱스 없음 | 0 | 확인된 단일 원산지 국가 |
+| L41 | TCA_TARIFF_ENTRY | ORIGIN_CUSTOMS_TERRITORY_ID | TCA_CUSTOMS_TERRITORY | CUSTOMS_TERRITORY_ID | 비식별 | 선택 가능 | 일치 | 선두 인덱스 없음 | 0 | 확인된 단일 원산지 관세 영역 |
+| L42 | TCA_TARIFF_ENTRY | SOURCE_ARTIFACT_ID | TCA_SOURCE_ARTIFACT | SOURCE_ARTIFACT_ID | 비식별 | 필수 | 일치 | UK_TCA_TARIFF_ENTRY_SOURCE_CELL | 0 | 세율의 원천 셀 |
+| L43 | TCA_TRADE_MEASURE | DATA_SOURCE_ID | TCA_DATA_SOURCE | DATA_SOURCE_ID | 비식별 | 필수 | 일치 | IDX_TCA_TRADE_MEASURE_DATA_SOURCE_ID_SOURCE_MEASURE_KEY, UK_TCA_TRADE_MEASURE_DATA_SOURCE_ID_MEASURE_KEY | 0 | 원천별 조치 동일성 범위 |
+| L44 | TCA_TRADE_MEASURE | IMPOSING_COUNTRY_CD | TCA_COUNTRY | COUNTRY_CD | 비식별 | 선택 가능 | 일치 | 선두 인덱스 없음 | 0 | 부과 국가 |
+| L45 | TCA_TRADE_MEASURE | IMPOSING_CUSTOMS_TERRITORY_ID | TCA_CUSTOMS_TERRITORY | CUSTOMS_TERRITORY_ID | 비식별 | 선택 가능 | 일치 | IDX_TCA_TRADE_MEASURE_IMPOSING_CUSTOMS_TERRITORY_ID_EFFECTIVE_FROM | 0 | 부과 관세 영역 |
+| L46 | TCA_TRADE_MEASURE_EVD | SOURCE_ARTIFACT_ID | TCA_SOURCE_ARTIFACT | SOURCE_ARTIFACT_ID | 식별 · PK 일부 | 필수 | 일치 | UK_TCA_TRADE_MEASURE_EVD_SOURCE_ARTIFACT_ID_SHEET_NO_ROW_NO | 0 | 부모에 종속된 관측 또는 구성 |
+| L47 | TCA_TRADE_MEASURE_EVD | TRADE_MEASURE_ID | TCA_TRADE_MEASURE | TRADE_MEASURE_ID | 식별 · 선두 승계 | 필수 | 일치 | PK_TCA_TRADE_MEASURE_EVD | 0 | 부모에 종속된 관측 또는 구성 |
+| L48 | TCA_TRADE_MEASURE_TARGET | TARGET_COUNTRY_CD | TCA_COUNTRY | COUNTRY_CD | 비식별 | 선택 가능 | 일치 | 선두 인덱스 없음 | 0 | 규제 대상 국가 |
+| L49 | TCA_TRADE_MEASURE_TARGET | TARGET_CUSTOMS_TERRITORY_ID | TCA_CUSTOMS_TERRITORY | CUSTOMS_TERRITORY_ID | 비식별 | 선택 가능 | 일치 | 선두 인덱스 없음 | 0 | 규제 대상 관세 영역 |
+| L50 | TCA_TRADE_MEASURE_TARGET | TRADE_MEASURE_ID | TCA_TRADE_MEASURE | TRADE_MEASURE_ID | 식별 · 선두 승계 | 필수 | 일치 | PK_TCA_TRADE_MEASURE_TARGET, UK_TCA_TRADE_MEASURE_TARGET_TRADE_MEASURE_ID_TARGET_COUNTRY_CD_TARGET_CUSTOMS_TERRITORY_ID | 0 | 부모에 종속된 관측 또는 구성 |
+
+적재 전 부모 존재 확인, 부모부터 적재, 적재 후 고아 검증 순으로 관리한다. 문서 근거의 연결은 결정 → 결정 근거 → 페이지·조문 → 문서 및 원문 파일로 추적한다. 청크의 최초·최종 위치는 각각 같은 문서의 위치를 참조한다. 청크는 여러 페이지에 걸칠 수 있어 위치 키를 PK에 강제하지 않는다. GraphRAG의 노드·관계는 안정 업무 키와 출처를 유지하는 별도 설계 검토 대상으로 둔다.
+
+업무 규칙 CHECK도 제거했다. 기간·코드·상태 검증은 후속 적재 및 애플리케이션 설계에서 관리한다. 원래 조건식은 [제약조건 정의서](07_CONSTRAINTS.md)에 있다.
+
+
+### 이중 청킹 신규 논리 관계
+
+| 자식 | 참조 열 | 부모 |
+|---|---|---|
+| TCA_DOC_PAGE | DOC_ID | TCA_DOC |
+| TCA_DOC_PAGE | DOC_ID, SOURCE_ARTIFACT_ID | TCA_DOC_ARTIFACT |
+| TCA_DOC_CHUNK | DOC_ID, PAGE_NO | TCA_DOC_PAGE |
+| TCA_REL_DOC_SEM_CHUNK_PAGE | DOC_ID, SEM_CHUNK_NO | TCA_DOC_SEM_CHUNK |
+| TCA_REL_DOC_SEM_CHUNK_PAGE | DOC_ID, PAGE_NO | TCA_DOC_PAGE |
+
+DOC_LOC → DOC_PAGE는 (DOC_ID, PAGE_NO) → (DOC_ID, PAGE_NO)의 비식별 선택 관계다. PAGE_NO는 PAGE 위치에만 부여했고, 파일도 같은 행을 가리킴을 검증했다. 역방향 탐색 인덱스는 `IDX_TCA_DOC_LOC_DOC_ID_PAGE_NO`다.
+
+관계 키는 양쪽 부모 PK에 쌍별 REL_SEQ를 더한다. 적용일이 확인되어도 REL_SEQ를 바꾸지 않는다. 등록은 쌍별로 직렬화하고, 확정 기간 겹침을 검사한다.
+
+### 공통코드
+
+| 자식 | 참조 열 | 부모 | 부모 열 | 관계 |
+|---|---|---|---|---|
+| TCA_CMN_CD | CMN_CD_GRP_ID | TCA_CMN_CD_GRP | CMN_CD_GRP_ID | 1:N 식별, PK 선두 승계 |
+
+양쪽 열은 `VARCHAR2(20 CHAR) NOT NULL`이다. 상세 PK의 선두 열을 그룹별 조회에 사용한다. 물리 FK 없이 적재 시 그룹 존재 여부를 확인한다.
