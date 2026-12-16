@@ -11,7 +11,7 @@
 
 Oracle 접속은 저장소의 공통 `oracle_connect.connect_app()`을 통해 `ACADEMY_USER`로 했다. 연결된 DB 식별값은 `fceqe06e` / `GF29771DC392AA5_NYANGVECTOR`이고, VECTOR 조회 기능을 확인했다. 상세 데이터 조회는 매 연결에서 `SET TRANSACTION READ ONLY`를 실행하고 `SELECT`만 수행했다. 실제 접속 정보, 비밀번호, Wallet 경로와 API 키는 읽거나 출력하지 않았다.
 
-문서 위치는 `local_docs/INDEX.md`, `DOCUMENT_MANAGEMENT_POLICY.md`, `PROJECT_DOCUMENTATION_GUIDE.md`의 분류를 따랐다. 이 보고서는 프로젝트 설계·운영 사실을 설명하는 공개 프로젝트 문서이므로 `src/my_project_archive/trade_compliance_assistant/docs/`에 만들었다.
+이 보고서는 프로젝트 설계·운영 사실을 설명하는 공개 프로젝트 문서이므로 `src/trade_compliance_assistant/docs/`에 만들었다.
 
 사전 점검 스크립트는 스키마 권한 확인에서 `CREATE ANY VIEW`, `DELETE ANY TABLE`이 없어 실패를 표시했다. 두 권한은 이번 조회에 필요하지 않았다. 읽기 전용 조회는 완료했다. 활성 테이블·컬럼 메타데이터는 조회됐지만 `DBMS_METADATA.GET_DDL`은 `ORA-31603`으로 사용할 수 없었다. 따라서 아래 물리 구조는 Oracle 데이터 사전(`ALL_*`)에서 확인한 값이며, DB가 생성한 전체 DDL 원문은 미확인이다. `ALL_RECYCLEBIN` 뷰도 `ORA-00942`로 조회할 수 없어 휴지통 객체 상태는 미확인이다.
 

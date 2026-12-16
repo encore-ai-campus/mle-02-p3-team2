@@ -1,10 +1,14 @@
 # 무역규제 Oracle 제약조건 정의서
 
+> 컬럼 순서 표준화 후 PK의 POSITION, UNIQUE, NOT NULL, 업무 인덱스 정의를 대조했다. 실물 검증 결과(이 저장소에는 없음)
+
+> A-2 전환 후 [현행 제약 및 인덱스](08_ORACLE_A2_LIVE_SCHEMA.md#constraints-and-indexes)는 PK 31개, UNIQUE 15개, NOT NULL 320개, 업무 인덱스 85개다. 물리 FK와 업무용 CHECK는 각각 0개다.
+
 [이중 청킹 이관 결과](../ORACLE_DOC_DUAL_CHUNK_MIGRATION_RESULT.md)
 
 `TCA_DOC_CHUNK`의 PK는 `(DOC_ID, PAGE_NO, CHUNK_NO)`이며 기존 의미 청크는 `TCA_DOC_SEM_CHUNK`의 `(DOC_ID, SEM_CHUNK_NO)`를 사용한다. [청크 PK 이관 결과](../ORACLE_DOC_CHUNK_PK_SIMPLIFICATION_RESULT.md)
 
-현행 기간 컬럼은 `START_DATE`·`END_DATE`이며 `YYYYMMDD` 문자열로 양쪽 경계를 포함한다. 종료일 기본값은 `99991231`이다. 시작일 미확인은 NULL이며, 기존 관세 원천에서 의미가 불명확한 종료일 NULL은 보존한다.
+현행 기간 컬럼은 `VALID_START_DATE`·`VALID_END_DATE`이며 `YYYYMMDD` 문자열로 양쪽 경계를 포함한다. 종료일 기본값은 `99991231`이다. 시작일 미확인은 NULL이며, 기존 관세 원천에서 의미가 불명확한 종료일 NULL은 보존한다.
 
 ## 현재 제약조건
 
@@ -370,4 +374,4 @@ EFFECTIVE_TO_EXCL IS NULL OR EFFECTIVE_FROM IS NULL OR EFFECTIVE_TO_EXCL > EFFEC
 TARGET_NO > 0
 ```
 
-`TCA_REL_CUSTOMS_TERRITORY_COUNTRY`의 PK는 `(CUSTOMS_TERRITORY_ID, COUNTRY_CD, REL_SEQ)`다. `START_DATE`는 미확인을 NULL로 저장하고 `CONFIRM_DATE`는 공식 확인일을 기록한다.
+`TCA_REL_TERRITORY_COUNTRY`의 PK는 `(TERRITORY_KIND_CD, TERRITORY_ID, COUNTRY_CD, REL_SEQ)`다. `VALID_START_DATE`는 미확인을 NULL로 저장하고 `CONFIRM_DATE`는 공식 확인일을 기록한다.

@@ -1,6 +1,6 @@
 # Oracle 공통코드 테이블 명명 정비 결과
 
-사용자가 생성한 공통코드 테이블 두 개를 Oracle에서 직접 변경했다. 테이블과 PK 지원 인덱스의 객체 ID 및 데이터 객체 ID가 변경 전후 일치했다. 21개 문장을 실행했다. [실행 DDL](../../../../database/oracle/trade_compliance_assistant/101_oracle_common_code_standard_names.sql)
+사용자가 생성한 공통코드 테이블 두 개를 Oracle에서 직접 변경했다. 테이블과 PK 지원 인덱스의 객체 ID 및 데이터 객체 ID가 변경 전후 일치했다. 21개 문장을 실행했다. 실행 DDL(이 저장소에는 없음)
 
 | 기존 테이블 | 변경 후 | PK 및 지원 인덱스 | PK 컬럼 | 변경 전후 행 수 |
 |---|---|---|---|---:|

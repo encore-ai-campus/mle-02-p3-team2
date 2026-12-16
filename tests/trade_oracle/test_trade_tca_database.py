@@ -24,8 +24,13 @@ def repository():
 
 
 @pytest.fixture(scope="module")
-def corpus(repository):
-    return Corpus(repository.load_chunks(), repository.load_hs_headings())
+def policy(repository):
+    return repository.load_policy()
+
+
+@pytest.fixture(scope="module")
+def corpus(repository, policy):
+    return Corpus(repository.load_chunks(policy), repository.load_hs_headings(policy))
 
 
 def test_chunks_are_loaded_with_their_units(corpus):
@@ -37,8 +42,8 @@ def test_chunks_are_loaded_with_their_units(corpus):
     assert all(chunk["unit_locator"] for chunk in rules)
 
 
-def test_vector_search_runs_in_oracle(repository, corpus):
-    found = repository.search_chunks_by_vector([0.01] * 1536, CASE_KIND, 5)
+def test_vector_search_runs_in_oracle(repository, policy, corpus):
+    found = repository.search_chunks_by_vector(policy, [0.01] * 1536, CASE_KIND, 5)
     assert len(found) == 5
     assert all(corpus.by_id[chunk_id]["document_kind"] == CASE_KIND for chunk_id, _ in found)
     assert [score for _, score in found] == sorted((score for _, score in found), reverse=True)
@@ -49,8 +54,8 @@ def test_keyword_search_finds_the_pickup_camper_case(corpus):
     assert corpus.by_id[top[0]]["unit_locator"].startswith("연번 193 ")
 
 
-def test_decision_keeps_both_headings_and_source_page(repository):
-    document = repository.decision_documents(repository.decision_ids_by_entry([193]))[0]
+def test_decision_keeps_both_headings_and_source_page(repository, policy):
+    document = repository.decision_documents(policy, repository.decision_ids_by_entry(policy, [193]))[0]
     assert document["decision"]["decided_codes"] == ["8704.31-1020", "8708.99-9000"]
     assert document["locator"] == "연번 193 (233쪽)"
     assert "8708.99-9000" in document["text"] and document["source"]["url"]
@@ -63,20 +68,19 @@ def test_cited_note_is_followed(repository, corpus):
     assert service.rule_document(chunk)["id"] == f"RULE:{chunk['chunk_no']}"
 
 
-def test_vietnam_rates_match_source_rows(repository):
-    document = repository.tariff_document("VNM", "330499", "33049990")
-    rates = {rate["rate_kind"]: rate["raw"] for rate in document["rates"]}
-    assert rates == {"MFN": "18%", "KORAS": "5%", "KORVN": "0%", "RCEP": "12%"}
+def test_foreign_rates_are_blocked_by_policy_but_data_is_kept(repository, policy):
+    assert repository.rates(policy, "VNM", "330499") == []
+    assert repository.tariff_artifacts(["VNM"])["VNM"]                # 자료는 있고 정책이 막는다
 
 
-def test_korean_rates_are_current_and_unlabelled(repository):
-    document = repository.tariff_document("KOR", "330499")
+def test_korean_rates_are_current_and_unlabelled(repository, policy):
+    document = repository.tariff_document("KOR", "330499", "", repository.rates(policy, "KOR", "330499"))
     assert {rate["national_code"] for rate in document["rates"]} >= {"3304991000", "3304999000"}
-    assert "세율 구분 부호의 뜻은 확인되지 않았다" in document["text"]
+    assert "세율 구분 부호의 명칭은 관세청 관세율구분코드의 공식 명칭이다" in document["text"]
 
 
-def test_unknown_code_returns_no_tariff(repository):
-    assert repository.tariff_document("VNM", "000000") is None
+def test_unknown_code_returns_no_tariff(repository, policy):
+    assert repository.tariff_document("KOR", "000000", "", repository.rates(policy, "KOR", "000000")) is None
 
 
 def test_set_rule_is_added_only_when_there_are_several_components(repository, corpus):

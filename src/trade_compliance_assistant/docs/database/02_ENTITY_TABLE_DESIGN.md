@@ -1,5 +1,7 @@
 # 업무 개체 및 테이블 설계
 
+> 2026-12-15 주의: 이 문서의 테이블·컬럼 이름은 설계 당시 이름이 섞여 있다 (예: `TCA_CUSTOMS_TERRITORY`→`TCA_TERRITORY`, `TCA_DOCUMENT`→`TCA_DOC`, `TCA_HS_CODE`→`TCA_HS_CD`, `TCA_CLASSIFICATION_DECISION*`→`TCA_CLSF_DCSN*`). 현행 이름은 [테이블 정의서](05_TABLE_SPECIFICATION.md)와 [실제 스키마](08_ORACLE_A2_LIVE_SCHEMA.md)를 따른다. 설계 의도 기록이라 본문 이름은 바꾸지 않았다.
+
 > 본문의 문서 판본 설계 및 SQL 예시는 이관 전 기록이다. 현재 문서 구조와 조회 기준은 [Oracle ERD](03_ERD_PHYSICAL_DESIGN.md)와 [테이블 정의서](05_TABLE_SPECIFICATION.md)를 참조한다.
 
 상태: **2026-12-11 Oracle 적용 완료** (1절의 조회 결과는 적용 전 상태) · 확인일 2026-12-11 · [원천 데이터](01_SOURCE_DATA_ANALYSIS.md) · [ERD·논리 관계](03_ERD_PHYSICAL_DESIGN.md) · [검색·근거 설계](04_RAG_GRAPHRAG_DESIGN.md) · [전체 테이블 명세](05_TABLE_SPECIFICATION.md)

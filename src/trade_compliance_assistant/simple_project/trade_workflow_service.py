@@ -1,163 +1,305 @@
-"""워크플로 Service: 질문 한 건의 실행 순서를 LangGraph StateGraph 로 정의합니다.
+"""워크플로 Service: Supervisor 가 State 를 보고 Agent 를 골라 실행하는 LangGraph StateGraph 입니다.
 
     START → input_guard ──(위험·무역과 무관)──→ END
-                └→ search_worker ──(검색 전용·근거 없음)──→ output_guard → END
-                       ▲   └→ answer_generation ──(검색 자료 차단)──→ output_guard
-                       │           ▲      └→ verification ──(통과·보류)──→ output_guard
-                       │           └──(답변 재생성)──────────┘ │
-                       └──────────────(재검색)────────────────┘
-
-일반 RAG 는 검색 전략이 하나라 Supervisor 없이 조건 분기만으로 순서를 정합니다.
-객체는 요청마다 새로 만들므로 요청 사이에 상태가 섞이지 않습니다. GraphRAG 는 이 클래스를 상속해 그래프 구성을 바꿉니다.
-
-이 파일은 simple_project 와 simple_project_graph 에서 내용이 같다.
+                └→ supervisor ⇄ planner / retrieval_agent / data_agent / answer_agent / verification_agent
+                       └──(종료)──→ output_guard → END
+질문과 실행 결과에 따라 거치는 Agent 가 다릅니다. Agent 가 읽고 쓰는 State 항목은 AGENT_STATE 에 있고,
+선언하지 않은 항목을 쓰면 실행을 중단합니다. 객체는 요청마다 새로 만들므로 요청 사이에 상태가 섞이지 않습니다.
 """
 
 import logging
-import operator                                                     # steps 목록을 이어 붙이는 reducer
+import operator
 from time import perf_counter
 from typing import Annotated, TypedDict
 
+from langchain_core.callbacks import BaseCallbackHandler
 from langgraph.graph import END, START, StateGraph
 
-from .advanced_search_service import AdvancedSearchService
-from .tracing import traced
-from .trade_answer_service import WITHHELD_ANSWER, TradeAnswerService, build_notices
-from .trade_guard_service import TradeGuardService
+from . import trade_supervisor_service as supervisor
+from .question_analysis_service import QuestionAnalysis
+from .tracing import get_client, traced
+from .trade_answer_service import (POLICY_WITHHELD_ANSWER, WITHHELD_ANSWER, TradeAnswerService, build_notices)
+from .trade_guard_service import BLOCKED_ANSWER, TradeGuardService
+from .trade_planner_service import TradePlannerService
 from .trade_search_service import TradeSearchService
 from .trade_verification_service import TradeVerificationService
 
 logger = logging.getLogger(__name__)
 
+OUT_OF_SCOPE_ANSWER = "품목분류, 관세율표 해석 규정, 관세율에 대한 질문에만 답할 수 있습니다."
+STEP_LIMIT_ANSWER = "처리 단계가 상한을 넘어 답변을 보류합니다."
+RECURSION_LIMIT = 50                                                     # Supervisor 상한보다 넉넉한 그래프 안전장치
+
+# Agent 별 State 책임: (읽는 항목, 쓰는 항목)
+AGENT_STATE = {
+    "planner": (("question", "plan", "previous_problems", "replan"),
+                ("analysis", "reference", "plan", "restrictions", "replan")),
+    "retrieval_agent": (("question", "analysis", "plan"),
+                        ("evidence", "code_names", "chunk_hits", "target_candidates")),
+    "data_agent": (("question", "analysis", "plan", "reference", "restrictions", "evidence", "code_names",
+                    "target_candidates"),
+                   ("hs_candidates", "code_names", "tariffs", "gaps", "target_evidence")),
+    "answer_agent": (("question", "documents", "hs_candidates", "code_names", "gaps", "restrictions",
+                      "recovery", "previous_problems", "plan", "target_evidence"),
+                     ("answer", "grounds", "status", "blocked_reason")),
+    "verification_agent": (("question", "answer", "grounds", "documents", "hs_candidates", "restrictions",
+                            "analysis", "plan", "reference", "target_evidence"),
+                           ("verification", "verification_history")),
+}
+
 
 class TradeState(TypedDict, total=False):
     question: str
-    search_only: bool                                               # True 면 답변 생성 없이 종료
-    technique: str                                                  # 고급 RAG 기법. 없으면 기본 검색
-    advanced: dict                                                  # 고급 RAG 실행 기록
-    analysis: dict                                                  # 질문 분석 결과
-    hs_codes: list[str]                                             # 조회한 HS 6자리
-    hs_source: str                                                  # question(질문에 적힘) / product_name(품명으로 추정)
-    documents: list[dict]                                           # 근거 문서
-    gaps: list[str]                                                 # 자료가 없어 확인하지 못한 것
-    rankings: dict[str, list[str]]                                  # 검색 방식별 문서 ID 순위
-    reranking_skipped: bool
-    vector_used: bool
-    answer: str                                                     # 검증을 통과한 답변 또는 안내 문구
-    grounds: str                                                    # 답변 생성에 쓴 근거와 질문 (검증 입력)
-    status: str                                                     # ANSWERED, WITHHELD, BLOCKED
+    search_only: bool
+    # Supervisor
+    next_agent: str
+    route_reason: str
+    supervisor_steps: int
+    status: str
     blocked_reason: str
     withheld_reason: str
+    recovery: str                                                        # research 또는 regenerate
+    recovery_count: int
+    previous_problems: list[str]
+    documents: list[dict]                                                # 답변 근거 = evidence + tariffs
+    usage_notices: list[str]
+    # Planner
+    analysis: dict
+    reference: dict
+    plan: dict
+    restrictions: list[dict]
+    replan: bool
+    # Retrieval Agent
+    evidence: list[dict]
+    chunk_hits: list[dict]
+    target_candidates: dict[str, list[str]]                              # 비교 대상 → 품명이 맞는 결정 사례 ID
+    # Data Agent
+    target_evidence: dict[str, list[str]]                                # 비교 대상 → 재질·용도까지 맞다고 고른 사례
+    hs_candidates: list[dict]
+    code_names: dict[str, str]
+    tariffs: list[dict]
+    gaps: list[str]
+    # Answer · Verification Agent
+    answer: str
+    grounds: str
     verification: dict
-    recovery: str                                                   # research 또는 regenerate. 값이 있으면 더 복구하지 않는다
-    notices: list[str]                                              # 반드시 알려야 하는 적용 조건
-    steps: Annotated[list[str], operator.add]                       # 실행한 노드 이름
+    verification_history: Annotated[list[dict], operator.add]
+    # 결과와 추적
+    notices: list[str]
+    steps: Annotated[list[str], operator.add]
+    agent_log: Annotated[list[dict], operator.add]
+
+
+class UsageMeter(BaseCallbackHandler):
+    """LangChain 채팅 모델 호출 수와 토큰. Guardrails 와 임베딩 호출은 들어가지 않는다 (Langfuse 에서 확인)."""
+
+    def __init__(self) -> None:
+        self.totals = {"calls": 0, "input_tokens": 0, "output_tokens": 0}
+
+    def on_llm_end(self, response, **kwargs) -> None:
+        self.totals["calls"] += 1
+        usage = getattr(getattr(response.generations[0][0], "message", None), "usage_metadata", None) or {}
+        for key in ("input_tokens", "output_tokens"):
+            self.totals[key] += usage.get(key, 0)
+
+
+def confirm_targets(targets: list[str], candidates: list[dict], cases: list[dict]) -> dict[str, list[str]]:
+    """대상별 근거: HS 선택이 그 대상의 사례로 지목했고, 그 결정 번호가 대상의 후보 번호와도 맞는 것만."""
+    confirmed = {}
+
+    for target in targets:
+        own = [item for item in candidates if "".join(item["component"].split()) == "".join(target.split())]
+        entries = {entry for item in own for entry in item.get("entries", [])}
+        codes = {item["hs6"] for item in own}
+        confirmed[target] = [case["id"] for case in cases if case["decision"]["entry_no"] in entries
+                             and codes & set(case["decision"]["decided_hs6"])]
+    return confirmed
 
 
 class TradeWorkflowService:
 
-    def __init__(self, search: TradeSearchService, advanced: AdvancedSearchService, answer: TradeAnswerService,
+    def __init__(self, planner: TradePlannerService, search: TradeSearchService, answer: TradeAnswerService,
                  verification: TradeVerificationService, guard: TradeGuardService) -> None:
+        self.planner = planner
         self.search = search
-        self.advanced = advanced
         self.answer = answer
         self.verification = verification
         self.guard = guard
-        self.stage = "input_guard"                                  # 실패 로그에 남길 현재 단계
+        self.stage = "input_guard"                                       # 오류 로그의 실패 단계
+        self.usage = UsageMeter()
 
+    # ==============================================================
+    # 그래프 실행
+    # ==============================================================
     def run(self, question: str, search_only: bool = False, technique: str | None = None) -> dict:
-        return self.build().invoke({"question": question, "search_only": search_only, "technique": technique})
+        state = self.build().invoke({"question": question, "search_only": search_only},
+                                    config={"callbacks": [self.usage], "recursion_limit": RECURSION_LIMIT})
+        return {**state, "llm_usage": self.usage.totals}
 
     def build(self):
         builder = StateGraph(TradeState)
         builder.add_node("input_guard", self.input_guard_node)
-        builder.add_node("search_worker", self.search_node)
-        builder.add_node("answer_generation", self.answer_node)
-        builder.add_node("verification", self.verification_node)
+        builder.add_node("supervisor", self.supervisor_node)
+        agents = {"planner": self.plan_work, "retrieval_agent": self.retrieval_work, "data_agent": self.data_work,
+                  "answer_agent": self.answer_work, "verification_agent": self.verification_work}
+        for name, work in agents.items():
+            builder.add_node(name, self.agent_node(name, work))
+            builder.add_edge(name, "supervisor")
         builder.add_node("output_guard", self.output_guard_node)
         builder.add_edge(START, "input_guard")
-        builder.add_conditional_edges("input_guard", self.after_input, ["search_worker", END])
-        builder.add_conditional_edges("search_worker", self.after_search, ["answer_generation", "output_guard"])
-        builder.add_conditional_edges("answer_generation", self.after_answer, ["verification", "output_guard"])
-        builder.add_conditional_edges("verification", self.after_verification,
-                                      ["search_worker", "answer_generation", "output_guard"])
+        builder.add_conditional_edges("input_guard", self.after_input, ["supervisor", END])
+        builder.add_conditional_edges("supervisor", self.after_supervisor, [*agents, "output_guard"])
         builder.add_edge("output_guard", END)
         return builder.compile()
 
-    # ---------------------------------------------------------------- Node: 바꾼 State 값만 반환한다
+    def after_input(self, state: TradeState) -> str:
+        return END if state.get("status") else "supervisor"
+
+    def after_supervisor(self, state: TradeState) -> str:
+        return "output_guard" if state["next_agent"] == "finish" else state["next_agent"]
+
+    # ==============================================================
+    # Agent 실행 공통 처리: 선언한 State 만 쓰는지 확인하고 배정 사유·변경 항목·시간을 기록
+    # ==============================================================
+    def agent_node(self, name: str, work):
+        @traced(name, as_type="agent")
+        def run(state: TradeState) -> dict:
+            self.stage = name
+            started = perf_counter()
+            update = work(state)
+            if undeclared := set(update) - set(AGENT_STATE[name][1]):
+                raise RuntimeError(f"{name} 가 선언하지 않은 State 를 썼습니다: {sorted(undeclared)}")
+            entry = {"agent": name, "reason": state.get("route_reason"), "wrote": sorted(update),
+                     "seconds": round(perf_counter() - started, 3)}
+            if found := update.get("evidence", update.get("tariffs")):
+                entry["document_ids"] = [doc["id"] for doc in found]
+            if "verification" in update:
+                entry["verdict"] = update["verification"]["verdict"]
+            get_client().update_current_span(metadata=entry)
+            return {**update, "steps": [name], "agent_log": [entry]}
+        return run
+
+    @traced("input_guard", as_type="chain")
     def input_guard_node(self, state: TradeState) -> dict:
         self.stage = "input_guard"
-        return {**self.guard.check_input(state["question"]), "steps": ["input_guard"]}
+        result = self.guard.check_input(state["question"])
+        if result.get("withheld_reason") == "out_of_scope":
+            result["answer"] = OUT_OF_SCOPE_ANSWER
+        return {**result, "steps": ["input_guard"]}
 
-    # 검색: 기본 검색, 고급 RAG 검색, 검증 후의 재검색 중 하나. 근거가 없으면 답변을 만들지 않고 보류한다.
-    @traced("search_worker", as_type="chain")
-    def search_node(self, state: TradeState) -> dict:
-        self.stage = "search"
-        started = perf_counter()
+    # ==============================================================
+    # Supervisor: 배정 결정. 답변 전과 종료 전에는 모은 근거를 하나로 묶는다
+    # ==============================================================
+    @traced("supervisor", as_type="agent")
+    def supervisor_node(self, state: TradeState) -> dict:
+        self.stage = "supervisor"
+        update = supervisor.decide(state)
+        update["supervisor_steps"] = state.get("supervisor_steps", 0) + 1
+        if update.pop("assemble", False):
+            update |= self.assemble(state)
+        if update["next_agent"] == "finish" and update.get("status", state.get("status")) in ("WITHHELD", "BLOCKED"):
+            update["answer"] = self.closing_answer({**state, **update})
+        get_client().update_current_span(metadata={
+            "step": update["supervisor_steps"], "next_agent": update["next_agent"], "reason": update["route_reason"],
+            "recovery": update.get("recovery"), "status": update.get("status")})
+        logger.info("Supervisor: step=%d next=%s (%s)", update["supervisor_steps"], update["next_agent"],
+                    update["route_reason"])
+        return update
 
-        if state.get("recovery") == "research":
-            update = self.search.retrieve(state["question"], wider=True)
-        elif state.get("technique"):
-            update = self.advanced.run(state["technique"], state["question"])
-        else:
-            update = self.search.retrieve(state["question"])
-        logger.info("검색: %.3fs 근거 %d건", perf_counter() - started, len(update["documents"]))
+    def assemble(self, state: TradeState) -> dict:
+        documents = [*(state.get("evidence") or []), *(state.get("tariffs") or [])]
+        notices = self.search.policy.usage_notices(documents)
+        if state.get("hs_candidates") or state.get("code_names"):
+            notices += self.search.edition_notices(state["reference"]["evaluated_date"])
+        restrictions = [item for item in state.get("restrictions") or [] if item.get("territory")]
+        if state["plan"]["search"]:
+            restrictions += self.search.data_restrictions()
+        return {"documents": documents, "usage_notices": notices, "restrictions": restrictions}
 
-        if not update["documents"] and not state["search_only"]:
-            answer = "\n".join([WITHHELD_ANSWER, *(f"- {gap}" for gap in update["gaps"])])
-            update |= {"status": "WITHHELD", "withheld_reason": "insufficient_evidence", "answer": answer}
-        return {**update, "steps": ["search_worker"]}
+    def closing_answer(self, state: dict) -> str:
+        if state.get("status") == "BLOCKED":
+            return BLOCKED_ANSWER
+        reason = state.get("withheld_reason")
+        if reason == "out_of_scope":
+            return OUT_OF_SCOPE_ANSWER
+        if reason == "step_limit":
+            return STEP_LIMIT_ANSWER
+        messages = [item["message"] for item in state.get("restrictions") or []]
+        details = [*messages, *(state.get("gaps") or [])]
+        head = POLICY_WITHHELD_ANSWER if reason == "policy_restricted" else WITHHELD_ANSWER
+        return "\n".join([head, *(f"- {text}" for text in details)])
 
-    # 답변 생성: 검색 자료를 검사한 뒤 생성. 재생성이면 검증에서 발견한 문제를 알려준다.
-    def answer_node(self, state: TradeState) -> dict:
-        self.stage = "answer"
-        started = perf_counter()
-        messages = self.build_prompt(state)
+    # ==============================================================
+    # Agent 별 작업
+    # ==============================================================
+    def plan_work(self, state: TradeState) -> dict:
+        if state.get("replan"):
+            return {"plan": self.planner.replan(state["question"], state["plan"], state["previous_problems"]),
+                    "replan": False}
+        return self.planner.plan(state["question"])
+
+    def retrieval_work(self, state: TradeState) -> dict:
+        plan = state["plan"]
+        return self.search.find_evidence(state["question"], QuestionAnalysis(**state["analysis"]), plan["queries"],
+                                         plan["rule_first"], plan["wider"], plan["targets"])
+
+    def data_work(self, state: TradeState) -> dict:
+        plan, analysis = state["plan"], QuestionAnalysis(**state["analysis"])
+        cases = [doc for doc in state.get("evidence") or [] if doc["kind"] == "case"]
+        candidates = (self.search.hs_candidates(state["question"], analysis, cases) if plan["hs_selection"] else [])
+        names = dict(state.get("code_names") or {})
+        if plan["search"]:                                               # 질문에 적힌 코드의 품목명
+            for code in (code[:6] for code in analysis.hs_codes):
+                if row := self.search.corpus.heading_by_code.get(code):
+                    names[code] = row["name_ko"] or row["name_en"]
+        tariffs, gaps = [], []
+        if plan["tariff"]:
+            restricted = {item["territory"]: item for item in state.get("restrictions") or [] if item.get("territory")}
+            tariffs, gaps = self.search.tariffs(analysis, candidates, state["reference"]["evaluated_date"], restricted)
+        update = {"hs_candidates": candidates, "code_names": names, "tariffs": tariffs, "gaps": gaps}
+        if plan["targets"]:
+            update["target_evidence"] = (confirm_targets(plan["targets"], candidates, cases)
+                                         if plan["hs_selection"] else state.get("target_candidates") or {})
+        return update
+
+    # ==============================================================
+    # 답변 생성. 근거가 새로 모였을 때만 문서 안의 지시문을 검사한다
+    # ==============================================================
+    def answer_work(self, state: TradeState) -> dict:
+        gaps = [*(item["message"] for item in state.get("restrictions") or []), *(state.get("gaps") or [])]
+        concept = state["plan"]["concept"]                               # 개념 질문에는 품목번호 목록을 주지 않는다
+        messages = self.answer.build_prompt(state["question"], state["documents"], state.get("hs_candidates") or [],
+                                            gaps, {} if concept else state.get("code_names") or {}, concept,
+                                            state.get("target_evidence"))
         grounds = messages[1].content
+        if state.get("recovery") != "regenerate":
+            if blocked := self.guard.check_documents(grounds):
+                return {"status": blocked["status"], "blocked_reason": blocked["blocked_reason"],
+                        "answer": blocked["answer"], "grounds": grounds}
+        else:
+            messages = self.answer.add_feedback(messages, state["previous_problems"])
+        return {"answer": self.answer.generate(messages), "grounds": grounds}
 
-        if state.get("recovery") != "regenerate":                   # 재생성은 이미 검사한 자료를 다시 쓴다
-            blocked = self.guard.check_documents(grounds)
-
-            if blocked:
-                return {**blocked, "grounds": grounds, "steps": ["answer_generation"]}
-
+    def verification_work(self, state: TradeState) -> dict:
+        report = self.verification.review(state)
+        report["attempts"] = len(state.get("verification_history") or []) + 1
         if state.get("recovery"):
-            messages = self.answer.add_feedback(messages, state["verification"]["problems"])
-        answer = self.answer.generate(messages)
-        logger.info("답변 생성: %.3fs", perf_counter() - started)
-        return {"answer": answer, "grounds": grounds, "steps": ["answer_generation"]}
+            report |= {"recovery": state["recovery"], "first_problems": state["previous_problems"]}
+        return {"verification": report, "verification_history": [report]}
 
-    # GraphRAG 는 관계 경로를 더하도록 이 메서드만 바꾼다
-    def build_prompt(self, state: TradeState) -> list:
-        return self.answer.build_prompt(state["question"], state["documents"], state["gaps"])
-
-    def verification_node(self, state: TradeState) -> dict:
-        self.stage = "verification"
-        return {**self.verification.review(state), "steps": ["verification"]}
-
-    # 답변 검사는 근거 검증을 통과한 답변만 한다. 통과하면 적용 조건 안내를 붙인다.
+    # ==============================================================
+    # 출력 검사와 안내 문구. 검증을 통과한 답변에만 적용한다
+    # ==============================================================
+    @traced("output_guard", as_type="chain")
     def output_guard_node(self, state: TradeState) -> dict:
-
-        if state.get("status") != "ANSWERED":
-            return {"steps": ["output_guard"]}
         self.stage = "output_guard"
+        finished = {"steps": ["output_guard"]}
+        if state.get("status") != "ANSWERED":
+            get_client().update_current_span(metadata={"end_reason": state.get("route_reason")})
+            return finished
         blocked = self.guard.check_output(state["question"], state["answer"])
-        notices = [] if blocked else build_notices(state["documents"], state["hs_codes"], state["hs_source"])
-        return {**blocked, "notices": notices, "steps": ["output_guard"]}
-
-    # ---------------------------------------------------------------- 조건 분기
-    def after_input(self, state: TradeState) -> str:
-        return END if state.get("status") else "search_worker"
-
-    def after_search(self, state: TradeState) -> str:
-        return "output_guard" if state["search_only"] or state.get("status") else "answer_generation"
-
-    def after_answer(self, state: TradeState) -> str:
-        return "output_guard" if state.get("status") else "verification"
-
-    # 상태가 정해지지 않았으면 복구: 근거를 비웠으면 재검색, 답변만 비웠으면 재생성
-    def after_verification(self, state: TradeState) -> str:
-
-        if state.get("status"):
-            return "output_guard"
-        return "search_worker" if state.get("documents") is None else "answer_generation"
+        notices = [] if blocked else [*state.get("usage_notices", []),
+                                      *build_notices(state["documents"], state.get("hs_candidates") or [],
+                                                     state.get("reference"))]
+        get_client().update_current_span(metadata={"end_reason": "output_blocked" if blocked else "answered"})
+        return {**finished, **blocked, "notices": notices}
