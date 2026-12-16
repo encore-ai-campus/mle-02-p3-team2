@@ -5,7 +5,8 @@
                    ② (관세율을 물을 때만) 구성품별 HS 후보: 사례의 결정 번호 + 품명 검색 → LLM 이 후보 안에서 선택
                    ③ 관세율: 정해진 HS 6자리와 관세 영역으로 SQL 조회 (순위·추정 없음)
 
-청크와 품명은 한 번 읽어 프로세스에 보관합니다 (읽기 전용 데이터).
+청크와 품명은 한 번 읽어 프로세스에 보관합니다 (읽기 전용 데이터). 데이터 사용 정책은 요청마다 새로 읽고,
+정책이나 기준 날짜가 달라지면 보관한 청크·품명·BM25 색인을 다시 만듭니다.
 """
 
 import logging
@@ -14,6 +15,7 @@ import re                                                                    # �
 import threading                                                             # 검색 대상을 한 번만 읽기
 from concurrent.futures import ThreadPoolExecutor                            # 벡터·키워드 검색 동시 실행
 from contextvars import copy_context
+from datetime import datetime                                                # 질문 기준일 계산
 
 from kiwipiepy import Kiwi                                                   # 한국어 형태소 분석기
 from openai import OpenAI
@@ -22,7 +24,10 @@ from rank_bm25 import BM25Okapi                                              # �
 
 from .config import (ANSWER_MODEL, EMBEDDING_DIMENSION, EMBEDDING_MODEL, HS_NAME_TOP_K, MAX_CASES, MAX_COUNTRIES,
                      MAX_HS_CODES, MAX_RULES, FUSED_TOP_K, RRF_C, RULE_TEXT_LIMIT, SEARCH_TOP_K)
-from .question_analysis_service import QuestionAnalysis, QuestionAnalysisService, ask_structured
+from .data_usage_service import (CLSF_DECISION, HS_CODE, NO_DATA, RAG_PATH, RULE_DOC, DataUsagePolicy,
+                                 tariff_restriction)
+from .question_analysis_service import QuestionAnalysis, QuestionAnalysisService, ask_structured, reference_in_question
+from .trade_repository import today_text
 
 logger = logging.getLogger(__name__)
 
@@ -134,28 +139,43 @@ class Corpus:
         return [self.headings[i]["hs_code"] for i in found[:limit]]
 
 
-CORPUS: dict[str, Corpus] = {}
+CORPUS: dict[str, tuple[tuple, Corpus]] = {}                               # {DB: ((정책 값, 만든 날짜), 검색 대상)}
 CORPUS_LOCK = threading.Lock()
 
 
 class TradeSearchService:
 
-    def __init__(self, client: OpenAI, repository) -> None:
+    # policy 를 주지 않으면 이 객체(요청 하나)가 처음 필요할 때 DB 에서 읽는다
+    def __init__(self, client: OpenAI, repository, policy: DataUsagePolicy | None = None) -> None:
         self.client = client
         self.repository = repository
+        self._policy = policy
+        self._corpus: Corpus | None = None                                   # 요청 중에는 같은 검색 대상을 쓴다
+
+    @property
+    def policy(self) -> DataUsagePolicy:
+
+        if self._policy is None:
+            self._policy = self.repository.load_policy()
+        return self._policy
 
     @property
     def corpus(self) -> Corpus:
 
-        with CORPUS_LOCK:
+        if self._corpus is None:
+            key = (self.policy.signature, today_text())
 
-            if "oracle" not in CORPUS:
-                chunks = self.repository.load_chunks()
+            with CORPUS_LOCK:
 
-                if not chunks:
-                    raise RuntimeError("검색할 청크가 DB 에 없습니다. data_pipeline 의 적재를 먼저 실행하세요.")
-                CORPUS["oracle"] = Corpus(chunks, self.repository.load_hs_headings())
-            return CORPUS["oracle"]
+                if "oracle" not in CORPUS or CORPUS["oracle"][0] != key:     # 정책이 바뀌면 이전 캐시를 버린다
+                    CORPUS.pop("oracle", None)
+                    chunks = self.repository.load_chunks(self.policy)
+
+                    if not chunks:
+                        logger.warning("검색에 쓸 수 있는 청크가 없습니다. 적재 상태와 데이터 사용 정책을 확인하세요.")
+                    CORPUS["oracle"] = (key, Corpus(chunks, self.repository.load_hs_headings(self.policy)))
+                self._corpus = CORPUS["oracle"][1]
+        return self._corpus
 
     def embed(self, text: str) -> list[float]:
         response = self.client.embeddings.create(model=EMBEDDING_MODEL, dimensions=EMBEDDING_DIMENSION, input=[text])
@@ -174,13 +194,13 @@ class TradeSearchService:
         # 벡터 검색(DB)과 키워드 검색(메모리 BM25)은 서로의 결과가 필요 없어 동시에 실행한다
         with ThreadPoolExecutor(max_workers=1) as pool:
             vector_task = pool.submit(copy_context().run, self.repository.search_chunks_by_vector,   # 요청 로그 구분 유지
-                                      vector, document_kind, SEARCH_TOP_K)
+                                      self.policy, vector, document_kind, SEARCH_TOP_K)
             keyword_ids = corpus.search_chunks(query, document_kind, SEARCH_TOP_K)
             by_vector = vector_task.result()
         similarity = dict(by_vector)
         vector_ids = [chunk_id for chunk_id, _ in by_vector if chunk_id in corpus.by_id]
         ranked = rrf_fusion([vector_ids, keyword_ids], FUSED_TOP_K)
-        return [{**self.corpus.by_id[chunk_id], "similarity": similarity.get(chunk_id),
+        return [{**corpus.by_id[chunk_id], "similarity": similarity.get(chunk_id),
                  "vector_rank": vector_ids.index(chunk_id) + 1 if chunk_id in vector_ids else None,
                  "keyword_rank": keyword_ids.index(chunk_id) + 1 if chunk_id in keyword_ids else None,
                  "final_rank": rank} for rank, chunk_id in enumerate(ranked, start=1)]
@@ -189,9 +209,9 @@ class TradeSearchService:
     # 결정 사례: 질문에 적힌 연번을 먼저, 그다음 검색 순위. 같은 연번의 청크는 하나로 센다.
     # ==============================================================
     def case_documents(self, analysis: QuestionAnalysis, hits: list[dict]) -> list[dict]:
-        ids = self.repository.decision_ids_by_entry(analysis.entry_numbers)
+        ids = self.repository.decision_ids_by_entry(self.policy, analysis.entry_numbers)
         ids += [hit["classification_decision_id"] for hit in hits if hit["classification_decision_id"]]
-        return self.repository.decision_documents(list(dict.fromkeys(ids))[:MAX_CASES])
+        return self.repository.decision_documents(self.policy, list(dict.fromkeys(ids))[:MAX_CASES])
 
     # ==============================================================
     # 해석 규정: 질문이 인용한 규정 → (구성품이 둘 이상이면) 세트 규칙 → 사례가 인용한 규정 → 검색 결과 순
@@ -223,6 +243,7 @@ class TradeSearchService:
         locator = first if first == last else f"{first} ~ {last}"
         return {"id": f"RULE:{chunk['chunk_no']}", "kind": "rule", "title": f"관세율표 {chunk['unit_locator']}",
                 "text": f"관세율표 {locator}\n{chunk['chunk_body'][:RULE_TEXT_LIMIT]}", "locator": locator,
+                "source_artifact_ids": [chunk["source_artifact_id"]],
                 "source": self.repository.source(chunk["source_key"], chunk["canonical_url"])}
 
     # 결정 사례에 나온 번호의 품목명 {6자리: 이름}. 현행 HSK 에 없는 옛 번호는 빠진다.
@@ -230,6 +251,14 @@ class TradeSearchService:
         codes = [code for case in cases for code in case["decision"]["decided_hs6"]]
         return {code: heading_label(self.corpus.heading_by_code[code])
                 for code in dict.fromkeys(codes) if code in self.corpus.heading_by_code}
+
+    # 품목명 판본의 적용기간이 평가 기준일 전에 끝났으면 알린다 (새 판본이 확보되지 않은 경우)
+    def edition_notices(self, as_of: str) -> list[str]:
+        row = next(iter(self.corpus.headings), None)
+
+        if row is None or not row.get("edition_end_date") or as_of <= row["edition_end_date"]:
+            return []
+        return [f"품목명은 {row['edition_label']} 판본 기준이며 요청 기준일은 이 판본의 적용기간 밖입니다."]
 
     # ==============================================================
     # 구성품별 HS 후보. 후보는 검색한 사례의 결정 번호와 품명 검색 결과이며 LLM 은 그 안에서만 고른다.
@@ -277,10 +306,26 @@ class TradeSearchService:
         return selected[:8]
 
     # ==============================================================
-    # 관세율: HS 6자리 × 관세 영역. 질문에 적힌 코드가 있으면 그 코드를, 없으면 HS 후보를 쓴다.
-    # 반환: (근거 문서, 확인하지 못한 것)
+    # 관세율을 낼 수 없는 영역과 이유 (데이터 사용 정책). 자료가 아예 없는 영역은 여기에 넣지 않는다.
     # ==============================================================
-    def tariffs(self, analysis: QuestionAnalysis, candidates: list[dict]) -> tuple[list[dict], list[str]]:
+    def restrictions(self, territories: list[str], as_of: str) -> dict[str, dict]:
+        found = {}
+
+        for territory, artifacts in self.repository.tariff_artifacts(territories).items():
+            _, reason, years = self.policy.tariff_sources(artifacts, as_of)
+
+            if reason and reason != NO_DATA:
+                found[territory] = tariff_restriction(self.repository.territories[territory], territory, reason,
+                                                      as_of, years)
+        return found
+
+    # ==============================================================
+    # 관세율: HS 6자리 × 관세 영역. 질문에 적힌 코드가 있으면 그 코드를, 없으면 HS 후보를 쓴다.
+    # 반환: (근거 문서, 확인하지 못한 것). 정책으로 제한한 영역은 restrictions() 가 따로 알린다.
+    # ==============================================================
+    def tariffs(self, analysis: QuestionAnalysis, candidates: list[dict], as_of: str | None = None,
+                restricted: dict[str, dict] | None = None) -> tuple[list[dict], list[str]]:
+        as_of = as_of or today_text()
         gaps = [f"{name}의 관세율 자료는 데이터에 없습니다." for name in analysis.unsupported_countries]
 
         if analysis.hs_codes:
@@ -288,19 +333,26 @@ class TradeSearchService:
         else:
             targets = [(item["hs6"], item["hs6"]) for item in candidates]
         targets = list(dict.fromkeys(targets))[:MAX_HS_CODES]
-        territories = analysis.importers[:MAX_COUNTRIES]
+        requested = analysis.importers[:MAX_COUNTRIES]
 
-        if not territories:
+        if not requested:
 
             if not analysis.unsupported_countries:
                 gaps.append("수입국이 지정되지 않아 관세율을 조회하지 않았습니다.")
+            return [], gaps
+
+        if restricted is None:
+            restricted = self.restrictions(requested, as_of)
+        territories = [code for code in requested if code not in restricted]
+
+        if not territories:
             return [], gaps
 
         if not targets:
             gaps.append("품목의 HS 코드를 특정하지 못해 관세율을 조회하지 않았습니다.")
             return [], gaps
         documents = []
-        rates = self.repository.rates_for(territories, [hs6 for hs6, _ in targets])   # SQL 한 번
+        rates = self.repository.rates_for(self.policy, territories, [hs6 for hs6, _ in targets], as_of)
 
         for hs6, prefix in targets:
 
@@ -313,55 +365,25 @@ class TradeSearchService:
         return documents, gaps
 
     # ==============================================================
-    # 검색 전체
-    # 반환: {analysis, documents, hs_candidates, code_names, gaps, chunk_hits}
-    # LLM 호출은 질문 분석 1회, 임베딩 1회, 관세율 질문이면 HS 후보 선택 1회. progress 는 화면에 단계를 알리는 함수.
+    # Retrieval Agent: 결정 사례·해석 규정. 임베딩 1회. 관세율과 HS 후보는 Data Agent 가 맡는다.
+    # 반환: {evidence, code_names, chunk_hits, restricted_data}
     # ==============================================================
-    def retrieve(self, question: str, progress=lambda step: None) -> dict:
-        progress("질문 분석 중")
-        analysis = QuestionAnalysisService(self.client, self.repository.territories).analyze(question)
-        result = {"analysis": analysis.model_dump(), "documents": [], "hs_candidates": [], "code_names": {},
-                  "gaps": [], "chunk_hits": []}
+    def find_evidence(self, question: str, analysis: QuestionAnalysis) -> dict:
+        vector = self.embed(analysis.search_query)
+        case_hits = self.search(analysis.search_query, vector, CASE_KIND)
+        rule_hits = self.search(analysis.search_query, vector, RULE_KIND)
+        cases = self.case_documents(analysis, case_hits)
+        rules = self.rule_documents(question, cases, rule_hits, len(analysis.components))
+        used = {doc["id"] for doc in rules}
+        chunk_hits = [{**hit, "group": "결정 사례",
+                       "used": any(hit["unit_locator"] == doc["locator"] for doc in cases)} for hit in case_hits]
+        chunk_hits += [{**hit, "group": "해석 규정", "used": f"RULE:{hit['chunk_no']}" in used} for hit in rule_hits]
+        return {"evidence": [*cases, *rules], "code_names": self.code_names(cases), "chunk_hits": chunk_hits,
+                "restricted_data": self.data_restrictions()}
 
-        if not analysis.in_scope:
-            result["gaps"] = ["품목분류·관세에 관한 질문이 아니어서 검색하지 않았습니다."]
-            return result
-        topics = set(analysis.topics) or {"classification"}
-        # HS 코드를 적고 세율만 물은 질문은 사례 검색 없이 SQL 조회만 한다
-        needs_search = bool(topics & {"classification", "rule"}) or not analysis.hs_codes
-        cases, rules, candidates = [], [], []
-
-        # 요청한 나라의 자료가 없고 세율만 물었으면 다른 자료로 채우지 않는다
-        if analysis.unsupported_countries and not analysis.importers and topics == {"tariff"}:
-            needs_search = False
-
-        if needs_search:
-            progress("공식 품목분류 사례 검색 중")
-            vector = self.embed(analysis.search_query)
-            case_hits = self.search(analysis.search_query, vector, CASE_KIND)
-            rule_hits = self.search(analysis.search_query, vector, RULE_KIND)
-            cases = self.case_documents(analysis, case_hits)
-            rules = self.rule_documents(question, cases, rule_hits, len(analysis.components))
-
-            # HS 후보는 관세율을 조회할 번호를 고르는 단계다. 분류만 물으면 사례의 번호로 바로 답한다.
-            if "tariff" in topics and not analysis.hs_codes:
-                progress("품목번호 후보 확인 중")
-                candidates = self.hs_candidates(question, analysis, cases)
-            result["code_names"] = self.code_names(cases)
-            used = {doc["id"] for doc in rules}
-
-            for hit in case_hits:
-                result["chunk_hits"].append({**hit, "group": "결정 사례",
-                                             "used": any(hit["unit_locator"] == doc["locator"] for doc in cases)})
-
-            for hit in rule_hits:
-                result["chunk_hits"].append({**hit, "group": "해석 규정", "used": f"RULE:{hit['chunk_no']}" in used})
-
-        tariffs = []
-
-        if "tariff" in topics:
-            progress("국가별 관세율 확인 중")
-            tariffs, result["gaps"] = self.tariffs(analysis, candidates)
-        result["hs_candidates"] = candidates
-        result["documents"] = [*cases, *rules, *tariffs]
-        return result
+    # 쓸 수 있는 파일이 하나도 없는 종류는 "검색 결과 없음"이 아니라 정책 제한으로 알린다
+    def data_restrictions(self) -> list[dict]:
+        kinds = ((CLSF_DECISION, "품목분류 결정 사례"), (RULE_DOC, "해석 규정"), (HS_CODE, "품목명"))
+        return [{"territory": None, "reason": "NO_USABLE_SOURCE",
+                 "message": f"{label} 자료는 데이터 사용 정책에 따라 사용하지 않았습니다."}
+                for data_kind, label in kinds if not self.policy.allowed(data_kind, RAG_PATH)]

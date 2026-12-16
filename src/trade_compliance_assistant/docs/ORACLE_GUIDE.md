@@ -1,13 +1,17 @@
 # Oracle Simple RAG 가이드 — 품목분류·관세 지원
 
 복합·세트 물품의 **품목분류 후보**를 과거 결정 사례와 해석 규정으로 설명하고, 국가별 **관세율**을 DB 에서 조회해 함께 보여 주는 RAG 다.
-패키지: `src/my_project_archive/trade_compliance_assistant/simple/`, 적재 도구: `.../data_pipeline/`, DB: Oracle `TRADE_COMPLIANCE_ASSISTANT` 스키마의 `TCA_` 테이블.
+패키지: `src/trade_compliance_assistant/simple/`, 적재 도구: `.../data_pipeline/`, DB: Oracle `TRADE_COMPLIANCE_ASSISTANT` 스키마의 `TCA_` 테이블.
 
 > 상태 (2026-12-11): DB 구조 적용, 데이터 적재, 임베딩, CLI·Streamlit, 실제 LLM 검증까지 마쳤다.
 > 발표 질문은 [PRESENTATION_QUESTIONS.md](PRESENTATION_QUESTIONS.md), 평가용 질문 40개는 [QUESTION_SET.md](QUESTION_SET.md).
 > 2026-12-11 에 질문·답변·화면을 쉬운 말 중심으로 고쳤다. 대표 질문의 실제 답변과 판정은 [PRESENTATION_ANSWERS.md](PRESENTATION_ANSWERS.md) (4.4절).
+> **2026-12-16 부터 데이터 사용 정책(`TCA_DATA_USAGE`)을 적용한다 (1.1절).** 관세율은 한국만 답하며, 적재된 외국 관세율은 보존만 하고 조회·답변에 쓰지 않는다. 아래 2026-12-11 검증 기록과 외국 관세율 예시는 정책 적용 전의 것이다.
 > 이전 `TC_` 모델 구현의 기록은 [ORACLE_TC_RECORD.md](ORACLE_TC_RECORD.md) (지금은 실행할 수 없다).
-> `simple_graph`, `simple_project`, `simple_project_graph` 는 아직 새 모델로 다시 개발하지 않아 현재 DB 에서 동작하지 않는다.
+> `simple_graph` 는 2026-12-16 에 새 모델과 Neo4j `TCA_` 그래프로 다시 구현했다 (1.2절). `simple_project_graph` 도 같은 날 새 구조로 다시 구현했다 (1.3절).
+
+> **팀은 같은 Oracle DB 를 함께 쓴다.** 구조·데이터·임베딩이 이미 있으므로 3절의 DDL·적재·임베딩 명령은 실행하지 않는다. 실행(2절·7절)에는 조회 권한만 필요하다. 빈 DB 를 새로 만드는 범위와 한계는 [구축 절차](ORACLE_BUILD_PROCEDURE.md) 를 본다.
+> **PostgreSQL 판의 그래프 기능 제한:** 2026-12-16 공유 Neo4j 에서 이전 `TC_`·`dp_` 그래프를 삭제했다. `trade_compliance_assistant_postgresql` 의 `simple_graph`, `simple_project_graph` 는 `TC_` 그래프를 읽으므로 지금은 관계 탐색이 동작하지 않는다. 복원하지 않는다.
 
 ## 1. 처리 흐름
 
@@ -32,27 +36,141 @@
 - 질문 분석은 쉬운 말에 정식 용어·영문 품명을 덧붙여 검색한다.
 - 답변은 결론 → 품목분류 → 이유 → 관세율 → 더 확인할 것 순서의 쉬운 말로 쓰게 한다.
 - 화면과 CLI 는 `[CASE:376]` 같은 근거 ID 를 `고시 연번 376` 같은 출처명으로 바꿔 보여 준다. ID 는 상세 보기에 남는다.
-- 분류와 FTA 적용 여부를 확정하지 않는다. LangGraph·Agent 는 쓰지 않는다.
+- 분류와 FTA 적용 여부를 확정하지 않는다.
+
+### 1.0 경량 Multi-Agent 실행 (2026-12-16)
+
+위 단계를 LangGraph 의 규칙 기반 Supervisor 가 필요한 Agent 에게만 맡긴다. 검색·SQL·답변·검사 로직은 순차 실행판(커밋 `a7dfe53`)과 같다.
+
+| Agent | 하는 일 | 소스 |
+|---|---|---|
+| Supervisor | State 를 보고 다음 Agent 를 규칙으로 선택 (LLM 없음) | `trade_supervisor_service.py` |
+| Planner | 질문 분석(LLM 1회), 평가 기준일, 제한 영역 확인, 실행 계획 | `trade_planner_service.py` |
+| Retrieval | 임베딩 1회, 결정 사례·해석 규정 검색 (①②) | `trade_search_service.py` `find_evidence` |
+| Data | HS 후보 선택(③), 관세율 SQL 조회(④) | `trade_search_service.py` `hs_candidates`, `tariffs` |
+| Answer | 답변 생성(⑤) | `trade_answer_service.py` |
+| code_check | 코드 검사(⑥) | `trade_answer_service.py` `check_answer` |
+
+| 질문 | 거치는 Agent |
+|---|---|
+| HS 코드를 적고 세율만 물음 | Planner → Data → Answer → code_check |
+| 분류·규정 | Planner → Retrieval → Answer → code_check |
+| 물품의 번호와 세율 | Planner → Retrieval → Data → Answer → code_check |
+| 범위 밖 / 근거 없음 | Planner (→ Data) 에서 보류. 답변 생성 안 함 |
+
+각 Agent 는 한 요청에 많아야 한 번 실행한다. 검증 LLM, 재검색·재생성, Guardrails, Langfuse 는 `simple` 에 없다(`simple_project` 의 기능).
+
+**실행 추적:** 결과의 `agent_log` 에 Agent, 배정 사유, 검색 조건(검색어, top-k, 수입 영역, HS 코드, 기준일), 근거 ID, 시간이 남는다(CLI 는 처리 경로를 출력).
+실제 실행한 SQL 과 바인드는 `logs/trade_compliance_assistant/simple/sql.log` 에 요청별 `REQUEST_ID` 로 남는다. SQL 원문은 `trade_repository.sql`:
+벡터 검색 `select_chunks_by_vector`, 검색 대상 청크 `select_chunks`, 결정 `select_decisions`·`select_decision_items`, 관세율 `select_rates`.
+BM25 와 RRF 는 메모리에서 `trade_search_service.py` 가 계산한다.
+
+**확인 범위 (2026-12-16):** 평가 문항 40개를 검색 전용·답변 두 모드로 `a7dfe53` 과 나란히 실행해 80건의 결과, SQL ID·바인드, 벡터 검색 조건, LLM 입력이 같음을 확인했다.
+Oracle 은 실제(읽기 전용)이고 LLM·임베딩 응답은 양쪽에 같은 모의값을 썼다(질문 분석은 코드 규칙).
+
+**실제 LLM 실행 (2026-12-16, 유형별 1회, 합계 약 $0.0037):**
+
+| 질문 | 경로 | 결과 | 시간 |
+|---|---|---|---|
+| HS 330499 화장품 한국 수입 관세율 | P→D→A→검사 | 보류 (`CHECK_FAILED`, 검사 오탐) | 16.0초 |
+| 조립하지 않은 부품을 완성품으로 분류하는가 | P→R→A→검사 | 답변. 통칙 제2호를 근거로 가져오지 못해 결론이 약함 | 6.5초 |
+| CPU·냉각팬 세트의 번호와 한국 관세율 | P→R→D→A→검사 | 답변 (8542.31, 사례 연번 57) | 9.0초 |
+
+관세율 조회는 한국만 사용했고 요청마다 SQL 로그가 하나의 `REQUEST_ID` 로 남았다.
+
+**확인한 결함 (수정하지 않음, 순차 실행판에도 있던 로직):**
+
+- 코드 검사의 FTA 단정 판정이 부정문 "자동으로 적용된다고 볼 수 없습니다" 를 단정으로 잡는다 (`UNCONDITIONAL_FTA`·`NEGATED_FTA`).
+- 미조립 물품 질문에서 해석 통칙 제2호가 검색 근거에 들어오지 않았다.
+
+### 1.1 데이터 사용 정책
+
+원천 파일과 데이터 종류마다 `TCA_DATA_USAGE` 의 최신 판정(`USAGE_NO` 최대)을 고른 뒤, 적재 검증·사용 상태·최신 이용 조건(`TCA_SOURCE_TERMS`)을 모두 만족하는 파일만 조회·검색한다. 정책이 없으면 쓰지 않는다. 거르는 곳은 SQL 이며(거리 계산 전 포함) LLM 은 허용된 근거만 받는다.
+
+| 데이터 | `simple` 에서 |
+|---|---|
+| 한국 관세율 | 평가 기준일이 유효기간 안인 행. 기준일 연도가 보유 적용 연도(2026) 뒤면 "자료 미확보". 과거 기준일은 시작일이 확인된 행만 |
+| 외국 관세율 11개 영역 | 조회·답변에서 제외하고 "지원하지 않는 자료"로 안내 (자료 없음과 구분) |
+| 결정 사례, 해석 규정, 의미 청크·임베딩 | 원천 파일의 정책과 이용 조건 적용 |
+| 고정 길이 청크 | 비사용 |
+| 외국 국가 세번·품명 | 참고용 조건부 사용. `simple` 에는 단독 조회 기능이 없다 |
+| 표준품명, 전략물자, 덤핑방지관세, 한국에 대한 수입규제 | 정책은 등록됨. `simple` 에 조회 기능이 없어 답하지 않는다 |
+
+- 정책은 요청마다 읽으며 바뀌면 검색 색인을 다시 만든다. 읽지 못하면 요청이 실패한다. 처리하는 동안 바뀌면 결과를 버리고 다시 질문하도록 안내한다.
+- 판정 변경은 순번을 올린 새 행을 추가하는 DB 작업이며 별도 승인이 필요하다. 외국 영역을 사용으로 바꾸면 코드 수정 없이 반영되지만, 적용 연도가 없는 파일은 `CONDITIONAL` 로는 열리지 않는다.
+- 보류 결과에는 사유 코드 `withheld_reason` (POLICY_RESTRICTED, OUT_OF_SCOPE, NO_EVIDENCE, LLM_WITHHELD, CHECK_FAILED, POLICY_CHANGED)이 붙는다.
 
 | 파일 | 역할 |
 |---|---|
-| `trade_controller.py` | 실행 순서와 자원 관리 |
+| `data_usage_service.py` | 데이터 사용 정책 판정 (한 곳) |
+| `trade_controller.py` | 진입점, 자원 관리, 정책 재확인 |
+| `trade_workflow_service.py`, `trade_supervisor_service.py`, `trade_planner_service.py` | Agent 그래프, 배정 규칙, 실행 계획 |
 | `question_analysis_service.py` | 질문 분석 |
 | `trade_search_service.py` | 검색(RRF), 인용 규정 추적, HS 후보, 관세율 조회 대상 결정 |
 | `trade_answer_service.py` | 답변 생성, 코드 검사, 주의 문구 |
 | `trade_repository.py` / `.sql` | Oracle 조회 (Common `OracleDbSession`, 읽기 전용, ADMIN 거부) |
 | `main.py`, `streamlit_app.py`, `result_view.py` | CLI 와 화면 |
 
+### 1.2 GraphRAG (`simple_graph`, 2026-12-16)
+
+1.0절의 흐름에 **Graph Agent** 를 더한 독립 구현이다. 관계를 묻는 표현이 있을 때만 Supervisor 가 실행한다.
+
+```text
+planner → retrieval_agent → graph_agent → data_agent → answer_agent → code_check
+```
+
+| 탐색 (고정 Cypher) | 실행 조건의 예 | 시작점 |
+|---|---|---|
+| 재변경 후보 `reclassification` | 재변경, 바뀌, 변경 이력, 종전 | 질문의 연번, 없으면 검색한 결정 |
+| 같은 HS 6자리 `same_hs6` | 같은 번호, 비슷한·다른 사례 | 위와 같음 |
+| 같은 통칙·주 `same_rule` | 같은 통칙, 통칙을 인용한 결정 | 질문의 규정, 없으면 시작 결정 |
+| HS 계층 `hs_hierarchy` | 하위, 계층, 세분 | 질문의 HS 코드, 없으면 결정의 호 |
+
+- 그래프에서 얻은 결정 ID 로 원문을 Oracle 에서 다시 읽는다. LLM 은 Cypher 를 만들지 않는다.
+- 사용 정책이 허용하고 `GRAPH_ALLOWED=1` 인 원천의 노드로만 이어진 경로를 쓴다. 정책을 읽지 못하면 요청이 실패한다.
+- **재변경 후보는 확정된 법적 이력이 아니다.** 답변 규칙에 적고 프로그램 안내를 덧붙인다. LLM 문장 자체를 코드로 검사하지는 않는다.
+- Neo4j 에 접속하지 못하면 Oracle 근거만으로 답하고 관계를 확인하지 못했다고 알린다.
+- 추적: `logs/trade_compliance_assistant/simple_graph/` 의 `sql.log`, `cypher.log`, `trace.jsonl`(Agent 경로·선택 사유, 그래프 경로, 근거·인용 ID)을 `REQUEST_ID` 로 잇는다.
+
+```bash
+uv run python -m trade_compliance_assistant.simple_graph.main "연번 473 결정이 나중에 재변경 됐는지 알려줘"
+uv run streamlit run src/trade_compliance_assistant/simple_graph/streamlit_app.py
+```
+
+검증 (2026-12-16): LLM·임베딩은 모의, Oracle·Neo4j 는 실제 읽기 전용. 탐색 4종, 정책 차단, Neo4j 접속 실패, 관계를 묻지 않는 질문 3종이 `simple` 과 같은 결과인지 확인했다 (`tests/trade_oracle/test_trade_tca_simple_graph.py`). **실제 LLM 으로는 실행하지 않았다.**
+
+### 1.3 고급 Multi-Agent GraphRAG (`simple_project_graph`, 2026-12-16)
+
+`simple_project` 의 구조(Planner·Retrieval·Data·Answer·Verification Agent, NeMo Guardrails, Langfuse, 검증 실패 복구 1회)에 1.2절의 Graph Agent·고정 Cypher·정책 확인을 복사해 더한 독립 구현이다.
+
+```text
+input_guard → supervisor ⇄ planner / retrieval_agent / graph_agent / data_agent / answer_agent / verification_agent → output_guard
+```
+
+- 답변 Agent 와 Verification Agent 는 같은 근거 문장(원천 근거 + 결정 사이의 관계와 경로)을 받는다.
+- 재변경 후보를 말한 답에 "후보"라는 표시가 없거나 변경을 단정하면 코드 검사에서 걸려 답변을 다시 만든다. LLM 검증 기준에도 넣었다.
+- 근거 부족 판정이면 그래프를 포함해 한 번만 다시 찾는다. 정책상 그래프를 쓸 수 없는 경우와 정책 위반은 다시 시도하지 않는다.
+- Langfuse 에는 탐색 종류·상태·건수·근거 ID 만 남기고 원문과 관계 설명은 보내지 않는다.
+- 추적: `logs/trade_compliance_assistant/simple_project_graph/` 의 `sql.log`, `cypher.log`, `trace.jsonl`(Agent 경로, 그래프 경로, 근거 ID, 검증·복구).
+
+```bash
+uv run python -m trade_compliance_assistant.simple_project_graph.main "연번 473 결정이 나중에 재변경 됐는지 알려줘"
+uv run streamlit run src/trade_compliance_assistant/simple_project_graph/streamlit_app.py
+```
+
+검증 (2026-12-16): LLM·임베딩·Guardrails 판정은 모의, Oracle·Neo4j 는 실제 읽기 전용 (`tests/trade_oracle/test_trade_tca_simple_project_graph.py`).
+**실제 LLM·Guardrails 판정과 Langfuse 서버 전송은 확인하지 않았다.** 후보 표시 검사는 연번·근거 ID 를 적은 문장만 본다.
+
 ## 2. 실행
 
 `.env` 에 `ORACLE_*`(Wallet)와 `OPENAI_API_KEY` 가 필요하다. PostgreSQL·Neo4j 는 쓰지 않는다.
 
 ```bash
-uv run streamlit run src/my_project_archive/trade_compliance_assistant/simple/streamlit_app.py
+uv run streamlit run src/trade_compliance_assistant/simple/streamlit_app.py
 
-uv run python -m my_project_archive.trade_compliance_assistant.simple.main "HS 330499 를 베트남에 수출할 때 관세율은?"
-uv run python -m my_project_archive.trade_compliance_assistant.simple.main "질문" --search-only   # 답변 생성 없이 검색만
-uv run python -m my_project_archive.trade_compliance_assistant.simple.main "질문" --verbose       # SQL 로그 출력
+uv run python -m trade_compliance_assistant.simple.main "330499 를 한국으로 수입하면 관세율은?"
+uv run python -m trade_compliance_assistant.simple.main "질문" --search-only   # 답변 생성 없이 검색만
+uv run python -m trade_compliance_assistant.simple.main "질문" --verbose       # SQL 로그 출력
 ```
 
 질문 한 건에 걸리는 시간은 분류 질문 약 15~18초, HS 코드를 적은 세율 질문 약 3~6초였다(첫 질문은 검색 자료를 읽느라 더 걸린다).
@@ -88,7 +206,10 @@ uv run python -m my_project_archive.trade_compliance_assistant.simple.main "질�
 다른 스키마에 영향이 없는지 본다.
 
 ```bash
-P=my_project_archive.trade_compliance_assistant.data_pipeline
+# 주의(2026-12-16): load_tariff_data 만 현행 컬럼 이름에 맞췄다. 나머지 적재·검증 도구는 고치기 전에는 실행할 수 없다.
+# load_tariff_data 는 --execute 없이 실행하면 원천으로 만든 행을 DB 와 읽기 전용으로 비교한다 (현재 적재분 674,545행 일치).
+# 새로 적재한 원천 파일은 검증 후 TCA_DATA_USAGE 에 정책을 등록하기 전까지 조회되지 않는다.
+P=trade_compliance_assistant.data_pipeline
 uv run python -m $P.load_reference_data --execute        # 출처, 국가, 관세 영역, HS 코드
 uv run python -m $P.load_tariff_data --execute           # 관세율 (약 67만 행, 수십 분)
 uv run python -m $P.load_documents --execute             # 고시·관세율표 원문, 위치, 결정
@@ -133,7 +254,7 @@ uv run python -m $P.verify_load                          # 원천 대조·관계
 
 ```bash
 uv run pytest tests/trade_oracle -q                                            # API·DB 없는 규칙 테스트
-TRADE_TCA_INTEGRATION=1 uv run pytest tests/trade_oracle/test_trade_tca_database.py -q   # 실제 Oracle, 읽기 전용
+TRADE_TCA_INTEGRATION=1 uv run pytest tests/trade_oracle -q -k tca                        # 실제 Oracle, 읽기 전용
 ```
 
 `TRADE_ORACLE_INTEGRATION=1` 로 켜는 이전 통합 테스트는 제거된 `TC_` 모델용이라 현재 DB 에서는 실패한다.
@@ -153,6 +274,12 @@ TRADE_TCA_INTEGRATION=1 uv run pytest tests/trade_oracle/test_trade_tca_database
 
 최종 발표 질문 5개는 최종 코드로 처음부터 끝까지 다시 실행했다 (요청 31회, 약 $0.014, [기록](FINAL_QUESTIONS_RUN.md)).
 
+### 4.5 데이터 사용 정책 적용 확인 (2026-12-16)
+
+- `TRADE_TCA_INTEGRATION=1 uv run pytest tests/trade_oracle -q -k tca`: 118건 통과 (동시 요청의 색인 분리, 처리 중 정책 변경 폐기 포함). 정책 변경 시험은 DB 를 바꾸지 않고 읽어 온 판정의 사본을 고쳐 확인했다.
+- 실제 API 대표 질문 3건(한국 세율 조회, 중국 수출 분류+세율, 한국 수입 세트 분류+세율)이 정상 응답했고 중국 관세율은 제한 안내로 분리됐다.
+- 현재 업무·관리 테이블 32개·컬럼 488개. 4.1절 행 수는 같고 `TCA_DATA_USAGE` 32, `TCA_CMN_CD_GRP` 34, `TCA_CMN_CD` 328, `TCA_STANDARD_ITEM_NM` 3,750, `_SPEC` 26,873, `TCA_STRATEGIC_CONTROL` 1,336, `_LINK` 9,530, `TCA_TRADE_MEASURE` 395 다.
+
 ## 5. 한계
 
 ### 답변과 화면 표시
@@ -163,17 +290,192 @@ TRADE_TCA_INTEGRATION=1 uv run pytest tests/trade_oracle/test_trade_tca_database
 
 후보와 조회 세율은 해당 상품의 확정 결과가 아니다. 같은 HS 6자리의 각국 번호는 후보 조회 결과이며 각국의 최종 분류는 별도 확인해야 한다. 코드 검사는 자연어의 모든 잘못된 세율 표현이나 원산지 적용 조건을 완전하게 판별하지 못한다. 관세율 원천과 최신 기준, 실제 적용 조건을 확인해야 한다. 원문과 검색 점수, SQL 조회 행은 상세 보기에서 확인한다. 인형과 인형 옷 질문은 알려진 오류 때문에 화면 예시에서 제외하고 평가 세트에는 유지한다.
 
-화면 예시는 2026-12-11 현재 CPU·냉각팬, 상·하의 실내복, 유모차 세트의 베트남 수출, 실내복의 구성품별 베트남 세율, 이어폰의 미국·인도 세율 비교 다섯 질문이다. 각 질문은 해당 시점 코드로 실제 Oracle 조회와 OpenAI 답변을 한 번 실행해 확인했다. 모델 응답과 검색은 매번 달라지므로 반복 실행의 안정성이나 최종 품목분류를 보증하지 않는다. 근거가 부족하거나 검증에 실패한 직접 질문은 보류한다. 자료 부족·미검증·산업용 등 화면에서 제외한 질문은 평가 질문 세트에 보존한다.
+관세율은 한국만 답한다. 화면의 외국 관세율 예시와 모범답변은 지우지 않고 "지원 범위 아님"으로 표시하며, 모범답변의 외국 세율은 보여 주지 않는다. 한국 관세율 화면 예시는 아직 없다.
+
+아래는 정책 적용 전 기록이다. 화면 예시는 2026-12-11 현재 CPU·냉각팬, 상·하의 실내복, 유모차 세트의 베트남 수출, 실내복의 구성품별 베트남 세율, 이어폰의 미국·인도 세율 비교 다섯 질문이다. 각 질문은 해당 시점 코드로 실제 Oracle 조회와 OpenAI 답변을 한 번 실행해 확인했다. 모델 응답과 검색은 매번 달라지므로 반복 실행의 안정성이나 최종 품목분류를 보증하지 않는다. 근거가 부족하거나 검증에 실패한 직접 질문은 보류한다. 자료 부족·미검증·산업용 등 화면에서 제외한 질문은 평가 질문 세트에 보존한다.
 
 - 결정 사례는 변경고시 685건뿐이다. 본문을 연번으로 나누지 못한 5건(538, 546, 567, 601, 658)은 목차 정보만 있다.
 - 결정 번호는 자동 추출 값이다. 단일·복수 세번 판정은 사람이 검증하지 않아 모두 `UNVERIFIED` 다.
 - 해석 규정은 2022-12-31 개정 별표 기준이다. 해설서는 없다.
-- 국가별 관세율은 11개 관세 영역(미국, EU, 중국, 베트남, 일본, 인도, 대만, 멕시코, 싱가포르, 호주, 말레이시아)과 한국이다.
-  원천 압축 파일의 다른 나라 자료는 가공하지 않았다.
+- 보유한 관세율은 11개 관세 영역(미국, EU, 중국, 베트남, 일본, 인도, 대만, 멕시코, 싱가포르, 호주, 말레이시아)과 한국이다.
+  원천 압축 파일의 다른 나라 자료는 가공하지 않았다. 지금 답하는 것은 한국뿐이다 (1.1절).
 - 국가별 세율 중 해석하지 못한 표기(약 2만 행)는 원문만 보여 준다.
 - 한국 세율 구분 부호의 뜻, 일부 통화·단위는 원천에 없다.
-- 원산지결정기준, 무역규제, 전략물자는 새 모델에 적재하지 않았다.
+- 원산지결정기준은 적재하지 않았다. 무역규제·전략물자는 적재돼 있으나 `simple` 에 조회 기능이 없다.
 - 같은 물품이 뒤의 고시에서 다시 바뀌어도 앞 결정이 "유효"로 남은 경우가 있다 (연번 446 의 물품은 585 에서 다시 변경).
   답변 지시문은 번호가 다른 결정이 함께 검색되면 늦은 결정을 먼저 말하게 한다. 이전 결정만 검색되면 옛 결론을 답한다.
 - HS 후보의 부·류 주를 따라가 근거에 넣지는 않는다. 부속품 규정처럼 후보 쪽 주에 답이 있으면 놓칠 수 있다.
 - 국가 마스터에서 원천의 코드가 빈 나미비아는 제외했다.
+
+## 6. 외국 관세율 데이터 확보·관리 원칙 (2026-12-15 확정)
+
+외국 관세율은 **공식 파일 다운로드 + 기존 Oracle 적재 체계**로 확보한다. 실시간 API Tool·자동 수집 플랫폼은 후속 과제다.
+근거 연구: `research/trade_compliance_assistant/` 의 `US_HTS_FILE_UPDATE_RESEARCH.md`, `FOREIGN_TARIFF_DATA_ACCESS_RESEARCH.md`, `FOREIGN_TARIFF_LATEST_DATA_RESEARCH.md`, `FOREIGN_TARIFF_VALID_PERIOD_RESEARCH.md`.
+
+1. 공식 원천 파일 다운로드 방식을 우선한다.
+2. 데이터 수집 전 이용 권한, 라이선스 및 재사용 조건을 확인한다.
+3. CSV, XLSX, JSON, XML 등 공식 제공 파일을 활용한다.
+4. API가 전체 데이터 다운로드를 지원하면 파일로 저장한 후 적재한다.
+5. 원천 파일, 출처, 자료 기준일, 판본 및 변경 이력을 보존한다.
+6. 기존 Oracle DB 구조와 데이터 적재 체계를 재사용한다.
+7. 실제 법적 시행일 및 종료일이 확인되는 경우에만 유효기간에 반영한다.
+8. 자료 기준일, 발행일, 수집일을 법적 시행일로 대체하지 않는다.
+9. 신규 판본 적재 시 기존 데이터의 이력을 보존한다.
+10. 데이터 갱신은 당분간 수동으로 진행한다.
+11. 실시간 API Tool 및 자동 수집 플랫폼 개발은 후속 과제로 분리한다.
+12. 공식 파일 확보가 어려운 국가의 기존 데이터는 보존하되, 데이터 사용 정책이 허용하기 전에는 조회·답변에 쓰지 않는다 (2026-12-16 변경, 1.1절).
+13. 무단 크롤링 및 이용 권한이 확인되지 않은 데이터 수집을 금지한다.
+14. Oracle DB 구조 동결 원칙을 유지한다 (승인된 예외: 관리 테이블 `TCA_DATA_USAGE`, 2026-12-16).
+15. 데이터 공급 플랫폼 구축보다 무역 업무 기능 및 RAG 시스템 완성을 우선한다.
+
+보류 중인 EU 유효기간 UPDATE(SQL 134~138)와 미국 HTS API Tool 설계는 삭제하지 않고 후속 참고 자료로 보존한다.
+
+### 6.1 정식 관세율 지원 영역 선정 (2026-12-16 결정)
+
+전 세계 관세율의 자체 관리가 아니라 **공식 기계 판독 파일을 지속적으로 확보할 수 있는 관세 영역의 정확한 비교·조회**를 목표로 한다. 국가는 관세율의 수입 관세 영역을 뜻하며, 원산지·교역 상대국 마스터의 범위를 제한하는 것은 아니다.
+
+| 구분 | 관세 영역 | 적용 방침 |
+|---|---|---|
+| 1차 목표 | 한국, 미국, 영국, 대만 | 한국의 기존 자료 유지, 미국 최신 판본 우선 검증. 영국·대만은 공식 파일/이용 조건 확인 후 적재 가능성 검증 |
+| 조건부 확대 | EU, 캐나다, 뉴질랜드, 브라질 | 파일 접근·재사용 권한과 관세율 범위, 적재 호환성이 모두 확인된 경우에만 별도 승인 후 추가 |
+| 참고 자료 | 기존 적재된 그 외 영역 및 아직 검증되지 않은 판본 | 원본·판본·데이터 보존, 자료 기준일 표시. 최신 관세율 또는 정식 비교 지원으로 간주하지 않음 |
+
+- 1차 목표는 개발 범위 결정이며, 현재 프로그램에서 4개 영역의 최신 데이터가 모두 적재·검증됐다는 뜻이 아니다. 영국 등 기존 관세 영역에 없는 대상의 마스터 등록 및 적재도 별도 승인 대상으로 한다.
+- 정식 비교 지원의 승인 조건: 공식 전체 파일(또는 법적으로 충분한 공식 파일 세트), 저장·가공·사용 권한, 판본·갱신 정보, 필요한 HS 코드/세율 유형/원산지 조건/근거의 확인, 실제 파일 파싱·Oracle 매핑·대표 세율 검증. 법적 시행일은 원천 근거가 있을 때만 등록한다.
+- 후보 영역과 검증 완료 영역을 구분한다. 기존 참고 자료는 정식 지원 목록에 혼합하지 않고, 사용자가 해당 영역을 명시해도 관세율을 답에 쓰지 않으며 지원 범위가 아님을 안내한다. 실제 적용세율 확정은 유효기간과 업무 규칙·예외 조건까지 검증한 범위로 제한한다.
+- 기존 6절 12항은 참고 자료 보존·조회에 적용한다. 국가 범위 축소를 이유로 기존 데이터·국가 마스터·품목 코드·원천 자료를 삭제하거나 DB 구조를 변경하지 않는다.
+- 공식 파일 수동 확보 및 기존 적재기 재사용을 우선한다. 다운로드 차단 우회, 무단 크롤링, 실시간 API Tool, 자동 수집 플랫폼은 개발 범위에서 제외한다. 데이터 적재·갱신은 별도 승인 후 실시한다.
+- 공식 파일 확보처, 판본, 라이선스 및 검증 상태는 [DATA_SOURCES.md 5절](DATA_SOURCES.md#5-공식-파일-기반-관세율-지원-후보-2026-12-16)을 정본으로 관리한다. 국가 추가를 MVP 완료 조건으로 삼지 않는다.
+
+지원 영역 필터는 데이터 사용 정책으로 구현했다(1.1절). 현재 사용 판정은 한국뿐이며 미국·영국·대만은 목표일 뿐 지원하지 않는다. 신규 적재기와 새 판본 적재는 수행하지 않았다.
+
+## 7. 네 패키지 직접 검증 안내 (2026-12-16)
+
+`simple`, `simple_project`, `simple_graph`, `simple_project_graph` 는 서로 import 하지 않는 독립 프로젝트다. 아래에서 `<패키지>` 는 이 이름 가운데 하나이고, 소스는 `src/trade_compliance_assistant/<패키지>/` 에 있다.
+
+### 7.1 구조와 실행
+
+| 항목 | simple | simple_project | simple_graph | simple_project_graph |
+|---|---|---|---|---|
+| 그래프 탐색 | 없음 | 없음 | 있음 | 있음 |
+| 검사 | 코드 검사 | Verification Agent, 복구 1회 | 코드 검사 | Verification Agent, 복구 1회 |
+| Guardrails·Langfuse | 없음 | 있음 | 없음 | 있음 |
+| Controller 파일 | `trade_controller.py` | `trade_controller.py`, `request_controller.py` | `trade_graph_controller.py` | `trade_graph_controller.py`, `request_controller.py` |
+
+```bash
+uv run python -m trade_compliance_assistant.<패키지>.main "질문"
+uv run streamlit run src/trade_compliance_assistant/<패키지>/streamlit_app.py
+```
+
+`--search-only`(답변 생성 없이 검색)는 네 패키지 모두, `--verbose`(SQL 로그 출력)는 `simple`·`simple_graph` 에 있다. 실행하면 OpenAI API 비용이 든다.
+
+### 7.2 Agent 별 소스
+
+| Agent | 파일 |
+|---|---|
+| Supervisor (규칙) | `trade_supervisor_service.py` |
+| Agent 실행·State | `trade_workflow_service.py` (`plan_work`, `retrieval_work`, `graph_work`, `data_work`, `answer_work`, `verification_work`) |
+| Planner | `trade_planner_service.py`, `question_analysis_service.py` |
+| Retrieval, Data | `trade_search_service.py`, `trade_repository.py` |
+| Graph (`*_graph`) | `trade_graph_search_service.py`, `trade_graph_repository.py` |
+| Answer | `trade_answer_service.py` |
+| Verification (project) | `trade_verification_service.py` |
+| Guardrails (project) | `trade_guard_service.py`, `guardrails_config/` |
+| 데이터 사용 정책 | `data_usage_service.py` |
+
+### 7.3 SQL, 바인드 변수, Oracle 원천 테이블
+
+SQL 은 모두 `<패키지>/trade_repository.sql` 에 있고 네 패키지의 문장별 테이블·바인드 이름은 같다. 테이블은 `TRADE_COMPLIANCE_ASSISTANT` 스키마다. 업무 설명은 [database/05_TABLE_SPECIFICATION.md](database/05_TABLE_SPECIFICATION.md).
+
+| 문장 | 테이블 | 바인드 |
+|---|---|---|
+| `select_usage_policy` | TCA_DATA_USAGE, TCA_SOURCE_ARTIFACT, TCA_SOURCE_TERMS | - |
+| `select_territories` / `select_sources` | TCA_TERRITORY / TCA_DATA_SOURCE, TCA_SOURCE_TERMS | - |
+| `select_chunks` (BM25 대상) | TCA_DOC_SEM_CHUNK, TCA_DOC, TCA_DOC_LOC, TCA_CLSF_DCSN_EVD, TCA_DATA_SOURCE | `CASE_IDS_JSON`, `RULE_IDS_JSON` |
+| `select_chunks_by_vector` | TCA_DOC_SEM_CHUNK, TCA_DOC, TCA_DOC_LOC | `QUERY_VECTOR`, `DOCUMENT_KIND`, `ARTIFACT_IDS_JSON`, `LIMIT_COUNT` |
+| `select_decisions` | TCA_CLSF_DCSN, TCA_CLSF_DCSN_EVD, TCA_DOC, TCA_DOC_LOC, TCA_DATA_SOURCE | `IDS_JSON`, `ARTIFACT_IDS_JSON` |
+| `select_decision_items` | TCA_CLSF_DCSN_ITEM | `IDS_JSON` |
+| `select_decision_ids_by_entry` | TCA_CLSF_DCSN, TCA_CLSF_DCSN_EVD, TCA_DOC_LOC | `ENTRIES_JSON`, `ARTIFACT_IDS_JSON` |
+| `select_hs_headings` | TCA_HS_CD, TCA_HS_CD_EVD, TCA_HS_EDITION | `ARTIFACT_IDS_JSON`, `AS_OF_DATE` |
+| `select_tariff_artifacts` | TCA_TARIFF_ENTRY, TCA_SOURCE_ARTIFACT, TCA_TERRITORY | `TERRITORIES_JSON` |
+| `select_rates` | TCA_TARIFF_ENTRY, TCA_TARIFF_COMPONENT, TCA_TERRITORY, TCA_HS_CD 등 | `TERRITORIES_JSON`, `HS6_JSON`, `ARTIFACT_IDS_JSON`, `NAME_IDS_JSON`, `CONFIRMED_ONLY`, `AS_OF_DATE` |
+
+**실제 실행한 SQL** 은 `logs/trade_compliance_assistant/<패키지>/sql.log` 에 바인드 값을 채운 형태로 남는다. 벡터 검색은 1536개 값이 문자열로 들어가 SQL 도구에 그대로 붙이면 길이 제한에 걸릴 수 있다(확인하지 않았다). 그때는 벡터 문자열 자리를 저장된 청크의 벡터로 바꿔 실행할 수 있다.
+
+```sql
+(SELECT EMBEDDING FROM TRADE_COMPLIANCE_ASSISTANT.TCA_DOC_SEM_CHUNK WHERE DOC_ID = :DOC_ID AND SEM_CHUNK_NO = :SEM_CHUNK_NO)
+```
+
+### 7.4 Vector Search, BM25, RRF
+
+모두 `trade_search_service.py` 에 있다. 벡터 검색은 `search` → `select_chunks_by_vector`(코사인 거리), BM25 는 `Corpus` 클래스(`select_chunks` 로 읽은 청크를 Kiwi 형태소로 나눠 메모리에서 계산), 결합은 `rrf_fusion`(상수는 `config.py`)이다. project 계열은 여러 검색어의 결과를 `merge_hits` 로 합친다.
+
+BM25 는 SQL 로그에 남지 않는다. 청크별 벡터·키워드·최종 순위는 Streamlit 화면의 검색 순위 표(결과의 `chunk_hits`)에서 본다. `select_chunks` 는 프로세스에서 처음 읽을 때만 기록될 수 있다.
+
+### 7.5 Cypher 와 Neo4j 구조
+
+`*_graph/trade_graph_repository.cypher` 의 `reclassification`, `same_hs6`, `same_rule`, `hs_hierarchy` 4종이다. 파라미터는 `entries`(시작 연번), `codes`, `locators`, `limit`, 허용 원천 `decision_sources`·`rule_sources`·`code_sources` 이며, 실행 문장과 값은 `cypher.log` 에 남는다(다음 문장의 설명 주석이 함께 찍힌다).
+
+노드는 `TCA_DECISION`, `TCA_DECISION_ITEM`, `TCA_HS_CODE`, `TCA_HS6`, `TCA_RULE`, `TCA_PRIOR_REF` 이다. 속성·관계·원천 SQL·직접 검증 쿼리는 [database/09_NEO4J_GRAPH_DESIGN.md](database/09_NEO4J_GRAPH_DESIGN.md) 에 있다. 같은 DB 의 `SG_` 그래프는 다른 프로젝트 것이므로 건드리지 않는다.
+
+### 7.6 REQUEST_ID 추적
+
+| 패키지 | REQUEST_ID 확인 | 함께 볼 것 |
+|---|---|---|
+| `simple` | `sql.log` 의 `REQUEST START` 블록(질문 문장으로 찾음) | CLI·화면의 처리 경로 |
+| `simple_project` | `sql.log` 의 `REQUEST START` 블록 | Langfuse Trace(설정된 경우) |
+| `simple_graph` | CLI 출력 | `sql.log`, `cypher.log`, `trace.jsonl` |
+| `simple_project_graph` | CLI 출력 | `sql.log`, `cypher.log`, `trace.jsonl`, Langfuse |
+
+한 프로세스에서 여러 패키지를 함께 실행하면 로그 파일 처리기가 처음 실행한 패키지의 것 하나만 붙어 뒤 패키지의 기록도 그 파일에 쌓인다. 직접 검증은 패키지마다 따로 실행한다(위의 CLI·Streamlit 명령은 그렇게 동작한다).
+
+### 7.7 무료 기본 동작 비교 (2026-12-16)
+
+LLM·임베딩·Guardrails 판정은 모의, Oracle·Neo4j 는 실제 읽기 전용이다. 질문 임베딩은 저장된 청크 벡터 하나를 모든 질문에 썼으므로 **벡터 검색 순위와 답변 문장의 품질은 평가 대상이 아니다.**
+
+| 질문 | simple | simple_project | simple_graph | simple_project_graph |
+|---|---|---|---|---|
+| 품목분류 | 응답 | 응답 (Data Agent 가 HS 후보 선택) | simple 과 같음 | simple_project 와 같음 |
+| 관세율 (한국) | 응답, 근거 1 | 응답, 근거 1 | 같음 | 같음 |
+| 개념·통칙 | 응답, 근거 8 | 응답, 근거 10 (규정 우선) | simple 과 같음 | simple_project 와 같음 |
+| 관계 (연번 473 재변경) | 응답, 근거 8, 그래프 없음 | 응답, 근거 8, 그래프 없음 | Graph Agent, 근거 9 (후보 660 추가) | Graph Agent, 근거 9 |
+| 정책 제한 (베트남 관세율) | 보류 `POLICY_RESTRICTED` | 분류만 안내, 관세율 제외 | simple 과 같음 | simple_project 와 같음 |
+| 범위 밖 | 보류 | 보류 | 보류 | 보류 |
+
+- 정책: 네 패키지 모두 베트남 관세율이 근거와 답변 입력에 들어가지 않았다.
+- 검색: 분류 질문의 결정 근거와 순위는 네 패키지가 같았다(벡터·키워드 순위가 있는 청크 각 13개).
+- 검사·복구: `simple`·`simple_graph` 는 없는 세율을 쓴 답을 `CHECK_FAILED` 로 보류하고 다시 만들지 않는다. project 계열은 근거 부족이면 재검색, 근거 불일치면 재생성을 1회 한다.
+- 실행: 네 패키지의 CLI 와 Streamlit(질문 입력 후 실행)이 예외 없이 끝났고, 한 패키지를 import 할 때 다른 패키지는 로드되지 않았다.
+- 시험: 무역 시험과 의존성 검사 311개 통과, 2개 실패, 3개 건너뜀. 실패 2건은 `research/` 의 조사 스크립트가 쓰는 `runsql` 의 의존성 선언·import 검사(기존 문제)이고, 건너뜀 3건은 이전 `TC_` 모델 시험 파일(`test_trade_oracle_database.py`, `test_trade_oracle_rules.py`, `test_trade_oracle_graph_database.py`)이다.
+- 확인하지 않은 것: 실제 LLM·임베딩·Guardrails 판정, Langfuse 서버 전송, 브라우저에서 띄운 화면.
+
+후속 과제(이번에 고치지 않음): 그래프가 없는 패키지는 관계를 묻는 질문에 "관계는 확인하지 않는다"는 안내를 코드로 붙이지 않는다. 개념 질문의 규정 선택이 두 계열에서 다르다. 위의 로그 파일 처리기 동작.
+
+### 7.8 실제 모델 확인 (2026-12-16, 그래프 두 패키지)
+
+`simple_graph`·`simple_project_graph` 를 화면에서 질문 3건씩 한 번 실행했다. OpenAI 호출 41회, 추정 $0.018(기록한 정가 기준, 청구액 아님).
+
+| 질문 | simple_graph | simple_project_graph |
+|---|---|---|
+| 립스틱 품목번호와 한국 관세율 | 응답. 후보 3304.91 을 립스틱에 적용할 수 없다고 답함 | 같은 결론. 첫 답이 근거 부족이라 재검색 1회 |
+| 연번 473 재변경, 같은 번호 사례 | 응답. 후보 660, 같은 HS6 536·85 | 같은 경로. 첫 답이 후보를 확정처럼 써 검증에서 걸려 재생성 1회 |
+| 330499 베트남 수출 관세율 | 보류 `POLICY_RESTRICTED` | 관세율 제외를 알리고 분류 사례 안내 |
+
+- Guardrails(질문·근거·답변)는 모두 통과 판정이었다. 차단 판정은 실제 모델로 확인하지 않았다.
+- Langfuse 서버에 3건이 도착했고, 조회한 관측 항목에 입력·출력 원문과 질문 문장은 없었다.
+- 기록: `logs/trade_compliance_assistant/verification/real_20261216/<패키지>/` 의 `sql.log`, `cypher.log`, `trace.jsonl`, `results.jsonl`(Git 제외). 모의 시험 기록과 섞이지 않는다.
+
+품질 후속 과제: 립스틱 후보에 3304.10(입술 화장품)이 오르지 않는다. `simple_graph` 의 관계 답변에 후보 결정의 번호를 "변경했습니다"라고 적은 문장이 있었다(답 전체는 후보라고 밝혔다). `simple_project_graph` 답변에 `[확인하지 못한 것]` 이라는 항목 이름이 근거 표시처럼 남았다.
+
+### 7.9 팀 저장소 반영 확인 (2026-12-16)
+
+위 7.7·7.8 은 개발 저장소에서 확인한 기록이며 그때의 `logs/` 파일은 이 저장소에 없다. 팀 저장소로 옮긴 뒤에는 유료 API 를 부르지 않고 다시 확인했다.
+
+| 항목 | 결과 |
+|---|---|
+| `tests/trade_oracle` (`TRADE_TCA_INTEGRATION=1`, `TRADE_NEO4J_INTEGRATION=1`, 모의 LLM + 실제 Oracle·Neo4j 읽기 전용) | 229 통과, 2 건너뜀 (원문 파일이 Git 제외) |
+| `uv run pytest tests` (DB 시험 스위치 없이) | 220 통과, 112 건너뜀 |
+| 네 패키지의 CLI, 화면(AppTest), Streamlit 서버 기동, 단독 import | 정상, 예외 없음 |
+| `tests/trade/test_trade_graph_database.py` (PostgreSQL 판, `TRADE_NEO4J_INTEGRATION=1`) | 1 통과, 5 실패. `TC_` 그래프를 삭제해 생기는 알려진 제한이다 |
+
+실제 모델 호출과 SQL 도구에서의 벡터 검색 재실행은 이 저장소에서 확인하지 않았다.

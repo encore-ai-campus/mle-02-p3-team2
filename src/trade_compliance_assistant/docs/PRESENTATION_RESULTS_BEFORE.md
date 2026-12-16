@@ -9,7 +9,7 @@ LLM 답변의 문장은 실행할 때마다 달라질 수 있습니다. 사례 �
 ## 시연 방법
 
 ```bash
-uv run streamlit run src/my_project_archive/trade_compliance_assistant/simple/streamlit_app.py
+uv run streamlit run src/trade_compliance_assistant/simple/streamlit_app.py
 ```
 
 화면의 예시 질문에서 고르고 `질문하기` 를 누릅니다. 첫 질문은 검색 자료를 읽느라 더 걸립니다.

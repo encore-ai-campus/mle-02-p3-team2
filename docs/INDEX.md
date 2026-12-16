@@ -1,12 +1,12 @@
 # 팀 문서 목록
 
-## 무역 Oracle Simple RAG (품목분류·관세, TCA_ 모델)
+## 무역 Oracle 판 (품목분류·관세, TCA_ 모델)
 
 | 문서 | 내용 |
 |---|---|
-| [문서 목록](trade_oracle/README.md) | 소개, 데이터 출처, DB 설계·ERD, 질문 세트, 발표 질문, 검증 결과 |
-| [실행 가이드](trade_oracle/ORACLE_GUIDE.md) | 처리 흐름, 실행 명령, 데이터, 검증, 한계 |
-| [최종 발표 질문 검증](trade_oracle/FINAL_QUESTIONS_RUN.md) | 답변, 검색 근거, 관세율 SQL 결과 |
+| [문서 목록](../src/trade_compliance_assistant/docs/README.md) | 소개, 데이터 출처, DB·그래프 설계, 질문 세트, 검증 결과 |
+| [실행 가이드](../src/trade_compliance_assistant/docs/ORACLE_GUIDE.md) | 처리 흐름, 실행 명령, 데이터, 검증, 한계 |
+| [최종 발표 질문 검증](../src/trade_compliance_assistant/docs/FINAL_QUESTIONS_RUN.md) | 답변, 검색 근거, 관세율 SQL 결과 |
 | [SQL 실행 안내](../database/oracle/trade_compliance_assistant/README.md) | 관리자용·일반 사용자용 SQL 구분 |
 
 ## 무역 업무 (본 프로젝트)
