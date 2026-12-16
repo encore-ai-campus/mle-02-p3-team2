@@ -22,6 +22,12 @@ def print_result(result: dict) -> None:
     if result.get("answer"):
         print("\n" + readable_answer(result["answer"], result["documents"]))
 
+    if result.get("withheld_reason"):
+        print(f"보류 분류: {result['withheld_reason']}")
+
+    for item in result["restrictions"]:
+        print(f"지원하지 않는 자료: {item['message']}")
+
     for problem in result["problems"]:
         print(f"보류 사유: {problem}")
 
@@ -58,6 +64,9 @@ def print_result(result: dict) -> None:
 
     for notice in result["notices"]:
         print(f"※ {notice}")
+
+    if result["agent_log"]:
+        print("\n[처리 경로] " + " → ".join(entry["agent"] for entry in result["agent_log"]))
 
 
 def main() -> None:

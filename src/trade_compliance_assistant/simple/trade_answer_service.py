@@ -13,6 +13,7 @@ from langchain_core.messages import HumanMessage, SystemMessage
 from openai import OpenAI
 
 from .question_analysis_service import create_chat_model
+from .trade_repository import date_text
 
 CITATION = re.compile(r"(?:CASE:\d+|RULE:\d+|TARIFF:[A-Z]+:\d{6})")
 PERCENT = re.compile(r"(\d+(?:\.\d+)?)\s*(?:%|％|퍼센트)")
@@ -31,6 +32,8 @@ FOREIGN_NAMES = {"USA": "미국|미합중국", "CHN": "중국", "JPN": "일본",
                  "IND": "인도(?!네시아)", "AUS": "호주", "SGP": "싱가포르", "MYS": "말레이시아", "TWN": "대만", "MEX": "멕시코"}
 KOREAN_CONTEXT = re.compile(r"한국|우리나라|관세청|결정|사례|고시|\[CASE:")        # 한국 번호라고 알 수 있는 표현
 WITHHELD_ANSWER = "확인할 수 있는 근거가 부족해 답변을 보류합니다."
+POLICY_WITHHELD_ANSWER = "요청하신 자료는 현재 서비스에서 사용하지 않아 답변을 보류합니다."
+POLICY_CHANGED_ANSWER = "처리하는 동안 데이터 사용 정책이 바뀌어 답변을 보류합니다. 다시 질문해 주세요."
 WITHHOLD_MARK = "[보류]"
 AGREEMENT_NAMES = {"KORAS": "한-아세안", "KORVN": "한-베트남", "KORCN": "한-중", "KORAU": "한-호주", "KOREU": "한-EU",
                    "KORIN": "한-인도", "KORSG": "한-싱가포르", "KORUS": "한-미"}
@@ -77,7 +80,7 @@ ANSWER_RULE = """당신은 수출입을 처음 하는 중소기업 실무자에�
 - 해석하지 못한 세율은 추정하지 말고, 프로그램의 조회 표에서 원문 조건을 확인하도록 안내하세요.
 - 협정 세율이 적용된다고 확정하지 마세요. 원산지 기준 충족과 증빙이 필요합니다.
 - 협정마다 세율이 다를 수 있고 조건이 맞으면 더 낮은 세율을 적용받을 가능성이 있음을 설명하세요. 구체적인 원산지 조건이나 서류 종류가 근거에 없으면 만들어 내지 말고 해당 협정의 조건과 증빙을 확인하도록 안내하세요. 실제 관세액을 계산하지 마세요.
-- 세율의 기준 시점이 근거에 있으면 말하고, 없으면 확인되지 않는다고 말하세요.
+- 원천 자료 기준일과 유효기간 안내는 프로그램이 별도로 한 번 알리므로 답변에서 반복하지 말고, 현재 시행 중인지 확정하는 표현은 쓰지 마세요.
 
 형식
 - 아래 순서로 쓰되 질문에 필요한 부분만 쓰세요. 해당 없는 제목은 넣지 않습니다.
@@ -213,7 +216,49 @@ def ranks_countries(answer: str) -> bool:
     return False
 
 
-def build_notices(documents: list[dict], candidates: list[dict]) -> list[str]:
+def period_notices(documents: list[dict], reference: dict | None) -> list[str]:
+    """세율 날짜 안내. 세 가지 날짜(원천 자료 기준일, 세율 유효 시작·종료일, 사용자가 요청한 기준일)를 구분해 한 번씩만 알린다.
+    행마다 반복하지 않고, 같은 상황은 영역을 묶어 하나의 문장으로 쓴다. 근거가 부족하면 현재 시행 여부를 확정하지 않는다."""
+    tariffs = [doc for doc in documents if doc["kind"] == "tariff"]
+
+    if not tariffs:
+        return []
+    reference = reference or {}
+    mode = reference.get("mode", "GENERAL")
+    notices = []
+    by_date: dict[str, list[str]] = {}
+
+    for doc in tariffs:
+        names = by_date.setdefault(date_text(doc.get("source_as_of")), [])
+        names.append(doc.get("territory_name", ""))
+
+    later = "연중 개정(긴급 할당관세의 연장·신설 등)은 반영되지 않았을 수 있습니다."
+
+    if len(by_date) == 1:
+        date_value = next(iter(by_date))
+        notices.append(f"관세율의 원천 자료 기준일을 확인할 수 없습니다. {later}" if date_value == "확인되지 않음" else
+                       f"관세율의 원천 자료 기준일은 {date_value} 입니다. 자료를 만든 기준일이며 세율의 법적 시행일이 아닙니다. 이 날짜 이후의 {later}")
+    else:
+        parts = [f"{', '.join(dict.fromkeys(names))} {date_value}" for date_value, names in by_date.items()]
+        notices.append(f"관세율의 원천 자료 기준일이 자료마다 다릅니다 ({' / '.join(parts)}). 기준일이 법적 시행일은 아닙니다. 각 날짜 이후의 {later}")
+    unknown = {doc.get("territory_name", ""): doc.get("start_unknown_count", 0) for doc in tariffs if doc.get("start_unknown_count")}
+
+    if unknown:
+        tail = {"AS_OF": "요청하신 기준일에 유효했는지", "CURRENT": "현재 시행 중인지"}.get(mode, "언제부터 시행되는지")
+        notices.append(f"{', '.join(unknown)}의 세율 {sum(unknown.values())}건은 유효 시작일이 원천에 없어 {tail} 원천만으로 확인되지 않습니다. "
+                       "이 세율을 제외하지 않고 조회했습니다.")
+
+    if mode == "AS_OF" and reference.get("requested_date"):
+        notices.append(f"요청하신 기준일 {date_text(reference['requested_date'])} 은 세율의 유효기간을 평가한 날짜이며 원천 자료 기준일과 다릅니다. "
+                       "유효기간이 확인된 세율은 이 날짜에 유효한 것만 보였습니다.")
+
+    if mode == "CURRENT":
+        notices.append("현재 법적으로 적용되는 세율인지는 확정하지 않습니다. 원천 자료 기준일 이후의 개정 여부와 원산지·용도 같은 적용 조건을 "
+                       "관세 당국 자료로 확인해야 합니다.")
+    return notices
+
+
+def build_notices(documents: list[dict], candidates: list[dict], reference: dict | None = None) -> list[str]:
     """근거 문서의 내용에 따라 반드시 알려야 하는 적용 조건."""
     notices = []
     cases = [doc for doc in documents if doc["kind"] == "case"]
@@ -233,7 +278,9 @@ def build_notices(documents: list[dict], candidates: list[dict]) -> list[str]:
         notices.append("일부 세율은 복합·조건부 표기입니다. 숫자만 보지 말고 원문 조건을 확인하세요.")
 
     if any(rate["territory"] == "KOR" for rate in rates):
-        notices.append("한국 수입 관세율의 세율 구분 부호는 뜻이 확인되지 않았습니다.")
+        notices.append("한국 수입 관세율의 세율 구분 부호 명칭은 관세청 공식 명칭입니다. 실제 적용 세율은 법령·협정·원산지·용도 조건으로 확인해야 합니다.")
+
+    notices += period_notices(documents, reference)
     notices.append("참고용 정보이며 법적 효력이 없습니다. 관세청 등 관계 기관의 확인이 필요합니다.")
     return notices
 

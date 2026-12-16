@@ -18,7 +18,7 @@
 ## 시연 방법
 
 ```bash
-uv run streamlit run src/my_project_archive/trade_compliance_assistant/simple/streamlit_app.py
+uv run streamlit run src/trade_compliance_assistant/simple/streamlit_app.py
 ```
 
 `질문 유형`과 `예시 질문`에서 고르고 `질문하기` 를 누른다. 고른 질문은 고쳐 써도 된다. 첫 질문은 자료를 읽느라 더 걸린다.

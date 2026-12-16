@@ -5,7 +5,7 @@
 
 Trade Compliance Assistant (패키지명: PostgreSQL 판 `trade_compliance_assistant_postgresql`, Oracle 판 `trade_compliance_assistant`)
 
-## Oracle Simple RAG (품목분류·관세)
+## Oracle 판 (품목분류·관세, RAG·GraphRAG)
 
 HS 코드를 몰라도 상품과 나라를 평소 말로 물으면, 공식 품목분류 결정 사례를 찾아 HS 코드 후보와 관세율을 출처와 함께 답한다.
 `.env` 의 `ORACLE_*` 와 `OPENAI_API_KEY` 가 필요하다.
@@ -16,8 +16,8 @@ uv run streamlit run src/trade_compliance_assistant/simple/streamlit_app.py
 uv run python -m trade_compliance_assistant.simple.main "유모차용 햇빛가리개와 커버 세트를 베트남에 수출하면 관세율은?"
 ```
 
-문서: [docs/trade_oracle/](docs/trade_oracle/README.md). `trade_compliance_assistant` 의 `simple_graph`, `simple_project`,
-`simple_project_graph` 는 이전 DB 모델용이라 현재 Oracle DB 에서는 동작하지 않는다.
+네 패키지(`simple`, `simple_graph`, `simple_project`, `simple_project_graph`)는 서로 import 하지 않는 독립 구현이다. `_graph` 두 패키지는 Neo4j `TCA_` 그래프를 함께 쓰며 `.env` 의 `NEO4J_*` 가 필요하다.
+문서: [패키지 문서](src/trade_compliance_assistant/docs/README.md), [실행 가이드](src/trade_compliance_assistant/docs/ORACLE_GUIDE.md).
 
 ## 프로젝트 목적
 
@@ -109,7 +109,7 @@ uv run streamlit run src/trade_compliance_assistant_postgresql/simple_project/st
 ## 현재 상태
 
 무역 업무의 네 패키지를 구현했다. RAG 두 패키지는 실제 DB·API 로 확인했다.
-그래프 두 패키지는 Neo4j 에 적재한 `TC_` 그래프(노드 22,563, 관계 32,053)를 사용한다.
+PostgreSQL 판 그래프 두 패키지는 `TC_` 그래프를 읽는데, 2026-12-16 공유 Neo4j 에서 그 데이터를 삭제해 **지금은 관계 탐색이 동작하지 않는다.** Oracle 판은 `TCA_` 그래프를 쓴다.
 
 ## 평가 모듈
 

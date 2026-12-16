@@ -12,7 +12,6 @@ ANSWER_MODEL = "gpt-6-luna"                                                 # �
 # Oracle: 접속 값은 저장소 공통 ORACLE_* 환경변수 (common/oracle_db_session.py)
 DB_SCHEMA = "TRADE_COMPLIANCE_ASSISTANT"                                    # 테이블 소유 스키마. SQL 에 명시한다
 DENIED_DB_USERS = ("ADMIN",)                                                # 애플리케이션이 쓰면 안 되는 계정
-CHUNK_POLICY_KEY = "unit-1200-100-v1"                                       # data_pipeline/build_chunks.py 의 청크 기준
 
 # 검색
 SEARCH_TOP_K = 20                                                           # 벡터·BM25 가 각각 가져오는 청크 수

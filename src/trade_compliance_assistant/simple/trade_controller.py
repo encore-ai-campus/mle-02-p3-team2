@@ -1,7 +1,7 @@
 """Controller: 질문 한 건의 실행 순서와 자원을 관리합니다.
 
     answer_trade_question()          화면·CLI 가 부르는 진입점
-      └ TradeController.run          공유 자원 → 검색 → (답변 → 코드 검사)
+      └ TradeController.run          공유 자원 → 워크플로(Supervisor 와 Agent) → 정책 재확인
 """
 
 import logging
@@ -14,14 +14,18 @@ from openai import OpenAI
 from common.query_log_config import load_project_environment, logged_request  # 파일 쿼리 로그의 요청 구분
 
 from .config import LOG_MODULE, LOG_PROJECT, SQL_LOG_PATH
-from .trade_answer_service import WITHHELD_ANSWER, WITHHOLD_MARK, TradeAnswerService, build_notices, check_answer
+from .trade_answer_service import POLICY_CHANGED_ANSWER, TradeAnswerService
+from .trade_planner_service import TradePlannerService
 from .trade_repository import TradeRepository
 from .trade_search_service import TradeSearchService
+from .trade_workflow_service import TradeWorkflowService
 
 logger = logging.getLogger(__name__)
 
 
 RESOURCE_LOCK = threading.Lock()
+RESULT_LISTS = {"documents": list, "chunk_hits": list, "hs_candidates": list, "code_names": dict, "gaps": list,
+                "restrictions": list, "usage_notices": list, "notices": list, "problems": list, "agent_log": list}
 
 
 @lru_cache(maxsize=1)
@@ -37,7 +41,7 @@ def shared_resources() -> tuple[TradeRepository, OpenAI]:
     with RESOURCE_LOCK:                                             # 미리 준비와 첫 요청이 겹쳐도 한 번만 읽는다
         repository, client = create_resources()
         repository.territories, repository.sources
-        TradeSearchService(client, repository).corpus
+        TradeSearchService(client, repository).corpus                # 정책이 바뀌면 요청 때 다시 만든다
     return repository, client
 
 
@@ -54,10 +58,30 @@ def warm_up() -> None:
     threading.Thread(target=prepare, daemon=True).start()
 
 
+def supported_territories() -> set[str]:
+    """오늘 관세율을 쓸 수 있는 관세 영역 코드 (화면 예시의 지원 범위 표시용)."""
+    repository, _ = create_resources()
+    return repository.supported_territories(repository.load_policy())
+
+
+def withheld(result: dict, reason: str, answer: str) -> dict:
+    """보류 결과. 사유 코드를 결과와 로그에 남긴다."""
+    logger.info("응답 보류 사유: %s", reason)
+    return result | {"status": "WITHHELD", "withheld_reason": reason, "answer": answer}
+
+
+def policy_changed(result: dict) -> dict:
+    """처리 중에 정책이 바뀐 요청은 이전 정책으로 모은 자료와 답을 모두 버린다."""
+    cleared = {"documents": [], "chunk_hits": [], "hs_candidates": [], "code_names": {}, "gaps": [],
+               "restrictions": [], "usage_notices": [], "notices": [], "problems": []}
+    return withheld(result | cleared, "POLICY_CHANGED", POLICY_CHANGED_ANSWER)
+
+
 class TradeController:
 
-    # 반환: 검색 결과 + {status, answer, notices, problems}
-    # status: SEARCH_ONLY, ANSWERED, WITHHELD(근거 없음·LLM 보류·코드 검사 실패)
+    # 반환: 검색 결과 + {status, answer, notices, problems, withheld_reason}
+    # status: SEARCH_ONLY, ANSWERED, WITHHELD
+    # withheld_reason: POLICY_CHANGED(처리 중 정책 변경), POLICY_RESTRICTED(정책 제한으로 근거 없음), OUT_OF_SCOPE, NO_EVIDENCE, LLM_WITHHELD, CHECK_FAILED
     def run(self, question: str, search_only: bool = False, progress=lambda step: None) -> dict:
         question = question.strip()
 
@@ -67,33 +91,30 @@ class TradeController:
         repository, client = shared_resources()
 
         try:
-            result = TradeSearchService(client, repository).retrieve(question, progress)
-            logger.info("검색 단계: %.3fs", perf_counter() - started)
-            result |= {"notices": [], "problems": [], "status": "SEARCH_ONLY"}
+            search = TradeSearchService(client, repository)
+            result = self.respond(search, client, question, search_only, progress)
 
-            if search_only:
-                return result
-
-            if not result["documents"]:
-                answer = "\n".join([WITHHELD_ANSWER, *(f"- {gap}" for gap in result["gaps"])])
-                return result | {"status": "WITHHELD", "answer": answer}
-            progress("답변 생성 및 검증 중")
-            service = TradeAnswerService(client)
-            answer = service.generate(service.build_prompt(question, result["documents"], result["hs_candidates"],
-                                                           result["gaps"], result["code_names"]))
-
-            if answer.startswith(WITHHOLD_MARK):                    # 근거가 질문에 맞지 않는다고 판단한 경우
-                reason = answer.removeprefix(WITHHOLD_MARK).strip()
-                return result | {"status": "WITHHELD", "answer": f"{WITHHELD_ANSWER}\n\n{reason}"}
-            problems = check_answer(answer, question, result["documents"], result["hs_candidates"])
-
-            if problems:                                            # 코드 검사를 통과하지 못한 답변은 반환하지 않는다
-                logger.warning("응답 보류: %s\n보류한 답변:\n%s", problems, answer)   # 원인 확인용 (화면에는 보이지 않음)
-                return result | {"status": "WITHHELD", "answer": WITHHELD_ANSWER, "problems": problems}
-            return result | {"status": "ANSWERED", "answer": answer,
-                             "notices": build_notices(result["documents"], result["hs_candidates"])}
+            # 돌려주기 직전에 정책을 다시 읽는다. 읽지 못하면 예외로 끝나 결과를 내지 않는다.
+            if repository.load_policy().signature != search.policy.signature:
+                return policy_changed(result)
+            return result
         finally:
             logger.info("전체 실행: %.3fs", perf_counter() - started)
+
+    def respond(self, search: TradeSearchService, client: OpenAI, question: str, search_only: bool, progress) -> dict:
+        workflow = TradeWorkflowService(TradePlannerService(client, search), search, TradeAnswerService(client),
+                                        progress)
+        state = workflow.run(question, search_only)
+        result = {key: state.get(key) or empty() for key, empty in RESULT_LISTS.items()}
+        result |= {key: state.get(key) for key in ("analysis", "reference", "withheld_reason")}
+        result["status"] = state["status"]
+
+        if state["status"] != "SEARCH_ONLY":
+            result["answer"] = state["answer"]
+
+        if result["withheld_reason"]:
+            logger.info("응답 보류 사유: %s", result["withheld_reason"])
+        return result
 
 
 @logged_request(LOG_PROJECT, LOG_MODULE, "RAG", sql_file=SQL_LOG_PATH)
