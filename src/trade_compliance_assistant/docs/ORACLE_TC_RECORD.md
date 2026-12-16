@@ -3,8 +3,8 @@
 > **지금은 실행할 수 없는 기록입니다.** 여기서 설명하는 `TC_` 테이블 모델은 제거됐습니다. 현재 구현은 [Oracle Simple RAG 가이드](ORACLE_GUIDE.md)를 보세요.
 > `simple_graph`, `simple_project`, `simple_project_graph` 패키지는 아직 이 모델을 전제로 하므로 현재 DB 에서는 동작하지 않습니다.
 
-PostgreSQL 판(`src/my_project_archive/trade_compliance_assistant_postgresql/`)과 같은 기능의 Oracle 구현이다: `src/my_project_archive/trade_compliance_assistant/`.
-패키지 구성·클래스·실행 흐름·검색 방식은 [구조와 실행 가이드](../../trade_compliance_assistant_postgresql/docs/TRADE_GUIDE.md)와 같고, 이 문서는 다른 점만 설명한다.
+PostgreSQL 판(`src/trade_compliance_assistant_postgresql/`)과 같은 기능의 Oracle 구현이다: `src/trade_compliance_assistant/`.
+패키지 구성·클래스·실행 흐름·검색 방식은 [구조와 실행 가이드](../../../docs/guides/trade/TRADE_GUIDE.md)와 같고, 이 문서는 다른 점만 설명한다.
 두 구현은 서로 import 하지 않는다.
 
 > **현재 상태 (2026-12-10):** 스키마 생성, 데이터 이관(755,933행), 벡터 저장(729건), 실제 LLM 을 쓰는 통합 검증까지 마쳤다.
@@ -28,7 +28,7 @@ Oracle 드라이버가 돌려주는 값(대문자 컬럼 이름, 소수 float, �
 
 ## 2. DB 설계
 
-- DDL: [`database/oracle/trade_compliance_assistant/`](../../../../database/oracle/trade_compliance_assistant/)
+- DDL: [`database/oracle/trade_compliance_assistant/`](../../../database/oracle/trade_compliance_assistant/)
   - `01_create_schema_admin.sql`: ADMIN 이 한 번 실행. 접속할 수 없는 소유자 스키마를 만들고 `ACADEMY_USER` 에 이 스키마 한정 권한을 준다 (DROP·DELETE 권한 없음).
   - `02_create_tables.sql`: 16개 테이블, 시퀀스 4개, 인덱스, 한글 코멘트. 원본의 PK·UNIQUE·CHECK 를 옮겼고 물리 FK 는 원본처럼 없다.
 - 논리 모델은 PostgreSQL 과 같다. 추가한 것은 사례·원산지기준·규제 테이블의 `EMBEDDING`, `SEARCH_TEXT_HASH`, `EMBEDDING_UPDATED_AT` 뿐이다.
@@ -41,15 +41,15 @@ Oracle 드라이버가 돌려주는 값(대문자 컬럼 이름, 소수 float, �
 ```bash
 # 1) ADMIN: database/oracle/trade_compliance_assistant/01_create_schema_admin.sql 실행
 # 2) 테이블 생성
-uv run python -m my_project_archive.trade_compliance_assistant.data_pipeline.apply_ddl --execute
+uv run python -m trade_compliance_assistant.data_pipeline.apply_ddl --execute
 # 3) 데이터 이관 (755,933행. PK 가 없는 행만 넣으므로 끊기면 다시 실행)
-uv run python -m my_project_archive.trade_compliance_assistant.data_pipeline.migrate_from_postgres --execute
+uv run python -m trade_compliance_assistant.data_pipeline.migrate_from_postgres --execute
 # 4) 전수 대조 (읽기)
-uv run python -m my_project_archive.trade_compliance_assistant.data_pipeline.verify_migration
+uv run python -m trade_compliance_assistant.data_pipeline.verify_migration
 # 5) 벡터 저장 (PostgreSQL 판의 색인 파일을 재사용, API 호출 없음)
-uv run python -m my_project_archive.trade_compliance_assistant.data_pipeline.build_vector_index --execute
+uv run python -m trade_compliance_assistant.data_pipeline.build_vector_index --execute
 # 6) 공유 그래프와 키·관계 대조 (읽기)
-uv run python -m my_project_archive.trade_compliance_assistant.data_pipeline.verify_graph
+uv run python -m trade_compliance_assistant.data_pipeline.verify_graph
 ```
 
 색인 파일이 없는 환경에서는 5)에 `--allow-api` 를 붙여 임베딩을 만든다 (유료, 약 730건).
@@ -57,9 +57,9 @@ uv run python -m my_project_archive.trade_compliance_assistant.data_pipeline.ver
 ## 4. 실행
 
 ```bash
-uv run streamlit run src/my_project_archive/trade_compliance_assistant/<패키지>/streamlit_app.py
-uv run python -m my_project_archive.trade_compliance_assistant.<패키지>.main "베트남에 HS 330499 를 수출할 때 관세율은?"
-uv run python -m my_project_archive.trade_compliance_assistant.tools.evaluate --packages simple_project --ragas   # 유료
+uv run streamlit run src/trade_compliance_assistant/<패키지>/streamlit_app.py
+uv run python -m trade_compliance_assistant.<패키지>.main "베트남에 HS 330499 를 수출할 때 관세율은?"
+uv run python -m trade_compliance_assistant.tools.evaluate --packages simple_project --ragas   # 유료
 TRADE_ORACLE_INTEGRATION=1 uv run pytest tests/trade_oracle -q                                  # 적재 후, 읽기 전용
 ```
 

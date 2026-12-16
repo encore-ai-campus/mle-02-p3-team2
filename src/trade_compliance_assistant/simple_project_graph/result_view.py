@@ -1,8 +1,5 @@
 """실행 결과 한 건을 Streamlit 화면에 표시합니다.
 
-이 파일은 네 패키지에서 내용이 같다. 결과에 있는 항목만 보여 준다
-(안전성 검사·검증·고급 RAG·Trace 는 Project 패키지, Supervisor·관계 경로는 그래프 패키지의 결과에만 있다).
-
 보여 주지 않는 것: 차단(BLOCKED)되거나 범위 밖인 요청의 검색 자료, 검증을 통과하지 못한 답변의 문장.
 """
 
@@ -12,21 +9,27 @@ from time import perf_counter
 import pandas as pd
 import streamlit as st
 
+from .trade_answer_service import readable_answer
+from .trade_repository import date_text
+
 EXAMPLE_QUESTIONS = [
-    "베트남에 HS 330499 화장품을 수출할 때 관세율은 얼마인가요?",
-    "리튬이온 배터리를 미국에 수출하면 한미 FTA 관세는 어떻게 되나요?",
-    "호주에 HS 870323 승용차를 수출할 때 RCEP 세율은?",
-    "HS 330499의 한-베트남 FTA와 RCEP 원산지결정기준을 비교해 줘",
-    "HS 850760 리튬이온 전지는 전략물자에 해당하나요?",
-    "인도가 한국산 제품에 부과하고 있는 반덤핑 조치를 알려줘",
-    "태국에 라면을 수출할 때 관세율 알려줘",
+    "립스틱은 어떤 HS 코드로 분류하나요?",
+    "HS 330499 화장품을 한국으로 수입할 때 관세율은 얼마인가요?",
+    "HS 330499 화장품을 베트남에 수출할 때 관세율과 품목분류를 알려 주세요.",
+    "세트로 함께 파는 물품은 어떤 통칙으로 분류하나요?",
+    "플라스틱 용기와 유리 용기는 품목분류가 어떻게 다른가요?",
 ]
 STATUS_LABELS = {"ANSWERED": "정상 응답", "SEARCH_ONLY": "검색만 실행", "WITHHELD": "응답 보류 (WITHHELD)", "BLOCKED": "차단 (BLOCKED)"}
-REASON_LABELS = {"insufficient_evidence": "근거 부족", "unsupported_claims": "근거에 없는 주장", "conflicting_evidence": "근거끼리 모순",
-                 "verification_unavailable": "검증을 실행하지 못함", "out_of_scope": "무역 업무와 무관한 질문",
-                 "unsafe_input": "위험한 질문", "unsafe_document": "검색 자료에 지시문", "unsafe_output": "위험한 답변"}
+REASON_LABELS = {"insufficient_evidence": "근거 부족", "unsupported_claims": "근거에 없는 주장",
+                 "conflicting_evidence": "근거끼리 모순", "verification_unavailable": "검증을 실행하지 못함",
+                 "policy_restricted": "데이터 사용 정책상 제공하지 않음", "policy_violation": "데이터 사용 정책 위반",
+                 "step_limit": "처리 단계 상한 초과", "invalid_data": "관세율 조회 결과 검사 실패", "POLICY_CHANGED": "처리 중 정책 변경",
+                 "out_of_scope": "품목분류·관세와 무관한 질문", "unsafe_input": "위험한 질문",
+                 "unsafe_document": "검색 자료에 지시문", "unsafe_output": "위험한 답변"}
 VERDICT_LABELS = {"supported": "근거와 일치", "unsupported": "근거에 없는 주장", "insufficient": "근거 부족",
-                  "conflicting": "근거끼리 모순", "unavailable": "검증 실패"}
+                  "conflicting": "근거끼리 모순", "unavailable": "검증 실패", "policy_violation": "정책 위반",
+                  "invalid_data": "조회 결과 오류"}
+RECOVERY_LABELS = {"research": "재검색", "regenerate": "재생성"}
 
 
 def table(rows: list[dict], **options) -> None:
@@ -40,7 +43,7 @@ def table(rows: list[dict], **options) -> None:
 def run_app(title: str, run, options: dict | None = None) -> None:
     st.set_page_config(page_title=title, layout="wide")
     st.title(title)
-    st.caption("참고용 정보이며 법적 효력이 없습니다. FTA 적용 여부와 품목분류를 확정하지 않습니다.")
+    st.caption("참고용 정보이며 법적 효력이 없습니다. 품목분류와 적용 세율을 확정하지 않습니다.")
     selected = st.selectbox("예시 질문", ["직접 입력", *EXAMPLE_QUESTIONS])
 
     if selected != st.session_state.get("previous_example"):          # 선택이 바뀐 경우에만 입력 칸을 덮어쓴다
@@ -84,7 +87,7 @@ def render_result(result: dict) -> None:
 
     if status != "SEARCH_ONLY":
         st.subheader("답변")
-        st.markdown(result["answer"].replace("~", "\\~"))              # 날짜 범위의 ~ 가 취소선이 되지 않게
+        st.markdown(readable_answer(result["answer"], result.get("documents", [])).replace("~", "\\~"))              # 날짜 범위의 ~ 가 취소선이 되지 않게
 
     for notice in result.get("notices", []):
         st.warning(notice)
@@ -93,60 +96,36 @@ def render_result(result: dict) -> None:
     if result.get("trace_url"):
         st.markdown(f"[Langfuse Trace 열기]({result['trace_url']})")
 
+    render_run(result)
+
     if status == "BLOCKED" or reason == "out_of_scope":
-        return                                                         # 차단·범위 밖 요청은 검색 자료를 보여 주지 않는다
+        return
+
+    for item in result.get("restrictions", []):
+        st.error(f"사용 제한: {item['message']}")
 
     if result.get("gaps"):
         st.subheader("확인하지 못한 것")
+
         for gap in result["gaps"]:
             st.write(f"- {gap}")
-
-    if result.get("problems"):
-        st.caption(f"코드 검사에서 문제 {len(result['problems'])}건이 발견돼 답변을 보류했습니다.")
-    render_advanced(result.get("advanced"))
-    render_supervisor(result)
     render_verification(result)
-    render_sources(result)
+    render_candidates(result)
+    render_graph(result.get("graph"))
     render_rates(result)
-
-    if result.get("graph_paths"):
-        st.subheader("관계 경로 (그래프)")
-        table([{"경로": path["text"]} for path in result["graph_paths"]])
+    render_sources(result)
     render_evidence(result)
 
 
-def render_advanced(report: dict | None) -> None:
+def render_run(result: dict) -> None:
+    if result.get("agent_log"):
+        with st.expander("Agent 실행 경로"):
+            table([{"Agent": item["agent"], "배정 사유": item["reason"], "시간(초)": item["seconds"]}
+                   for item in result["agent_log"]])
 
-    if not report:
-        return
-    st.subheader(f"고급 RAG: {report['name']}")
-
-    if report.get("fallback"):
-        st.info("이 기법을 적용하지 못해 기본 검색을 사용했습니다.")
-
-    if report.get("rewritten_query"):
-        st.text(f"바꾼 검색어: {report['rewritten_query']}")
-
-    for number, question in enumerate(report.get("sub_questions", []), 1):
-        st.text(f"하위 질문 {number}: {question}")
-
-    if "relevant" in report:
-        st.write(f"근거 {report['graded']}건 중 질문에 쓸모 있다고 채점한 것: **{report['relevant']}건**")
-
-    if report.get("searched_again"):
-        st.info("처음 검색에서 쓸모 있는 근거가 없어 검색어를 바꿔 다시 검색했습니다.")
-
-    if report.get("hypothetical_chars"):
-        st.caption(f"가상 문서 {report['hypothetical_chars']}자를 벡터 검색에만 사용했습니다. 근거로 쓰지 않습니다.")
-
-
-def render_supervisor(result: dict) -> None:
-
-    if not result.get("supervisor"):
-        return
-    st.subheader("Supervisor 판단")
-    st.write(f"검색 전략: **{result.get('strategy')}**")
-    table([{"단계": item["step"], "다음 작업": item["action"], "판단 방식": item["source"]} for item in result["supervisor"]])
+    if usage := result.get("llm_usage"):
+        st.caption(f"LLM 호출 {usage['calls']}회 · 입력 {usage['input_tokens']:,} · 출력 {usage['output_tokens']:,} 토큰 "
+                   "(Guardrails·임베딩 제외)")
 
 
 def render_verification(result: dict) -> None:
@@ -155,44 +134,79 @@ def render_verification(result: dict) -> None:
     if not verification:
         return
     st.subheader("Verification Agent 검증")
-    st.write(f"판정: **{VERDICT_LABELS.get(verification['verdict'], verification['verdict'])}** · 검증 {verification['attempts']}회"
-             + (f" · 복구: {verification['recovery']}" if verification.get("recovery") else ""))
+    recovery = RECOVERY_LABELS.get(verification.get("recovery"))
+    st.write(f"판정: **{VERDICT_LABELS.get(verification['verdict'], verification['verdict'])}** · "
+             f"검증 {verification['attempts']}회" + (f" · 복구: {recovery}" if recovery else ""))
+
+
+def render_candidates(result: dict) -> None:
+    if result.get("hs_candidates"):
+        st.subheader("HS 후보 (확정 분류가 아닙니다)")
+        table([{"대상": item["component"], "HS": f"{item['hs6'][:4]}.{item['hs6'][4:]}", "품목명": item["name"],
+                "고른 근거": item["basis"], "이유": item["reason"]} for item in result["hs_candidates"]])
+
+    if result.get("code_names"):
+        st.subheader("번호의 품목명")
+        table([{"HS": f"{code[:4]}.{code[4:]}", "품목명": name} for code, name in result["code_names"].items()])
+
+
+# 그래프 탐색에서 따라간 경로. 재변경 후보는 확정 이력이 아니라고 표시한다
+def render_graph(graph: dict | None) -> None:
+
+    if not graph:
+        return
+    st.subheader("결정 사이의 관계 (그래프 탐색)")
+
+    if graph["status"] != "DONE":
+        st.warning("그래프 탐색에 실패했습니다." if graph["status"] == "FAILED" else "정책에 따라 그래프를 탐색하지 않았습니다.")
+        return
+
+    for step in graph["traversals"]:
+
+        if not step["paths"]:
+            st.caption(f"{step['label']}: 찾은 연결이 없습니다.")
+            continue
+        st.markdown(f"**{step['label']}**")
+        table([{"결정 연번": path["entry_no"], "공표일": path["published_on"],
+                "성격": "원천에서 확인되는 연결" if path["confirmed"] else "재변경 후보 (확정 아님)",
+                "경로": path["text"], "근거로 읽음": "예" if path["evidence_id"] else "-"} for path in step["paths"]])
 
 
 def render_sources(result: dict) -> None:
     documents = result.get("documents", [])
 
     if result["status"] == "ANSWERED":
-        documents = [doc for doc in documents if doc["id"] in result["answer"]]   # 답변이 인용한 것
+        documents = [doc for doc in documents if doc["id"] in result["answer"]]
+
     if not documents:
         return
-    st.subheader("출처")
+    st.subheader("품목분류·관세 근거 출처")
     table([{"근거 ID": doc["id"], "자료": doc["title"], "원천": doc["source"]["title"], "제공": doc["source"]["provider"],
-            "이용 조건": doc["source"]["license"], "URL": doc["source"]["url"]} for doc in documents],
+            "안내": doc["source"].get("notice"), "URL": doc["source"]["url"]} for doc in documents],
           column_config={"URL": st.column_config.LinkColumn()})
 
 
 def render_rates(result: dict) -> None:
-    rows = [{"수입국": doc["country"], "HS": doc["hs_code"], "국가 세번": rate["national_code"],
-             "세율 종류": rate["agreement"] or rate["rate_type"], "원문": rate["raw"],
-             "숫자(%)": "숫자 없음" if rate["percent"] is None else f"{rate['percent']:g}"}
+    rows = [{"수입국": doc["territory_name"], "HS": doc["hs6"], "국가 세번": rate["national_code"],
+             "세율 종류": rate["rate_kind"], "원문": rate["raw"], "해석": rate["value"],
+             "유효 시작": date_text(rate["valid_start"]), "유효 종료": date_text(rate["valid_end"]),
+             "자료 기준일": date_text(rate["source_as_of"])}
             for doc in result.get("documents", []) if doc["kind"] == "tariff" for rate in doc["rates"]]
 
     if rows:
-        st.subheader("조회한 관세율")
+        st.subheader("관세율 조회 결과")
         table(rows)
 
 
 def render_evidence(result: dict) -> None:
     st.subheader("검색 결과와 근거")
 
-    if result.get("reranking_skipped"):
-        st.warning("재순위화를 수행하지 못해 RRF 순위를 사용했습니다.")
-
     for doc in result.get("documents", []):
         with st.expander(f"{doc['title']} [{doc['id']}]"):
             st.text(doc["text"])
 
-    with st.expander("검색 방식별 순위"):
-        table([{"검색 방식": name, "순위": rank, "근거 ID": doc_id}
-               for name, ids in result.get("rankings", {}).items() for rank, doc_id in enumerate(ids, 1)])
+    if result.get("chunk_hits"):
+        with st.expander("검색 순위"):
+            table([{"구분": hit["group"], "위치": hit["unit_locator"], "최종": hit["final_rank"],
+                    "벡터": hit["vector_rank"], "키워드": hit["keyword_rank"], "근거 사용": hit["used"]}
+                   for hit in result["chunk_hits"]])

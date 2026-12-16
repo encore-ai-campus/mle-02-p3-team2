@@ -1,6 +1,8 @@
 """실행 결과 한 건을 Streamlit 화면에 표시합니다.
 
 제목 아래의 접힌 소개 영역(render_intro)은 고정된 설명이며 DB·API 를 부르지 않습니다.
+화면 예시와 모범답변 가운데 지금 관세율을 지원하지 않는 나라의 것은 지우지 않고 "지원 범위 아님" 으로 구분합니다.
+지원 범위는 데이터 사용 정책에서 읽습니다 (읽지 못하면 지원하지 않는 것으로 봅니다).
 위에는 사용자가 바로 필요한 것을, 아래 "상세 보기"에는 확인용 정보를 둡니다.
   관세율 한눈에 보기(세율을 조회한 경우) → 답변 → 구성품별 분류 후보 → 나라별 관세율 비교 → 공식 출처 → 더 확인할 것
   상세 보기: 근거 원문, 유사 결정 사례(RAG), 관세율 SQL 조회 결과, 검색 점수
@@ -51,7 +53,10 @@ EXAMPLE_GROUPS = {
     ],
 }
 # 대표 질문의 모범답변 (미리 작성한 화면 표시용 글)
-MODEL_ANSWERS_PATH = Path(__file__).resolve().parents[3] / "docs" / "trade_oracle" / "MODEL_ANSWERS.json"
+MODEL_ANSWERS_PATH = Path(__file__).resolve().parents[1] / "docs" / "MODEL_ANSWERS.json"
+# 예시 질문의 도착 관세 영역 (검증 기록의 countries)
+SCREEN_EXAMPLES_PATH = MODEL_ANSWERS_PATH.with_name("SCREEN_EXAMPLES.json")
+UNSUPPORTED_MARK = "[관세율 지원 범위 아님] "
 # 발표용 대표 질문: (화면 이름, 질문 유형, 질문). 질문과 유형은 EXAMPLE_GROUPS 에 있는 것만 쓴다.
 PRESENTATION_QUESTIONS = [
     ("① 품목분류 확인 (1홉)", "일상적인 세트상품 분류",
@@ -61,7 +66,7 @@ PRESENTATION_QUESTIONS = [
     ("③ 관세율 비교 (2홉)", "상품끼리 관세율 비교",
      "소파에 까는 면 매트와 합성섬유 매트를 미국에 수출하면 관세율이 서로 다른가요?"),
 ]
-# 소개 영역의 글. 건수와 나라는 DB 적재 결과(docs/trade_oracle/DATA_SOURCES.md)이므로 데이터를 다시 적재하면 함께 고친다.
+# 소개 영역의 글. 건수와 나라는 DB 적재 결과(docs/DATA_SOURCES.md)이므로 데이터를 다시 적재하면 함께 고친다.
 INTRO_TITLE = "이 프로그램은 왜 필요한가요?"
 NOTICE_URL = "https://www.law.go.kr/LSW/flDownload.do?flSeq=169130593"   # 품목분류 변경고시 별표 (연번 전체가 담긴 파일)
 INTRO_BACKGROUND = """
@@ -72,7 +77,8 @@ INTRO_BACKGROUND = """
 INTRO_DATA = """
 **2026-12-11 수집·적재 기준** · 실시간 조회 건수가 아닙니다.
 
-- 공식 품목분류 결정 연번 **685개** · 국내외 관세율 **674,545건** · 국가 및 관세 영역 **12곳**
+- 공식 품목분류 결정 연번 **685개** · 적재한 국내외 관세율 **674,545건** (국가 및 관세 영역 **12곳**)
+- 지금 관세율 조회에 쓰는 것은 **한국 2026년 적용분 380,216건**입니다 (2026-12-16 데이터 사용 정책). 나머지 11곳의 관세율은 보존만 하고 조회·답변에 쓰지 않습니다.
 - 상품을 분류할 때 적용하는 공식 규칙을 함께 사용합니다.
 
 | 공식 자료 | 담긴 것 | 쓰는 곳 |
@@ -80,9 +86,9 @@ INTRO_DATA = """
 | [관세청 품목분류 변경고시](https://www.law.go.kr/LSW/flDownload.do?flSeq=169130593) (제2026-55호 별표) | 실제 품목분류 결정 685건 | 비슷한 사례 찾기 |
 | 관세법 별표 [관세율표](http://www.law.go.kr/BYL/grtFile/law0015562022123119186KC_000000E.hwp) (2022년 말 개정) | 해석에 관한 통칙, 부·류의 주 (분류 규칙) | 판단 이유 설명 |
 | 관세청 [HS 부호](https://www.data.go.kr/data/15049722/fileData.do) (2026년) | 번호와 품목 이름 | 번호 후보의 이름 |
-| 관세청 [국가별 관세율표](https://www.data.go.kr/data/15051176/fileData.do) (2025년 말) · [한국 관세율표](https://www.data.go.kr/data/15051179/fileData.do) (2026년) | 12곳의 HS 코드와 세율: 한국, 미국, 중국, 일본, 유럽연합, 베트남, 인도, 호주, 싱가포르, 말레이시아, 대만, 멕시코 | 관세율 조회 |
+| 관세청 [국가별 관세율표](https://www.data.go.kr/data/15051176/fileData.do) (2025년 말) · [한국 관세율표](https://www.data.go.kr/data/15051179/fileData.do) (2026년) | 12곳의 HS 코드와 세율 적재 (세율 조회는 한국만. 외국 국가 세번·품명은 참고 자료로 보존) | 관세율 조회 |
 
-공공데이터는 출처 표시가 필요하며, 관세율표는 법적 효력이 없는 참고자료입니다. 고시와 법령의 이용 근거, 자료별 상세 기준일·수집 범위와 한계는 프로젝트의 `docs/trade_oracle/DATA_SOURCES.md`를 확인하세요.
+공공데이터는 출처 표시가 필요하며, 관세율표는 법적 효력이 없는 참고자료입니다. 고시와 법령의 이용 근거, 자료별 상세 기준일·수집 범위와 한계는 프로젝트의 `docs/DATA_SOURCES.md`를 확인하세요.
 
 **사례의 세부 내용**
 
@@ -96,6 +102,9 @@ INTRO_LIMITS = """**이 프로그램은 공식 품목분류나 통관 신고를 
 - 관세율은 법적 효력이 없는 참고자료입니다. 자료의 기준일과 실제 적용 시점의 세율을 확인하세요.
 - FTA 세율은 원산지 조건과 증빙을 갖춰야 적용됩니다. 수집한 국가·관세 영역과 사례의 범위에는 한계가 있습니다."""
 STATUS_LABELS = {"ANSWERED": "정상 응답", "SEARCH_ONLY": "검색만 실행", "WITHHELD": "응답 보류"}
+KOREAN_COLUMN = "한국 관세율구분 부호별"                                      # 한국 관세청 부호(A·C)의 세율 열
+KOREAN_OTHER_COLUMN = "한국 그 밖의 세율 구분"                                 # 협정·용도 등 A·C 이외 부호의 세율 열
+KOREAN_BASIC_KINDS = ("A", "C")
 GENERAL_KINDS = {"MFN": "", "BASE": "기본 "}                                # 일반 세율로 보여 줄 수 있는 종류
 SIMPLE_PERCENT = re.compile(r"종가 (\d+(?:\.\d+)?)%")
 US_FREE_LIST = re.compile(r"Free \(([^()]*)\)")                           # 미국 특혜 칸: 괄호 안 나라만 무관세
@@ -136,8 +145,8 @@ def render_intro() -> None:
             render_case_links(1)
         st.markdown("**이 프로그램이 알려주는 것**  \n"
                     "📦 하나로 분류할지, 각각 나눌지  ·  🔎 품목분류 번호 후보  \n"
-                    "🌐 수출입 관세율  ·  🤝 FTA로 관세를 줄일 가능성  ·  📄 판단에 사용한 공식 자료")
-        st.info("HS 코드를 몰라도 됩니다. 상품 이름과 구성품, 수출할 나라를 알려주세요.")
+                    "🌐 한국 수입 관세율  ·  🤝 FTA로 관세를 줄일 가능성  ·  📄 판단에 사용한 공식 자료")
+        st.info("HS 코드를 몰라도 됩니다. 상품 이름과 구성품을 알려주세요. 관세율은 한국으로 수입하는 경우를 지원합니다.")
         st.caption("중소기업 수출입 담당자와 무역 초보자를 위한 프로그램입니다.")
         st.caption("상품 질문 → 분류 사례 찾기 → 관세율 확인 → 쉬운 답변")
         st.caption("이 프로그램은 공식 품목분류나 통관 신고를 대신하지 않는 참고용 서비스입니다.")
@@ -147,6 +156,16 @@ def render_intro() -> None:
         st.warning(INTRO_LIMITS)
 
 
+def example_countries() -> dict[str, list[str]]:
+    record = json.loads(SCREEN_EXAMPLES_PATH.read_text(encoding="utf-8"))
+    return {item["question"]: item["countries"] for item in record["examples"]}
+
+
+def is_supported(question: str, countries: dict[str, list[str]], supported: set[str]) -> bool:
+    """질문이 묻는 관세 영역을 모두 지원하는지. 기록에 없는 질문은 확인할 수 없어 지원하지 않는 것으로 본다."""
+    return question in countries and set(countries[question]) <= supported
+
+
 def choose_question(group: str, question: str) -> None:
     """대표 질문을 누르면 유형·예시·입력 칸을 맞추고 이전 결과를 지운다. 실행은 하지 않는다."""
     st.session_state.update(question_group=group, example_question=question,
@@ -154,7 +173,7 @@ def choose_question(group: str, question: str) -> None:
     st.session_state.pop("result", None)
 
 
-def render_presentation_questions() -> None:
+def render_presentation_questions(countries: dict[str, list[str]], supported: set[str]) -> None:
     st.markdown("**발표용 대표 질문** · 누르면 아래 입력 칸에 채워집니다. '질문하기'를 눌러야 실행합니다.")
 
     answers = json.loads(MODEL_ANSWERS_PATH.read_text(encoding="utf-8"))["answers"]
@@ -162,7 +181,9 @@ def render_presentation_questions() -> None:
     for number, (label, group, question) in enumerate(PRESENTATION_QUESTIONS):
         left, right = st.columns([5, 1])
         # on_click 은 다음 재실행 전에 불리므로, 아래 선택 칸을 그리기 전에 값을 바꿀 수 있다
-        left.button(f"{label} — :blue[{question}]", key=f"presentation_{number}", type="tertiary",
+        available = is_supported(question, countries, supported)
+        mark = "" if available else UNSUPPORTED_MARK.replace("[", "(").replace("] ", ") ")
+        left.button(f"{label} — {mark}:blue[{question}]", key=f"presentation_{number}", type="tertiary",
                     on_click=choose_question, args=(group, question))
         opened = f"model_answer_open_{number}"
         right.button(":blue[[모범답변 닫기]]" if st.session_state.get(opened) else ":blue[[모범답변 보기]]",
@@ -170,31 +191,47 @@ def render_presentation_questions() -> None:
 
         if st.session_state.get(opened):                              # 저장해 둔 글만 보여 준다 (API·DB 호출 없음)
             with st.container(border=True):
-                st.info("공식 자료와 검증 결과를 바탕으로 사전에 작성한 모범답변입니다. 실시간 RAG 실행 결과와는 구분됩니다.")
-                st.markdown(answers[question].replace("~", "\\~"))
+                if available:
+                    st.info("공식 자료와 검증 결과를 바탕으로 사전에 작성한 모범답변입니다. 실시간 RAG 실행 결과와는 구분됩니다.")
+                    st.markdown(answers[question].replace("~", "\\~"))
+                else:                                                 # 저장한 글에도 사용하지 않는 세율이 있어 보이지 않는다
+                    st.warning("이 모범답변에는 현재 지원하지 않는 나라의 관세율이 있어 표시하지 않습니다. "
+                               "질문을 실행하면 지원 범위 안의 분류 정보만 답합니다.")
 
 
 def toggle(key: str) -> None:
     st.session_state[key] = not st.session_state.get(key, False)
 
 
-def run_app(title: str, run) -> None:
+# supported: 지금 관세율을 지원하는 관세 영역 코드를 돌려주는 함수. 없으면 지원 영역이 없는 것으로 표시한다.
+def run_app(title: str, run, supported=None) -> None:
     st.set_page_config(page_title=title, layout="wide")
     st.title(title)
-    st.caption("상품 이름과 구성, 보낼 나라를 평소 말로 물어보세요. HS 번호를 몰라도 됩니다. "
+    st.caption("상품 이름과 구성을 평소 말로 물어보세요. HS 번호를 몰라도 됩니다. 관세율은 한국 수입 관세율만 지원합니다. "
                "참고용 정보이며 법적 효력이 없고, 품목분류와 FTA 적용 여부를 확정하지 않습니다.")
     render_intro()
-    render_presentation_questions()
+    countries = example_countries()
+    territories: set[str] = set()
+
+    if supported:
+        try:
+            territories = supported()
+        except Exception as error:
+            logging.getLogger(__name__).warning("지원 범위 확인 실패: %s", type(error).__name__)
+            st.warning("지원 범위를 확인하지 못해 관세율 예시를 지원 범위 아님으로 표시합니다.")
+    render_presentation_questions(countries, territories)
     left, right = st.columns([1, 3])
     group = left.selectbox("질문 유형", list(EXAMPLE_GROUPS), key="question_group")
-    selected = right.selectbox("예시 질문 (고른 뒤 고쳐 써도 됩니다)", ["직접 입력", *EXAMPLE_GROUPS[group]],
-                               key="example_question")
+    selected = right.selectbox(
+        "예시 질문 (고른 뒤 고쳐 써도 됩니다)", ["직접 입력", *EXAMPLE_GROUPS[group]], key="example_question",
+        format_func=lambda item: item if item == "직접 입력" or is_supported(item, countries, territories)
+        else UNSUPPORTED_MARK + item)
 
     if selected != st.session_state.get("previous_example"):          # 선택이 바뀐 경우에만 입력 칸을 덮어쓴다
         st.session_state["question_text"] = "" if selected == "직접 입력" else selected
         st.session_state["previous_example"] = selected
     st.text_area("질문", key="question_text", height=100,
-                 placeholder="예: 상의와 하의가 든 실내복 세트를 베트남에 수출하면 관세가 얼마인가요?")
+                 placeholder="예: 상의와 하의가 든 실내복 세트를 한국으로 수입하면 관세율이 얼마인가요?")
     question = st.session_state.get("question_text", "").strip()
     left, right = st.columns([1, 5])
     answer_clicked = left.button("질문하기", disabled=not question, type="primary")
@@ -249,6 +286,7 @@ def render_result(result: dict) -> None:
     render_candidates(result["hs_candidates"])
     render_rate_comparison(result["documents"], result["hs_candidates"])
     render_sources(result["documents"], answer)
+    render_restrictions(result.get("restrictions", []))
     render_checks(result["gaps"], result["notices"])
     st.caption(f"실행 시간 {result['seconds']:.1f}초")
     render_details(result, answer)
@@ -265,7 +303,7 @@ def render_candidates(candidates: list[dict]) -> None:
 # ==============================================================
 # 나라별 관세율 비교표
 # 한 행 = 한 나라의 번호 하나. 일반 세율과 협정 세율을 옆으로 놓아 비교한다.
-# 한국 세율은 구분 부호의 뜻을 모르므로 "일반 세율"이라고 부르지 않고 부호 그대로 보여 준다.
+# 한국 세율은 관세청 세율 구분 부호와 공식 명칭 그대로 보여 주고 외국의 일반 세율과 합쳐 "일반 세율"이라고 부르지 않는다.
 # ==============================================================
 def short_rate(rate: dict) -> str:
     """숫자로 해석된 단순 세율은 숫자만, 나머지는 조건을 보존한 원문."""
@@ -274,6 +312,29 @@ def short_rate(rate: dict) -> str:
     if rate["form"] == "AD_VALOREM" and value.startswith("종가 ") and value.endswith("%"):
         return value.removeprefix("종가 ")
     return rate["raw"]
+
+
+def korean_rate_text(rate: dict) -> str:
+    """부호와 공식 명칭을 그대로 붙인다. 어느 세율이 적용되는지는 판정하지 않는다."""
+    return " ".join(f"{rate['rate_kind']} {rate.get('rate_kind_name') or ''} {short_rate(rate)}".split())
+
+
+def korean_summary(document: dict, label: str) -> str:
+    by_code: dict[str, list[dict]] = {}
+
+    for rate in document["rates"]:
+        by_code.setdefault(rate["national_code"], []).append(rate)
+    basics = [sorted(korean_rate_text(rate) for rate in rates if rate["rate_kind"] in KOREAN_BASIC_KINDS)
+              for rates in by_code.values()]
+
+    if document.get("national_count", 0) > document.get("shown_count", 0) or any(item != basics[0] for item in basics):
+        return f"{label}: 세부 번호에 따라 세율이 다릅니다. 아래 표에서 상품에 맞는 번호를 확인하세요."
+    others = max(sum(rate["rate_kind"] not in KOREAN_BASIC_KINDS for rate in rates) for rates in by_code.values())
+    text = ", ".join(basics[0]) or "A·C 부호의 세율이 조회되지 않았습니다"
+
+    if others:
+        text += f". 그 밖의 협정·용도 세율 {others}건은 아래 표에 있으며 적용 조건을 확인해야 합니다"
+    return f"{label}: {text}."
 
 
 def rate_comparison(documents: list[dict], candidates: list[dict]) -> list[dict]:
@@ -301,8 +362,8 @@ def rate_comparison(documents: list[dict], candidates: list[dict]) -> list[dict]
                     agreement_columns.append(column)
                 elif territory == "KOR":
 
-                    if rate["rate_kind"] in ("A", "C"):
-                        columns.setdefault("한국 부호별 (뜻 미확인)", []).append(f"{rate['rate_kind']} {short_rate(rate)}")
+                    column = KOREAN_COLUMN if rate["rate_kind"] in KOREAN_BASIC_KINDS else KOREAN_OTHER_COLUMN
+                    columns.setdefault(column, []).append(korean_rate_text(rate))
                 elif rate["rate_kind"] in GENERAL_KINDS:
                     columns.setdefault("일반 세율", []).append(GENERAL_KINDS[rate["rate_kind"]] + short_rate(rate))
             rows.append({"품목": ", ".join(components.get(hs6, [])) or dotted(hs6),
@@ -310,7 +371,7 @@ def rate_comparison(documents: list[dict], candidates: list[dict]) -> list[dict]
                          "번호의 품목명": rates[0].get("national_name", "")[:40],
                          **{name: " / ".join(dict.fromkeys(values)) for name, values in columns.items()}})
     names = ["품목", "나라", "그 나라 번호", "번호의 품목명"]
-    names += [name for name in ("일반 세율", "한국 부호별 (뜻 미확인)") if any(name in row for row in rows)]
+    names += [name for name in ("일반 세율", KOREAN_COLUMN, KOREAN_OTHER_COLUMN) if any(name in row for row in rows)]
     names += list(dict.fromkeys(agreement_columns))
     return [{name: row.get(name, "-") for name in names} for row in rows]
 
@@ -389,7 +450,9 @@ def rate_summary(documents: list[dict], candidates: list[dict]) -> list[str]:
     for document in (doc for doc in documents if doc["kind"] == "tariff"):
         _, territory, hs6 = document["id"].split(":")
 
-        if territory == "KOR":                                       # 한국 세율 구분 부호는 뜻을 몰라 비교하지 않는다
+        if territory == "KOR":                                       # 한국 부호는 외국 분류와 합치지 않고 그대로 보여 준다
+            lines.append(korean_summary(document, f"{document.get('territory_name', territory)} · "
+                                        f"{', '.join(components.get(hs6, [])) or '품목'}({dotted(hs6)})"))
             continue
         by_code: dict[str, list[dict]] = {}
 
@@ -450,8 +513,12 @@ def render_rate_comparison(documents: list[dict], candidates: list[dict]) -> Non
                        f"{document['shown_count']}개만 보여 줍니다. 상품의 세부 사양으로 번호를 확인해야 합니다.")
     bases = dict.fromkeys(f"{doc.get('territory_name', '')} {doc['basis']}".strip()
                           for doc in documents if doc["kind"] == "tariff" and doc.get("basis"))
-    st.caption((f"기준 표기: {', '.join(bases)}. " if bases else "세율의 기준 시점은 원천에서 확인되지 않습니다. ")
-               + "협정 세율은 한국산이라는 원산지 기준과 증빙을 갖춰야 적용될 수 있습니다. '-'는 해당 자료가 없다는 뜻입니다.")
+    # 원천 자료 기준일과 유효기간 안내는 아래 "확인하지 못한 것·유의사항"에서 한 번만 알린다 (여기서 반복하지 않는다).
+    st.caption((f"원천 표기: {', '.join(bases)}. " if bases else "")
+               + ("협정 세율은 한국산이라는 원산지 기준과 증빙을 갖춰야 적용될 수 있습니다. "
+                  if any(doc["kind"] == "tariff" and doc["id"].split(":")[1] != "KOR" for doc in documents) else
+                  "세율 구분마다 원산지·용도 같은 적용 조건이 다릅니다. ")
+               + "'-'는 해당 자료가 없다는 뜻입니다.")
 
 
 def render_sources(documents: list[dict], answer: str) -> None:
@@ -474,6 +541,14 @@ def render_sources(documents: list[dict], answer: str) -> None:
         else:
             line = f"{name} — {doc['source']['title']}, 원천 파일 {doc['locator']}"
         st.markdown(f"- {line.replace('~', chr(92) + '~')}{link}")
+
+
+# 정책으로 제한한 자료는 "조회 결과 없음"과 구분해 따로 알린다
+def render_restrictions(restrictions: list[dict]) -> None:
+
+    if restrictions:
+        st.subheader("지원하지 않는 자료")
+        st.warning("\n".join(f"- {item['message']}" for item in restrictions))
 
 
 def render_checks(gaps: list[str], notices: list[str]) -> None:

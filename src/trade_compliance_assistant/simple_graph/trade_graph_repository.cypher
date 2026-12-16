@@ -1,76 +1,63 @@
-// 무역 관계 탐색 Cypher Mapper (호출 ID: trade_graph_repository.<name>)
-// 모두 읽기 전용이며 TC_ 라벨만 읽는다 (같은 DB 의 다른 업무 노드는 보지 않는다). 세율·본문은 그래프에 없다.
-// 이 파일은 그래프 두 패키지에서 내용이 같다.
+// 무역 GraphRAG 의 고정 탐색 4종과 대조용 문장 (호출 ID: trade_graph_repository.<name>)
+// 조회만 있다. LLM 은 Cypher 를 만들지 않고 아래 문장에 파라미터만 넣는다.
+// $decision_sources / $rule_sources / $code_sources: 현재 데이터 사용 정책이 그래프에 허용한 원천 파일 ID.
+// 경로의 시작·중간·끝 노드 가운데 원천이 있는 노드는 모두 허용 목록에 있어야 한다 (TCA_HS6·TCA_PRIOR_REF 는 원천이 없다).
 
-// name: select_loaded_count
-MATCH (N:TC_HS)
-RETURN count(N) AS HS_NODES
+// 1. 재변경 후보: 같은 종전공문을 인용한 결정(후보), 또는 원천에 후속 결정으로 기록된 결정
+// name: reclassification
+MATCH (a:TCA_DECISION)
+WHERE a.entry_no IN $entries AND a.source_artifact_id IN $decision_sources
+CALL (a) {
+    MATCH (a)-[:TCA_CITES_PRIOR]->(p:TCA_PRIOR_REF)<-[:TCA_CITES_PRIOR]-(b:TCA_DECISION)
+    WHERE b <> a AND b.source_artifact_id IN $decision_sources
+    RETURN b, 'TCA_CITES_PRIOR' AS via, collect(DISTINCT p.ref_key) AS shared
+    UNION
+    MATCH (a)-[r:TCA_REPLACED_BY]-(b:TCA_DECISION)
+    WHERE b.source_artifact_id IN $decision_sources
+    RETURN b, CASE WHEN startNode(r) = a THEN 'TCA_REPLACED_BY' ELSE 'TCA_REPLACES' END AS via, [] AS shared
+}
+RETURN a.entry_no AS start_entry, toString(a.published_on) AS start_date, via, shared,
+       b.decision_id AS decision_id, b.entry_no AS entry_no, toString(b.published_on) AS published_on,
+       [a.source_artifact_id, b.source_artifact_id] AS sources
+ORDER BY published_on DESC, entry_no
+LIMIT $limit
 
-// name: select_hierarchy_paths
-// 품목의 상위 분류(위에서부터)와 바로 아래 세번
-MATCH (H:TC_HS)
-WHERE H.KEY IN $HS_KEYS
-OPTIONAL MATCH P = (:TC_HS)-[:TC_PARENT_OF*1..7]->(H)
-WITH H, P
-ORDER BY length(P) DESC
-WITH H, head(collect(P)) AS LONGEST
-WITH H, [N IN coalesce(nodes(LONGEST), [H]) | {key: N.KEY, name: N.NAME}] AS LINEAGE
-OPTIONAL MATCH (H)-[:TC_PARENT_OF]->(C:TC_HS)
-WITH H, LINEAGE, C
-ORDER BY C.KEY
-WITH H, LINEAGE, collect(CASE WHEN C IS NULL THEN null ELSE {key: C.KEY, name: C.NAME} END) AS CHILDREN
-RETURN H.KEY AS HS_KEY, LINEAGE, CHILDREN[0..$LIMIT_COUNT] AS CHILDREN, size(CHILDREN) AS CHILD_COUNT
-ORDER BY HS_KEY
+// 2. 동일 HS6 로 결정된 다른 사례
+// name: same_hs6
+MATCH (a:TCA_DECISION)-[:TCA_HAS_ITEM]->(i:TCA_DECISION_ITEM {code_role: 'DECIDED'})-[:TCA_IN_HS6]->(h:TCA_HS6)
+      <-[:TCA_IN_HS6]-(j:TCA_DECISION_ITEM {code_role: 'DECIDED'})<-[:TCA_HAS_ITEM]-(b:TCA_DECISION)
+WHERE a.entry_no IN $entries AND b <> a
+  AND all(n IN [a, i, j, b] WHERE n.source_artifact_id IN $decision_sources)
+RETURN a.entry_no AS start_entry, h.hs6_code AS hs6, i.item_key AS start_item, j.item_key AS item,
+       b.decision_id AS decision_id, b.entry_no AS entry_no, toString(b.published_on) AS published_on,
+       [a.source_artifact_id, i.source_artifact_id, j.source_artifact_id, b.source_artifact_id] AS sources
+ORDER BY published_on DESC, entry_no
+LIMIT $limit
 
-// name: select_agreement_paths
-// 품목 → 원산지결정기준 → 협정 → 당사국. 국가·협정이 지정되면 그것만 따라간다.
-MATCH (H:TC_HS)-[:TC_HAS_ORIGIN_RULE]->(R:TC_ORIGIN_RULE)-[:TC_BELONGS_TO]->(A:TC_AGREEMENT)
-WHERE H.KEY IN $HS_KEYS AND (size($AGREEMENT_KEYS) = 0 OR A.KEY IN $AGREEMENT_KEYS)
-OPTIONAL MATCH (A)-[:TC_HAS_PARTY]->(C:TC_COUNTRY)
-WHERE C.KEY IN $COUNTRY_KEYS
-WITH H, R, A, collect(C.NAME) AS PARTIES
-WHERE size($COUNTRY_KEYS) = 0 OR size(PARTIES) > 0
-RETURN H.KEY AS HS_KEY, H.NAME AS HS_NAME, R.KEY AS RULE_KEY, A.KEY AS AGREEMENT_KEY, A.NAME AS AGREEMENT_NAME, PARTIES
-ORDER BY HS_KEY, AGREEMENT_KEY, RULE_KEY
-LIMIT $LIMIT_COUNT
+// 3. 같은 통칙·주를 인용한 결정. 규정은 질문에 적힌 것($locators) 또는 시작 결정이 인용한 것
+// name: same_rule
+MATCH (r:TCA_RULE)
+WHERE r.source_artifact_id IN $rule_sources
+  AND (r.source_locator IN $locators
+       OR EXISTS { MATCH (s:TCA_DECISION)-[:TCA_CITES_RULE]->(r)
+                   WHERE s.entry_no IN $entries AND s.source_artifact_id IN $decision_sources })
+MATCH (r)<-[:TCA_CITES_RULE]-(b:TCA_DECISION)
+WHERE b.source_artifact_id IN $decision_sources AND NOT b.entry_no IN $entries
+RETURN r.location_key AS rule_key, r.source_locator AS rule, b.decision_id AS decision_id, b.entry_no AS entry_no,
+       toString(b.published_on) AS published_on, [r.source_artifact_id, b.source_artifact_id] AS sources
+ORDER BY published_on DESC, entry_no
+LIMIT $limit
 
-// name: select_related_cases
-// 기준 사례(품목의 사례 또는 검색된 사례) → 적용한 분류 근거 ← 다른 사례 → 그 사례의 품목
-// 많은 사례가 공통으로 쓰는 근거(통칙 등)는 낮게 치도록 근거마다 1/사용 사례 수 를 더한다.
-MATCH (S:TC_CASE)
-WHERE S.KEY IN $CASE_KEYS OR EXISTS { MATCH (H:TC_HS)-[:TC_HAS_CASE]->(S) WHERE H.KEY IN $HS_KEYS }
-MATCH (S)-[:TC_REFERENCES]->(L:TC_LEGAL)<-[:TC_REFERENCES]-(O:TC_CASE)<-[:TC_HAS_CASE]-(OH:TC_HS)
-WHERE NOT O.KEY IN $CASE_KEYS AND NOT OH.KEY IN $HS_KEYS
-WITH O, OH, S, L, 1.0 / COUNT { (L)<-[:TC_REFERENCES]-() } AS WEIGHT
-WITH O, OH, sum(WEIGHT) AS SCORE, collect(DISTINCT L.NAME)[0..3] AS REFERENCES, collect(DISTINCT S.KEY)[0..2] AS SEEDS
-RETURN O.KEY AS CASE_KEY, O.NAME AS CASE_NAME, OH.KEY AS HS_KEY, REFERENCES, SEEDS, SCORE
-ORDER BY SCORE DESC, CASE_KEY
-LIMIT $LIMIT_COUNT
-
-// name: select_control_paths
-// 품목(와 하위 세번) → 전략물자 통제번호 ← 같은 번호에 연계된 다른 품목
-MATCH (H:TC_HS)-[:TC_PARENT_OF*0..4]->(S:TC_HS)-[:TC_MAY_BE_CONTROLLED_AS]->(K:TC_CONTROL)
-WHERE H.KEY IN $HS_KEYS
-WITH DISTINCT H, S, K
-ORDER BY S.KEY, K.KEY
-LIMIT $LIMIT_COUNT
-OPTIONAL MATCH (K)<-[:TC_MAY_BE_CONTROLLED_AS]-(O:TC_HS)
-WHERE NOT O.KEY STARTS WITH H.KEY
-WITH H, S, K, O
-ORDER BY O.KEY
-WITH H, S, K, collect(O.KEY) AS OTHERS
-RETURN H.KEY AS HS_KEY, S.KEY AS LINE_KEY, K.CODE AS CONTROL_NUMBER, K.NAME AS CONTROL_NAME,
-       OTHERS[0..3] AS OTHER_KEYS, size(OTHERS) AS OTHER_COUNT
-ORDER BY LINE_KEY, CONTROL_NUMBER
-
-// name: select_country_paths
-// 나라 → 참여한 협정, 그 나라가 부과한 무역규제 조치 수
-MATCH (C:TC_COUNTRY)
-WHERE C.KEY IN $COUNTRY_KEYS
-OPTIONAL MATCH (A:TC_AGREEMENT)-[:TC_HAS_PARTY]->(C)
-WITH C, A
-ORDER BY A.KEY
-WITH C, collect(A.KEY) AS AGREEMENT_KEYS, collect(A.NAME) AS AGREEMENT_NAMES
-RETURN C.KEY AS COUNTRY_KEY, C.NAME AS COUNTRY_NAME, AGREEMENT_KEYS, AGREEMENT_NAMES,
-       COUNT { (C)-[:TC_IMPOSES]->(:TC_MEASURE) } AS MEASURE_COUNT
-ORDER BY COUNTRY_KEY
+// 4. HS 계층: 적힌 코드에서 하위 코드로 내려가 그 코드로 결정한 사례를 찾는다
+// name: hs_hierarchy
+MATCH (top:TCA_HS_CODE {scheme: 'KOREAN_HSK'})
+WHERE top.hs_code IN $codes AND top.source_artifact_id IN $code_sources
+MATCH path = (top)-[:TCA_PARENT_OF*0..6]->(c:TCA_HS_CODE)
+WHERE all(n IN nodes(path) WHERE n.source_artifact_id IN $code_sources)
+MATCH (c)<-[:TCA_DECIDED_AS]-(i:TCA_DECISION_ITEM)<-[:TCA_HAS_ITEM]-(b:TCA_DECISION)
+WHERE i.source_artifact_id IN $decision_sources AND b.source_artifact_id IN $decision_sources
+RETURN [n IN nodes(path) | n.hs_code] AS codes, c.name_ko AS name, i.item_key AS item,
+       b.decision_id AS decision_id, b.entry_no AS entry_no, toString(b.published_on) AS published_on,
+       [n IN nodes(path) | n.source_artifact_id] + [i.source_artifact_id, b.source_artifact_id] AS sources
+ORDER BY published_on DESC, entry_no
+LIMIT $limit

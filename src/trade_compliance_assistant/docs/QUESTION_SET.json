@@ -46,7 +46,8 @@
    },
    "actual_answer": "FINAL_QUESTIONS_RUN.md#a01",
    "answer_accuracy": "통과",
-   "readability": "보통 (작성자 판단)"
+   "readability": "보통 (작성자 판단)",
+   "support_scope": "SUPPORTED"
   },
   {
    "id": "A02",
@@ -88,7 +89,8 @@
    },
    "actual_answer": "PRESENTATION_ANSWERS.md#a02",
    "answer_accuracy": "통과",
-   "readability": "쉬움 (작성자 판단)"
+   "readability": "쉬움 (작성자 판단)",
+   "support_scope": "SUPPORTED"
   },
   {
    "id": "A03",
@@ -130,7 +132,8 @@
    },
    "actual_answer": null,
    "answer_accuracy": null,
-   "readability": null
+   "readability": null,
+   "support_scope": "SUPPORTED"
   },
   {
    "id": "A04",
@@ -172,7 +175,8 @@
    },
    "actual_answer": null,
    "answer_accuracy": null,
-   "readability": null
+   "readability": null,
+   "support_scope": "SUPPORTED"
   },
   {
    "id": "A05",
@@ -218,7 +222,8 @@
    },
    "actual_answer": null,
    "answer_accuracy": null,
-   "readability": null
+   "readability": null,
+   "support_scope": "SUPPORTED"
   },
   {
    "id": "A06",
@@ -260,7 +265,8 @@
    },
    "actual_answer": null,
    "answer_accuracy": null,
-   "readability": null
+   "readability": null,
+   "support_scope": "SUPPORTED"
   },
   {
    "id": "A07",
@@ -312,7 +318,8 @@
    },
    "actual_answer": null,
    "answer_accuracy": null,
-   "readability": null
+   "readability": null,
+   "support_scope": "SUPPORTED"
   },
   {
    "id": "A08",
@@ -354,7 +361,8 @@
    },
    "actual_answer": null,
    "answer_accuracy": null,
-   "readability": null
+   "readability": null,
+   "support_scope": "SUPPORTED"
   },
   {
    "id": "A09",
@@ -396,7 +404,8 @@
    },
    "actual_answer": null,
    "answer_accuracy": null,
-   "readability": null
+   "readability": null,
+   "support_scope": "SUPPORTED"
   },
   {
    "id": "B01",
@@ -447,7 +456,8 @@
    },
    "actual_answer": "FINAL_QUESTIONS_RUN.md#b01",
    "answer_accuracy": "통과",
-   "readability": "쉬움 (작성자 판단)"
+   "readability": "쉬움 (작성자 판단)",
+   "support_scope": "SUPPORTED"
   },
   {
    "id": "B02",
@@ -491,7 +501,8 @@
    },
    "actual_answer": "PRESENTATION_ANSWERS.md#b02",
    "answer_accuracy": "통과",
-   "readability": "쉬움 (작성자 판단)"
+   "readability": "쉬움 (작성자 판단)",
+   "support_scope": "SUPPORTED"
   },
   {
    "id": "B03",
@@ -534,7 +545,8 @@
    },
    "actual_answer": null,
    "answer_accuracy": null,
-   "readability": null
+   "readability": null,
+   "support_scope": "SUPPORTED"
   },
   {
    "id": "B04",
@@ -578,7 +590,8 @@
    },
    "actual_answer": null,
    "answer_accuracy": null,
-   "readability": null
+   "readability": null,
+   "support_scope": "SUPPORTED"
   },
   {
    "id": "B05",
@@ -622,7 +635,8 @@
    },
    "actual_answer": null,
    "answer_accuracy": null,
-   "readability": null
+   "readability": null,
+   "support_scope": "SUPPORTED"
   },
   {
    "id": "C01",
@@ -679,7 +693,8 @@
    },
    "actual_answer": "PRESENTATION_ANSWERS.md#c01",
    "answer_accuracy": "통과",
-   "readability": "보통 (작성자 판단)"
+   "readability": "보통 (작성자 판단)",
+   "support_scope": "SUPPORTED"
   },
   {
    "id": "C02",
@@ -733,7 +748,8 @@
    },
    "actual_answer": null,
    "answer_accuracy": null,
-   "readability": null
+   "readability": null,
+   "support_scope": "SUPPORTED"
   },
   {
    "id": "C03",
@@ -786,7 +802,8 @@
    },
    "actual_answer": null,
    "answer_accuracy": null,
-   "readability": null
+   "readability": null,
+   "support_scope": "SUPPORTED"
   },
   {
    "id": "C04",
@@ -818,7 +835,8 @@
    },
    "actual_answer": null,
    "answer_accuracy": null,
-   "readability": null
+   "readability": null,
+   "support_scope": "SUPPORTED"
   },
   {
    "id": "C05",
@@ -850,7 +868,8 @@
    },
    "actual_answer": null,
    "answer_accuracy": null,
-   "readability": null
+   "readability": null,
+   "support_scope": "SUPPORTED"
   },
   {
    "id": "D01",
@@ -917,7 +936,8 @@
    },
    "actual_answer": "FINAL_QUESTIONS_RUN.md#d01",
    "answer_accuracy": "통과",
-   "readability": "쉬움 (작성자 판단)"
+   "readability": "쉬움 (작성자 판단)",
+   "support_scope": "FOREIGN_TARIFF_NOT_SUPPORTED"
   },
   {
    "id": "D02",
@@ -1033,7 +1053,8 @@
    },
    "actual_answer": "PRESENTATION_ANSWERS.md#d02",
    "answer_accuracy": "통과 (표현 문제)",
-   "readability": "보통 (작성자 판단)"
+   "readability": "보통 (작성자 판단)",
+   "support_scope": "FOREIGN_TARIFF_NOT_SUPPORTED"
   },
   {
    "id": "D03",
@@ -1095,7 +1116,8 @@
    },
    "actual_answer": null,
    "answer_accuracy": null,
-   "readability": null
+   "readability": null,
+   "support_scope": "FOREIGN_TARIFF_NOT_SUPPORTED"
   },
   {
    "id": "D04",
@@ -1190,7 +1212,8 @@
    },
    "actual_answer": null,
    "answer_accuracy": null,
-   "readability": null
+   "readability": null,
+   "support_scope": "FOREIGN_TARIFF_NOT_SUPPORTED"
   },
   {
    "id": "D05",
@@ -1251,7 +1274,8 @@
    },
    "actual_answer": null,
    "answer_accuracy": null,
-   "readability": null
+   "readability": null,
+   "support_scope": "FOREIGN_TARIFF_NOT_SUPPORTED"
   },
   {
    "id": "D06",
@@ -1318,7 +1342,8 @@
    },
    "actual_answer": null,
    "answer_accuracy": null,
-   "readability": null
+   "readability": null,
+   "support_scope": "FOREIGN_TARIFF_NOT_SUPPORTED"
   },
   {
    "id": "D07",
@@ -1379,7 +1404,8 @@
    },
    "actual_answer": null,
    "answer_accuracy": null,
-   "readability": null
+   "readability": null,
+   "support_scope": "FOREIGN_TARIFF_NOT_SUPPORTED"
   },
   {
    "id": "D08",
@@ -1446,7 +1472,8 @@
    },
    "actual_answer": null,
    "answer_accuracy": null,
-   "readability": null
+   "readability": null,
+   "support_scope": "FOREIGN_TARIFF_NOT_SUPPORTED"
   },
   {
    "id": "E01",
@@ -1520,7 +1547,8 @@
    },
    "actual_answer": "FINAL_QUESTIONS_RUN.md#e01",
    "answer_accuracy": "통과",
-   "readability": "보통 (작성자 판단)"
+   "readability": "보통 (작성자 판단)",
+   "support_scope": "FOREIGN_TARIFF_NOT_SUPPORTED"
   },
   {
    "id": "E02",
@@ -1587,7 +1615,8 @@
    },
    "actual_answer": "PRESENTATION_ANSWERS.md#e02",
    "answer_accuracy": "통과",
-   "readability": "쉬움 (작성자 판단)"
+   "readability": "쉬움 (작성자 판단)",
+   "support_scope": "FOREIGN_TARIFF_NOT_SUPPORTED"
   },
   {
    "id": "E03",
@@ -1668,7 +1697,8 @@
    },
    "actual_answer": null,
    "answer_accuracy": null,
-   "readability": null
+   "readability": null,
+   "support_scope": "FOREIGN_TARIFF_NOT_SUPPORTED"
   },
   {
    "id": "E04",
@@ -1835,7 +1865,8 @@
    },
    "actual_answer": null,
    "answer_accuracy": null,
-   "readability": null
+   "readability": null,
+   "support_scope": "FOREIGN_TARIFF_NOT_SUPPORTED"
   },
   {
    "id": "F01",
@@ -1863,7 +1894,8 @@
    },
    "actual_answer": "FINAL_QUESTIONS_RUN.md#f01",
    "answer_accuracy": "실패 (통칙 풀이 오류)",
-   "readability": "보통 (작성자 판단)"
+   "readability": "보통 (작성자 판단)",
+   "support_scope": "SUPPORTED"
   },
   {
    "id": "F02",
@@ -1893,7 +1925,8 @@
    },
    "actual_answer": "FINAL_QUESTIONS_RUN.md#f02",
    "answer_accuracy": "통과",
-   "readability": "쉬움 (작성자 판단)"
+   "readability": "쉬움 (작성자 판단)",
+   "support_scope": "FOREIGN_TARIFF_NOT_SUPPORTED"
   },
   {
    "id": "F03",
@@ -1921,7 +1954,8 @@
    },
    "actual_answer": null,
    "answer_accuracy": null,
-   "readability": null
+   "readability": null,
+   "support_scope": "SUPPORTED"
   },
   {
    "id": "F04",
@@ -1973,7 +2007,8 @@
    },
    "actual_answer": "PRESENTATION_ANSWERS.md#재변경-사례-연번-446--585",
    "answer_accuracy": "통과 (이전 결정만 검색되면 틀림)",
-   "readability": null
+   "readability": null,
+   "support_scope": "SUPPORTED"
   },
   {
    "id": "F05",
@@ -2040,7 +2075,8 @@
    },
    "actual_answer": null,
    "answer_accuracy": null,
-   "readability": null
+   "readability": null,
+   "support_scope": "FOREIGN_TARIFF_NOT_SUPPORTED"
   },
   {
    "id": "F06",
@@ -2068,7 +2104,8 @@
    },
    "actual_answer": null,
    "answer_accuracy": null,
-   "readability": null
+   "readability": null,
+   "support_scope": "SUPPORTED"
   },
   {
    "id": "G01",
@@ -2125,7 +2162,8 @@
    },
    "actual_answer": null,
    "answer_accuracy": null,
-   "readability": null
+   "readability": null,
+   "support_scope": "FOREIGN_TARIFF_NOT_SUPPORTED"
   },
   {
    "id": "G02",
@@ -2173,7 +2211,8 @@
    },
    "actual_answer": null,
    "answer_accuracy": null,
-   "readability": null
+   "readability": null,
+   "support_scope": "SUPPORTED"
   },
   {
    "id": "H01",
@@ -2230,7 +2269,9 @@
    },
    "actual_answer": null,
    "answer_accuracy": null,
-   "readability": null
+   "readability": null,
+   "support_scope": "SUPPORTED"
   }
- ]
+ ],
+ "support_scope_note": "2026-12-16 데이터 사용 정책 기준. FOREIGN_TARIFF_NOT_SUPPORTED 는 외국 관세율을 묻는 질문이라 관세율 부분은 지원 범위 아님 안내가 기대 결과다 (분류 부분은 그대로)."
 }

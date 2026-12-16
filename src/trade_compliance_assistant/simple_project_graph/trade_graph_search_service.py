@@ -1,160 +1,160 @@
-"""그래프 검색 Service: 기본 검색 결과의 품목·국가·사례에서 출발해 Neo4j 의 관계를 따라갑니다.
+"""그래프 탐색 Service: 고정 Cypher 4종을 실행하고, 찾은 결정의 원천 키로 Oracle 에서 근거를 다시 읽습니다.
 
-    검색 결과 ─┬ 직접 관계 : 품목 계층(상위 분류·하위 세번),
-              │              품목 → 원산지결정기준 → 협정 → 당사국,  나라 → 협정·무역규제
-              └ Multi-hop : 사례 → 분류 근거 ← 다른 사례 → 다른 품목,  품목 → 통제번호 ← 다른 품목
-    결과 = 관계 경로(graph_paths) + 경로에 나온 대상의 근거 문서
-
-관계는 그래프에서 조회한 것만 씁니다. 근거 문서의 내용은 Oracle 에서 읽습니다.
-TradeSearchService 를 상속해 검색(retrieve)은 그대로이고 관계 확장(expand)이 더해집니다.
-
-이 파일은 그래프 두 패키지에서 내용이 같다.
+그래프는 연결 관계만 알려 줍니다. 답변 근거의 원문은 항상 Oracle 에서 현재 데이터 사용 정책으로 조회합니다.
 """
 
 import logging
 
-from openai import OpenAI
-
-from .trade_graph_repository import NOT_LOADED, TradeGraphRepository
-from .trade_search_service import TradeSearchService
+from .config import GRAPH_PATH_LIMIT, MAX_GRAPH_CASES, MAX_GRAPH_START
+from .data_usage_service import CLSF_DECISION, GRAPH_PATH, HS_CODE, RAG_PATH, RULE_DOC, DataUsagePolicy
+from .question_analysis_service import QuestionAnalysis
+from .trade_search_service import cited_rules
 
 logger = logging.getLogger(__name__)
 
-MAX_AGREEMENT_PATHS = 12
-MAX_RELATED_CASES = 3
-MAX_CONTROL_PATHS = 6
-MAX_CHILDREN = 8                                                     # 계층 경로에 이름을 적는 하위 세번 수
+LABELS = {"reclassification": "재변경 후보", "same_hs6": "같은 HS 6자리 결정", "same_rule": "같은 통칙·주 인용",
+          "hs_hierarchy": "HS 계층"}
+# 시작 결정(Oracle 근거 또는 질문의 연번)이 있어야 하는 탐색
+NEEDS_START = ("reclassification", "same_hs6")
 
 
-def label(key: str) -> str:
-    """HS:330499 -> HS 330499"""
-    return key.replace(":", " ", 1)
+class TradeGraphSearchService:
 
-
-class TradeGraphSearchService(TradeSearchService):
-
-    def __init__(self, client: OpenAI, repository, graph: TradeGraphRepository, **options) -> None:
-        super().__init__(client, repository, **options)
-        self.graph = graph
+    def __init__(self, repository, graph) -> None:
+        self.repository = repository                                     # Oracle (근거 원문)
+        self.graph = graph                                               # Neo4j (관계)
 
     # ==============================================================
-    # 검색 결과에 관계 경로와 관련 근거를 더한다
-    # result: retrieve() 의 반환값 / multihop: 여러 단계 관계까지 따라갈지
-    # 반환: {"documents": 원래 근거 + 관련 근거, "graph_paths": [{"kind", "text", "ids"}], "gaps": [...]}
+    # 그래프에 쓸 수 있는 원천 파일: 검색 근거로 쓸 수 있고(RAG) 그래프 사용이 허용된(GRAPH_ALLOWED) 것
     # ==============================================================
-    def expand(self, result: dict, multihop: bool = True) -> dict:
-        documents, gaps = list(result["documents"]), list(result["gaps"])
+    def allowed_sources(self, policy: DataUsagePolicy) -> dict[str, list[str]]:
+        kinds = {"decision_sources": CLSF_DECISION, "rule_sources": RULE_DOC, "code_sources": HS_CODE}
+        return {name: policy.allowed(kind, RAG_PATH, GRAPH_PATH) for name, kind in kinds.items()}
 
-        if not self.graph.is_loaded():
-            return {"documents": documents, "graph_paths": [], "gaps": [*gaps, NOT_LOADED]}
-        analysis = result["analysis"]
-        hs_keys = [f"HS:{code}" for code in result["hs_codes"]]
-        country_keys = [f"COUNTRY:{code}" for code in analysis["importers"] if code != "KOR"]
-        agreement_keys = [f"FTA:{code}" for code in analysis["agreements"]]
-        paths = []
+    # ==============================================================
+    # 반환: {graph: 추적 정보, graph_documents: Oracle 에서 다시 읽은 결정 근거}
+    # cases 는 Retrieval Agent 가 찾은 결정 근거다.
+    # ==============================================================
+    def explore(self, question: str, analysis: QuestionAnalysis, cases: list[dict], traversals: list[str],
+                policy: DataUsagePolicy) -> dict:
+        allowed = self.allowed_sources(policy)
+        allowed_ids = {value for values in allowed.values() for value in values}
+        entries = analysis.entry_numbers or [case["decision"]["entry_no"] for case in cases[:MAX_GRAPH_START]]
+        trace = {"status": "DONE", "start_entries": entries, "traversals": []}
 
-        if hs_keys and "classification" in analysis["topics"]:
-            paths += self.hierarchy_paths(hs_keys)
+        if not allowed["decision_sources"]:
+            return {"graph": trace | {"status": "RESTRICTED"}, "graph_documents": []}
 
-        if hs_keys:
-            paths += self.agreement_paths(hs_keys, country_keys, agreement_keys)
+        try:
+            for name in traversals:
+                parameters = self.parameters(name, question, analysis, cases, entries, allowed)
 
-        if country_keys and set(analysis["topics"]) & {"agreement", "trade_measure", "origin_rule"}:
-            paths += self.country_paths(country_keys)
+                if parameters is None:
+                    trace["traversals"].append({"name": name, "label": LABELS[name], "paths": [],
+                                                "skipped": "시작할 결정·코드·규정이 없음"})
+                    continue
+                rows = self.graph.select(name, parameters)
+                # 조회 조건과 별개로 한 번 더 확인: 허용되지 않은 원천이 섞인 경로는 버린다
+                paths = [self.path(name, row) for row in rows if set(row["sources"]) <= allowed_ids]
+                trace["traversals"].append({"name": name, "label": LABELS[name], "paths": paths})
+        except Exception as error:                                       # Neo4j 장애·설정 누락: Oracle 근거만 쓴다
+            logger.warning("그래프 탐색 실패: %s", type(error).__name__)
+            return {"graph": trace | {"status": "FAILED", "error": type(error).__name__, "traversals": []},
+                    "graph_documents": []}
+        return {"graph": trace, "graph_documents": self.documents(trace, cases, policy)}
 
-        if multihop:
-            case_keys = [doc["id"] for doc in documents if doc["kind"] == "case"][:3]
+    def parameters(self, name: str, question: str, analysis: QuestionAnalysis, cases: list[dict],
+                   entries: list[int], allowed: dict) -> dict | None:
+        base = {"limit": GRAPH_PATH_LIMIT, "decision_sources": allowed["decision_sources"]}
 
-            if "classification" in analysis["topics"] and (hs_keys or case_keys):
-                paths += self.related_case_paths(hs_keys, case_keys)
+        if name in NEEDS_START:
+            return base | {"entries": entries} if entries else None
 
-            if "strategic" in analysis["topics"] and hs_keys:
-                paths += self.control_paths(hs_keys)
+        if name == "same_rule":
+            locators = [unit for unit, _ in cited_rules(question)]
 
-        # 경로에 나온 대상의 근거 문서를 더한다. 문서를 만들 수 없는 ID 는 경로에서 인용하지 않는다.
-        have = {doc["id"] for doc in documents}
+            if not (allowed["rule_sources"] and (locators or entries)):
+                return None
+            # 질문에 규정을 적었으면 그 규정만, 없으면 시작 결정이 인용한 규정
+            return base | {"rule_sources": allowed["rule_sources"], "locators": locators,
+                           "entries": [] if locators else entries}
+        codes = [code for code in analysis.hs_codes]
 
-        for doc_id in dict.fromkeys(doc_id for path in paths for doc_id in path["ids"]):
+        if not codes:                                                    # 코드를 적지 않았으면 시작 결정의 호(4자리)
+            codes = [code[:4] for case in cases[:MAX_GRAPH_START] for code in case["decision"]["decided_hs6"] if code]
 
-            if doc_id not in have and (document := self.find_document(doc_id)):
-                documents.append(document)
-                have.add(doc_id)
+        if not (codes and allowed["code_sources"]):
+            return None
+        return base | {"code_sources": allowed["code_sources"], "codes": list(dict.fromkeys(codes))}
 
-        for path in paths:
-            path["ids"] = [doc_id for doc_id in path["ids"] if doc_id in have]
-            path["text"] += "".join(f" [{doc_id}]" for doc_id in path["ids"])
-        logger.info("관계 탐색: 경로 %d개, 근거 %d건", len(paths), len(documents))
-        return {"documents": documents, "graph_paths": paths, "gaps": gaps}
+    # ==============================================================
+    # 조회 행 하나 -> 시작 노드, 중간 노드·관계, 끝 결정, 읽는 경로 문자열
+    # ==============================================================
+    def path(self, name: str, row: dict) -> dict:
+        end = f"(결정 {row['entry_no']})"
+        found = {"decision_id": row["decision_id"], "entry_no": row["entry_no"], "published_on": row["published_on"]}
 
-    def find_document(self, doc_id: str) -> dict | None:
-        kind, _, code = doc_id.partition(":")
+        if name == "reclassification":
+            start, via = f"(결정 {row['start_entry']})", row["via"]
 
-        if kind == "FTA":
-            return self.repository.agreement_document(code)
+            if via == "TCA_CITES_PRIOR":
+                shared = ", ".join(row["shared"])
+                return found | {"start": start, "middle": row["shared"], "confirmed": False,
+                                "text": f"{start}-[TCA_CITES_PRIOR]->(종전공문 {shared})<-[TCA_CITES_PRIOR]-{end}",
+                                "relation": f"연번 {row['start_entry']}({row['start_date']})와 연번 {row['entry_no']}"
+                                            f"({row['published_on']})는 같은 종전공문 {shared} 을 인용한 재변경 후보다. "
+                                            "확정된 법적 변경 이력이 아니다."}
+            later, earlier = ((row["entry_no"], row["start_entry"]) if via == "TCA_REPLACED_BY"
+                              else (row["start_entry"], row["entry_no"]))
+            return found | {"start": start, "middle": [], "confirmed": True,
+                            "text": f"(결정 {earlier})-[TCA_REPLACED_BY]->(결정 {later})",
+                            "relation": f"원천 기록: 연번 {earlier} 의 후속 결정은 연번 {later} 이다."}
 
-        if kind == "CONTROL":
-            found = self.repository.control_documents(code, limit=1)
-            return found[0] if found else None
-        return self.corpus.by_id.get(doc_id)
+        if name == "same_hs6":
+            start = f"(결정 {row['start_entry']})"
+            return found | {"start": start, "middle": [row["start_item"], row["hs6"], row["item"]], "confirmed": True,
+                            "text": f"{start}-[TCA_HAS_ITEM]->({row['start_item']})-[TCA_IN_HS6]->(HS6 {row['hs6']})"
+                                    f"<-[TCA_IN_HS6]-({row['item']})<-[TCA_HAS_ITEM]-{end}",
+                            "relation": f"연번 {row['entry_no']} 도 연번 {row['start_entry']} 와 같은 HS {row['hs6']} 로 결정됐다."}
 
-    # ---------------------------------------------------------------- 직접 관계
-    def hierarchy_paths(self, hs_keys: list[str]) -> list[dict]:
-        paths = []
+        if name == "same_rule":
+            return found | {"start": f"(규정 {row['rule']})", "middle": [row["rule_key"]], "confirmed": True,
+                            "text": f"(규정 {row['rule']} {row['rule_key']})<-[TCA_CITES_RULE]-{end}",
+                            "relation": f"연번 {row['entry_no']} 의 결정 원문은 {row['rule']} 을(를) 인용한다."}
+        chain = "-[TCA_PARENT_OF]->".join(f"(HS {code})" for code in row["codes"])
+        return found | {"start": f"(HS {row['codes'][0]})", "middle": row["codes"][1:] + [row["item"]], "confirmed": True,
+                        "text": f"{chain}<-[TCA_DECIDED_AS]-({row['item']})<-[TCA_HAS_ITEM]-{end}",
+                        "relation": f"연번 {row['entry_no']} 는 HS {row['codes'][0]} 아래의 {row['codes'][-1]}"
+                                    f"({row['name'] or '품명 미확인'})로 결정됐다."}
 
-        for row in self.graph.hierarchy_paths(hs_keys, MAX_CHILDREN):
-            lineage = " → ".join(f"{label(node['key'])} {node['name'] or ''}".strip() for node in row["LINEAGE"])
-            text = f"품목 계층: {lineage}"
+    # ==============================================================
+    # 새로 찾은 결정을 탐색 종류를 번갈아 MAX_GRAPH_CASES 건까지 골라 Oracle 에서 읽는다.
+    # 관계 설명(relations)은 근거로 실제 읽은 결정과 이미 있던 결정에 대한 것만 남긴다.
+    # ==============================================================
+    def documents(self, trace: dict, cases: list[dict], policy: DataUsagePolicy) -> list[dict]:
+        have = {case["decision"]["entry_no"] for case in cases}
+        queues = [[path for path in step["paths"] if path["entry_no"] not in have] for step in trace["traversals"]]
+        chosen: dict[str, int] = {}
 
-            if row["CHILD_COUNT"]:
-                children = ", ".join(f"{label(node['key'])} {node['name'] or ''}".strip() for node in row["CHILDREN"])
-                text += f" / 하위 세번 {row['CHILD_COUNT']}개: {children}"
-            else:
-                text += " / 하위 세번 없음"
-            paths.append({"kind": "hierarchy", "text": text, "ids": [row["HS_KEY"]]})
-        return paths
+        while len(chosen) < MAX_GRAPH_CASES and any(queues):
 
-    def agreement_paths(self, hs_keys: list[str], country_keys: list[str], agreement_keys: list[str]) -> list[dict]:
-        rows = self.graph.agreement_paths(hs_keys, country_keys, agreement_keys, MAX_AGREEMENT_PATHS)
-        paths = []
+            for queue in queues:
 
-        for row in rows:
-            text = f"{label(row['HS_KEY'])} → 원산지결정기준 → {row['AGREEMENT_NAME']}"
+                if queue and len(chosen) < MAX_GRAPH_CASES:
+                    path = queue.pop(0)
+                    chosen[path["decision_id"]] = path["entry_no"]
+        documents = self.repository.decision_documents(policy, list(chosen))
+        usable = have | {doc["decision"]["entry_no"] for doc in documents}
 
-            if row["PARTIES"]:
-                text += f" → 당사국 {', '.join(row['PARTIES'])}"
-            paths.append({"kind": "agreement", "text": text, "ids": [row["RULE_KEY"], row["AGREEMENT_KEY"]]})
-        return paths
+        for step in trace["traversals"]:
 
-    def country_paths(self, country_keys: list[str]) -> list[dict]:
-        paths = []
+            for path in step["paths"]:
+                path["evidence_id"] = f"CASE:{path['entry_no']}" if path["entry_no"] in usable else None
+        return documents
 
-        for row in self.graph.country_paths(country_keys):
-            names = ", ".join(row["AGREEMENT_NAMES"]) or "이 데이터에 없음"
-            text = (f"{row['COUNTRY_NAME']} → 참여 협정: {names} / "
-                    f"이 나라가 부과한 무역규제 조치 {row['MEASURE_COUNT']}건 (데이터 범위 안)")
-            paths.append({"kind": "country", "text": text, "ids": row["AGREEMENT_KEYS"]})
-        return paths
 
-    # ---------------------------------------------------------------- Multi-hop
-    def related_case_paths(self, hs_keys: list[str], case_keys: list[str]) -> list[dict]:
-        paths = []
-
-        for row in self.graph.related_cases(hs_keys, case_keys, MAX_RELATED_CASES):
-            seeds = ", ".join(label(key) for key in row["SEEDS"])
-            text = (f"기준 사례({seeds}) → 같은 분류 근거({', '.join(row['REFERENCES'])}) → "
-                    f"다른 사례 \"{row['CASE_NAME']}\" → {label(row['HS_KEY'])}")
-            paths.append({"kind": "related_case", "text": text, "ids": [*row["SEEDS"], row["CASE_KEY"]]})
-        return paths
-
-    def control_paths(self, hs_keys: list[str]) -> list[dict]:
-        paths = []
-
-        for row in self.graph.control_paths(hs_keys, MAX_CONTROL_PATHS):
-            line = row["LINE_KEY"].split(":", 1)[1]
-            text = f"{label(row['HS_KEY'])} → 세번 {line} → 통제번호 {row['CONTROL_NUMBER']} (해당 가능성, 판정 아님)"
-
-            if row["OTHER_COUNT"]:
-                others = ", ".join(label(key) for key in row["OTHER_KEYS"])
-                text += f" ← 같은 번호에 연계된 다른 품목 {row['OTHER_COUNT']}개 (예: {others})"
-            paths.append({"kind": "control", "text": text, "ids": [f"CONTROL:{line}"]})
-        return paths
+# 답변·검증에 함께 전달할 관계: 근거로 읽은 결정에 대한 것만 [(근거 ID, 설명과 경로)]
+def relations_of(graph: dict | None) -> list[tuple[str, str]]:
+    found = [(path["evidence_id"], f"{path['relation']} (경로: {path['text']})") for step in (graph or {}).get("traversals", [])
+             for path in step["paths"] if path.get("evidence_id")]
+    return list(dict.fromkeys(found))

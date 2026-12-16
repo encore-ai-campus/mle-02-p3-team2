@@ -1,5 +1,7 @@
 # RAG·GraphRAG 검색 및 근거 설계
 
+> 2026-12-15 주의: 이 문서의 테이블·컬럼 이름은 설계 당시 이름이 섞여 있다 (예: `TCA_CUSTOMS_TERRITORY`→`TCA_TERRITORY`, `TCA_DOCUMENT`→`TCA_DOC`, `TCA_HS_CODE`→`TCA_HS_CD`, `TCA_CLASSIFICATION_DECISION*`→`TCA_CLSF_DCSN*`). 현행 이름은 [테이블 정의서](05_TABLE_SPECIFICATION.md)와 [실제 스키마](08_ORACLE_A2_LIVE_SCHEMA.md)를 따른다. 설계 의도 기록이라 본문 이름은 바꾸지 않았다.
+
 [이중 청킹 이관 결과](../ORACLE_DOC_DUAL_CHUNK_MIGRATION_RESULT.md)
 
 
@@ -134,4 +136,4 @@ DOC_LOC은 위치 유형·원천 이름·계층·오프셋·해시·독립 시�
 
 관할 검색은 TCA_REL_CUSTOMS_TERRITORY_COUNTRY에서 국가와 기준일에 해당하는 후보 영역을 조회한 후 판본·품목·관세율을 탐색한다. 영토 예외, 원산지, 세율 적용기간을 개별 검증한다. GraphRAG 관계에는 기간, 범위와 공식 근거를 함께 노출한다.
 
-기준일에 적용이 확정된 관계는 START_DATE가 있는 포함 기간으로 조회한다. START_DATE NULL 행은 CONFIRM_DATE 이전에는 후보에서 제외하고, 그 이후에도 확인일 기준 후보로만 별도 표시한다.
+기준일에 적용이 확정된 관계는 START_DATE가 있는 포함 기간으로 조회한다. VALID_START_DATE NULL 행은 CONFIRM_DATE 이전에는 후보에서 제외하고, 그 이후에도 확인일 기준 후보로만 별도 표시한다.

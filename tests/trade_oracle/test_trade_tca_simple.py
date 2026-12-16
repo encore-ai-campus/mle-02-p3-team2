@@ -199,7 +199,7 @@ def test_rate_table_preserves_country_code_component_and_agreement_connections()
 def test_korean_rate_codes_are_not_called_general_rate_and_unparsed_rate_keeps_source_text():
     korea = tariff("KOR", "대한민국", [("8715000000", "A", None, "관세율(%) 5", "종가 5%", "AD_VALOREM")])
     row = rate_comparison([korea], [])[0]
-    assert "일반 세율" not in row and row["한국 부호별 (뜻 미확인)"] == "A 5%"
+    assert "일반 세율" not in row and row["한국 관세율구분 부호별"] == "A 5%"
     unparsed = {"value": "숫자 해석 없음 (무관세라는 뜻이 아님, 원문 확인)", "form": "UNVERIFIED", "raw": "See note 3"}
     assert short_rate(unparsed) == "See note 3"
 
@@ -216,7 +216,7 @@ def test_prompt_gives_item_names_for_decided_codes():
 
 
 # ---------------------------------------------------------------- 평가용 질문 세트
-QUESTION_SET = Path(__file__).resolve().parents[2] / "docs/trade_oracle/QUESTION_SET.json"
+QUESTION_SET = Path(__file__).resolve().parents[2] / "src/trade_compliance_assistant/docs/QUESTION_SET.json"
 
 
 def test_question_set_is_consistent_with_its_sources():
@@ -321,7 +321,8 @@ def test_rate_summary_orders_countries_only_when_every_general_rate_is_known():
     assert rate_summary([mexico, china], [])[0].endswith("일반 세율이 낮은 순서: 중국 6%, 멕시코 15%")
     unknown = tariff("AUS", "호주", [("8423100000", "BASE", None, "x", "숫자 해석 없음", "UNVERIFIED")])
     assert not any("낮은 순서" in line for line in rate_summary([china, unknown], []))
-    assert rate_summary([tariff("KOR", "대한민국", [("1", "A", None, "5", "종가 5%", "AD_VALOREM")])], []) == []
+    korea = rate_summary([tariff("KOR", "대한민국", [("8715000000", "A", None, "5", "종가 5%", "AD_VALOREM")])], [])
+    assert korea == ["대한민국 · 품목(8715.00): A 5%."]                  # 한국은 부호 그대로 보여 주고 순서를 매기지 않는다
 
 
 @pytest.mark.parametrize("claim", [
@@ -418,6 +419,8 @@ def test_model_answer_toggles_without_running_and_keeps_the_question():
     for number in range(len(PRESENTATION_QUESTIONS)):
         app.button(key=f"model_answer_{number}").click().run()
         assert not app.exception and app.text_area[0].value == "입력해 둔 질문"
-        assert any("사전에 작성한 모범답변" in box.value for box in app.info)
+        shown = any("사전에 작성한 모범답변" in box.value for box in app.info)
+        hidden = any("지원하지 않는 나라의 관세율" in box.value for box in app.warning)
+        assert (shown, hidden) == ((True, False) if number == 0 else (False, True))   # ②③ 은 외국 관세율 질문
         app.button(key=f"model_answer_{number}").click().run()
         assert not any("사전에 작성한 모범답변" in box.value for box in app.info)
