@@ -18,7 +18,9 @@ from ..service.trade_answer_service import POLICY_CHANGED_ANSWER, TradeAnswerSer
 from ..service.trade_planner_service import TradePlannerService                                                         # 질문 분석·실행 계획 Service
 from ..repository.trade_repository import TradeRepository                                                               # Oracle 읽기 전용 데이터 Repository
 from ..service.trade_search_service import TradeSearchService                                                           # SQL·Vector·BM25 검색 Service
-from ..service.trade_workflow_service import TradeWorkflowService                                                       # Supervisor와 Agent의 LangGraph 실행 Service
+from ..service.trade_workflow_service import TradeWorkflowService, ignore_progress                                      # Supervisor와 Agent의 LangGraph 실행 Service
+from ..model.agent_state_model import ProgressCallback, TradeState                                                      # Workflow 최종 State 와 진행 콜백 자료형
+from ..model.trade_result_model import TradeResult                                                                      # 화면·CLI 에 돌려주는 결과 자료형
 
 logger = logging.getLogger(__name__)                                                                                    # 요청 단계와 실패 사유를 기록하는 모듈 Logger
 
@@ -89,7 +91,7 @@ def supported_territories() -> set[str]:
 # ==============================================================
 # 응답을 보류 상태로 바꾸고 사유를 기록
 # ==============================================================
-def withheld(result: dict, reason: str, answer: str) -> dict:
+def withheld(result: TradeResult, reason: str, answer: str) -> TradeResult:
     """보류 결과. 사유 코드를 결과와 로그에 남긴다."""
     logger.info("응답 보류 사유: %s", reason)                                                                                 # 사유 코드만 기록해 근거 원문 노출을 피함
     return result | {"status": "WITHHELD", "withheld_reason": reason, "answer": answer}                                 # 기존 결과를 복사해 보류 필드를 덮어씀
@@ -98,7 +100,7 @@ def withheld(result: dict, reason: str, answer: str) -> dict:
 # ==============================================================
 # 처리 중 정책 변경을 발견하면 이전 정책으로 모은 자료를 폐기
 # ==============================================================
-def policy_changed(result: dict) -> dict:
+def policy_changed(result: TradeResult) -> TradeResult:
     """처리 중에 정책이 바뀐 요청은 이전 정책으로 모은 자료와 답을 모두 버린다."""
     cleared = {"documents": [], "chunk_hits": [], "hs_candidates": [], "code_names": {}, "gaps": [],                    # 현재 정책과 다른 시점에 모은 근거·후보·오류 상태를 초기화
                "restrictions": [], "usage_notices": [], "notices": [], "problems": []}                                  # 이전 정책으로 얻은 근거와 파생 결과
@@ -120,7 +122,7 @@ class TradeController:
                                                                                                                         # progress: 실행 중인 Agent 이름을 받는 함수. 기본 lambda는 호출해도 아무 작업도 하지 않는다.
                                                                                                                         # endregion
                                                                                                                         # ==============================================================
-    def run(self, question: str, search_only: bool = False, progress=lambda step: None) -> dict:
+    def run(self, question: str, search_only: bool = False, progress: ProgressCallback = ignore_progress) -> TradeResult:
         question = question.strip()                                                                                     # 앞뒤 공백을 제거한 값으로 입력을 확인하고 검색
 
         if not question:                                                                                                # 공백 제거 뒤에도 질문 내용이 남았는지 확인
@@ -129,7 +131,7 @@ class TradeController:
         repository, client = shared_resources()                                                                         # 프로세스 공유 Oracle Repository와 OpenAI Client
 
         try:                                                                                                            # 검색·답변 중 예외가 나도 요청 시간 로깅은 finally에서 수행
-            search = TradeSearchService(client, repository)                                                             # 요청 정책과 검색 문서 색인을 가진 검색 Service
+            search: TradeSearchService = TradeSearchService(client, repository)                                         # 요청 정책과 검색 문서 색인을 가진 검색 Service
 
             result = self.respond(search, client, question, search_only, progress)                                      # Agent 실행 후 화면 결과 구조로 변환
 
@@ -145,17 +147,21 @@ class TradeController:
                                                                                                                         #   입력: 검색 Service, OpenAI Client, 질문, 검색 전용 여부, 진행 콜백
                                                                                                                         #   반환: 결과 목록 기본값과 실행 상태·답변을 포함한 dict
                                                                                                                         # ==============================================================
-    def respond(self, search: TradeSearchService, client: OpenAI, question: str, search_only: bool, progress) -> dict:
-        workflow = TradeWorkflowService(TradePlannerService(client, search), search, TradeAnswerService(client),        # Planner·검색·답변 Service를 요청 단위 Workflow에 연결
-                                        progress)                                                                       # Controller가 객체를 조립해 Workflow에 의존성을 주입
-        state = workflow.run(question, search_only)                                                                     # LangGraph 실행 결과 State를 받음
+    def respond(
+        self, search: TradeSearchService, client: OpenAI, question: str, search_only: bool, progress: ProgressCallback
+    ) -> TradeResult:
+        workflow: TradeWorkflowService = TradeWorkflowService(                                                          # Planner·검색·답변 Service를 요청 단위 Workflow에 연결 Controller가 객체를 조립해 Workflow에 의존성을 주입
+            TradePlannerService(client, search), search, TradeAnswerService(client),
+            progress,
+        )
+        state: TradeState = workflow.run(question, search_only)                                                         # LangGraph 실행 결과 State를 받음
 
                                                                                                                         # --------------------------------------------------------------
                                                                                                                         # 각 결과 키에 리스트 또는 dict를 만드는 함수를 연결한다.
                                                                                                                         # State 키가 없거나 값이 비어 있으면 empty()를 호출해 새 기본값을 만든다.
                                                                                                                         # 화면과 CLI가 매번 누락 키를 검사할 필요 없이 같은 자료형을 받는다.
                                                                                                                         # --------------------------------------------------------------
-        result = {key: state.get(key) or empty() for key, empty in RESULT_LISTS.items()}                                # 없거나 빈 결과를 키별 기본 자료형으로 맞춤
+        result: TradeResult = {key: state.get(key) or empty() for key, empty in RESULT_LISTS.items()}                   # 없거나 빈 결과를 키별 기본 자료형으로 맞춤
 
         result |= {key: state.get(key) for key in ("analysis", "reference", "withheld_reason")}                         # 분석·평가 기준일·보류 사유 추가
         result["status"] = state["status"]                                                                              # 화면 분기에서 반드시 필요한 상태를 복사
@@ -174,5 +180,5 @@ class TradeController:
 #   반환: TradeController가 만든 검색·답변 결과
 # ==============================================================
 @logged_request(LOG_PROJECT, LOG_MODULE, "RAG", sql_file=SQL_LOG_PATH)
-def answer_trade_question(question: str, *, search_only: bool = False, progress=lambda step: None) -> dict:
+def answer_trade_question(question: str, *, search_only: bool = False, progress: ProgressCallback = ignore_progress) -> TradeResult:
     return TradeController().run(question, search_only, progress)                                                       # Common decorator가 요청 SQL 로그를 묶고 Controller에 위임

@@ -8,6 +8,7 @@
   상세 보기: 근거 원문, 유사 결정 사례(RAG), 관세율 SQL 조회 결과, 검색 점수
 """
 
+from dataclasses import dataclass                                                                                        # 화면 질문 요청 값을 담는 데이터 클래스
 import json                                                                                                              # 검증 예시와 저장된 모범 답변을 로컬 JSON에서 읽음
 import logging                                                                                                           # 화면과 지원 범위 조회 실패의 예외 타입을 터미널에 기록
 import re                                                                                                                # 세율 표현 중 단일 숫자로 해석 가능한 패턴 식별
@@ -19,6 +20,10 @@ import pandas as pd                                                             
 import streamlit as st                                                                                                   # 위젯·콜백·세션 상태·결과 화면 렌더링
 
 from ..service.trade_answer_service import AGREEMENT_NAMES, readable_answer, source_label                                # 협정 표시 이름과 답변·출처 인용 표기 변환
+from ..model.agent_state_model import DataRestriction                                                                    # 데이터 사용 제한 자료형
+from ..model.evidence_model import EvidenceDocument, TariffDocument, TariffRateLine                                      # 근거 문서·관세율 한 줄 자료형
+from ..model.search_model import HsCandidate                                                                             # 구성품별 HS 후보 자료형
+from ..model.trade_result_model import ScreenResult, TradeResult                                                         # Controller 결과와 화면 저장 결과 자료형
 
 # 예시 질문. 고른 뒤 입력 칸에서 자유롭게 고쳐 쓸 수 있다.
 EXAMPLE_GROUPS = {                                                                                                       # 질문 유형별로 사용자가 고를 수 있는 검증된 예시 문장
@@ -113,7 +118,7 @@ US_FREE_LIST = re.compile(r"Free \(([^()]*)\)")                                 
 # ==============================================================
 # 화면용 행 dict 목록을 DataFrame으로 바꾸고 전달받은 표시 옵션으로 표를 그림
 # ==============================================================
-def table(rows: list[dict], **options) -> None:
+def table(rows: list[dict[str, object]], **options: object) -> None:
     st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch", **options)                                        # **options로 표의 선택 표시 옵션을 이름 있는 인자로 넘김
 
 
@@ -234,32 +239,37 @@ def toggle(key: str) -> None:
 
 
 # ==============================================================
-# 입력 위젯에서 질문을 얻어 버튼이 눌린 회차의 Controller 결과를 표시
-# 위젯 변경마다 스크립트가 재실행되므로 question_text와 result는 session_state에 둔다.
-# 예시를 바꿀 때만 입력을 덮고 빈 질문은 버튼을 비활성화한다.
-# region 입력 위젯에서 질문을 얻어 버튼이 눌린 회차의 Controller 결과를 표시
-# selectbox는 선택된 문자열, button은 클릭이 반영된 회차에서만 참인 값을 돌려준다.
-# supported: 지금 관세율을 지원하는 관세 영역 코드를 돌려주는 함수. 없으면 지원 영역이 없는 것으로 표시한다.
-# 지원 범위 콜백은 예시 표시에 쓰고, 실행 버튼은 별도 질문 콜백을 호출한다.
-# 질문하기와 검색만 실행은 search_only 값으로 구분하며 오류는 예외 타입만 화면 상태에 저장한다.
-# endregion
+# 화면에서 한 번 실행된 질문 요청 (입력창 질문·검색 전용 여부)
+# render_question_form 이 만들고 streamlit_app.py 가 읽어 Controller 에 넘긴다.
 # ==============================================================
-def run_app(title: str, run, supported=None) -> None:
+@dataclass
+class QuestionRequest:
+
+    # ==============================================================
+    # 멤버 변수 (질문 요청 값)
+    # ==============================================================
+    question: str                                                                                                        # 공백을 제거한 질문 문장
+    search_only: bool                                                                                                    # True 면 검색만 실행, False 면 질문하기(답변 생성)
+    started: float                                                                                                       # 버튼을 누른 시각(perf_counter). 결과의 실행 시간 계산에 사용
+
+
+# ==============================================================
+# 소개·예시·입력창·버튼을 그리고, 버튼이 눌린 재실행에서만 질문 요청을 반환
+# Controller 는 이 함수에서 부르지 않는다. 반환된 요청을 받은 streamlit_app.py 가 직접 호출한다.
+# 위젯을 조작할 때마다 스크립트가 다시 실행되므로 질문 문장과 이전 예시 선택은 session_state 에 둔다.
+#   territories: 지금 관세율을 지원하는 관세 영역 코드 집합. 조회에 실패했으면 None
+#   반환: 버튼이 눌린 재실행이면 QuestionRequest, 그 밖의 재실행이면 None
+# ==============================================================
+def render_question_form(title: str, territories: set[str] | None) -> QuestionRequest | None:
     st.set_page_config(page_title=title, layout="wide")                                                                  # 페이지 요소를 만들기 전에 제목과 넓은 레이아웃 설정
     st.title(title)                                                                                                      # 전달받은 프로젝트 이름을 화면 제목으로 표시
     st.caption("상품 이름과 구성을 평소 말로 물어보세요. HS 번호를 몰라도 됩니다. 관세율은 한국 수입 관세율만 지원합니다. "                                         # 실행 화면에서 한국 수입 관세율 지원 범위와 법적 한계를 상시 안내
                "참고용 정보이며 법적 효력이 없고, 품목분류와 FTA 적용 여부를 확정하지 않습니다.")                                                        # 입력 전 지원 지역과 응답의 비법적 성격을 상시 알림
     render_intro()                                                                                                       # 정적 소개·출처 안내 영역을 위젯 입력보다 먼저 표시
     countries = example_countries()                                                                                      # 예시 질문별 요청 관세 영역을 로컬 JSON에서 읽음
-    territories: set[str] = set()                                                                                        # 지원 범위 조회 실패 시 모든 예시를 미지원으로 표시할 기본값
-
-    if supported:                                                                                                        # 지원 범위 콜백이 제공된 프로젝트에서만 조회 시도
-
-        try:                                                                                                             # 범위 조회 실패가 질문 실행 화면 전체를 중단하지 않도록 처리
-            territories = supported()                                                                                    # 화면 예시 표시를 위해 현재 허용 관세 영역 집합 조회
-        except Exception as error:
-            logging.getLogger(__name__).warning("지원 범위 확인 실패: %s", type(error).__name__)                                 # 환경·접속 정보가 섞일 수 있는 예외 메시지는 남기지 않음
-            st.warning("지원 범위를 확인하지 못해 관세율 예시를 지원 범위 아님으로 표시합니다.")                                                       # 확인 실패를 지원으로 간주하지 않고 사용자에게 알림
+    if territories is None:                                                                                              # 지원 범위 조회에 실패해 진입점이 None 을 넘긴 경우
+        territories = set()                                                                                              # 실패 시 모든 예시를 미지원으로 표시할 기본값
+        st.warning("지원 범위를 확인하지 못해 관세율 예시를 지원 범위 아님으로 표시합니다.")                                                           # 확인 실패를 지원으로 간주하지 않고 사용자에게 알림
     render_presentation_questions(countries, territories)                                                                # 저장된 모범답변도 현재 지원 범위에 맞춰 표시
     left, right = st.columns([1, 3])                                                                                     # 질문 유형과 예시 선택 위젯을 좌우로 나눔
     group = left.selectbox("질문 유형", list(EXAMPLE_GROUPS), key="question_group")                                          # 선택한 질문 유형을 다음 예시 목록을 고르는 키로 사용
@@ -278,29 +288,39 @@ def run_app(title: str, run, supported=None) -> None:
     answer_clicked = left.button("질문하기", disabled=not question, type="primary")                                          # 공백 질문은 실행할 수 없도록 버튼 비활성화
     search_clicked = right.button("검색만 실행", disabled=not question)                                                       # 답변 생성 없이 검색 결과만 확인하는 별도 실행 버튼
 
-    if search_clicked or answer_clicked:                                                                                 # 버튼을 누른 실행에서만 부른다 (중복 호출 방지)
+    if not (search_clicked or answer_clicked):                                                                           # 버튼을 누른 재실행에서만 요청을 만든다 (중복 호출 방지)
+        return None                                                                                                      # 버튼이 안 눌렸으면 Controller 호출 없이 저장된 결과만 표시하게 한다
+    return QuestionRequest(question=question, search_only=search_clicked, started=perf_counter())                        # 검색 전용 여부는 눌린 버튼으로 결정
 
-        try:                                                                                                             # Controller 실패를 Streamlit 재실행 전체가 아닌 결과 상태로 변환
 
-            with st.status("실행 중입니다") as status:                                                                         # 실행 단계를 화면 상태 표시로 감싸 완료 시 닫음
-                started = perf_counter()                                                                                 # 사용자 클릭부터 완료까지 경과 시간을 측정
-                                                                                                                         # 단계 이름은 Controller 가 그 단계를 시작할 때 알려 준다
-                result = run(question, search_only=search_clicked,                                                       # 버튼 종류를 Controller 실행 모드로 전달해 검색 전용 여부 구분
-                             progress=lambda step: status.update(label=step))                                            # 단계 콜백은 기존 status 객체를 기억해 노드 진행명을 표시
-                st.session_state["result"] = result | {"question": question, "seconds": perf_counter() - started}        # Controller 결과를 복사하고 화면에 필요한 질문과 경과 시간을 덧붙임
-                status.update(label="실행 완료", state="complete")                                                           # 상태 컨테이너에 완료 결과 표시
-        except Exception as error:                                                                                       # 그래프·DB·모델 실행 예외를 화면 전체 중단 대신 상태로 보존
-            logging.getLogger(__name__).error("화면 실행 실패: %s", type(error).__name__)                                      # 예외 종류만 로그에 남겨 인증 정보 노출 방지
-            st.session_state["result"] = {"error": type(error).__name__}                                                 # 접속 정보가 섞일 수 있는 메시지는 담지 않는다
+# ==============================================================
+# Controller 가 돌려준 결과에 질문과 실행 시간을 덧붙여 session_state 에 저장
+# ==============================================================
+def save_result(request: QuestionRequest, result: TradeResult) -> None:
+    seconds: float = perf_counter() - request.started                                                                    # 버튼 클릭부터 결과 수신까지의 경과 시간(초)
+    st.session_state["result"] = result | {"question": request.question, "seconds": seconds}                             # 결과 dict 를 복사해 화면에 필요한 값을 덧붙임
 
-    if st.session_state.get("result"):                                                                                   # 버튼 실행이나 이전 실행에서 저장된 결과가 있는지 확인
+
+# ==============================================================
+# 실행 중 예외를 종류만 남겨 session_state 에 저장 (접속 정보가 섞일 수 있는 메시지는 담지 않는다)
+# ==============================================================
+def save_error(error: Exception) -> None:
+    logging.getLogger(__name__).error("화면 실행 실패: %s", type(error).__name__)                                              # 예외 종류만 로그에 남겨 인증 정보 노출 방지
+    st.session_state["result"] = {"error": type(error).__name__}                                                         # 접속 정보가 섞일 수 있는 메시지는 담지 않는다
+
+
+# ==============================================================
+# 가장 최근 실행 결과가 session_state 에 있으면 화면에 다시 그림
+# ==============================================================
+def show_saved_result() -> None:
+    if st.session_state.get("result"):                                                                                   # 버튼 실행이나 이전 재실행에서 저장된 결과가 있는지 확인
         render_result(st.session_state["result"])                                                                        # session_state 값으로 결과 영역만 다시 렌더링
 
 
 # ==============================================================
 # 오류와 완료 상태를 구분하고 답변·정형 조회·출처·상세를 표시
 # ==============================================================
-def render_result(result: dict) -> None:
+def render_result(result: ScreenResult) -> None:
 
     if "error" in result:                                                                                                # 예외 결과에는 정상 상태·근거 키가 없어 오류 메시지 표시 후 반환
         st.error(f"실행에 실패했습니다: {result['error']}. 터미널 로그를 확인하세요.")                                                       # 민감할 수 있는 원문 대신 예외 종류와 로그 위치만 안내
@@ -341,7 +361,7 @@ def render_result(result: dict) -> None:
 # ==============================================================
 # 선정된 후보를 구성품·HS 번호·품명·선정 이유가 있는 표에 표시
 # ==============================================================
-def render_candidates(candidates: list[dict]) -> None:
+def render_candidates(candidates: list[HsCandidate]) -> None:
 
     if candidates:                                                                                                       # 실제 후보가 있을 때만 빈 표 제목을 만들지 않음
         st.subheader("구성품별 분류 후보 (확정 아님)")                                                                               # 후보가 공식 확정 분류가 아님을 제목에 표시
@@ -354,7 +374,7 @@ def render_candidates(candidates: list[dict]) -> None:
 # 한 행 = 한 나라의 번호 하나. 일반 세율과 협정 세율을 옆으로 놓아 비교한다.
 # 한국 세율은 관세청 세율 구분 부호와 공식 명칭 그대로 보여 주고 외국의 일반 세율과 합쳐 "일반 세율"이라고 부르지 않는다.
 # ==============================================================
-def short_rate(rate: dict) -> str:
+def short_rate(rate: TariffRateLine) -> str:
     """숫자로 해석된 단순 세율은 숫자만, 나머지는 조건을 보존한 원문."""
     value = rate["value"]                                                                                                # Repository가 원문에서 해석한 표시 문자열
 
@@ -366,7 +386,7 @@ def short_rate(rate: dict) -> str:
 # ==============================================================
 # 한국 세율 부호와 공식 명칭을 짧은 세율 표시와 함께 구성
 # ==============================================================
-def korean_rate_text(rate: dict) -> str:
+def korean_rate_text(rate: TariffRateLine) -> str:
     """부호와 공식 명칭을 그대로 붙인다. 어느 세율이 적용되는지는 판정하지 않는다."""
     return " ".join(f"{rate['rate_kind']} {rate.get('rate_kind_name') or ''} {short_rate(rate)}".split())                # 공식 부호·명칭과 단축 세율을 공백 하나로 연결
 
@@ -374,8 +394,8 @@ def korean_rate_text(rate: dict) -> str:
 # ==============================================================
 # 국가 세번에 따라 한국 기본 세율이 다르면 표의 원문 확인을 안내
 # ==============================================================
-def korean_summary(document: dict, label: str) -> str:
-    by_code: dict[str, list[dict]] = {}                                                                                  # 같은 국가 세번에 속한 한국 세율 구분 행을 묶음
+def korean_summary(document: TariffDocument, label: str) -> str:
+    by_code: dict[str, list[TariffRateLine]] = {}                                                                        # 같은 국가 세번에 속한 한국 세율 구분 행을 묶음
 
     for rate in document["rates"]:                                                                                       # SQL에서 읽은 세율 행을 국가 세번별로 순회
         by_code.setdefault(rate["national_code"], []).append(rate)                                                       # 동일 번호의 기본·협정·용도 세율을 한 목록에 보존
@@ -397,12 +417,13 @@ def korean_summary(document: dict, label: str) -> str:
 # 같은 세번의 세율은 한 행으로 묶고 한국 부호와 외국 일반 세율을 별도 열에 둔다.
 # 모든 행에 같은 열 순서를 적용하며 해당 자료가 없는 칸은 대시로 표시한다.
 # ==============================================================
-def rate_comparison(documents: list[dict], candidates: list[dict]) -> list[dict]:
+def rate_comparison(documents: list[EvidenceDocument], candidates: list[HsCandidate]) -> list[dict[str, object]]:
     components: dict[str, list[str]] = {}                                                                                # HS6별 구성품 이름을 모아 비교표의 품목 열에 사용
 
     for item in candidates:                                                                                              # 후보 번호와 구성품 연결 정보를 순회
         components.setdefault(item["hs6"], []).append(item["component"])                                                 # 같은 HS6을 가진 구성품을 한 목록에 누적
-    rows, agreement_columns = [], []                                                                                     # 표 본문 행과 실제 등장한 협정 열 이름
+    rows: list[dict] = []                                                                                                # 표 본문 행
+    agreement_columns: list[str] = []                                                                                    # 실제 등장한 협정 열 이름
 
     for document in (doc for doc in documents if doc["kind"] == "tariff"):                                               # 검색 사례가 아닌 정형 관세 결과만 비교표에 사용
         _, territory, hs6 = document["id"].split(":")                                                                    # TARIFF 문서 ID에서 영역 코드와 HS6 추출
@@ -441,7 +462,7 @@ def rate_comparison(documents: list[dict], candidates: list[dict]) -> list[dict]
 # 답변 문장(LLM)은 세율을 말하지 않으므로, "어느 쪽이 낮은가"는 SQL 조회값으로 코드가 계산한다.
 # 숫자 하나로 확정할 수 없는 표기(조건부·복합, 번호마다 다른 값)는 비교하지 않고 표를 보라고 안내한다.
 # ==============================================================
-def percent_of(rate: dict) -> Decimal | None:
+def percent_of(rate: TariffRateLine) -> Decimal | None:
 
     if rate["form"] == "AD_VALOREM" and (match := SIMPLE_PERCENT.fullmatch(rate["value"])):                              # 형식이 단순 종가세이고 전체 값이 숫자 퍼센트일 때만 변환
         return Decimal(match.group(1))                                                                                   # Decimal로 바꿔 부동소수점 오차 없이 비교
@@ -464,11 +485,12 @@ def percent_text(value: Decimal) -> str:
 # ==============================================================
 # 국가 세번 안에서 일반세율과 수치 비교할 협정 및 비교 불가능한 협정을 구분
 # ==============================================================
-def compared_rates(rates: list[dict]) -> tuple[Decimal | None, dict[str, Decimal], list[str]]:
+def compared_rates(rates: list[TariffRateLine]) -> tuple[Decimal | None, dict[str, Decimal], list[str]]:
     """한 국가 번호의 (일반 세율, {협정 이름: 세율}, 숫자로 비교할 수 없는 협정 이름)."""
     general = next((rate for kind in ("MFN", "BASE") for rate in rates                                                   # MFN을 먼저 보고 없으면 BASE를 찾는 순서로 일반 세율 선택
                     if not rate["agreement"] and rate["rate_kind"] == kind), None)
-    agreements, unclear = {}, []                                                                                         # 숫자 비교 가능한 협정과 해석 불가 협정을 분리 저장
+    agreements: dict[str, Decimal] = {}                                                                                  # 숫자 비교 가능한 협정 이름과 세율
+    unclear: list[str] = []                                                                                              # 해석 불가 협정 이름
 
     for rate in rates:                                                                                                   # 같은 국가 세번에 붙은 모든 세율을 종류별로 확인
 
@@ -510,7 +532,7 @@ def rate_sentence(general: Decimal, agreements: dict[str, Decimal], unclear: lis
 # ==============================================================
 # 품목별 국가 세번·세율의 완전성을 확인해 비교 문장과 순서 표시를 만듦
 # ==============================================================
-def rate_summary(documents: list[dict], candidates: list[dict]) -> list[str]:
+def rate_summary(documents: list[EvidenceDocument], candidates: list[HsCandidate]) -> list[str]:
     components: dict[str, list[str]] = {}                                                                                # HS6 번호별 구성품 이름을 조회하기 위한 연결표
 
     for item in candidates:                                                                                              # 선정 후보를 번호 기준으로 묶음
@@ -533,7 +555,8 @@ def rate_summary(documents: list[dict], candidates: list[dict]) -> list[str]:
         country = document.get("territory_name", territory)                                                              # 코드만 있는 경우를 포함한 표시 국가명
         label = f"{country} · {', '.join(components.get(hs6, [])) or '품목'}({dotted(hs6)})"                               # 질문 구성품 또는 일반 품목명과 HS6을 요약 라벨로 구성
         results = [compared_rates(rates) for rates in by_code.values()]                                                  # 세번마다 일반·협정 세율 및 불가 항목을 따로 계산
-        general = best = None                                                                                            # 완전 비교가 안 되는 경우는 수치 없는 상태로 시작
+        general: Decimal | None = None                                                                                   # 대표 일반 세율. 완전 비교가 안 되면 수치 없이 시작
+        best: Decimal | None = None                                                                                      # 협정까지 포함한 최저 세율. 비교 불가면 수치 없음
 
         if document.get("national_count", 0) > document.get("shown_count", 0):                                           # 세번 일부만 조회되어 비교 대상 완전성이 보장되지 않음
             text = "해당하는 번호가 많아 일부만 조회했습니다. 상품에 맞는 번호를 먼저 확인해야 합니다."                                                     # 일부 세번만으로 전체 국가의 요율을 단정하지 않도록 안내
@@ -567,7 +590,7 @@ def country_order(by_code: dict[str, list[tuple[str, Decimal | None]]], title: s
 # ==============================================================
 # 조회 자료에서 계산한 비교 문장이 있을 때만 한눈에 보기 영역 표시
 # ==============================================================
-def render_rate_summary(documents: list[dict], candidates: list[dict]) -> None:
+def render_rate_summary(documents: list[EvidenceDocument], candidates: list[HsCandidate]) -> None:
 
     if lines := rate_summary(documents, candidates):                                                                     # walrus로 계산 결과를 저장하며 빈 결과 여부를 함께 검사
         st.subheader("관세율 한눈에 보기")                                                                                       # 계산 가능한 요약 문장이 있을 때만 섹션 제목 표시
@@ -578,7 +601,7 @@ def render_rate_summary(documents: list[dict], candidates: list[dict]) -> None:
 # ==============================================================
 # 정형 세율 비교표와 원천 자료 또는 일부만 표시된 사유를 출력
 # ==============================================================
-def render_rate_comparison(documents: list[dict], candidates: list[dict]) -> None:
+def render_rate_comparison(documents: list[EvidenceDocument], candidates: list[HsCandidate]) -> None:
     rows = rate_comparison(documents, candidates)                                                                        # SQL 관세율 근거를 세번×세율종류 표 행으로 변환
 
     if not rows:                                                                                                         # 비교 가능한 관세율 문서가 없으면 표 섹션을 생략
@@ -605,7 +628,7 @@ def render_rate_comparison(documents: list[dict], candidates: list[dict]) -> Non
 # ==============================================================
 # 모델 답변에 인용되거나 세율 표에 쓰인 공식 출처와 원문 링크를 표시
 # ==============================================================
-def render_sources(documents: list[dict], answer: str) -> None:
+def render_sources(documents: list[EvidenceDocument], answer: str) -> None:
     """답변에 인용되었거나 세율 비교표에 실제 표시된 자료를 보여 준다."""
     cited = [doc for doc in documents if f"{doc['id']}]" in answer or doc["kind"] == "tariff"]                           # 답변 인용 또는 관세 비교표에 실제 쓰이는 자료만 우선 선택
     shown = cited or documents                                                                                           # 인용이 없으면 검색한 원천을 보여 주어 검색 전용 경로에서도 출처를 확인 가능
@@ -632,7 +655,7 @@ def render_sources(documents: list[dict], answer: str) -> None:
 # ==============================================================
 # 조회 결과 없음과 구별하여 사용하지 않은 자료와 정책 사유를 표시
 # ==============================================================
-def render_restrictions(restrictions: list[dict]) -> None:
+def render_restrictions(restrictions: list[DataRestriction]) -> None:
 
     if restrictions:                                                                                                     # 정책에서 제외된 원천이 있을 때만 경고 영역 생성
         st.subheader("지원하지 않는 자료")                                                                                       # 조회 실패가 아닌 이용 정책에 따른 제외임을 제목으로 구분
@@ -652,7 +675,7 @@ def render_checks(gaps: list[str], notices: list[str]) -> None:
 # ==============================================================
 # 상세 보기: 근거 추적과 검색 과정 (내부 ID, SQL 결과, 점수)
 # ==============================================================
-def render_details(result: dict, answer: str) -> None:
+def render_details(result: ScreenResult, answer: str) -> None:
 
     if not result["documents"] and not result["chunk_hits"]:                                                             # 상세 탭에 넣을 근거와 청크가 모두 없으면 생략
         return                                                                                                           # 빈 상세 컨테이너를 만들지 않음
@@ -676,10 +699,14 @@ def render_details(result: dict, answer: str) -> None:
 # ==============================================================
 # 세율의 원문·해석·원천 행 위치를 상세 표로 변환
 # ==============================================================
-def render_rates(documents: list[dict]) -> None:
-    rows = [{"관세 영역": rate["territory"], "HS": rate["hs6"], "세번": rate["national_code"],                                 # 원천 세율 행을 상세 표 열 구조로 변환
-             "세율 종류": rate["rate_kind"], "원문": rate["raw"], "해석": rate["value"], "원천 위치": rate["row"]}
-            for doc in documents if doc["kind"] == "tariff" for rate in doc["rates"]]
+def render_rates(documents: list[EvidenceDocument]) -> None:
+    rows: list[dict[str, object]] = []                                                                                   # 원천 세율 행을 상세 표 열 구조로 모음
+    for doc in documents:                                                                                                # 근거 문서를 순서대로 확인
+        if doc["kind"] != "tariff":                                                                                      # 검색 사례가 아닌 정형 관세 문서만 표에 사용
+            continue                                                                                                     # 다음 문서로 이동
+        for rate in doc["rates"]:                                                                                        # 문서에 포함된 개별 세율 행을 표 행으로 변환
+            rows.append({"관세 영역": rate["territory"], "HS": rate["hs6"], "세번": rate["national_code"],                     # 한 세율 행이 상세 표의 한 행이 됨
+                         "세율 종류": rate["rate_kind"], "원문": rate["raw"], "해석": rate["value"], "원천 위치": rate["row"]})
 
     if rows:                                                                                                             # 현재 실행에서 구조화된 관세율 행이 존재
         table(rows)                                                                                                      # 원문·해석·원천 위치를 표로 표시
@@ -690,7 +717,7 @@ def render_rates(documents: list[dict]) -> None:
 # ==============================================================
 # 조회된 결정 중 답변이 인용한 사례를 표시해 검색과 사용 근거를 구분
 # ==============================================================
-def render_cases(documents: list[dict], answer: str) -> None:
+def render_cases(documents: list[EvidenceDocument], answer: str) -> None:
                                                                                                                          # 검색에 올라온 것과 답변이 실제로 근거로 든 것을 구분한다
     rows = [{"답변에 인용": "예" if f"{doc['id']}]" in answer else "", "연번": doc["decision"]["entry_no"],                      # 검색 사례와 답변에 실제 인용된 사례를 구분하는 열 구성
              "품명": doc["decision"]["item_name"], "결정 번호(자동 추출)": ", ".join(doc["decision"]["decided_codes"]),
@@ -706,7 +733,7 @@ def render_cases(documents: list[dict], answer: str) -> None:
 # ==============================================================
 # 근거마다 펼침 영역을 만들어 출처·링크·원문을 표시
 # ==============================================================
-def render_evidence(documents: list[dict]) -> None:
+def render_evidence(documents: list[EvidenceDocument]) -> None:
 
     for doc in documents:                                                                                                # 검색·조회 근거마다 접을 수 있는 원문 영역 생성
 
@@ -721,7 +748,7 @@ def render_evidence(documents: list[dict]) -> None:
 # ==============================================================
 # 청크의 벡터 유사도·검색별 순위·결합 순위와 근거 사용 여부를 표시
 # ==============================================================
-def render_chunks(result: dict) -> None:
+def render_chunks(result: ScreenResult) -> None:
 
     if not result["chunk_hits"]:                                                                                         # 검색 점수에 표시할 청크가 없으면 검색이 없었던 이유만 안내
         st.caption("이번 실행에서는 문서 검색을 하지 않았습니다.")                                                                          # 예를 들어 관세 SQL만 수행한 질문일 수 있음

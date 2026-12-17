@@ -9,6 +9,7 @@ import re                                                                       
 import urllib.error                                                                                                                      # HTTP 오류에서 상태 코드만 가져오기 위해 사용
 import urllib.parse                                                                                                                      # 검색 API의 keyword 값 URL 인코딩
 import urllib.request                                                                                                                    # GET 요청 객체 구성과 응답 본문 읽기
+from collections.abc import Callable                                                                                                     # 조회 함수를 인자로 받기 위한 함수 형
 from datetime import datetime, timedelta, timezone                                                                                       # 조회 시각을 한국 시간 ISO 문자열로 기록
 
 from .external_tariff_client import ExternalTariffClient                                                                                 # 외부 관세 조회 Client가 따르는 공통 계약
@@ -68,7 +69,7 @@ def agreement_codes(special: str) -> list[str]:
 # ==============================================================
 # 원천 객체에서 읽을 문자열을 골라 태그를 지우고 공백을 정리
 # ==============================================================
-def plain_text(value) -> str:
+def plain_text(value: object) -> str:
     """각주 같은 원천 값을 사람이 읽을 문자열로 (HTML 태그 제거)."""
 
     if isinstance(value, dict):                                                                                                          # 원천 응답 값이 구조화 사전인 경우 대표 텍스트 우선 선택
@@ -79,7 +80,7 @@ def plain_text(value) -> str:
 # ==============================================================
 # API의 미제공 값은 None으로 유지하고 값이 있으면 표시용 문자열로 변환
 # ==============================================================
-def text_or_none(value) -> str | None:
+def text_or_none(value: object) -> str | None:
     """빈 값·"None" 이 아닌 원천 값만 문자열로 남긴다 (없는 값을 만들어 넣지 않는다)."""
 
     if value in (None, "", [], {}):                                                                                                      # API가 값 자체를 주지 않았거나 빈 값만 준 경우 이후 표시에서도 None으로 보존
@@ -106,7 +107,7 @@ class UsHtsClient(ExternalTariffClient):
     # ==============================================================
     # HTTP 제한 시간과 실제 요청을 수행하는 기본 함수 또는 주입 함수를 보관
     # ==============================================================
-    def __init__(self, timeout: float = 10.0, fetch=http_fetch) -> None:
+    def __init__(self, timeout: float = 10.0, fetch: Callable[[str, float], tuple[int, str]] = http_fetch) -> None:
         self.timeout = timeout                                                                                                           # 호출 제한 시간 (초)
         self.fetch = fetch                                                                                                               # HTTP 함수 (기본 실제 호출)
 
@@ -118,9 +119,11 @@ class UsHtsClient(ExternalTariffClient):
     def lookup(self, hs_code: str, origin: str | None = None) -> ExternalLookup:
         code = re.sub(r"\D", "", hs_code)                                                                                                # 입력에서 숫자만 남겨 API 검색어와 검증에 동일하게 사용
         url = f"{BASE_URL}/search?{urllib.parse.urlencode({'keyword': code})}"                                                           # 코드 검증을 거친 숫자만 URL 에 넣는다
-        result = ExternalLookup(provider=self.provider_name, territory=self.territory, query_code=code, status=UNAVAILABLE,              # API 응답의 제공자·영역·검색어와 현재 조회 불가 상태를 공통 결과 객체로 구성
-                                source_url=url, retrieved_at=datetime.now(KST).isoformat(timespec="seconds"),
-                                license_note=LICENSE_NOTE, caveats=self.caveats(origin))
+        result: ExternalLookup = ExternalLookup(                                                                                         # API 응답의 제공자·영역·검색어와 현재 조회 불가 상태를 공통 결과 객체로 구성
+            provider=self.provider_name, territory=self.territory, query_code=code, status=UNAVAILABLE,
+            source_url=url, retrieved_at=datetime.now(KST).isoformat(timespec="seconds"),
+            license_note=LICENSE_NOTE, caveats=self.caveats(origin)
+        )
 
         if not 4 <= len(code) <= 10:                                                                                                     # 길이 조건을 만족하지 않으면 조회 실행 전 오류 결과 반환
             result.error = "InvalidCode"                                                                                                 # 실패 유형 이름만 보관해 예외 메시지를 결과로 노출하지 않음
@@ -177,7 +180,9 @@ class UsHtsClient(ExternalTariffClient):
         below = [item for item in items if item.code.startswith(code) and item.code != code]                                             # 요청 코드를 접두어로 가진 별도 하위 번호를 선택
 
         if exact:                                                                                                                        # 요청 번호와 완전히 같은 결과가 있으면 최우선 사용
-            result.status, result.match_kind, result.items = OK, "EXACT", exact                                                          # 정확 일치가 있으면 하위 품목보다 우선
+            result.status = OK                                                                                                           # 정확 일치가 있으면 하위 품목보다 우선하는 성공 상태
+            result.match_kind = "EXACT"                                                                                                  # 요청 번호와 같은 결과임을 기록
+            result.items = exact                                                                                                         # 정확히 일치한 품목만 결과로 사용
         elif below:                                                                                                                      # 정확 일치는 없고 요청 코드의 하위 번호가 발견된 경우
             result.match_kind = "DESCENDANTS"                                                                                            # 상위 코드에 대한 하위 결과임을 상태로 기록
             result.truncated = len(below) > MAX_ITEMS                                                                                    # 화면 상한 초과 여부를 결과에 보존

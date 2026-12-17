@@ -9,23 +9,29 @@
 # 실행 명령: uv run streamlit run src/trade_compliance_assistant/simple_project_graph/view/streamlit_app.py
 # ==============================================================
 
-import logging                                                                                                                                 # Streamlit 실행 진입점의 터미널 로그 수준 설정
+import logging                                                                                                                               # Streamlit 프로세스의 Agent·검색 진단 로그 활성화
 
-from trade_compliance_assistant.simple_project_graph.view.result_view import run_app                                                           # 입력 위젯과 결과 화면을 그리는 View
-from trade_compliance_assistant.simple_project_graph.controller.trade_graph_controller import answer_trade_graph_question                      # GraphRAG 질문 실행 Controller
+import streamlit as st                                                                                                                       # 실행 중 대기 표시(spinner)
 
-logging.basicConfig(level=logging.INFO)                                                                                                        # 모듈 실행 중 INFO 이상 로그를 터미널에 표시
-# --------------------------------------------------------------
-# View는 위젯 조작마다 다시 호출되며 지역 변수를 새로 만든다.
-# 제목과 Controller 함수 자체를 넘긴다. 질문 실행은 View의 버튼 분기에서 시작한다.
-# 검색 버튼은 검색 전용 결과를, 질문 버튼은 검증을 포함한 답변을 요청한다.
-# region 재실행과 화면 상태
-# 예시 selectbox는 선택 문자열을 반환한다. previous_example과 달라질 때만 question_text를 갱신한다.
-# question_text는 text_area의 key이기도 하므로 직접 입력한 값이 재실행 뒤에도 유지된다.
-# 버튼은 공백을 제거한 질문이 비어 있으면 비활성화하고 클릭한 재실행에서만 True를 반환한다.
-# 그때 View가 질문과 search_only를 Controller에 전달한다. 이 진입점에는 추가 선택 옵션이 없다.
-# session_state["result"]에 성공 결과와 질문·시간 또는 오류 이름과 안전 검사 실패 표시를 저장한다.
-# 재실행에서 보관한 결과를 다시 표시한다. 검색 전용 결과에는 답변 영역을 표시하지 않는다.
-# endregion
-# --------------------------------------------------------------
-run_app("품목분류·관세 지원 (Multi-Agent GraphRAG)", answer_trade_graph_question)                                                                      # 화면 제목과 요청 Controller를 View에 전달
+from trade_compliance_assistant.simple_project_graph.controller.trade_graph_controller import answer_trade_graph_question                                      # Controller: 질문 한 건 실행 (Ctrl+클릭으로 이동)
+from trade_compliance_assistant.simple_project_graph.view.result_view import (RUNNING_MESSAGE, render_question_form,
+                                                                                save_error, save_result, show_saved_result)                  # 입력 폼·결과 저장·결과 표시 함수
+
+logging.basicConfig(level=logging.INFO)                                                                                                      # 단계·조회 정보가 로거 기준에 따라 보이도록 기본 수준을 지정
+
+# ==============================================================
+# 질문 입력 → Controller 호출 → 결과 저장·표시
+# Streamlit 은 위젯을 조작할 때마다 이 파일을 처음부터 다시 실행한다.
+# ==============================================================
+request = render_question_form("품목분류·관세 지원 (Multi-Agent GraphRAG)")                                                                                                      # 화면을 그리고 버튼이 눌린 재실행에서만 질문 요청을 받음 (아니면 None)
+
+if request is not None:                                                                                                                      # 버튼이 눌린 재실행에서만 Controller 호출 (중복 호출 방지)
+
+    try:                                                                                                                                     # Controller 실패를 화면 전체 중단이 아닌 오류 결과로 변환
+        with st.spinner(RUNNING_MESSAGE):                                                                                                    # 실행 중 대기 표시. 블록을 나가면 성공·예외와 무관하게 종료
+            result = answer_trade_graph_question(request.question, search_only=request.search_only)                                                                   # Controller 호출: 질문·검색 전용 여부 -> 결과 dict
+        save_result(request, result)                                                                                                         # 결과에 질문·실행 시간을 덧붙여 session_state 에 저장
+    except Exception as error:                                                                                                               # 그래프·DB·모델 실행 예외
+        save_error(error)                                                                                                                    # 예외 종류만 session_state 에 저장
+
+show_saved_result()                                                                                                                          # 이번 또는 이전 재실행의 결과를 화면에 표시

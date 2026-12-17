@@ -9,10 +9,13 @@
 
 import re                                                                                                                               # 인용 ID·세율·HS 번호 추출
 
-from langchain_core.messages import HumanMessage, SystemMessage                                                                         # 지시문과 근거·질문을 서로 다른 메시지 역할로 전달
+from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage                                                            # 지시문과 근거·질문을 서로 다른 메시지 역할로 전달
 from openai import OpenAI                                                                                                               # 요청과 함께 조립된 모델 Client의 타입
 
 from .question_analysis_service import create_chat_model                                                                                # 같은 모델 설정으로 채팅 호출 생성
+from ..model.agent_state_model import QuestionReference                                                                                 # 기준일 정보 자료형
+from ..model.evidence_model import EvidenceDocument                                                                                     # 근거 문서 자료형
+from ..model.search_model import HsCandidate                                                                                            # 구성품별 HS 후보 자료형
 from ..repository.trade_repository import date_text                                                                                     # 근거에 포함할 Oracle 날짜·세율 값을 표시 형식으로 변환
 
 CITATION = re.compile(r"(?:CASE:\d+|RULE:\d+|TARIFF:[A-Z]+:\d{6})")                                                                     # 답변에서 실제 근거 문서 ID 표기만 식별
@@ -100,7 +103,7 @@ ANSWER_RULE = """당신은 수출입을 처음 하는 중소기업 실무자에�
 # 입력은 생성 답변, 질문, 근거 문서, 선택된 HS 후보이며 반환값은 위반 목록이다.
 # 정형 관세율 근거가 있을 때 답변의 수치·무관세 표현과 국가별 높낮이 단정을 별도로 막는다.
 # ==============================================================
-def check_answer(answer: str, question: str, documents: list[dict], candidates: list[dict] | None = None) -> list[str]:
+def check_answer(answer: str, question: str, documents: list[EvidenceDocument], candidates: list[HsCandidate] | None = None) -> list[str]:
     """코드로 확인할 수 있는 문제 목록 (없으면 빈 목록)."""
     cited = set(CITATION.findall(answer))                                                                                               # 반복 인용을 제거한 고유 근거 ID 집합
 
@@ -168,7 +171,7 @@ def countries_in(text: str) -> set[str]:
 # ==============================================================
 # 국가별 긴 세번이 질문이나 근거에 있고 문장 안에서 알맞은 국가에 연결되는지 확인
 # ==============================================================
-def check_long_codes(answer: str, question: str, documents: list[dict]) -> list[str]:
+def check_long_codes(answer: str, question: str, documents: list[EvidenceDocument]) -> list[str]:
     korean: set[str] = set()                                                                                                            # 사례·한국 세율 근거에서 확인된 한국 번호를 수집
     foreign: dict[str, set[str]] = {}                                                                                                   # {번호: 그 번호가 있는 관세 영역}
 
@@ -187,7 +190,8 @@ def check_long_codes(answer: str, question: str, documents: list[dict]) -> list[
             else:                                                                                                                       # 문서별 원천 기준일이 다르면 영역과 날짜를 각각 함께 표시
                 foreign.setdefault(digits, set()).add(territory)                                                                        # 동일 세번이 여러 외국 영역에 등장할 수 있어 영역 집합에 추가
     asked = {digits for _, digits in long_codes(question)}                                                                              # 사용자가 직접 적은 번호의 숫자 표기는 원문 입력으로 인정
-    unknown, misplaced = [], []                                                                                                         # 근거 없는 번호와 국가 표기가 잘못된 번호를 분리
+    unknown: list[str] = []                                                                                                             # 근거에 없는 번호를 답변에 적힌 표기 그대로 모음
+    misplaced: list[str] = []                                                                                                           # 근거 국가와 맞지 않게 쓴 번호를 표기 그대로 모음
 
     for line in answer.splitlines():                                                                                                    # 한국 번호 여부를 판단할 줄 단위 문맥을 보존
 
@@ -238,7 +242,7 @@ def ranks_countries(answer: str) -> bool:
 # ==============================================================
 # 원천 자료 기준일, 행의 유효기간, 요청 기준일을 구분해 사용자 안내로 정리
 # ==============================================================
-def period_notices(documents: list[dict], reference: dict | None) -> list[str]:
+def period_notices(documents: list[EvidenceDocument], reference: QuestionReference | None) -> list[str]:
     """세율 날짜 안내. 세 가지 날짜(원천 자료 기준일, 세율 유효 시작·종료일, 사용자가 요청한 기준일)를 구분해 한 번씩만 알린다.
     행마다 반복하지 않고, 같은 상황은 영역을 묶어 하나의 문장으로 쓴다. 근거가 부족하면 현재 시행 여부를 확정하지 않는다."""
     tariffs = [doc for doc in documents if doc["kind"] == "tariff"]                                                                     # 입력 문서 가운데 정형 관세율 결과만 날짜 안내 대상으로 추림
@@ -283,7 +287,11 @@ def period_notices(documents: list[dict], reference: dict | None) -> list[str]:
 # ==============================================================
 # 근거와 후보의 종류에 맞춰 품목분류·협정·세율 적용 조건 안내를 덧붙임
 # ==============================================================
-def build_notices(documents: list[dict], candidates: list[dict], reference: dict | None = None) -> list[str]:
+def build_notices(
+    documents: list[EvidenceDocument],
+    candidates: list[HsCandidate],
+    reference: QuestionReference | None = None,
+) -> list[str]:
     """근거 문서의 내용에 따라 반드시 알려야 하는 적용 조건."""
     notices = []                                                                                                                        # 검색·정형 조회 결과에 필요한 필수 고지를 모음
     cases = [doc for doc in documents if doc["kind"] == "case"]                                                                         # 자동 추출된 결정 사례가 있는지 판단할 목록
@@ -313,7 +321,7 @@ def build_notices(documents: list[dict], candidates: list[dict], reference: dict
 # ==============================================================
 # 문서 종류별 내부 인용 ID를 고시 연번·규정 제목·관세율표 이름으로 변환
 # ==============================================================
-def source_label(document: dict) -> str:
+def source_label(document: EvidenceDocument) -> str:
     """근거 ID 대신 화면에 보여 줄 출처명. 예: 고시 연번 376, 통칙 제3호, 베트남 관세율표 8715.00"""
 
     if document["kind"] == "case":                                                                                                      # 결정 사례는 식별 가능한 고시 연번으로 출처명 구성
@@ -328,7 +336,7 @@ def source_label(document: dict) -> str:
 # ==============================================================
 # 답변 표시용으로 인용 ID와 협정 부호를 읽을 수 있는 명칭으로 치환
 # ==============================================================
-def readable_answer(answer: str, documents: list[dict]) -> str:
+def readable_answer(answer: str, documents: list[EvidenceDocument]) -> str:
     """답변의 근거 ID 를 출처명으로, 협정 부호를 한글 이름으로 바꾼다. 근거 목록에 없는 ID 는 그대로 둔다."""
     labels = {document["id"]: source_label(document) for document in documents}                                                         # 실제 근거 ID별 사람이 읽을 출처명을 한 번 계산
     text = CITATION.sub(lambda match: labels.get(match.group(), match.group()), answer)                                                 # 각 매치마다 문서 ID를 출처 이름으로 찾고 없으면 원문 유지
@@ -377,12 +385,12 @@ class TradeAnswerService:
     # 시스템 지침에는 창작 방지 및 개념·비교 질문 규칙을 둔다. 사용자 메시지는 문서·후보·누락·질문을 담는다.
     # Workflow는 사용자 메시지 본문을 검증에도 그대로 넘겨 생성과 판정의 근거 차이를 줄인다.
     # ==============================================================
-    def build_prompt(self, question: str, documents: list[dict], candidates: list[dict], gaps: list[str],
+    def build_prompt(self, question: str, documents: list[EvidenceDocument], candidates: list[HsCandidate], gaps: list[str],
                      code_names: dict[str, str] | None = None, concept: bool = False,
-                     target_evidence: dict[str, list[str]] | None = None) -> list:
-        content = "[근거 자료]\n" + "\n\n".join(
-            f"[{doc['id']}] {doc['title']} (출처: {doc['source']['title']}, {doc['locator']})\n{doc['text']}"
-            for doc in documents)                                                                                                       # 검색·정형 조회 결과를 출처와 위치가 포함된 근거 본문으로 연결
+                     target_evidence: dict[str, list[str]] | None = None) -> list[BaseMessage]:
+        content: str = "[근거 자료]\n" + "\n\n".join(
+                 f"[{doc['id']}] {doc['title']} (출처: {doc['source']['title']}, {doc['locator']})\n{doc['text']}"
+                 for doc in documents)                                                                                                  # 검색·정형 조회 결과를 출처와 위치가 포함된 근거 본문으로 연결
 
         if candidates:                                                                                                                  # 실제 검색 결과에서 선택한 후보가 있을 때만 후보 절을 추가
             content += "\n\n[HS 후보]\n" + "\n".join(                                                                                     # 각 구성품의 제한된 코드 후보와 선택 사유를 구분해 첨부
@@ -393,7 +401,7 @@ class TradeAnswerService:
             content += "\n\n[번호의 품목명]\n" + "\n".join(                                                                                   # 번호만으로 이해하기 어려운 후보에 현재 품명을 보충
                 f"- {code[:4]}.{code[4:]}: {name}" for code, name in code_names.items())
 
-        instructions = ANSWER_RULE + PROJECT_RULE                                                                                       # 지시문은 system 에만 둔다 (검증 근거와 분리)
+        instructions: str = ANSWER_RULE + PROJECT_RULE                                                                                  # 지시문은 system 에만 둔다 (검증 근거와 분리)
 
         if concept:                                                                                                                     # 물품별 번호보다 원칙 설명이 필요한 경우 해당 지침을 추가
             instructions += CONCEPT_RULE                                                                                                # 개념 질문의 번호 생략 및 규정 설명 기준 추가
@@ -412,7 +420,7 @@ class TradeAnswerService:
     # 재생성 요청에 첫 검증의 문제 목록을 별도 메시지로 추가
     # *messages가 원 메시지를 펼쳐 복사하므로 최초 질문과 근거를 유지한다.
     # ==============================================================
-    def add_feedback(self, messages: list, problems: list[str]) -> list:
+    def add_feedback(self, messages: list[BaseMessage], problems: list[str]) -> list[BaseMessage]:
         found = "\n".join(f"- {problem}" for problem in problems)                                                                       # 첫 검증의 각 문제를 후속 모델이 확인할 목록 문자열로 구성
         return [*messages, HumanMessage(content=f"이전 답변은 검증을 통과하지 못했습니다.\n{found}\n"
                                                 "근거 자료에 있는 내용만으로 다시 답하고, 확인할 수 없는 내용은 빼세요. "
@@ -421,5 +429,5 @@ class TradeAnswerService:
     # ==============================================================
     # 메시지 목록을 채팅 모델로 보내고 응답 본문의 양끝 공백을 없애 반환
     # ==============================================================
-    def generate(self, messages: list) -> str:
+    def generate(self, messages: list[BaseMessage]) -> str:
         return create_chat_model(self.client).invoke(messages).text.strip()                                                             # 응답 객체에서 텍스트만 추출하고 실패는 호출자에게 전달

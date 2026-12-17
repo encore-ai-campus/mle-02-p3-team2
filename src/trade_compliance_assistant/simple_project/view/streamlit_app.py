@@ -4,10 +4,29 @@
 실행 명령: uv run streamlit run src/trade_compliance_assistant/simple_project/view/streamlit_app.py
 """
 
-import logging                                                                                                               # Streamlit 프로세스의 Agent·검색 진단 로그 활성화
+import logging                                                                                                                               # Streamlit 프로세스의 Agent·검색 진단 로그 활성화
 
-from trade_compliance_assistant.simple_project.view.result_view import run_app                                               # 위젯 및 세션 상태를 구성하는 화면 함수
-from trade_compliance_assistant.simple_project.controller.trade_controller import answer_trade_question                      # 버튼 실행 시 넘길 단일 질문 처리 함수
+import streamlit as st                                                                                                                       # 실행 중 대기 표시(spinner)
 
-logging.basicConfig(level=logging.INFO)                                                                                      # 단계·조회 정보가 로거 기준에 따라 보이도록 기본 수준을 지정
-run_app("품목분류·관세 지원 (Multi-Agent RAG)", answer_trade_question)                                                               # Streamlit 재실행마다 화면을 구성하고 버튼 이벤트의 실행 여부는 run_app에서 판단
+from trade_compliance_assistant.simple_project.controller.trade_controller import answer_trade_question                                      # Controller: 질문 한 건 실행 (Ctrl+클릭으로 이동)
+from trade_compliance_assistant.simple_project.view.result_view import (RUNNING_MESSAGE, render_question_form,
+                                                                                save_error, save_result, show_saved_result)                  # 입력 폼·결과 저장·결과 표시 함수
+
+logging.basicConfig(level=logging.INFO)                                                                                                      # 단계·조회 정보가 로거 기준에 따라 보이도록 기본 수준을 지정
+
+# ==============================================================
+# 질문 입력 → Controller 호출 → 결과 저장·표시
+# Streamlit 은 위젯을 조작할 때마다 이 파일을 처음부터 다시 실행한다.
+# ==============================================================
+request = render_question_form("품목분류·관세 지원 (Multi-Agent RAG)")                                                                                                      # 화면을 그리고 버튼이 눌린 재실행에서만 질문 요청을 받음 (아니면 None)
+
+if request is not None:                                                                                                                      # 버튼이 눌린 재실행에서만 Controller 호출 (중복 호출 방지)
+
+    try:                                                                                                                                     # Controller 실패를 화면 전체 중단이 아닌 오류 결과로 변환
+        with st.spinner(RUNNING_MESSAGE):                                                                                                    # 실행 중 대기 표시. 블록을 나가면 성공·예외와 무관하게 종료
+            result = answer_trade_question(request.question, search_only=request.search_only)                                                                   # Controller 호출: 질문·검색 전용 여부 -> 결과 dict
+        save_result(request, result)                                                                                                         # 결과에 질문·실행 시간을 덧붙여 session_state 에 저장
+    except Exception as error:                                                                                                               # 그래프·DB·모델 실행 예외
+        save_error(error)                                                                                                                    # 예외 종류만 session_state 에 저장
+
+show_saved_result()                                                                                                                          # 이번 또는 이전 재실행의 결과를 화면에 표시

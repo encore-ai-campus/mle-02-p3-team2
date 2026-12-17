@@ -18,7 +18,7 @@ from langfuse import get_client                                                 
 from openai import OpenAI                                                                                                        # 외부에서 전달받는 모델 Client 타입
 from pydantic import BaseModel, Field                                                                                            # 검색어·하위 질문·문서 판정의 구조화 응답 스키마
 
-from .question_analysis_service import ask_structured                                                                            # 구조화 메시지 호출과 실패 처리 재사용
+from .question_analysis_service import StructuredAnswer, ask_structured                                                          # 구조화 메시지 호출과 실패 처리 재사용
 from ..tracing import traced                                                                                                     # 재작성·분해·가상 문서·채점 호출을 추적
 from .trade_search_service import TradeSearchService                                                                             # 생성문을 받을 검색 의존성의 선언 타입
 
@@ -108,7 +108,7 @@ class AdvancedSearchService:
     # ==============================================================
     # 스키마·시스템 지시·입력을 공통 구조화 모델 함수에 위임
     # ==============================================================
-    def ask(self, schema: type[BaseModel], instruction: str, content: str):
+    def ask(self, schema: type[StructuredAnswer], instruction: str, content: str) -> StructuredAnswer | None:
         return ask_structured(self.client, schema, instruction, content)                                                         # 스키마 검증과 API 실패 처리를 공통 함수에 위임
 
     # ---------------------------------------------------------------- Query Rewriting
@@ -153,12 +153,19 @@ class AdvancedSearchService:
             return self.search.retrieve(question), report                                                                        # 단일 질문을 강제로 분해하지 않고 기본 검색 결과로 대체
         results = [self.search.retrieve(part) for part in parts]                                                                 # 각 하위 질문을 기존 분석·검색 흐름에 개별 전달
         merged = dict(results[0])                                                                                                # 첫 결과 구조를 기준으로 통합 결과의 기본 필드 준비
-        merged["documents"] = list({doc["id"]: doc for result in results for doc in result["documents"]}.values())               # ID 키의 딕셔너리로 여러 하위 질문에서 중복된 문서를 합침
+        documents_by_id: dict[str, dict] = {}                                                                                    # 하위 질문들에서 중복된 문서를 ID로 합칠 dict
+        for result in results:                                                                                                   # 하위 질문별 검색 결과를 순서대로 확인
+            for doc in result["documents"]:                                                                                      # 같은 ID는 뒤 결과가 앞 문서를 대체하되 처음 나온 위치를 유지
+                documents_by_id[doc["id"]] = doc                                                                                 # ID를 키로 저장
+        merged["documents"] = list(documents_by_id.values())                                                                     # 중복 없는 근거 문서 목록
         merged["gaps"] = list(dict.fromkeys(gap for result in results for gap in result["gaps"]))                                # 하위 질문별 누락 사유를 순서를 유지해 중복 제거
         merged["hs_codes"] = list(dict.fromkeys(code for result in results for code in result["hs_codes"]))                      # 추출된 HS 코드를 하위 질문 순서대로 중복 제거
         merged["hs_source"] = next((r["hs_source"] for r in results if r["hs_source"] == "product_name"), merged["hs_source"])   # 제너레이터에서 품명 기반 결과를 처음 발견하면 사용하고 없으면 기존 값 유지
-        merged["rankings"] = {f"하위 질문 {number} {name}": ids for number, result in enumerate(results, 1)
-                              for name, ids in result["rankings"].items()}                                                       # 1부터 번호를 매겨 검색 순위를 하위 질문별로 구분해 보존
+        rankings: dict[str, list[str]] = {}                                                                                      # 하위 질문별로 구분한 검색 순위
+        for number, result in enumerate(results, 1):                                                                             # 하위 질문에 1부터 번호를 매김
+            for name, ids in result["rankings"].items():                                                                         # 그 질문에서 얻은 순위 종류별 ID 목록
+                rankings[f"하위 질문 {number} {name}"] = ids                                                                         # 질문 번호와 순위 이름으로 키를 구분
+        merged["rankings"] = rankings                                                                                            # 하위 질문별 검색 순위 보존
         merged["reranking_skipped"] = any(result["reranking_skipped"] for result in results)                                     # 하나라도 재순위화가 생략되면 전체 기록에 반영
         merged["vector_used"] = any(result["vector_used"] for result in results)                                                 # 벡터 검색 사용 여부를 하위 결과 전체에서 집계
         return merged, report                                                                                                    # 통합 근거 State와 분해 실행 보고를 함께 반환

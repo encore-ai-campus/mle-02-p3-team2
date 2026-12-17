@@ -73,7 +73,7 @@ def load_reusable(path: Path) -> dict[str, tuple[str, np.ndarray]]:
 # ==============================================================
 # 구형 TC_ 테이블에서 이미 벡터가 있는 업무 키의 입력 해시를 수집
 # ==============================================================
-def stored_digests(connection) -> dict[tuple[str, str], str]:
+def stored_digests(connection: oracledb.Connection) -> dict[tuple[str, str], str]:
     found = {}                                                                                                               # (문서 종류, 업무 ID)를 키로 저장된 본문 해시를 모음
 
     with connection.cursor() as cursor:
@@ -88,7 +88,7 @@ def stored_digests(connection) -> dict[tuple[str, str], str]:
 # 구형 대상의 한 행에 단정도 벡터·입력 해시와 갱신 시각을 바인딩
 # 행 식별자에 정확히 한 행이 대응하지 않으면 오류를 낸다.
 # ==============================================================
-def save(connection, document: dict, vector) -> None:
+def save(connection: oracledb.Connection, document: dict, vector: list[float]) -> None:
     table, column = TARGETS[document["kind"]]                                                                                # 문서 종류에 대응하는 대상 테이블과 PK 컬럼 선택
 
     with connection.cursor() as cursor:                                                                                      # 해당 Oracle 행 한 건을 UPDATE하고 영향 행 수 확인
