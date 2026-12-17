@@ -7,6 +7,7 @@ HWP 5 는 OLE 복합 파일입니다. BodyText/SectionN 스트림(압축)의 문
 import zlib                                                                                      # 압축된 HWP 본문 스트림 해제
 
 import struct                                                                                    # 바이너리 헤더를 리틀 엔디언 정수와 튜플로 해석
+from pathlib import Path                                                                         # 파일 경로 타입 표기
 
 END = 0xFFFFFFFE                                                                                 # OLE 체인에서 끝·특수 섹터 번호로 사용하는 센티넬
 
@@ -32,7 +33,7 @@ class Ole:
                                                                                                  # 파일 헤더·섹터 배치·디렉터리 엔트리를 읽고 스트림 탐색 구조를 준비
                                                                                                  # OLE 섹터 체인은 FAT, 작은 스트림은 Root의 미니 스트림과 MiniFAT를 이용한다.
                                                                                                  # ==============================================================
-    def __init__(self, path):
+    def __init__(self, path: str | Path) -> None:
         self.d = open(path, "rb").read()                                                         # OLE 복합 파일 원본을 바이너리 모드로 메모리에 읽음
         d = self.d                                                                               # 헤더 해석에서 반복 사용할 원본 바이트 별칭
         self.ss = 1 << struct.unpack_from("<H", d, 30)[0]                                        # 헤더의 지수값을 비트 이동으로 섹터 바이트 수로 변환
@@ -69,14 +70,14 @@ class Ole:
                                                                                                  # ==============================================================
                                                                                                  # OLE 헤더 섹터를 건너 계산한 오프셋에서 일반 섹터 하나를 반환
                                                                                                  # ==============================================================
-    def sector(self, n):
+    def sector(self, n: int) -> bytes:
         off = (n + 1) * self.ss                                                                  # 헤더 뒤에서 0부터 시작하는 섹터 번호를 파일 오프셋으로 변환
         return self.d[off:off + self.ss]                                                         # 섹터 범위의 원본 바이트를 반환
 
                                                                                                  # ==============================================================
                                                                                                  # FAT에서 다음 섹터 번호를 따라가며 논리 스트림을 이어 붙임
                                                                                                  # ==============================================================
-    def chain(self, s):
+    def chain(self, s: int) -> bytes:
         out = []                                                                                 # 섹터 체인 순서대로 복원할 바이트 조각 목록
         while s < 0xFFFFFFFA:                                                                    # 예약 센티넬에 도달할 때까지 일반 섹터 체인 추적
             out.append(self.sector(s))                                                           # 현재 섹터 바이트를 결과 조각에 추가
@@ -86,7 +87,7 @@ class Ole:
                                                                                                  # ==============================================================
                                                                                                  # 디렉터리 형제·자식 엔트리를 재귀로 탐색해 이름 경로를 인덱싱
                                                                                                  # ==============================================================
-    def _walk(self, i, prefix):
+    def _walk(self, i: int, prefix: str) -> None:
         if i >= len(self.entries):
             return                                                                               # 잘못되거나 끝을 가리키는 인덱스는 추가 탐색 없이 종료
         name, typ, left, right, child, start, size = self.entries[i]                             # 현재 엔트리의 이름·종류·연결 인덱스를 지역 변수로 분해
@@ -100,7 +101,7 @@ class Ole:
                                                                                                  # ==============================================================
                                                                                                  # 경로를 받아 스트림 길이에 맞게 일반 또는 미니 섹터 체인에서 바이트를 복원
                                                                                                  # ==============================================================
-    def read(self, path):
+    def read(self, path: str) -> bytes:
         name, typ, left, right, child, start, size = self.entries[self.paths[path]]              # 경로 인덱스를 통해 요청 스트림의 시작 섹터와 크기 확인
         if size >= self.cutoff:                                                                  # 기준 이상 스트림은 일반 FAT, 작은 스트림은 MiniFAT 사용
             return self.chain(start)[:size]                                                      # 일반 FAT 체인에서 실제 스트림 길이만 잘라 반환
@@ -138,7 +139,7 @@ def decode_paragraph(data: bytes) -> str:
 # 본문 구역 순서대로 HWP 문단 레코드를 읽어 빈 문단을 제외
 # FileHeader 압축 플래그에 따라 raw DEFLATE를 풀고 레코드 헤더의 태그·본문 길이를 사용한다.
 # ==============================================================
-def read_paragraphs(path) -> list[str]:
+def read_paragraphs(path: str | Path) -> list[str]:
     """본문의 비어 있지 않은 문단을 순서대로 돌려준다 (표 안의 칸도 문단이다)."""
     ole = Ole(path)                                                                              # OLE 컨테이너의 스트림 경로와 섹터 인덱스를 준비
     compressed = ole.read("FileHeader")[36] & 1                                                  # FileHeader의 비트 하나가 본문 압축 여부를 결정

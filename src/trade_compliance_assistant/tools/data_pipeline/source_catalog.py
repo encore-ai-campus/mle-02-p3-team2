@@ -4,6 +4,9 @@ CLIP 품목분류 사례, FTA 포털 자료, UN HS 연계표는 이용 조건 �
 """
 
 from datetime import date, datetime, timedelta, timezone                                                                               # 공개본·검토일과 파일 수정 시간의 KST 해석
+from pathlib import Path                                                                                                               # 파일 경로 타입 표기
+
+import oracledb                                                                                                                        # Oracle 연결·커서 타입 표기
 
 from .tca_support import PROJECT_ROOT, RAW_DATA, RESEARCH_DATA, add_missing, sha256_bytes                                              # 저장소 경로·누락 행 저장·원천 해시 계산을 공통 사용
 
@@ -60,7 +63,7 @@ FILES = {                                                                       
 # ==============================================================
 # 원천 파일 수정 시간을 KST로 표현해 수집 시각 필드에 사용
 # ==============================================================
-def collected_at(path) -> datetime:
+def collected_at(path: Path) -> datetime:
     return datetime.fromtimestamp(path.stat().st_mtime, KST)                                                                           # 파일 시스템 수정 시각을 KST로 변환해 수집 시각으로 사용
 
 
@@ -68,7 +71,7 @@ def collected_at(path) -> datetime:
 # 출처 키로 부모 행을 추가하고 해당 원천의 1번 이용 조건을 기록
 # 기존 키는 유지하며 이후 원천 파일 행에 필요한 출처 ID를 반환한다.
 # ==============================================================
-def ensure_sources(connection) -> dict[str, str]:
+def ensure_sources(connection: oracledb.Connection) -> dict[str, str]:
     """출처와 이용 조건(1번 판정)을 넣고 {SOURCE_KEY: DATA_SOURCE_ID} 를 돌려준다."""
     rows = [{"SOURCE_KEY": key, "SOURCE_TITLE": item[0], "PROVIDER_NAME": item[1], "SOURCE_URL": item[2]}                              # 고정 카탈로그를 출처 테이블 적재 행으로 변환
             for key, item in SOURCES.items()]                                                                                          # 출처 코드별 메타데이터를 DB 로더가 받는 행 dict로 변환
@@ -87,7 +90,7 @@ def ensure_sources(connection) -> dict[str, str]:
 # 원천 파일 경로·내용·공개본 정보를 TCA_SOURCE_ARTIFACT용 행으로 변환
 # 파일 위치는 저장소 상대 경로, 내용 확인은 원본 바이트 해시를 사용한다.
 # ==============================================================
-def artifact_row(source_id: str, slot: str, path, url: str, release: tuple, data: bytes, **extra) -> dict:
+def artifact_row(source_id: str, slot: str, path: Path, url: str, release: tuple, data: bytes, **extra) -> dict:
     key, label, as_of = release                                                                                                        # 공개판 키·화면 표시명·자료 기준일을 튜플 언패킹
     return {"ARTIFACT_SLOT": slot, "FILE_NAME": path.name, "MEMBER_PATH": None,                                                        # 파일·공개본·해시·수집시각을 artifact 행으로 묶음
             "FILE_FORMAT": path.suffix.lstrip(".").upper(), "ORIGINAL_URL": url,
@@ -101,7 +104,7 @@ def artifact_row(source_id: str, slot: str, path, url: str, release: tuple, data
 # 슬롯에서 파일을 찾아 읽고 기존 업무 키와 중복하지 않는 파일 행을 추가
 # 반환하는 슬롯별 원천 ID를 문서·판본·세율의 근거 키로 이어 쓴다.
 # ==============================================================
-def ensure_artifacts(connection, source_ids: dict[str, str], slots: list[str]) -> dict[str, str]:
+def ensure_artifacts(connection: oracledb.Connection, source_ids: dict[str, str], slots: list[str]) -> dict[str, str]:
     """원천 파일 행을 넣고 {slot: SOURCE_ARTIFACT_ID} 를 돌려준다. 파일이 없으면 오류."""
     rows = []                                                                                                                          # 요청 슬롯별로 구성한 원천 파일 행을 모음
 

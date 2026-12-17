@@ -10,9 +10,10 @@
 """
 
 import argparse                                                                                                         # 이관 여부와 이관 테이블 목록 지정
-from datetime import timezone                                                                                           # 시간대 포함 원본 시각을 UTC로 정규화
+from datetime import datetime, timezone                                                                                       # 시간대 포함 원본 시각을 UTC로 정규화
 
 import oracledb                                                                                                         # 컬럼별 날짜·숫자 등 Oracle 바인드 타입 지정
+import psycopg                                                                                                          # PostgreSQL 연결 타입 표기
 
 from ...simple.config import DB_SCHEMA                                                                                  # 대상 Oracle 스키마 이름
 from . import postgres_source                                                                                           # PostgreSQL 원본 연결과 컬럼·키 메타데이터
@@ -35,7 +36,7 @@ def target_name(table: str) -> str:
 # Oracle 데이터 사전에서 구형 대상의 존재를 확인한 다음 행 수 조회
 # None은 테이블 없음, 0은 빈 테이블을 뜻한다.
 # ==============================================================
-def target_count(cursor, table: str) -> int | None:
+def target_count(cursor: oracledb.Cursor, table: str) -> int | None:
     cursor.execute("SELECT COUNT(*) FROM ALL_TABLES WHERE OWNER = :OWNER AND TABLE_NAME = :NAME",
                    OWNER=DB_SCHEMA, NAME=f"TC_{table.upper()}")                                                         # 바인드 변수로 대상 계정 및 테이블명을 전달해 데이터 사전에서 존재 확인
 
@@ -60,7 +61,7 @@ def insert_statement(table: str, columns: list[dict]) -> str:
 # ==============================================================
 # 시간대가 있는 원본 시각을 UTC로 바꾸고 바인드용 시간대 없는 객체로 반환
 # ==============================================================
-def utc_naive(value):
+def utc_naive(value: datetime | None) -> datetime | None:
     return None if value is None else value.astimezone(timezone.utc).replace(tzinfo=None)                               # NULL은 유지하고 aware 시각은 UTC의 tzinfo 없는 바인드 값으로 변환
 
 
@@ -69,7 +70,7 @@ def utc_naive(value):
 # 원본 서버 커서에서 읽으며 배치마다 커밋하므로 재실행은 기존 PK를 건너뛴다.
 # 기존 행 값 불일치는 이관 도구가 갱신하지 않으며 별도 대조로 확인한다.
 # ==============================================================
-def migrate_table(source, target, table: str) -> int:
+def migrate_table(source: psycopg.Connection, target: oracledb.Connection, table: str) -> int:
     columns = [column for column in postgres_source.columns_of(source, table) if not column["generated"]]               # PostgreSQL 계산 컬럼을 제외한 실제 INSERT 대상 컬럼
     key = postgres_source.primary_key_of(source, table)                                                                 # 원본 테이블의 PK 컬럼 이름과 순서
     key_positions = [[column["name"] for column in columns].index(name) for name in key]                                # PK 각 컬럼의 행 튜플 내 위치 계산

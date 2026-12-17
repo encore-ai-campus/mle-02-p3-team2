@@ -7,7 +7,7 @@ import os                                                                       
 from pathlib import Path                                                                                            # Repository와 같은 폴더의 Cypher Mapper 경로 계산
 from time import perf_counter                                                                                       # 그래프 조회·결과 읽기의 경과 시간을 측정
 
-from neo4j import READ_ACCESS, GraphDatabase                                                                        # 공식 Driver 생성과 읽기 접근 모드 지정
+from neo4j import READ_ACCESS, Driver, GraphDatabase                                                                # 공식 Driver 생성과 읽기 접근 모드 지정
 
 from common.neo4j_connection import driver_arguments                                                                # URI 해석과 Driver 연결 옵션 도출
 from common.neo4j_db_session import Neo4jDbSession, log_cypher_replay, log_cypher_result                            # Mapper 로딩·Cypher 재현 로그·조회 건수 로그
@@ -39,7 +39,7 @@ def neo4j_settings() -> dict[str, str]:
 # 설정에서 Neo4j Driver와 명시적으로 사용할 DB 이름을 조립
 # Driver는 연결 풀과 트랜잭션 실행 설정을 관리하고 Session은 개별 조회를 수행한다.
 # ==============================================================
-def create_driver():
+def create_driver() -> tuple[Driver, str]:
     """반환: (드라이버, 데이터베이스 이름). 장애 때 오래 기다리지 않게 대기 시간을 제한한다."""
     settings = neo4j_settings()                                                                                     # 전용 또는 공통 환경변수를 모두 검증한 설정 사전
     uri, options = driver_arguments(settings["URI"])                                                                # URI와 별도 연결 옵션 dict를 튜플 언패킹

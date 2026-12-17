@@ -16,7 +16,7 @@ import threading                                                                
 from concurrent.futures import ThreadPoolExecutor                                                                          # 벡터·키워드 검색 동시 실행
 from contextvars import copy_context                                                                                       # 별도 검색 스레드에서도 요청 로그 컨텍스트를 유지
 
-from kiwipiepy import Kiwi                                                                                                 # 한국어 형태소 분석기
+from kiwipiepy import Kiwi, Token                                                                                          # 한국어 형태소 분석기
 from openai import OpenAI                                                                                                  # 검색 임베딩과 HS 후보 선택에 사용하는 모델 Client 타입
 from pydantic import BaseModel, Field                                                                                      # HS 후보 선택 결과의 필드와 자료형 정의
 from rank_bm25 import BM25Okapi                                                                                            # 메모리 BM25
@@ -26,7 +26,11 @@ from ..config import (ANSWER_MODEL, EMBEDDING_DIMENSION, EMBEDDING_MODEL, HS_NAM
 from .data_usage_service import (CLSF_DECISION, HS_CODE, NO_DATA, RAG_PATH, RULE_DOC, DataUsagePolicy,
                                  tariff_restriction)                                                                       # 용도별 사용 정책과 대상 데이터 종류 상수
 from .question_analysis_service import QuestionAnalysis, ask_structured                                                    # 검색 질의와 후보 생성에 필요한 질문 분석 스키마와 모델 호출
+from ..model.agent_state_model import DataRestriction, TradeState                                                          # Agent State 와 데이터 사용 제한 자료형
+from ..model.evidence_model import CaseDocument, RuleDocument, TariffDocument                                              # 근거 문서 자료형
+from ..model.search_model import ChunkHit, ChunkRow, HsCandidate as HsCandidateRow, HsHeadingRow                           # 검색 청크·품명 행·HS 후보 자료형(LLM 응답용 HsCandidate 와 구분해 별칭 사용)
 from ..repository.trade_repository import today_text                                                                       # 품명 판본과 관세율 기준일을 정할 오늘 날짜 문자열
+from ..repository.trade_repository import TradeRepository                                                                  # 검색 서비스가 호출하는 Repository 타입
 
 logger = logging.getLogger(__name__)                                                                                       # 색인 부재와 검색 상태를 모듈 로그로 전달
 
@@ -73,7 +77,7 @@ class HsSelection(BaseModel):
 # ==============================================================
 # Kiwi 토큰에서 명사·동사와 검색에 필요한 지정 품사만 표면형으로 추림
 # ==============================================================
-def keywords_of(tokens) -> list[str]:
+def keywords_of(tokens: list[Token]) -> list[str]:
     return [token.form for token in tokens if token.tag[0] in "NV" or token.tag in KEYWORD_TAGS]                           # 명사·동사 계열 또는 지정 품사만 골라 원래 표면형을 키워드로 반환
 
 
@@ -116,7 +120,7 @@ def head_noun(kiwi: Kiwi, phrase: str) -> str:
 # ==============================================================
 # 결정 문서에 비교 대상 품명이 나타나는지 확인
 # ==============================================================
-def mentions(document: dict, noun: str) -> bool:
+def mentions(document: CaseDocument, noun: str) -> bool:
     """결정 원문에 그 명사가 있는가 (원문은 띄어쓰기가 없을 수 있어 공백을 빼고 대조)."""
     return re.sub(r"\s+", "", noun).lower() in re.sub(r"\s+", "", document["text"]).lower()                                # 공백 표기 차이를 줄여 결정 원문에 대상 품명이 있는지 확인
 
@@ -124,20 +128,20 @@ def mentions(document: dict, noun: str) -> bool:
 # ==============================================================
 # 여러 검색어의 청크 ID 순위를 RRF로 합치고 청크 속성과 최종 순위를 반환
 # ==============================================================
-def merge_hits(rankings: list[list[dict]], limit: int) -> list[dict]:
+def merge_hits(rankings: list[list[ChunkHit]], limit: int) -> list[ChunkHit]:
     """검색어별 결과를 RRF 로 합친다. 검색어가 하나면 순위가 그대로다."""
-    by_id = {hit["chunk_id"]: hit for ranking in reversed(rankings) for hit in ranking}                                    # RRF ID를 검색 결과 본문과 다시 연결할 색인 사전
-    ranked = rrf_fusion([[hit["chunk_id"] for hit in ranking] for ranking in rankings], limit)                             # 순위 배열만 결합해 점수 척도 차이를 제거
+    by_id: dict[str, ChunkHit] = {hit["chunk_id"]: hit for ranking in reversed(rankings) for hit in ranking}               # RRF ID를 검색 결과 본문과 다시 연결할 색인 사전
+    ranked: list[str] = rrf_fusion([[hit["chunk_id"] for hit in ranking] for ranking in rankings], limit)                  # 순위 배열만 결합해 점수 척도 차이를 제거
     return [{**by_id[chunk_id], "final_rank": rank} for rank, chunk_id in enumerate(ranked, start=1)]                      # 최종 순위를 각 청크 속성에 넣어 반환
 
 
 # ==============================================================
 # 현재 HS6 품명에 필요한 상위 호 이름을 붙여 짧은 품명의 의미를 보완
 # ==============================================================
-def heading_label(row: dict) -> str:
+def heading_label(row: HsHeadingRow) -> str:
     """6자리 코드의 품목명. 이름이 "기타" 처럼 혼자서는 뜻이 없어 상위 호의 이름을 앞에 붙인다."""
-    name = " ".join((row["name_ko"] or row["name_en"] or "").split())                                                      # 한글명이 없으면 영문명을 선택하고 연속 공백을 정리
-    heading = " ".join((row["heading_name_ko"] or "").split())                                                             # 상위 HS 호 품명도 공백을 정규화해 비교·표시에 사용
+    name: str = " ".join((row["name_ko"] or row["name_en"] or "").split())                                                 # 한글명이 없으면 영문명을 선택하고 연속 공백을 정리
+    heading: str = " ".join((row["heading_name_ko"] or "").split())                                                        # 상위 HS 호 품명도 공백을 정규화해 비교·표시에 사용
 
     if not heading or heading == name:                                                                                     # 상위 품명이 비었거나 이미 같은 이름이면 중복 접두어를 만들지 않음
         return name                                                                                                        # 별도 상위 품명 없이 6자리 품명만 반환
@@ -155,17 +159,17 @@ class Corpus:
     # 인스턴스 멤버 변수 (값은 기존 객체 조립 또는 생성자 초기화에서 할당)
     # ==============================================================
     kiwi: Kiwi                                                                                                             # 청크·품명·질문에 공통 적용하는 형태소 분석기
-    chunks: list[dict]                                                                                                     # 검색이 허용된 Oracle 청크 행의 순서 있는 목록
-    by_id: dict[str, dict]                                                                                                 # 검색된 청크 ID로 원래 행을 찾는 인덱스
+    chunks: list[ChunkRow]                                                                                                 # 검색이 허용된 Oracle 청크 행의 순서 있는 목록
+    by_id: dict[str, ChunkRow]                                                                                             # 검색된 청크 ID로 원래 행을 찾는 인덱스
     chunk_index: BM25Okapi | None                                                                                          # 청크 검색용 BM25 색인. 청크가 없으면 None
-    headings: list[dict]                                                                                                   # 정책과 조회 날짜를 만족한 HS 품명 행
-    heading_by_code: dict[str, dict]                                                                                       # HS6으로 품명 행을 찾는 인덱스
+    headings: list[HsHeadingRow]                                                                                           # 정책과 조회 날짜를 만족한 HS 품명 행
+    heading_by_code: dict[str, HsHeadingRow]                                                                               # HS6으로 품명 행을 찾는 인덱스
     heading_index: BM25Okapi | None                                                                                        # 품명 BM25 색인. 품명 행이 없으면 None
 
     # ==============================================================
     # 정책을 통과한 청크와 품명 행으로 ID 인덱스 및 두 BM25 색인을 만듦
     # ==============================================================
-    def __init__(self, chunks: list[dict], headings: list[dict]) -> None:
+    def __init__(self, chunks: list[ChunkRow], headings: list[HsHeadingRow]) -> None:
         self.kiwi = Kiwi()                                                                                                 # 청크·품명 색인과 질의에 공통으로 적용할 형태소 분석기
         self.chunks = chunks                                                                                               # 정책을 통과한 Oracle 청크 행을 검색 순서 그대로 보관
         self.by_id = {chunk["chunk_id"]: chunk for chunk in chunks}                                                        # RRF 결과 ID로 코퍼스의 청크 행을 찾는 사전
@@ -237,7 +241,7 @@ class TradeSearchService:
     # ==============================================================
     # Controller가 조립한 모델 접속 객체와 Repository를 받아 요청 상태를 초기화
     # ==============================================================
-    def __init__(self, client: OpenAI, repository, policy: DataUsagePolicy | None = None) -> None:
+    def __init__(self, client: OpenAI, repository: TradeRepository, policy: DataUsagePolicy | None = None) -> None:
         self.client = client                                                                                               # 임베딩과 HS 후보 구조화 요청에 사용할 API 객체
         self.repository = repository                                                                                       # SQL Mapper 접근과 Oracle 데이터 조회를 위임할 Repository
         self._policy = policy                                                                                              # Controller가 미리 읽은 정책이 있으면 재사용
@@ -292,7 +296,7 @@ class TradeSearchService:
     # Oracle Vector Search와 메모리 BM25를 병행한 뒤 RRF로 순위를 융합
     # 반환값은 청크 본문과 벡터·키워드·최종 순위를 가진 dict 목록이다.
     # ==============================================================
-    def search(self, query: str, vector: list[float], document_kind: str, limit: int = FUSED_TOP_K) -> list[dict]:
+    def search(self, query: str, vector: list[float], document_kind: str, limit: int = FUSED_TOP_K) -> list[ChunkHit]:
         corpus = self.corpus                                                                                               # 정책상 허용된 청크와 BM25 색인을 검색 전에 확보
 
         # 벡터 검색(DB)과 키워드 검색(메모리 BM25)은 서로의 결과가 필요 없어 동시에 실행한다
@@ -305,11 +309,11 @@ class TradeSearchService:
         with ThreadPoolExecutor(max_workers=1) as pool:                                                                    # Oracle Vector 검색 작업을 별도 스레드로 실행
             vector_task = pool.submit(copy_context().run, self.repository.search_chunks_by_vector,                         # 요청 로그 구분 유지
                                       self.policy, vector, document_kind, SEARCH_TOP_K)
-            keyword_ids = corpus.search_chunks(query, document_kind, SEARCH_TOP_K)                                         # Oracle 벡터 조회를 기다리는 동안 검색어의 형태소로 키워드 순위 산출
-            by_vector = vector_task.result()                                                                               # DB 결과를 기다리고 작업 스레드의 조회 예외를 호출자에 전달
-        similarity = dict(by_vector)                                                                                       # 벡터 검색의 청크 ID와 유사도를 표시용 조회 표로 변환
-        vector_ids = [chunk_id for chunk_id, _ in by_vector if chunk_id in corpus.by_id]                                   # 현재 코퍼스에 있는 허용 청크의 ID만 벡터 순위에 반영
-        ranked = rrf_fusion([vector_ids, keyword_ids], limit)                                                              # 점수 크기가 다른 두 검색의 순위 위치를 같은 방식으로 합침
+            keyword_ids: list[str] = corpus.search_chunks(query, document_kind, SEARCH_TOP_K)                              # Oracle 벡터 조회를 기다리는 동안 검색어의 형태소로 키워드 순위 산출
+            by_vector: list[tuple[str, float]] = vector_task.result()                                                      # DB 결과를 기다리고 작업 스레드의 조회 예외를 호출자에 전달
+        similarity: dict[str, float] = dict(by_vector)                                                                     # 벡터 검색의 청크 ID와 유사도를 표시용 조회 표로 변환
+        vector_ids: list[str] = [chunk_id for chunk_id, _ in by_vector if chunk_id in corpus.by_id]                        # 현재 코퍼스에 있는 허용 청크의 ID만 벡터 순위에 반영
+        ranked: list[str] = rrf_fusion([vector_ids, keyword_ids], limit)                                                   # 점수 크기가 다른 두 검색의 순위 위치를 같은 방식으로 합침
         return [{**corpus.by_id[chunk_id], "similarity": similarity.get(chunk_id),
                  "vector_rank": vector_ids.index(chunk_id) + 1 if chunk_id in vector_ids else None,
                  "keyword_rank": keyword_ids.index(chunk_id) + 1 if chunk_id in keyword_ids else None,
@@ -318,16 +322,16 @@ class TradeSearchService:
     # ==============================================================
     # 결정 사례: 질문에 적힌 연번을 먼저, 그다음 검색 순위. 같은 연번의 청크는 하나로 센다.
     # ==============================================================
-    def case_documents(self, analysis: QuestionAnalysis, hits: list[dict], limit: int = MAX_CASES) -> list[dict]:
-        ids = self.repository.decision_ids_by_entry(self.policy, analysis.entry_numbers)                                   # 질문에서 명시한 연번의 공식 결정 ID를 우선 조회
+    def case_documents(self, analysis: QuestionAnalysis, hits: list[ChunkHit], limit: int = MAX_CASES) -> list[CaseDocument]:
+        ids: list[str] = self.repository.decision_ids_by_entry(self.policy, analysis.entry_numbers)                        # 질문에서 명시한 연번의 공식 결정 ID를 우선 조회
         ids += [hit["classification_decision_id"] for hit in hits if hit["classification_decision_id"]]                    # 검색 청크가 연결된 결정 ID를 뒤에 추가
         return self.repository.decision_documents(self.policy, list(dict.fromkeys(ids))[:limit])                           # ID 중복을 순서 유지 제거한 뒤 Oracle 원문 근거를 상한까지 재조회
 
     # ==============================================================
     # 해석 규정: 질문이 인용한 규정 → (구성품이 둘 이상이면) 세트 규칙 → 사례가 인용한 규정 → 검색 결과 순
     # ==============================================================
-    def find_rule(self, unit: str, item: str | None) -> dict | None:
-        chunks = [chunk for chunk in self.corpus.chunks
+    def find_rule(self, unit: str, item: str | None) -> ChunkRow | None:
+        chunks: list[ChunkRow] = [chunk for chunk in self.corpus.chunks
                   if chunk["document_kind"] == RULE_KIND and chunk["unit_locator"] == unit]                                # 허용된 해석 규정 중 질문이 지정한 단위 위치만 후보로 선택
 
         if item:                                                                                                           # 질문이 세부 호 번호를 언급했을 때만 본문 일치 후보를 좁힘
@@ -339,26 +343,27 @@ class TradeSearchService:
     # 질문과 결정문에서 인용한 규정 및 검색 결과를 근거 문서로 조립
     # 규정 우선 계획은 질문이 직접 인용한 건수만큼 선두를 남긴 뒤 검색 순위를 먼저 이어 붙인다.
     # ==============================================================
-    def rule_documents(self, question: str, cases: list[dict], hits: list[dict], components: int = 0,
-                       rule_first: bool = False, limit: int = MAX_RULES) -> list[dict]:
-        cited = cited_rules(question)                                                                                      # 질문이 직접 언급한 규정부터 근거 우선순위에 넣음
+    def rule_documents(self, question: str, cases: list[CaseDocument], hits: list[ChunkHit], components: int = 0,
+                       rule_first: bool = False, limit: int = MAX_RULES) -> list[RuleDocument]:
+        cited: list[tuple[str, str | None]] = cited_rules(question)                                                        # 질문이 직접 언급한 규정부터 근거 우선순위에 넣음
 
         if components > 1:                                                                                                 # 구성품 비교에서 세트 분류 규칙을 후보에 포함
             cited.append((SET_RULE, None))                                                                                 # 구성품이 여러 개면 세트 분류 통칙도 우선 조회 대상에 포함
 
         for case in cases[:2]:                                                                                             # 상위 두 결정문이 인용한 규정을 보충 근거로 수집
             cited += cited_rules(case["text"])                                                                             # 사례가 실제 인용한 통칙·부/류의 주를 우선 목록에 덧붙임
-        chosen = [chunk for unit, item in dict.fromkeys(cited) if (chunk := self.find_rule(unit, item))]                   # Walrus 연산자로 규정 조회 결과를 저장하고 찾은 청크만 목록에 추가
+        chosen: list[ChunkRow] = [chunk for unit, item in dict.fromkeys(cited) if (chunk := self.find_rule(unit, item))]   # Walrus 연산자로 규정 조회 결과를 저장하고 찾은 청크만 목록에 추가
         asked = len(cited_rules(question))                                                                                 # 질문에 직접 적힌 규정 참조의 수로 앞부분의 길이를 정함
         chosen = chosen[:asked] + hits + chosen[asked:] if rule_first else chosen + hits                                   # 규정 중심 계획이면 직접 인용한 규정 뒤에 검색 순위 추가
-        unique = list({chunk["chunk_id"]: chunk for chunk in chosen}.values())[:limit]                                     # ID를 dict 키로 삼아 첫 등장 순서를 유지하며 중복 제거
+        unique: list[ChunkRow] = list({chunk["chunk_id"]: chunk for chunk in chosen}.values())[:limit]                     # ID를 dict 키로 삼아 첫 등장 순서를 유지하며 중복 제거
         return [self.rule_document(chunk) for chunk in unique]                                                             # 청크를 답변에 전달할 출처 포함 문서 형태로 변환
 
     # ==============================================================
     # 규정 청크를 출처·위치·원문과 함께 답변 메시지에 넣을 근거 dict로 변환
     # ==============================================================
-    def rule_document(self, chunk: dict) -> dict:
-        first, last = chunk["first_locator"], chunk["last_locator"]                                                        # 한 청크가 포괄하는 원문 위치의 시작과 끝을 가져옴
+    def rule_document(self, chunk: ChunkRow) -> RuleDocument:
+        first = chunk["first_locator"]                                                                                     # 한 청크가 포괄하는 원문 위치의 시작
+        last = chunk["last_locator"]                                                                                       # 한 청크가 포괄하는 원문 위치의 끝
         locator = first if first == last else f"{first} ~ {last}"                                                          # 청크가 한 위치면 단일 표기, 여러 위치면 범위로 표시
         return {"id": f"RULE:{chunk['chunk_no']}", "kind": "rule", "title": f"관세율표 {chunk['unit_locator']}",               # Mapper 청크를 규정 근거 ID·종류·제목이 있는 문서로 변환
                 "text": f"관세율표 {locator}\n{chunk['chunk_body'][:RULE_TEXT_LIMIT]}", "locator": locator,
@@ -369,7 +374,7 @@ class TradeSearchService:
     # ==============================================================
     # 사례가 결정한 HS6 중 현재 품명 색인에 있는 이름만 반환
     # ==============================================================
-    def code_names(self, cases: list[dict]) -> dict[str, str]:
+    def code_names(self, cases: list[CaseDocument]) -> dict[str, str]:
         codes = [code for case in cases for code in case["decision"]["decided_hs6"]]                                       # 사례별 결정 HS6을 평탄화해 현재 품명 조회 대상 수집
         return {code: heading_label(self.corpus.heading_by_code[code])
                 for code in dict.fromkeys(codes) if code in self.corpus.heading_by_code}                                   # 중복 코드를 제거하고 현행 품명 색인에 있는 번호만 이름으로 변환
@@ -388,7 +393,7 @@ class TradeSearchService:
     # ==============================================================
     # 구성품별 HS 후보. 후보는 검색한 사례의 결정 번호와 품명 검색 결과이며 LLM 은 그 안에서만 고른다.
     # ==============================================================
-    def hs_candidates(self, question: str, analysis: QuestionAnalysis, cases: list[dict]) -> list[dict]:
+    def hs_candidates(self, question: str, analysis: QuestionAnalysis, cases: list[CaseDocument]) -> list[HsCandidateRow]:
         components = analysis.components or ([analysis.goods] if analysis.goods else [])                                   # 분해 구성품이 없으면 분석된 대표 물품 하나를 후보 탐색 대상으로 사용
 
         if not components:                                                                                                 # 질문에서 식별한 구성품이 없으면 모델 선택 요청 없이 빈 후보 반환
@@ -404,7 +409,7 @@ class TradeSearchService:
 
             for code in self.corpus.search_headings(component, HS_NAME_TOP_K):                                             # BM25 상위 품명 검색 결과에서 번호 후보를 수집
                 pool.setdefault(code, []).append("품명 검색")                                                                  # 사례 번호와 중복이어도 후보 출처를 모두 보존
-        listing = []                                                                                                       # 모델 프롬프트에 넣을 코드·품명·후보 출처 문자열
+        listing: list[str] = []                                                                                            # 모델 프롬프트에 넣을 코드·품명·후보 출처 문자열
 
         for code in pool:                                                                                                  # 사례·품명 검색으로 수집한 후보 코드를 순회
             row = self.corpus.heading_by_code.get(code)
@@ -422,8 +427,8 @@ class TradeSearchService:
         if len(analysis.compare_targets) > 1:                                                                              # 비교 질문은 구성품별로 후보를 따로 고르게 추가 지시를 붙임
             content += ("\n위 구성품은 서로 비교하는 대상입니다. 세트로 묶지 말고 각각 고르며 component 는 이름 그대로 쓰세요. "
                         "대상의 품명·재질·용도와 맞는 참고 사례의 연번을 entries 에 적고, 없으면 비워 두세요.")                                           # 선택 기준과 사례 연번 연결을 비교 문항에 한정해 추가
-        result = ask_structured(self.client, HsSelection, HS_PROMPT, content)                                              # 준비한 후보와 사례를 LLM에 넘겨 HsSelection 형식으로 받음
-        selected = []                                                                                                      # 후보 풀과 품명 색인을 재확인한 선택 결과를 누적
+        result: HsSelection | None = ask_structured(self.client, HsSelection, HS_PROMPT, content)                          # 준비한 후보와 사례를 LLM에 넘겨 HsSelection 형식으로 받음
+        selected: list[HsCandidateRow] = []                                                                                # 후보 풀과 품명 색인을 재확인한 선택 결과를 누적
 
         for item in result.candidates if result else []:                                                                   # 구조화 응답이 None이면 빈 목록을 순회해 후속 분기를 단순화
             code = re.sub(r"\D", "", item.hs6)[:6]                                                                         # 모델 출력의 숫자만 취하고 HS6 여섯 자리로 정규화
@@ -438,8 +443,8 @@ class TradeSearchService:
     # ==============================================================
     # 관세율을 낼 수 없는 영역과 이유 (데이터 사용 정책). 자료가 아예 없는 영역은 여기에 넣지 않는다.
     # ==============================================================
-    def restrictions(self, territories: list[str], as_of: str) -> dict[str, dict]:
-        found = {}                                                                                                         # 영역 코드별로 데이터 정책상 제한된 관세율 안내를 모음
+    def restrictions(self, territories: list[str], as_of: str) -> dict[str, DataRestriction]:
+        found: dict[str, DataRestriction] = {}                                                                             # 영역 코드별로 데이터 정책상 제한된 관세율 안내를 모음
 
         for territory, artifacts in self.repository.tariff_artifacts(territories).items():                                 # 요청 관세 영역마다 연결된 원천 자료 목록을 점검
             _, reason, years = self.policy.tariff_sources(artifacts, as_of)                                                # 기준일에 적용 가능한 원천과 제한 사유·연도를 계산
@@ -453,10 +458,10 @@ class TradeSearchService:
     # 관세율: HS 6자리 × 관세 영역. 질문에 적힌 코드가 있으면 그 코드를, 없으면 HS 후보를 쓴다.
     # 반환: (근거 문서, 확인하지 못한 것). 정책으로 제한한 영역은 restrictions() 가 따로 알린다.
     # ==============================================================
-    def tariffs(self, analysis: QuestionAnalysis, candidates: list[dict], as_of: str | None = None,
-                restricted: dict[str, dict] | None = None) -> tuple[list[dict], list[str]]:
+    def tariffs(self, analysis: QuestionAnalysis, candidates: list[HsCandidateRow], as_of: str | None = None,
+                restricted: dict[str, DataRestriction] | None = None) -> tuple[list[TariffDocument], list[str]]:
         as_of = as_of or today_text()                                                                                      # 기준일 미전달 시 한국 시간 기준 오늘 날짜를 적용
-        gaps = [f"{name}의 관세율 자료는 데이터에 없습니다." for name in analysis.unsupported_countries]                                  # 현재 저장소가 지원하지 않는 국가별 누락 안내를 먼저 구성
+        gaps: list[str] = [f"{name}의 관세율 자료는 데이터에 없습니다." for name in analysis.unsupported_countries]                       # 현재 저장소가 지원하지 않는 국가별 누락 안내를 먼저 구성
 
         if analysis.hs_codes:                                                                                              # 사용자가 직접 적은 번호가 있으면 LLM 후보 대신 우선 사용
             targets = [(code[:6], code) for code in analysis.hs_codes if len(code) >= 6]                                   # 질문 명시 번호는 앞 여섯 자리 HS로 SQL 검색하되 원래 번호도 보존
@@ -481,7 +486,7 @@ class TradeSearchService:
         if not targets:                                                                                                    # 유효한 HS6 조회 대상이 없으면 세율 SQL 호출 생략
             gaps.append("품목의 HS 코드를 특정하지 못해 관세율을 조회하지 않았습니다.")                                                             # 검색 번호가 없어서 생략한 이유를 응답 누락 목록에 기록
             return [], gaps
-        documents = []                                                                                                     # 허용 국가·HS 조합에서 만든 세율 근거 문서를 순서대로 누적
+        documents: list[TariffDocument] = []                                                                               # 허용 국가·HS 조합에서 만든 세율 근거 문서를 순서대로 누적
         rates = self.repository.rates_for(self.policy, territories, [hs6 for hs6, _ in targets], as_of)                    # 허용 영역과 HS6 조합의 세율을 Oracle Mapper로 정확 조회
 
         for hs6, prefix in targets:                                                                                        # 번호별로 각 허용 국가 영역의 관세율 문서를 구성
@@ -503,43 +508,73 @@ class TradeSearchService:
     # endregion
     # ==============================================================
     def find_evidence(self, question: str, analysis: QuestionAnalysis, queries: list[str],
-                      rule_first: bool = False, wider: bool = False, targets: list[str] = ()) -> dict:
+                      rule_first: bool = False, wider: bool = False, targets: list[str] = ()) -> TradeState:
+
+        # --------------------------------------------------------------
+        # 1단계: 검색어별로 사례·규정 후보를 검색 (검색어마다 임베딩 한 번)
+        # --------------------------------------------------------------
         top = FUSED_TOP_K * 2 if wider else FUSED_TOP_K                                                                    # 근거 복구용 확장 검색에서만 검색 후보 상한을 두 배로 늘림
-        found: dict[str, list[list[dict]]] = {CASE_KIND: [], RULE_KIND: []}                                                # 검색어별로 사례·규정 순위 결과를 각각 모을 빈 목록
+        found: dict[str, list[list[ChunkHit]]] = {CASE_KIND: [], RULE_KIND: []}                                            # 검색어별로 사례·규정 순위 결과를 각각 모을 빈 목록
         for query in queries:                                                                                              # 검색어 한 건마다 하나의 임베딩을 사례·규정 두 검색에 재사용
-            vector = self.embed(query)                                                                                     # 동일 질의의 Oracle Vector·BM25 검색에 사용할 임베딩 생성
+            vector: list[float] = self.embed(query)                                                                        # 동일 질의의 Oracle Vector·BM25 검색에 사용할 임베딩 생성
             for kind, rankings in found.items():
                 rankings.append(self.search(query, vector, kind, top))                                                     # 자료 종류별 벡터·BM25 결과 순위를 해당 검색어 위치에 추가
+
+        # --------------------------------------------------------------
+        # 2단계: 일반 검색어 순위를 RRF로 합침 (대상 전용 검색어는 제외)
+        # --------------------------------------------------------------
         # 짧은 대상 검색어는 벡터 순위가 흔들려 무관한 결정이 RRF 상위에 올 수 있다.
         # 그래서 대상 검색 결과는 합친 순위에 섞지 않고, 대상의 품명이 결정 원문에 있는 것만 후보로 삼는다
         main = [i for i, query in enumerate(queries) if query not in targets]                                              # 대상 전용 검색어를 전체 질문의 일반 검색 순위에서 분리
-        case_hits = merge_hits([found[CASE_KIND][i] for i in main], top)                                                   # 일반 질문으로 검색한 결정 사례 순위를 RRF로 결합
-        rule_hits = merge_hits(found[RULE_KIND], top)                                                                      # 여러 검색어에서 찾은 해석 규정 청크의 순위를 RRF 결합
+        case_hits: list[ChunkHit] = merge_hits([found[CASE_KIND][i] for i in main], top)                                   # 일반 질문으로 검색한 결정 사례 순위를 RRF로 결합
+        rule_hits: list[ChunkHit] = merge_hits(found[RULE_KIND], top)                                                      # 여러 검색어에서 찾은 해석 규정 청크의 순위를 RRF 결합
+
+        # --------------------------------------------------------------
+        # 3단계: 비교 대상별로 품명이 확인된 사례를 고름
+        # --------------------------------------------------------------
         # 비교 대상마다 품명이 맞는 앞 순위 결정은 합친 순위에서 밀려도 근거에 넣는다
-        own = {target: self.matching_hits(analysis, target, found[CASE_KIND][queries.index(target)] + case_hits)           # 비교 대상 품명이 확인된 결정은 전체 순위에서 밀려도 별도 보존
-               for target in targets if target in queries}
+        own: dict[str, list[ChunkHit]] = {}                                                                                # 대상별로 품명이 확인된 사례 청크
+        for target in targets:                                                                                             # 비교 대상 검색어를 순서대로 확인
+            if target in queries:                                                                                          # 검색어 목록에 실제로 들어 있는 대상만 사용
+                target_hits: list[ChunkHit] = found[CASE_KIND][queries.index(target)] + case_hits                          # 대상 전용 검색 순위 뒤에 일반 순위를 이어 붙임
+                own[target] = self.matching_hits(analysis, target, target_hits)                                            # 대상 품명이 결정 원문에 있는 사례만 유지
         first = [hit for hits in own.values() for hit in hits]                                                             # 각 비교 대상에서 확인된 사례를 일반 RRF 순위보다 앞에 결합
+
+        # --------------------------------------------------------------
+        # 4단계: 결정 사례·해석 규정 원문을 조립
+        # --------------------------------------------------------------
         limit = (MAX_CASES + 3 if wider else MAX_CASES) + (len(own) if own else 0)                                         # 복구 단계와 대상 수에 맞춰 Oracle 원문 상한 계산
-        cases = self.case_documents(analysis, first + case_hits, limit)                                                    # 선택된 청크의 고시 원문을 정책 필터를 거쳐 다시 조회
-        rules = self.rule_documents(question, cases, rule_hits, len(analysis.components), rule_first,                      # 규정 질문 또는 확장 재검색이면 근거 후보 상한을 높임
-                                    MAX_RULES + 2 if wider or rule_first else MAX_RULES)
+        cases: list[CaseDocument] = self.case_documents(analysis, first + case_hits, limit)                                # 선택된 청크의 고시 원문을 정책 필터를 거쳐 다시 조회
+        rules: list[RuleDocument] = self.rule_documents(question, cases, rule_hits, len(analysis.components), rule_first,  # 규정 질문 또는 확장 재검색이면 근거 후보 상한을 높임
+                                                        MAX_RULES + 2 if wider or rule_first else MAX_RULES)
         used = {doc["id"] for doc in rules}                                                                                # 규정 근거 ID 집합으로 검색 청크의 실제 사용 여부 판정
-        chunk_hits = [{**hit, "group": "결정 사례", "used": any(hit["unit_locator"] == doc["locator"] for doc in cases)}       # 청크가 최종 사례 근거로 쓰였는지 화면 추적값으로 표시
-                      for hit in case_hits]
+
+        # --------------------------------------------------------------
+        # 5단계: 화면에 보일 검색 순위와 근거 채택 여부를 정리
+        # --------------------------------------------------------------
+        chunk_hits: list[ChunkHitView] = []                                                                                # 검색 순위와 원문 채택 여부를 화면 추적 행으로 모음
+        for hit in case_hits:                                                                                              # 사례 검색 후보를 순위대로 확인
+            used_as_case: bool = any(hit["unit_locator"] == doc["locator"] for doc in cases)                               # 청크가 최종 사례 근거로 쓰였는지 판정
+            chunk_hits.append({**hit, "group": "결정 사례", "used": used_as_case})                                             # 표시용 종류명과 사용 여부를 덧붙인 추적 행
         chunk_hits += [{**hit, "group": "해석 규정", "used": f"RULE:{hit['chunk_no']}" in used} for hit in rule_hits]          # 규정 청크는 실제 채택된 RULE ID 기준으로 사용 여부 표시
+
+        # --------------------------------------------------------------
+        # 6단계: 대상별 후보를 근거 ID로 연결해 State 로 반환
+        # --------------------------------------------------------------
         located = {doc["locator"]: doc["id"] for doc in cases}                                                             # 원문 위치를 근거 ID로 바꾸어 비교 대상별 링크를 생성
-        target_candidates = {target: list(dict.fromkeys(located[hit["unit_locator"]] for hit in hits                       # 대상별 검색에 연결된 Oracle CASE 근거 ID 목록 구성
-                                                      if hit["unit_locator"] in located))
-                           for target, hits in own.items()}
+        target_candidates: dict[str, list[str]] = {}                                                                       # 대상별 검색에 연결된 Oracle CASE 근거 ID 목록
+        for target, hits in own.items():                                                                                   # 대상별 사례 청크를 확인
+            case_ids: list[str] = [located[hit["unit_locator"]] for hit in hits if hit["unit_locator"] in located]         # 원문 위치를 근거 ID로 바꿈(채택된 사례만)
+            target_candidates[target] = list(dict.fromkeys(case_ids))                                                      # 같은 근거 ID는 순서를 유지해 중복 제거
         return {"evidence": [*cases, *rules], "code_names": self.code_names(cases), "chunk_hits": chunk_hits,              # 근거 문서·현재 품명·검색 순위 정보를 Workflow State로 반환
                 "target_candidates": target_candidates}
 
     # ==============================================================
     # 비교 대상의 품명(대상 말의 마지막 명사)이 원문에 있는 결정 검색 결과. 앞에서부터 TARGET_TOP_K 건
     # ==============================================================
-    def matching_hits(self, analysis: QuestionAnalysis, target: str, hits: list[dict]) -> list[dict]:
+    def matching_hits(self, analysis: QuestionAnalysis, target: str, hits: list[ChunkHit]) -> list[ChunkHit]:
         noun = head_noun(self.corpus.kiwi, target)                                                                         # 복합 품명에서 원문과 대조할 마지막 핵심 명사를 추출
-        matched: dict[str, dict] = {}                                                                                      # 품명이 실제 확인된 결정 ID와 검색 결과를 순서대로 저장
+        matched: dict[str, ChunkHit] = {}                                                                                  # 품명이 실제 확인된 결정 ID와 검색 결과를 순서대로 저장
 
         for hit in hits:                                                                                                   # 기존 검색 순위가 높은 후보부터 Oracle 원문과 대조
             decision = hit["classification_decision_id"]                                                                   # 검색 청크가 가리키는 원천 결정 ID를 확인
@@ -555,7 +590,7 @@ class TradeSearchService:
     # ==============================================================
     # 정책상 사용하지 못한 검색 자료 종류의 안내
     # ==============================================================
-    def data_restrictions(self) -> list[dict]:
+    def data_restrictions(self) -> list[DataRestriction]:
         return [{"territory": None, "reason": "NO_USABLE_SOURCE",
                  "message": f"{label} 자료는 데이터 사용 정책에 따라 사용하지 않았습니다."}
                 for data_kind, label in ((CLSF_DECISION, "품목분류 결정 사례"), (RULE_DOC, "해석 규정"), (HS_CODE, "품목명"))

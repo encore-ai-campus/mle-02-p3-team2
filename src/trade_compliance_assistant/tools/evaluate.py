@@ -190,7 +190,7 @@ def describe_error(error: Exception) -> dict:
 # ==============================================================
 # 문항: 파일의 문자열 값(목록 표기)을 목록으로 바꾼다. 내용은 바꾸지 않는다.
 # ==============================================================
-def parse_list(value) -> list:
+def parse_list(value: object) -> list:
     return ast.literal_eval(value) if isinstance(value, str) else list(value or [])                                       # 문자열 표기만 안전하게 해석하고 이미 목록이면 복사해 반환
 
 
@@ -422,7 +422,7 @@ async def score_ragas(records: list[dict], run_directory: Path, meter: UsageMete
         first_call = len(meter.calls)                                                                                     # 현재 문항 채점에서 발생할 토큰 사용량의 시작점
         scope = "supported" if record["support_scope"] == SUPPORTED else "unsupported"                                    # 점수를 프로젝트와 지원 범위별로 분류
 
-        def save(item, name, score) -> None:
+        def save(item: dict, name: str, score: float) -> None:
             print(f"  {item['sample_id']} {name}={score:.3f}", flush=True)                                                # callback으로 도착한 점수를 즉시 표시
             append_line(run_directory / "ragas.jsonl",                                                                    # 결과를 누적 파일에 한 줄씩 바로 기록
                         {"sample_id": item["sample_id"], "metric": name, "score": score})

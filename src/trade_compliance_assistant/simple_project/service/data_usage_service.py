@@ -10,6 +10,9 @@
 
 import re                                                                                                       # 조건부 관세율의 적용 연도 형식 확인
 
+from ..model.agent_state_model import DataRestriction                                                           # 데이터 사용 제한 자료형
+from ..model.evidence_model import EvidenceDocument                                                             # 근거 문서 자료형
+
 # 데이터 종류 (공통코드 DATA_KIND)
 TARIFF_RATE = "TARIFF_RATE"                                                                                     # 데이터 사용 정책에서 관세율 자료를 식별하는 공통 코드
 HS_CODE = "HS_CODE"                                                                                             # HS 품명 자료의 정책 판정을 찾는 공통 코드
@@ -155,8 +158,8 @@ class DataUsagePolicy:
     # ==============================================================
     # 답변 근거에 실제로 연결된 조건부 원천의 안내를 만들고 중복 제거
     # ==============================================================
-    def usage_notices(self, documents: list[dict]) -> list[str]:
-        notices = []                                                                                            # 근거에 실제 연결된 조건부 사용 고지만 모음
+    def usage_notices(self, documents: list[EvidenceDocument]) -> list[str]:
+        notices: list[str] = []                                                                                 # 근거에 실제 연결된 조건부 사용 고지만 모음
 
         for document in documents:                                                                              # 답변에 채택된 근거 문서만 대상으로 정책 고지를 탐색
 
@@ -179,7 +182,7 @@ class DataUsagePolicy:
 # ==============================================================
 # 평가 연도 미확보와 정책상 사용 제한을 구분한 관세 영역별 결과를 구성
 # ==============================================================
-def tariff_restriction(name: str, territory: str, reason: str, as_of: str, years: list[str]) -> dict:
+def tariff_restriction(name: str, territory: str, reason: str, as_of: str, years: list[str]) -> DataRestriction:
     """관세율을 내지 못한 이유. 자료가 없는 것(NO_DATA)과 정책에 의한 제한을 구분한다."""
 
     if reason == NOT_SECURED:                                                                                   # 기준 연도에 맞는 자료가 확보되지 않은 상황을 별도 안내

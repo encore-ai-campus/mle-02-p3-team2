@@ -14,7 +14,7 @@ import pytest                                                                   
 
 from simple_project_mocks import MockLLM                                                                                              # 승인된 모의 OpenAI/Guardrails 응답과 호출 기록
 
-from trade_compliance_assistant.simple_project_graph.controller import request_controller, trade_graph_controller                     # 요청 입력 가드와 Graph 실행 Controller의 패치 지점
+from trade_compliance_assistant.simple_project_graph.controller import trade_graph_controller                     # 요청 입력 가드와 Graph 실행 Controller의 패치 지점
 from trade_compliance_assistant.simple_project_graph.repository import trade_graph_repository                                         # Neo4j select 호출을 검사할 모듈
 from trade_compliance_assistant.simple_project_graph.service import trade_workflow_service                                            # State·Agent 실행과 추적 메타데이터 경로
 from trade_compliance_assistant.simple_project_graph.service import trade_supervisor_service as supervisor                            # Verification 후 다음 Agent와 복구 경로 결정
@@ -80,7 +80,7 @@ class GraphMock(MockLLM):
             self.calls.append(f"guard:{config_name}:{rail_type.value}")                                                               # 입력·문서·출력 가드 실행 순서를 호출 기록에 남김
             return self.rails.get((config_name, rail_type.value))                                                                     # 해당 단계에 미리 정한 허용 또는 차단 응답 반환
 
-        monkeypatch.setattr(request_controller, "OpenAI", client)                                                                     # 요청 Controller의 Client 생성 함수만 대체
+        monkeypatch.setattr(trade_graph_controller, "OpenAI", client)                                                                     # 요청 Controller의 Client 생성 함수만 대체
         monkeypatch.setattr(TradeGuardService, "run_rails", run_rails)                                                                # Guardrails 실행 메서드를 테스트 응답 함수로 대체
 
 

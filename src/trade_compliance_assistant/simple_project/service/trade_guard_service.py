@@ -24,6 +24,7 @@ from nemoguardrails.rails.llm.options import RailsResult, RailStatus, RailType  
 from common.background_loop import run_in_background_loop                                                                # 전용 이벤트 루프에서 실행
 
 from ..tracing import traced                                                                                             # 입력·문서·출력 검사 각각을 요청 Trace 아래에 기록
+from ..model.agent_state_model import GuardResult                                                                        # Guardrails 판정 자료형
 
 logger = logging.getLogger(__name__)                                                                                     # 모듈 단위로 Guardrails 처리 상태와 실패를 기록
 
@@ -37,7 +38,7 @@ RAILS: dict[str, Guardrails] = {}                                               
 # ==============================================================
 # 차단 사유 코드를 받아 Workflow가 종료에 사용할 상태와 고정 안내를 반환
 # ==============================================================
-def blocked(reason: str) -> dict:
+def blocked(reason: str) -> GuardResult:
     return {"status": "BLOCKED", "blocked_reason": reason, "answer": BLOCKED_ANSWER}                                     # 차단 이유와 고정 안내를 Workflow가 처리할 State 조각으로 반환
 
 
@@ -120,7 +121,7 @@ class TradeGuardService:
     # 통과는 빈 변경 dict, 주제 차단은 WITHHELD(out_of_scope), 나머지 차단은 BLOCKED로 반환한다.
     # ==============================================================
     @traced("input_guard", as_type="guardrail")
-    def check_input(self, question: str) -> dict:
+    def check_input(self, question: str) -> GuardResult:
         rail = self.run_rails("chat", [{"role": "user", "content": question}], RailType.INPUT)                           # chat YAML의 INPUT 검사에 사용자 질문만 전달
 
         if rail is None:
@@ -135,7 +136,7 @@ class TradeGuardService:
     # 문서 검사용 YAML의 INPUT rail을 실행한다. 통과는 None, 차단은 State에 넣을 결과 dict다.
     # ==============================================================
     @traced("document_guard", as_type="guardrail")
-    def check_documents(self, grounds: str) -> dict | None:
+    def check_documents(self, grounds: str) -> GuardResult | None:
         rail = self.run_rails("documents", [{"role": "user", "content": grounds}], RailType.INPUT)                       # 검색 근거 안에 모델 조종 지시가 있는지 문서 전용 INPUT 검사
         return blocked("unsafe_document") if rail else None                                                              # 차단이면 State 조각, 통과면 변경 없음(None) 반환
 
@@ -144,7 +145,7 @@ class TradeGuardService:
     # 차단 시 생성 답변은 고정 안내로 교체할 수 있는 State 조각을 돌려준다.
     # ==============================================================
     @traced("output_guard", as_type="guardrail")
-    def check_output(self, question: str, answer: str) -> dict:
+    def check_output(self, question: str, answer: str) -> GuardResult:
         messages = [{"role": "user", "content": question}, {"role": "assistant", "content": answer}]                     # 실제 질문과 검증된 답변을 대화 쌍으로 구성
         rail = self.run_rails("chat", messages, RailType.OUTPUT)                                                         # chat YAML의 OUTPUT 레일로 답변 안전성을 확인
         return blocked("unsafe_output") if rail else {}                                                                  # 차단 응답 또는 정상 진행을 나타내는 빈 State 갱신값

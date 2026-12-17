@@ -23,7 +23,9 @@ from ..service.trade_graph_search_service import TradeGraphSearchService        
 from ..service.trade_planner_service import TradePlannerService                                                                              # 질문 분석과 검색·관계 탐색 계획 수립
 from ..repository.trade_repository import TradeRepository                                                                                    # 공유 Oracle 세션과 키별 원문 조회
 from ..service.trade_search_service import TradeSearchService                                                                                # 정책을 적용한 Oracle 검색·정형 조회
-from ..service.trade_workflow_service import TradeWorkflowService                                                                            # Agent 노드와 Supervisor 분기를 실행
+from ..service.trade_workflow_service import TradeWorkflowService, ignore_progress                                                           # Agent 노드와 Supervisor 분기를 실행
+from ..model.agent_state_model import ProgressCallback, TradeState                                                                           # Workflow 최종 State 와 진행 콜백 자료형
+from ..model.trade_result_model import TradeResult                                                                                           # 화면·CLI 에 돌려주는 결과 자료형
 
 logger = logging.getLogger(__name__)                                                                                                         # 요청 단계와 실패 사유를 기록하는 모듈 Logger
 
@@ -89,7 +91,7 @@ def supported_territories() -> set[str]:
 # ==============================================================
 # 기존 결과에 보류 상태·사유·표시할 문구를 덮은 새 dict를 반환
 # ==============================================================
-def withheld(result: dict, reason: str, answer: str) -> dict:
+def withheld(result: TradeResult, reason: str, answer: str) -> TradeResult:
     """보류 결과. 사유 코드를 결과와 로그에 남긴다."""
     logger.info("응답 보류 사유: %s", reason)                                                                                                      # 사유 코드만 기록해 근거 원문 노출을 피함
     return result | {"status": "WITHHELD", "withheld_reason": reason, "answer": answer}                                                      # dict 합집합으로 원본을 덮지 않고 보류 결과만 반환
@@ -98,7 +100,7 @@ def withheld(result: dict, reason: str, answer: str) -> dict:
 # ==============================================================
 # 실행 중 사용 정책이 달라지면 검색·관세·그래프 근거와 답변을 폐기
 # ==============================================================
-def policy_changed(result: dict) -> dict:
+def policy_changed(result: TradeResult) -> TradeResult:
     """처리 중에 정책이 바뀐 요청은 이전 정책으로 모은 자료와 답을 모두 버린다."""
     cleared = {"documents": [], "chunk_hits": [], "hs_candidates": [], "code_names": {}, "gaps": [],                                         # 이전 정책으로 수집한 원문·검색·그래프·답변 보조 자료를 모두 비움
                "restrictions": [], "graph_documents": [], "graph": None, "usage_notices": [], "notices": [], "problems": []}
@@ -109,11 +111,11 @@ def policy_changed(result: dict) -> dict:
 # 직접 검증용 추적 기록: 요청 한 건의 Agent 경로·선택 사유, 그래프 경로, 근거 ID 를 JSON 한 줄로 남긴다
 # 요청 ID에 그래프 경로·Agent 선택 이유와 근거 및 인용 ID를 연결해 JSONL에 누적
 # ==============================================================
-def write_trace(request_id: str, question: str, result: dict) -> None:
-    record = {"request_id": request_id, "question": question, "status": result["status"],                                                    # 요청 식별자와 상태·경로·근거를 한 JSON 레코드로 구성
-              "withheld_reason": result["withheld_reason"], "agents": result["agent_log"], "graph": result["graph"],
-              "evidence_ids": [doc["id"] for doc in result["documents"]],
-              "cited_ids": result["cited_ids"]}
+def write_trace(request_id: str, question: str, result: TradeResult) -> None:
+    record: dict[str, object] = {"request_id": request_id, "question": question, "status": result["status"],                                 # 요청 식별자와 상태·경로·근거를 한 JSON 레코드로 구성
+                                 "withheld_reason": result["withheld_reason"], "agents": result["agent_log"], "graph": result["graph"],
+                                 "evidence_ids": [doc["id"] for doc in result["documents"]],
+                                 "cited_ids": result["cited_ids"]}
     LOG_DIR.mkdir(parents=True, exist_ok=True)                                                                                               # 로그 디렉터리가 없을 때 만들고 이미 있으면 유지
 
     with open(LOG_DIR / "trace.jsonl", "a", encoding="utf-8") as file:                                                                       # 한 줄 추가 모드로 열고 정상·예외 종료 때 파일을 닫음
@@ -135,17 +137,17 @@ class TradeGraphController:
     # 보류 사유는 정책 변경·제한, 범위 밖, 근거 부족, 모델 보류, 검사 실패로 구분한다.
     # endregion
     # ==============================================================
-    def run(self, question: str, search_only: bool = False, progress=lambda step: None) -> dict:
+    def run(self, question: str, search_only: bool = False, progress: ProgressCallback = ignore_progress) -> TradeResult:
         question = question.strip()                                                                                                          # 앞뒤 공백을 제거한 값으로 입력을 확인하고 검색
 
         if not question:                                                                                                                     # 공백 제거 뒤에도 질문 내용이 남았는지 확인
             raise ValueError("질문을 입력하세요.")                                                                                                   # 빈 질문은 DB·API를 호출하기 전에 거부
         started = perf_counter()                                                                                                             # finally 에서 성공·실패 모두의 실행 시간을 계산
         repository, client = shared_resources()                                                                                              # 프로세스 공유 Oracle Repository와 OpenAI Client
-        graph = TradeGraphRepository()                                                                                                       # 처음 탐색할 때만 Neo4j 에 접속한다
+        graph: TradeGraphRepository = TradeGraphRepository()                                                                                 # 처음 탐색할 때만 Neo4j 에 접속한다
 
         try:                                                                                                                                 # 검색·답변 중 예외가 나도 요청 시간 로깅은 finally에서 수행
-            search = TradeSearchService(client, repository)                                                                                  # 요청 정책과 검색 문서 색인을 가진 검색 Service
+            search: TradeSearchService = TradeSearchService(client, repository)                                                              # 요청 정책과 검색 문서 색인을 가진 검색 Service
             result = self.respond(search, TradeGraphSearchService(repository, graph), client, question,                                      # Oracle 검색과 Graph 탐색 Service를 같은 요청 자원에 연결
                                   search_only, progress)
 
@@ -161,11 +163,11 @@ class TradeGraphController:
     # SQL·검색·그래프·답변 Service가 연결된 Workflow를 실행해 최종 State를 화면 반환값으로 변환
     # ==============================================================
     def respond(self, search: TradeSearchService, graph_search: TradeGraphSearchService, client: OpenAI,
-                question: str, search_only: bool, progress) -> dict:
-        workflow = TradeWorkflowService(TradePlannerService(client, search), search, graph_search,                                           # Controller가 준비한 검색·그래프·답변 객체를 Workflow에 조립
+                question: str, search_only: bool, progress: ProgressCallback) -> TradeResult:
+        workflow: TradeWorkflowService = TradeWorkflowService(TradePlannerService(client, search), search, graph_search,                     # Controller가 준비한 검색·그래프·답변 객체를 Workflow에 조립
                                         TradeAnswerService(client), progress)
-        state = workflow.run(question, search_only)                                                                                          # 질문과 검색 전용 플래그를 시작 State로 전달
-        result = {key: state.get(key) or empty() for key, empty in RESULT_LISTS.items()}                                                     # 키가 없거나 값이 비어 있으면 함수로 새 기본 목록이나 사전을 생성
+        state: TradeState = workflow.run(question, search_only)                                                                              # 질문과 검색 전용 플래그를 시작 State로 전달
+        result: TradeResult = {key: state.get(key) or empty() for key, empty in RESULT_LISTS.items()}                                        # 키가 없거나 값이 비어 있으면 함수로 새 기본 목록이나 사전을 생성
         result |= {key: state.get(key) for key in ("analysis", "reference", "withheld_reason", "graph")}                                     # 옵션 상태 및 그래프 추적 정보를 결과에 병합
         result["status"] = state["status"]                                                                                                   # 화면 분기에서 반드시 필요한 상태를 복사
 
@@ -183,10 +185,10 @@ class TradeGraphController:
 # 검색 전용과 보류에는 인용 ID를 비우고 정상 답변에서는 정규식으로 추출한다.
 # ==============================================================
 @logged_request(LOG_PROJECT, LOG_MODULE, "GraphRAG", sql_file=SQL_LOG_PATH, cypher_file=CYPHER_LOG_PATH)
-def answer_trade_graph_question(question: str, *, search_only: bool = False, progress=lambda step: None) -> dict:
+def answer_trade_graph_question(question: str, *, search_only: bool = False, progress: ProgressCallback = ignore_progress) -> TradeResult:
 
     with log_request(LOG_PROJECT, LOG_MODULE, "GraphRAG") as request:                                                                        # 이미 시작한 요청의 REQUEST_ID 를 읽는다
-        result = TradeGraphController().run(question, search_only, progress)                                                                 # 요청 전용 Controller에서 그래프 검색 포함 전체 실행
+        result: TradeResult = TradeGraphController().run(question, search_only, progress)                                                    # 요청 전용 Controller에서 그래프 검색 포함 전체 실행
         result["request_id"] = request.request_id                                                                                            # SQL·Cypher 로그 및 그래프 경로 추적을 같은 요청으로 찾는 키
         answer = result.get("answer") or ""                                                                                                  # 보류·검색 전용처럼 답변이 없을 때 정규식 입력을 빈 문자열로 준비
         result["cited_ids"] = (list(dict.fromkeys(CITATION.findall(answer))) if result["status"] == "ANSWERED" else [])                      # 정상 답변의 CASE·RULE ID만 중복 없이 추출하고 나머지는 빈 목록

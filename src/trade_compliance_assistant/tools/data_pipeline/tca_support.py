@@ -67,7 +67,7 @@ def open_connection() -> oracledb.Connection:
 # 선택한 업무 키 컬럼을 튜플로 만들고 DB 값 또는 존재 여부를 매핑
 # 테이블·컬럼은 호출자가 정하는 SQL 식별자다. value_column이 없으면 각 키에 True를 붙인다.
 # ==============================================================
-def select_map(connection, table: str, key_columns: list[str], value_column: str | None = None) -> dict:
+def select_map(connection: oracledb.Connection, table: str, key_columns: list[str], value_column: str | None = None) -> dict:
     """{업무 키 튜플: 값} 으로 읽는다. value_column 이 없으면 값은 True."""
     columns = ", ".join(key_columns + ([value_column] if value_column else []))                            # 키 열 뒤에 선택적인 값 열을 붙여 SELECT 열 순서를 고정
 
@@ -83,7 +83,7 @@ def select_map(connection, table: str, key_columns: list[str], value_column: str
 # CONNECT BY의 행 수는 :n 바인드로 전달한다. 호출 시 NEXTVAL을 소비한다.
 # 이 코드는 구형 일자_순번 형식의 채번을 직접 구현한다. 현행 업무 ID 표준과의 호환을 확인한 뒤 사용해야 한다.
 # ==============================================================
-def allocate_ids(cursor, table: str, count: int) -> list[str]:
+def allocate_ids(cursor: oracledb.Cursor, table: str, count: int) -> list[str]:
     """DDL 의 기본값과 같은 형식(YYYYMMDD_000001)의 ID 를 한 번에 받는다.
 
     상세 행(구성 요소 등)이 부모 ID 를 바로 알아야 해서 INSERT 전에 받는다.
@@ -99,7 +99,7 @@ def allocate_ids(cursor, table: str, count: int) -> list[str]:
 # TCA_ 대상에 한 배치의 행 dict를 이름 있는 Oracle 바인드로 INSERT
 # 감사 사용자 필드를 공통으로 채우며 커밋 범위는 호출자가 정한다.
 # ==============================================================
-def insert_rows(cursor, table: str, rows: list[dict]) -> None:
+def insert_rows(cursor: oracledb.Cursor, table: str, rows: list[dict]) -> None:
     """같은 key 를 가진 dict 목록을 한 테이블에 넣는다 (commit 은 호출자가 한다)."""
 
     if not table.startswith("TCA_"):                                                                       # 업무 데이터 외 테이블에 적재하는 경로를 차단
@@ -118,7 +118,7 @@ def insert_rows(cursor, table: str, rows: list[dict]) -> None:
 # DB에 없는 업무 키만 선택해 필요한 경우 ID를 발급하고 배치 단위로 커밋
 # 입력 중 같은 신규 키는 처음 등장한 행을 채택한다. 기존 행과 값 비교 또는 UPDATE는 하지 않는다.
 # ==============================================================
-def add_missing(connection, table: str, key_columns: list[str], rows: list[dict],
+def add_missing(connection: oracledb.Connection, table: str, key_columns: list[str], rows: list[dict],
                 id_column: str | None = None) -> tuple[dict, int]:
     """업무 키가 없는 행만 넣고 ({업무 키: ID 또는 True}, 새로 넣은 건수) 를 돌려준다."""
     known = select_map(connection, table, key_columns, id_column)
