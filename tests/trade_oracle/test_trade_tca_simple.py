@@ -327,12 +327,12 @@ def test_screen_examples_are_the_verified_ones():
 
 
 # ==============================================================
-# 실행 함수를 연결하지 않은 소개 화면을 렌더링할 수 있도록 AppTest 대상 함수를 제공
+# 질문 실행기(Controller)를 호출하지 않고 소개 화면만 렌더링할 수 있도록 AppTest 대상 함수를 제공
 # ==============================================================
 def intro_only_app():
-    from trade_compliance_assistant.simple.view.result_view import run_app                                                                   # 실제 View 렌더링 함수만 가져오며 질문 처리 함수는 연결하지 않음
+    from trade_compliance_assistant.simple.view.result_view import render_question_form                                                      # 실제 View 렌더링 함수만 가져오며 Controller 는 호출하지 않음
 
-    run_app("소개 확인", run=None)                                                                                                               # 화면 초기화만 검증하도록 업무 실행 함수를 전달하지 않음
+    render_question_form("소개 확인", territories=set())                                                                                         # 화면 초기화만 검증하도록 지원 영역을 빈 집합으로 전달
 
 
 # ==============================================================
@@ -505,7 +505,7 @@ def test_presentation_questions_are_existing_examples_without_codes():
 def test_presentation_question_click_fills_the_form_and_clears_the_result_without_running():
     from streamlit.testing.v1 import AppTest                                                                                                 # Streamlit 위젯 입력 및 재실행 뒤 상태를 점검할 테스트 도구
 
-    app = AppTest.from_function(intro_only_app, default_timeout=60).run()                                                                    # run=None 이라 실행하면 오류가 난다
+    app = AppTest.from_function(intro_only_app, default_timeout=60).run()                                                                    # Controller 를 호출하지 않으므로 질문 실행 시 결과 없음
 
     # 선택·재선택 순서를 반복해 위젯 상태가 질문 선택과 함께 일관되게 갱신되는지 본다.
     for number in (2, 0, 1, 1):                                                                                                              # 재선택까지 포함해 같은 위젯 키의 반복 동작 검사
@@ -531,7 +531,7 @@ def test_presentation_question_click_fills_the_form_and_clears_the_result_withou
 def test_model_answer_toggles_without_running_and_keeps_the_question():
     from streamlit.testing.v1 import AppTest                                                                                                 # 소개 화면의 표시 상태를 점검할 Streamlit 테스트 도구
 
-    app = AppTest.from_function(intro_only_app, default_timeout=60).run()                                                                    # run=None 이라 실행하면 오류가 난다
+    app = AppTest.from_function(intro_only_app, default_timeout=60).run()                                                                    # Controller 를 호출하지 않으므로 질문 실행 시 결과 없음
     app.text_area[0].input("입력해 둔 질문").run()                                                                                                 # 질문 입력 상태를 만든 뒤 모범 답변 표시 버튼을 시험
 
     for number in range(len(PRESENTATION_QUESTIONS)):                                                                                        # 세 발표 문항별 모범 답변 토글 동작 반복

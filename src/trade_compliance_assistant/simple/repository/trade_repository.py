@@ -15,6 +15,9 @@ from pathlib import Path                                                        
 from common.oracle_db_session import OracleDbSession                                                                                      # SQL 실행·SQL 로그를 맡는 Common 세션
 from common.query_log_config import attach_query_log_handlers, load_project_environment                                                   # 환경 설정 로드와 파일 SQL 로그 처리기 연결
 from common.query_logger import QueryLogger                                                                                               # 비밀번호·키 바인드 마스킹 기본 목록
+from ..model.evidence_model import CaseDocument, SourceInfo, TariffDocument, TariffRateLine                                               # 결정 사례·관세율 문서와 출처 자료형
+from ..model.search_model import ChunkRow, HsHeadingRow                                                                                   # 청크·HS 품명 SQL 행 자료형
+from ..model.tariff_model import RateSqlRow, TariffRateRow                                                                                # 관세율 SQL 행과 항목별 묶음 자료형
 
 from ..config import (CASE_TEXT_LIMIT, DB_SCHEMA, DENIED_DB_USERS, MAX_RATE_ROWS, MAX_TARIFF_LINES,                                       # Repository 조회 제한·보안 설정을 모듈 상수로 사용
                      SQL_LOG_PATH)                                                                                                        # 읽기 정책과 화면에 표시할 원문·세율 행 한도
@@ -36,7 +39,7 @@ OPEN_END_DATE = "99991231"                                                      
 # **options는 이름 있는 인자를 dict로 받고 오른쪽 옵션이 기존 키를 우선한다.
 # endregion
 # ==============================================================
-def create_session(mapper_root: Path, **options) -> OracleDbSession:
+def create_session(mapper_root: Path, **options: object) -> OracleDbSession:
     """읽기 전용 Oracle 세션. ADMIN 계정은 거부하고 실제 접속 계정을 확인한다."""
     load_project_environment()                                                                                                            # Oracle 접속에 필요한 프로젝트 환경변수를 읽음
     settings = {"mapper_root": mapper_root, "camel_case_keys": False, "sql_log_mode": "replay",                                           # SQL Mapper 경로와 결과 키·로그·읽기 전용 정책을 기본값으로 묶음
@@ -49,7 +52,7 @@ def create_session(mapper_root: Path, **options) -> OracleDbSession:
 # ==============================================================
 # Oracle 값 중 실수와 시각 없는 날짜를 업무 코드에서 쓰는 형식으로 변환
 # ==============================================================
-def python_value(value):
+def python_value(value: object) -> object:
     """Oracle 드라이버의 값을 다루기 쉬운 형으로: 소수는 Decimal, 시각 없는 DATE 는 date."""
 
     if isinstance(value, float):                                                                                                          # 드라이버가 반환한 부동소수점은 정확한 소수 표기를 위해 변환
@@ -63,7 +66,7 @@ def python_value(value):
 # ==============================================================
 # 세율 숫자에서 의미 없는 소수점 아래 0을 지워 표시 문자열 반환
 # ==============================================================
-def number(value) -> str:
+def number(value: Decimal | float | int | str) -> str:
     """Decimal('8.0000') -> '8', Decimal('6.5000') -> '6.5'."""
     text = f"{Decimal(str(value)):f}"                                                                                                     # 고정 소수점 문자열로 만들어 지수 표기를 피함
     return text.rstrip("0").rstrip(".") if "." in text else text                                                                          # 소수점이 있는 경우에만 끝의 0을 제거
@@ -93,7 +96,7 @@ def one_line(text: str | None) -> str:
 # 원문을 항상 보여 주고, DB 에 구성 요소(숫자)가 없으면 없다고 적는다. 숫자가 없는 것은 0% 가 아니다.
 # 이 함수는 종가·종량 구성 요소 하나의 표시를 만든다.
 # ==============================================================
-def component_text(part: dict) -> str:
+def component_text(part: RateSqlRow) -> str:
 
     if part["component_kind"] == "AD_VALOREM":                                                                                            # 종가세 구성 요소는 금액 비율로 표시
         return f"종가 {number(part['rate_percent'])}%"                                                                                      # 종가세는 가격 대비 백분율로 표현
@@ -107,7 +110,7 @@ def component_text(part: dict) -> str:
 # ==============================================================
 # 종가·종량 구성 요소를 결합 규칙에 맞춰 읽을 수 있는 문장으로 표시
 # ==============================================================
-def rate_value(rate: dict) -> str:
+def rate_value(rate: TariffRateRow) -> str:
     parts = [component_text(part) for part in rate["components"]]                                                                         # 각 구성 요소의 표시를 만든 목록
 
     if not parts:                                                                                                                         # 원천 숫자 해석이 없으면 0으로 간주하지 않음
@@ -139,7 +142,7 @@ def today_text() -> str:
 # ==============================================================
 # 세율의 적용 기간을 표시하고 시작일·종료일의 미확인 상태를 구분
 # ==============================================================
-def validity_text(rate: dict) -> str:
+def validity_text(rate: TariffRateRow) -> str:
     """세율 유효기간 표시 (원천 자료 기준일과 다른 의미). 양쪽 경계를 포함하며 종료일 99991231 은 종료일 미확정이다."""
 
     if rate["validity_status"] == START_UNKNOWN:                                                                                          # 시작일 자체가 원천에서 확인되지 않은 세율
@@ -151,12 +154,16 @@ def validity_text(rate: dict) -> str:
 # ==============================================================
 # 관세 영역에 맞는 분류명과 원문·수치·유효기간을 한 행으로 표시
 # ==============================================================
-def format_rate(rate: dict, mark_validity: bool = False) -> str:
+def format_rate(rate: TariffRateRow, mark_validity: bool = False) -> str:
     kind = rate["rate_kind_code"]                                                                                                         # 원천 세율 구분 코드
     kind_name = f" {rate['rate_kind_name']}" if rate["rate_kind_name"] else ""                                                            # 코드에 연결된 표시명이 있을 때만 뒤에 결합
 
     if rate["territory"] == "KOR":                                                                                                        # 한국 세율은 용도 코드가 세율 행 구분에 필요
-        usage = f", 용도 부호 {rate['usage_code']}" + (f" {rate['usage_name']}" if rate["usage_name"] else "") if rate["usage_code"] else ""  # 원천 용도 코드가 있을 때만 해당 명칭을 덧붙임
+        usage = ""                                                                                                                        # 용도 코드가 없으면 빈 문자열
+        if rate["usage_code"]:                                                                                                            # 원천 용도 코드가 있을 때만 용도 표기를 만듦
+            usage = f", 용도 부호 {rate['usage_code']}"                                                                                       # 용도 부호
+            if rate["usage_name"]:                                                                                                        # 코드에 연결된 용도 명칭이 있을 때만 덧붙임
+                usage += f" {rate['usage_name']}"                                                                                         # 용도 명칭
         name = f"세율 구분 부호 {kind}{kind_name}{usage}"                                                                                       # 한국 전용 세율·용도 식별 표기를 구성
     elif rate["agreement_label"]:                                                                                                         # 협정 이름이 있는 외국 세율은 원산지 조건을 함께 표시
         origin = rate["origin_country_code"] or "원산지 구분 없는 열"                                                                             # 원산지 값이 없으면 이를 명시하는 표시 문구 선택
@@ -171,7 +178,7 @@ def format_rate(rate: dict, mark_validity: bool = False) -> str:
 # ==============================================================
 # 기본·MFN 세율과 주요 세율 부호를 앞에 두는 정렬 키 반환
 # ==============================================================
-def rate_priority(rate: dict) -> tuple:
+def rate_priority(rate: TariffRateRow) -> tuple[int, str, str]:
     """기본·MFN 세율과 한국 관련 협정을 앞에 둔다."""
     first = ("MFN", "BASE", "A", "C")                                                                                                     # 우선 표시할 세율 부호의 순서
     kind = rate["rate_kind_code"] or ""                                                                                                   # None도 빈 코드로 정렬 키에 넣어 비교 가능하게 함
@@ -243,7 +250,7 @@ class TradeRepository:
                                                                                                                                           # 원천 키별 기관·제목·URL·이용 안내를 읽고 인스턴스에서 재사용
                                                                                                                                           # ==============================================================
     @cached_property
-    def sources(self) -> dict[str, dict]:
+    def sources(self) -> dict[str, SourceInfo]:
         return {row["source_key"]: {"title": row["source_title"], "provider": row["provider_name"],                                       # 출처 식별 키별로 응답·화면에서 쓸 메타데이터 묶음 생성
                                     "url": row["source_url"], "notice": row["display_notice"]}
                 for row in self.select("select_sources")}
@@ -251,7 +258,7 @@ class TradeRepository:
                                                                                                                                           # ==============================================================
                                                                                                                                           # 원천 키로 출처를 찾고 개별 문서 URL이 있으면 출처 URL보다 우선
                                                                                                                                           # ==============================================================
-    def source(self, key: str, url: str | None = None) -> dict:
+    def source(self, key: str, url: str | None = None) -> SourceInfo:
         source = self.sources.get(key, {"title": key, "provider": None, "url": None, "notice": None})                                     # 미등록 출처도 식별 키를 제목으로 표시할 기본 구조 사용
         return {**source, "url": url or source["url"]}                                                                                    # 문서 고유 URL이 있으면 출처 기본 URL보다 우선하도록 복사 병합
 
@@ -290,14 +297,14 @@ class TradeRepository:
                                                                                                                                           # ==============================================================
                                                                                                                                           # 결정 사례·해석 규정에서 검색 허용된 청크 행을 BM25 색인 구성에 전달
                                                                                                                                           # ==============================================================
-    def load_chunks(self, policy: DataUsagePolicy) -> list[dict]:
+    def load_chunks(self, policy: DataUsagePolicy) -> list[ChunkRow]:
         return self.select("select_chunks", {"CASE_IDS_JSON": id_list(policy.allowed(CLSF_DECISION, RAG_PATH)),                           # 사례 검색에 허용된 원천 파일만 전달
                                              "RULE_IDS_JSON": id_list(policy.allowed(RULE_DOC, RAG_PATH))})                               # 해석 규정 검색에 허용된 원천 ID를 별도 바인드로 전달
 
                                                                                                                                           # ==============================================================
                                                                                                                                           # 허용 원천과 평가 기준일을 바인드해 HS 품명 조회
                                                                                                                                           # ==============================================================
-    def load_hs_headings(self, policy: DataUsagePolicy, as_of: str | None = None) -> list[dict]:
+    def load_hs_headings(self, policy: DataUsagePolicy, as_of: str | None = None) -> list[HsHeadingRow]:
         return self.select("select_hs_headings", {"ARTIFACT_IDS_JSON": id_list(policy.allowed(HS_CODE, SQL_PATH, RAG_PATH)),              # SQL·RAG 양쪽 사용이 허용된 품명 자료 ID만 조회
                                                   "AS_OF_DATE": as_of or today_text()})                                                   # 날짜 미지정 시 한국 기준 당일을 HS 명칭 유효성에 사용
 
@@ -338,20 +345,32 @@ class TradeRepository:
                                                                                                                                           # ==============================================================
                                                                                                                                           # 허용된 결정과 품목번호를 결합해 입력 ID 순서로 근거 문서 반환
                                                                                                                                           # ==============================================================
-    def decision_documents(self, policy: DataUsagePolicy, ids: list[str]) -> list[dict]:
+    def decision_documents(self, policy: DataUsagePolicy, ids: list[str]) -> list[CaseDocument]:
         """결정 ID 순서대로의 근거 문서. 번호는 자동 추출 값이라 그렇게 표시한다."""
 
         if not ids:                                                                                                                       # 실제 조회할 ID가 없으면 SQL을 호출하지 않음
             return []                                                                                                                     # 근거 문서가 없음을 빈 목록으로 호출자에게 반환
+
+        # --------------------------------------------------------------
+        # 1단계: 허용된 출처의 결정 원문 행 조회
+        # --------------------------------------------------------------
         rows = {row["classification_decision_id"]: row for row in self.select(                                                            # 허용 원천의 결정 행을 ID 키 사전으로 만들며 Mapper에서 출처 필터 적용
             "select_decisions", {"IDS_JSON": json.dumps(ids),
                                  "ARTIFACT_IDS_JSON": id_list(policy.allowed(CLSF_DECISION, RAG_PATH))})}
+
+        # --------------------------------------------------------------
+        # 2단계: 결정별 번호 항목 조회
+        # --------------------------------------------------------------
         parameters = {"IDS_JSON": json.dumps(list(rows))}                                                                                 # 허용된 결정의 번호만 읽는다
         items: dict[str, list[dict]] = {}                                                                                                 # 결정 ID별 품목번호 행을 모을 인덱스
 
         for item in self.select("select_decision_items", parameters):                                                                     # 허용된 결정 ID에 연결된 추출 HS 코드 행을 조회
             items.setdefault(item["classification_decision_id"], []).append(item)                                                         # 결정 하나에 여러 품목번호가 올 수 있으므로 목록에 누적
-        documents = []                                                                                                                    # 모델과 화면에 전달할 결정 근거 문서 목록
+
+        # --------------------------------------------------------------
+        # 3단계: 결정 ID 순서대로 근거 문서 조립
+        # --------------------------------------------------------------
+        documents: list[CaseDocument] = []                                                                                                # 모델과 화면에 전달할 결정 근거 문서 목록
 
         for decision_id in ids:                                                                                                           # SQL 결과 순서와 관계없이 요청받은 ID 순서를 사용
             row = rows.get(decision_id)                                                                                                   # 정책이나 조회 조건 통과 후 실제 조회된 행만 검색
@@ -360,9 +379,9 @@ class TradeRepository:
                 continue                                                                                                                  # 사용 정책이나 조회 조건으로 빠진 결정은 건너뜀
             codes = items.get(decision_id, [])                                                                                            # 추출 번호가 없는 결정도 원문은 유지
             status = STATUS_NAMES.get(row["decision_status_code"], row["decision_status_code"])                                           # 번호와 함께 표시할 결정 상태 이름을 조회
-            lines = [f"품목분류 변경고시 연번 {row['notice_entry_no']}: {row['item_name']}",                                                        # 결정 근거 본문 첫 줄에 고시 연번과 원문 품명을 표시
-                     f"고시 {row['decision_ref_no'] or '번호 미확인'} · 공표일 {row['published_on'] or '미확인'} · {row['agency_name']}"
-                     f" · 상태 {status}"]
+            lines: list[str] = [f"품목분류 변경고시 연번 {row['notice_entry_no']}: {row['item_name']}",                                             # 결정 근거 본문 첫 줄에 고시 연번과 원문 품명을 표시
+                                f"고시 {row['decision_ref_no'] or '번호 미확인'} · 공표일 {row['published_on'] or '미확인'} · {row['agency_name']}"
+                                f" · 상태 {status}"]
 
             if row["successor_entry_raw"]:                                                                                                # 원천에 후속 변경 연번이 있을 때만 재변경 정보를 추가
                 lines.append(f"이 결정은 연번 {row['successor_entry_raw']} 로 다시 변경되었다.")                                                        # 후속 연번을 확정 해석이 아닌 원문 연결 정보로 제공
@@ -397,10 +416,10 @@ class TradeRepository:
                                                                                                                                           # endregion
                                                                                                                                           # ==============================================================
     def rates_for(self, policy: DataUsagePolicy, territories: list[str], hs6_codes: list[str],
-                  as_of: str | None = None) -> dict[tuple[str, str], list[dict]]:
+                  as_of: str | None = None) -> dict[tuple[str, str], list[TariffRateRow]]:
         """{(관세 영역, HS 6자리): 세율 행 목록} 을 SQL 한 번으로 읽는다. 구성 요소는 각 행의 components 에 모은다.
         as_of(YYYYMMDD)는 유효기간을 평가할 날짜이며 없으면 조회 당일이다. 원천 자료 기준일과 다른 의미다."""
-        entries: dict[str, dict] = {}                                                                                                     # 세율 ID당 대표 행과 구성 요소 목록
+        entries: dict[str, TariffRateRow] = {}                                                                                            # 세율 ID당 대표 행과 구성 요소 목록
         date_value = as_of or today_text()                                                                                                # 질문 기준일을 우선하며 없으면 당일을 사용
         allowed = [artifact for artifacts in self.tariff_artifacts(territories).values()                                                  # 요청 영역에서 적재된 관세 원천 파일 목록을 순회
                    for artifact in policy.tariff_sources(artifacts, date_value)[0]]                                                       # 기준일 사용 정책을 통과한 파일만 SQL 바인드 후보로 펼침
@@ -431,15 +450,15 @@ class TradeRepository:
             entry = entries.get(row["tariff_entry_id"])                                                                                   # 같은 세율 ID의 대표 행이 이미 만들어졌는지 확인
 
             if entry is None:                                                                                                             # 세율 ID의 첫 행이면 기본 정보와 빈 구성 목록을 초기화
-                entry = entries[row["tariff_entry_id"]] = {**row, "territory": row["territory_code"],                                     # 원천 행을 복사하고 검색 키를 Python 이름으로 추가
-                                                           "hs6": row["hs6_code"], "components": []}
+                entry = {**row, "territory": row["territory_code"], "hs6": row["hs6_code"], "components": []}                             # 첫 구성 행에서 세율 대표 정보와 빈 구성 목록을 만듦
+                entries[row["tariff_entry_id"]] = entry                                                                                   # 같은 세율 ID의 다음 행이 이 대표 행을 재사용하도록 등록
 
                 if entry["territory"] == "KOR" and not entry["source_as_of"]:                                                             # 한국 자료의 원천 기준일 누락 시 확인된 공개본 기준일만 보완
                     entry["source_as_of"] = policy.korean_tariff_as_of(entry["source_artifact_id"])                                       # 데이터 사용 정책의 확인된 보조 값을 연결
 
             if row["component_no"] is not None:                                                                                           # LEFT JOIN에서 실제 구성 요소가 붙은 행인지 확인
                 entry["components"].append(row)                                                                                           # 구성 요소가 실제로 있는 JOIN 행만 보존
-        grouped: dict[tuple[str, str], list[dict]] = {}                                                                                   # 관세 영역과 HS6 값을 복합 키로 묶음
+        grouped: dict[tuple[str, str], list[TariffRateRow]] = {}                                                                          # 관세 영역과 HS6 값을 복합 키로 묶음
 
         for entry in entries.values():                                                                                                    # 세율 ID별 대표 행을 검색 키 단위로 다시 묶음
             grouped.setdefault((entry["territory"], entry["hs6"]), []).append(entry)                                                      # 관세 영역·HS6 조합마다 여러 세율 행을 누적
@@ -448,7 +467,7 @@ class TradeRepository:
                                                                                                                                           # ==============================================================
                                                                                                                                           # 단일 관세 영역과 HS6의 세율만 꺼내고 누락 시 빈 목록 반환
                                                                                                                                           # ==============================================================
-    def rates(self, policy: DataUsagePolicy, territory: str, hs6: str) -> list[dict]:
+    def rates(self, policy: DataUsagePolicy, territory: str, hs6: str) -> list[TariffRateRow]:
         return self.rates_for(policy, [territory], [hs6]).get((territory, hs6), [])                                                       # 다건 조회 결과에서 요청 조합을 꺼내고 없으면 빈 목록 반환
 
                                                                                                                                           # ==============================================================
@@ -456,21 +475,29 @@ class TradeRepository:
                                                                                                                                           # 입력: 관세 영역, HS6, 세번 접두어, 조회 행
                                                                                                                                           # 반환: 출처·원문·세율 행을 담은 근거 문서 또는 None
                                                                                                                                           # ==============================================================
-    def tariff_document(self, territory: str, hs6: str, prefix: str, rates: list[dict]) -> dict | None:
+    def tariff_document(self, territory: str, hs6: str, prefix: str, rates: list[TariffRateRow]) -> TariffDocument | None:
         """한 관세 영역·HS 6자리의 관세율 근거. prefix 를 주면 그 세번만 (없으면 6자리 전체)."""
+
+        # --------------------------------------------------------------
+        # 1단계: 표시할 세율 선별 (세번 접두 조건이 맞는 행, 없으면 전체)
+        # --------------------------------------------------------------
         narrowed = [rate for rate in rates if rate["national_code_raw"].startswith(prefix)]                                               # 요청한 접두어가 있으면 해당 국가 세번에 해당하는 행을 우선 선택
         rates = narrowed or rates                                                                                                         # 일치 항목이 없으면 검색된 HS6 전체 세율을 보존
 
         if not rates:                                                                                                                     # 표시할 세율이 없으면 관세율 근거 문서를 만들지 않음
             return None                                                                                                                   # 검색 결과 없음과 구조화 근거 문서 생성을 구분
-        by_code: dict[str, list[dict]] = {}                                                                                               # 국가 세번별 기본·협정 세율 행을 묶을 결과 사전
+        by_code: dict[str, list[TariffRateRow]] = {}                                                                                      # 국가 세번별 기본·협정 세율 행을 묶을 결과 사전
 
         for rate in rates:                                                                                                                # 국가 세번 하나에 여러 세율과 협정이 연결될 수 있음
             by_code.setdefault(rate["national_code_raw"], []).append(rate)                                                                # 세번별 목록에 현재 원천 세율 행을 누적
+
+        # --------------------------------------------------------------
+        # 2단계: 안내 문구 구성 (영역 이름·원천 기준일·법적 효력 고지)
+        # --------------------------------------------------------------
         name = self.territories[territory]                                                                                                # 관세 영역 코드에 해당하는 표시 이름
         first = rates[0]                                                                                                                  # 동일 조회 그룹의 출처 표기는 첫 세율 행에서 읽음
-        lines = [f"{name}({territory}) 수입 관세율, HS {hs6} (DB 정형 조회값)",                                                                     # 근거 본문에 국가·HS 조합과 자료 유형을 명시
-                 f"국가 세번 {len(by_code)}개" + (f" 중 {MAX_TARIFF_LINES}개 표시" if len(by_code) > MAX_TARIFF_LINES else "")]
+        lines: list[str] = [f"{name}({territory}) 수입 관세율, HS {hs6} (DB 정형 조회값)",                                                          # 근거 본문에 국가·HS 조합과 자료 유형을 명시
+                            f"국가 세번 {len(by_code)}개" + (f" 중 {MAX_TARIFF_LINES}개 표시" if len(by_code) > MAX_TARIFF_LINES else "")]
 
         as_of = first["source_as_of"]                                                                                                     # 원천 자료 기준일 (법적 시행일이 아님)
         lines.append(f"원천 자료 기준일 {date_text(as_of)} (법적 시행일이 아님)")                                                                        # 답변에 법적 시행일로 오인하지 말라는 주의와 함께 표시
@@ -479,9 +506,13 @@ class TradeRepository:
             lines.append("세율 구분 부호의 명칭은 관세청 관세율구분코드의 공식 명칭이다. 거래에 실제로 적용되는 세율은 법령·협정·원산지·용도 조건으로 확인해야 한다.")                               # 조건 판단을 대신하지 않음을 원문 근거와 함께 고지
         else:
             lines.append(f"관세율표 표기 {first['basis_raw']}. 법적 효력이 없는 참고자료다. 외국 세율 구분은 프로젝트 분류이며 한국 부호와 같은 뜻이 아니다.")                         # 외국 자료의 원천 분류를 한국 공식 부호로 오해하지 않도록 설명
-        mixed = any(rate["validity_status"] == START_UNKNOWN for rate in rates) and \
-            any(rate["validity_status"] != START_UNKNOWN for rate in rates)                                                               # 시작일 미확인 행과 확인 행이 섞였는지 계산해 요약 문구 선택
-        shown = []                                                                                                                        # 표시 대상 세번의 구조화 세율 행을 모음
+
+        # --------------------------------------------------------------
+        # 3단계: 세번별 세율 행 문구 작성 (유효기간 표시 여부 판단 포함)
+        # --------------------------------------------------------------
+        mixed: bool = (any(rate["validity_status"] == START_UNKNOWN for rate in rates)
+                       and any(rate["validity_status"] != START_UNKNOWN for rate in rates))
+        shown: list[TariffRateRow] = []                                                                                                   # 표시 대상 세번의 구조화 세율 행을 모음
 
         for code, items in list(by_code.items())[:MAX_TARIFF_LINES]:                                                                      # 화면·근거 본문에 표시할 세번 수를 설정 한도까지 제한
             items = sorted(items, key=rate_priority)                                                                                      # 우선 표시할 기본·MFN과 주요 세율 부호를 앞에 배치
@@ -491,7 +522,13 @@ class TradeRepository:
 
             if len(items) > MAX_RATE_ROWS:                                                                                                # 표시 상한을 넘긴 세율이 있는 경우 생략량 안내
                 lines.append(f"  · 그 밖의 세율 {len(items) - MAX_RATE_ROWS}행 생략")                                                             # 실제 생략 행 수를 사용자에게 알림
-        return {                                                                                                                          # 검색 근거 본문과 화면의 정형 세율 표를 한 문서에 묶음
+
+        # --------------------------------------------------------------
+        # 4단계: 화면 상세 표 행 구성과 근거 문서 조립
+        # --------------------------------------------------------------
+        rate_lines: list[TariffRateLine] = []                                                                                             # 화면 상세 표에 쓸 세율 행 목록
+
+        document: TariffDocument = {                                                                                                      # 원래 순서대로 만든 결과 dict. source()는 세율 행 계산보다 먼저 호출됨
             "id": f"TARIFF:{territory}:{hs6}", "kind": "tariff", "title": f"{name} 관세율 HS {hs6}",                                         # 영역·HS6 조합을 고유 근거 ID와 제목에 기록
             "text": "\n".join(lines), "locator": f"{first['file_name']} 시트 {first['sheet_no']} {first['row_no']}행 부터",                    # 요약 문장과 원천 파일의 시트·행 위치를 구성
             "source": self.source(first["source_key"]),                                                                                   # 원천 키에 등록된 기관·URL·이용 안내 연결
@@ -499,13 +536,18 @@ class TradeRepository:
             "shown_count": min(len(by_code), MAX_TARIFF_LINES), "basis": one_line(first["basis_raw"]),                                    # 출력한 세번 수 상한과 원천 관세율표 표시를 보존
             "source_artifact_ids": sorted({rate["source_artifact_id"] for rate in rates}),                                                # 중복 없는 원천 ID를 정렬해 근거 추적 정보로 보존
             "source_as_of": as_of, "start_unknown_count": sum(rate["validity_status"] == START_UNKNOWN for rate in rates),                # 원천 기준일과 시작일 미확인 행 수 기록
-            "rates": [{"territory": territory, "hs6": hs6, "national_code": rate["national_code_raw"],                                    # 각 세율을 화면 표가 소비하는 정형 행으로 변환
-                       "national_name": one_line(rate["name_ko"] or rate["name_en"]),                                                     # 국가 세번의 한글명을 우선하고 없으면 영문명 사용
-                       "rate_kind": rate["agreement_label"] or rate["rate_kind_code"],                                                    # 협정명 또는 원천 세율 구분 코드
-                       "raw": one_line(rate["rate_expression"]), "value": rate_value(rate),                                               # 원문 표현식과 구성 요소 해석 결과를 나란히 보존
-                       "form": rate["rate_form_code"], "agreement": rate["agreement_label"],                                              # 세율 형식과 협정 표기 구분
-                       "rate_kind_name": rate["rate_kind_name"], "validity": rate["validity_status"],                                     # 표시용 세율 이름과 유효성 확인 상태
-                       "valid_start": rate["valid_start_date"], "valid_end": rate["valid_end_date"],                                      # 원천에서 확인한 기간 경계
-                       "source_as_of": rate["source_as_of"],                                                                              # 자료의 기준일을 법적 시행일과 구분해 전달
-                       "row": f"{rate['file_name']} {rate['row_no']}행"} for rate in shown],                                               # 원천 파일에서 세율이 나온 행을 추적하도록 표시
+            "rates": rate_lines,
         }
+
+        for rate in shown:                                                                                                                # 표시하기로 한 세율 행을 순서대로 변환
+            rate_lines.append({"territory": territory, "hs6": hs6, "national_code": rate["national_code_raw"],                            # 국가 세번·세율 종류·원문·해석·유효기간·원천 위치를 한 행으로 구성
+                               "national_name": one_line(rate["name_ko"] or rate["name_en"]),
+                               "rate_kind": rate["agreement_label"] or rate["rate_kind_code"],
+                               "raw": one_line(rate["rate_expression"]), "value": rate_value(rate),
+                               "form": rate["rate_form_code"], "agreement": rate["agreement_label"],
+                               "rate_kind_name": rate["rate_kind_name"], "validity": rate["validity_status"],
+                               "valid_start": rate["valid_start_date"], "valid_end": rate["valid_end_date"],
+                               "source_as_of": rate["source_as_of"],
+                               "row": f"{rate['file_name']} {rate['row_no']}행"})
+
+        return document                                                                                                                   # 세율 행까지 채운 근거 문서를 반환

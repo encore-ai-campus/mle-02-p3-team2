@@ -18,7 +18,9 @@ import array                                                                    
 from datetime import datetime                                                                                           # 각 배치의 벡터 생성·갱신 시각 구성
 
 import tiktoken                                                                                                         # 임베딩 모델의 토큰 수 계산
+from collections.abc import Callable                                                                                    # 위치 계산 함수 타입 표기
 from openai import OpenAI                                                                                               # 요청 배치가 있을 때 외부 임베딩 모델 호출
+import oracledb                                                                                                         # Oracle 연결·커서 타입 표기
 
 from ...simple.config import EMBEDDING_DIMENSION, EMBEDDING_MODEL                                                       # 텍스트 임베딩 모델 이름과 저장 벡터 차원
 from . import source_catalog as catalog                                                                                 # 고시와 관세율표의 로컬 경로
@@ -98,7 +100,7 @@ def pack(body: str, pieces: list[tuple[int, int]], overlap: int) -> list[tuple[i
 # 원문 구간과 임베딩 입력을 분리해 저장할 청크 정보를 작성
 # 상위 문맥 머리말은 임베딩 입력에만 합치고 인용 본문 해시는 원문 부분으로 계산한다.
 # ==============================================================
-def make_chunk(body: str, start: int, end: int, header: str, locate) -> dict:
+def make_chunk(body: str, start: int, end: int, header: str, locate: Callable[[int], int]) -> dict:
     text = body[start:end]                                                                                              # 원문에서 청크에 해당하는 반개구간 [start, end)만 추출
     search_text = f"{header}\n{text}"                                                                                   # 상위 문맥 머리말은 검색·임베딩 입력에만 덧붙이고 원문 본문과 분리
     return {"START_OFFSET": start, "END_OFFSET": end, "CHUNK_BODY": text, "CHUNK_BODY_HASH": sha256_text(text),         # 원문 위치·본문·해시를 저장할 청크 레코드 구성
@@ -181,7 +183,7 @@ def all_chunks() -> dict[str, list[dict]]:
 # 이 도구는 이전 TCA_DOCUMENT 계열의 판본·정책·청크 번호 구조를 사용한다.
 # 기존 복합 키는 보존하고 임베딩에 전달할 문맥 첨부 문자열은 메모리 결과에만 남긴다.
 # ==============================================================
-def save_chunks(connection, documents: dict[str, list[dict]]) -> list[dict]:
+def save_chunks(connection: oracledb.Connection, documents: dict[str, list[dict]]) -> list[dict]:
     """청크를 저장하고 PK 를 붙인 목록을 돌려준다. 저장된 전문과 지금 파싱한 전문이 다르면 중단한다."""
     ids = {key[0]: value for key, value in                                                                              # SELECT 결과의 튜플 업무 키를 문서 키로 평탄화
            select_map(connection, "TCA_DOCUMENT", ["DOCUMENT_KEY"], "DOCUMENT_ID").items()}                             # 문서 업무 키별 기존 Oracle 식별자
@@ -216,7 +218,7 @@ def save_chunks(connection, documents: dict[str, list[dict]]) -> list[dict]:
 # ==============================================================
 # 벡터가 없거나 현 입력 해시와 저장 시점의 입력 해시가 다른 청크를 선별
 # ==============================================================
-def pending_embeddings(connection, chunks: list[dict]) -> list[dict]:
+def pending_embeddings(connection: oracledb.Connection, chunks: list[dict]) -> list[dict]:
     """벡터가 없거나 임베딩 입력이 바뀐 청크."""
     with connection.cursor() as cursor:                                                                                 # 이미 벡터가 저장된 청크의 입력 지문 확인
         cursor.execute(f"SELECT DOCUMENT_ID, VERSION_NO, CHUNK_NO, SEARCH_TEXT_HASH FROM {SCHEMA}.TCA_DOCUMENT_CHUNK "
@@ -231,7 +233,7 @@ def pending_embeddings(connection, chunks: list[dict]) -> list[dict]:
 # 임베딩을 배치 요청하고 개수·차원을 확인한 뒤 Oracle VECTOR와 입력 해시를 함께 갱신
 # 기존 청크의 본문은 유지하고 벡터·시각·갱신 사용자를 변경한다. 과거 배치 커밋은 이후 실패와 별개다.
 # ==============================================================
-def embed(connection, pending: list[dict]) -> None:
+def embed(connection: oracledb.Connection, pending: list[dict]) -> None:
     """배치마다 commit 하므로 중간에 실패해도 다시 실행하면 남은 것만 처리한다."""
     client = OpenAI(timeout=60.0, max_retries=2)                                                                        # 명시적 --embed 실행 시 쓸 제한시간·재시도 OpenAI 클라이언트
     statement = (f"UPDATE {SCHEMA}.TCA_DOCUMENT_CHUNK SET EMBEDDING = :embedding, SEARCH_TEXT_HASH = :hash, "           # 벡터·해시·시각·갱신자를 같은 청크 행에 갱신하는 SQL

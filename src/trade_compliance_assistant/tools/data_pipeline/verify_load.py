@@ -106,7 +106,7 @@ def main() -> None:
         cursor = connection.cursor()                                                                                               # Oracle 읽기 전용 검증 쿼리에 사용할 Cursor
         cursor.execute("SET TRANSACTION READ ONLY")                                                                                # 이후 조회 트랜잭션에서 데이터 변경을 차단
 
-        def one(sql: str, **binds):
+        def one(sql: str, **binds) -> tuple | None:
             cursor.execute(sql, binds)                                                                                             # SQL과 바인드를 실행
             return cursor.fetchone()                                                                                               # 단일 행 결과를 호출부로 반환
 

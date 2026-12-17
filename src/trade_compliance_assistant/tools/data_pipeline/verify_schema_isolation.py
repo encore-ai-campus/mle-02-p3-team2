@@ -12,6 +12,8 @@
 import json                                                                                                                           # snapshot JSON 파일 직렬화와 파일 간 상태 비교
 import sys                                                                                                                            # 하위 명령 인자와 종료 코드를 처리
 
+import oracledb                                                                                                                       # Oracle 연결·커서 타입 표기
+
 from .tca_support import PROJECT_ROOT, SCHEMA, open_connection
 
 # JSON은 스냅샷을 파일로 저장하고 sys.argv는 capture/compare 하위 명령을 읽는다.
@@ -24,7 +26,7 @@ OWNERS = "SELECT USERNAME FROM ALL_USERS WHERE ORACLE_MAINTAINED = 'N'"         
 # ==============================================================
 # SELECT 결과 행을 가져오는 작은 조회 보조 함수
 # ==============================================================
-def rows_of(cursor, sql: str) -> list[tuple]:
+def rows_of(cursor: oracledb.Cursor, sql: str) -> list[tuple]:
     cursor.execute(sql)                                                                                                               # 읽기 전용 cursor에 메타데이터 또는 행 수 조회 SQL 실행
     return cursor.fetchall()                                                                                                          # 결과 행을 튜플 목록으로 반환
 
@@ -32,7 +34,7 @@ def rows_of(cursor, sql: str) -> list[tuple]:
 # ==============================================================
 # 비교에서 제외할 TCA_ 관리 대상 객체 이름 계산
 # ==============================================================
-def in_scope_names(cursor) -> set[str]:
+def in_scope_names(cursor: oracledb.Cursor) -> set[str]:
     """TCA_ 테이블·시퀀스·뷰와 그 테이블의 인덱스·LOB 세그먼트 이름을 모은다."""
     names = set()                                                                                                                     # TCA_ 테이블과 그 부속 인덱스·LOB 등 제외할 객체명
 
@@ -48,7 +50,7 @@ def in_scope_names(cursor) -> set[str]:
 # ==============================================================
 # 관리 대상 밖 객체·테이블의 기준 상태를 수집
 # ==============================================================
-def capture(connection) -> dict:
+def capture(connection: oracledb.Connection) -> dict:
     """TCA_ 관리 대상 밖의 객체·시노님·시퀀스 및 테이블 행 수·ORA_ROWSCN을 수집한다.
 
     조회 권한이 없는 테이블은 예외 유형을 기록하고 나머지 대상은 계속 조사한다. 결과는

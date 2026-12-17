@@ -9,6 +9,10 @@ from ..config import GRAPH_PATH_LIMIT, MAX_GRAPH_CASES, MAX_GRAPH_START         
 from .data_usage_service import CLSF_DECISION, GRAPH_PATH, HS_CODE, RAG_PATH, RULE_DOC, DataUsagePolicy                          # 원천별 RAG·그래프 허용 플래그와 자료 종류
 from .question_analysis_service import QuestionAnalysis                                                                          # 시작 연번과 HS 코드를 담은 분석 스키마
 from .trade_search_service import cited_rules                                                                                    # 질문이 직접 인용한 규정의 위치 키 계산
+from ..model.evidence_model import CaseDocument                                                                                  # 근거 문서 자료형
+from ..model.graph_model import GraphPath, GraphSearchResult, GraphTrace                                                         # 그래프 경로·탐색 결과 자료형
+from ..repository.trade_graph_repository import TradeGraphRepository                                                             # Neo4j 조회 Repository
+from ..repository.trade_repository import TradeRepository                                                                        # Oracle 원문 조회 Repository
 
 logger = logging.getLogger(__name__)                                                                                             # 그래프 조회 실패를 오류 내용 대신 예외 종류로 기록
 
@@ -28,7 +32,7 @@ class TradeGraphSearchService:
     # Controller가 준비한 Oracle·Neo4j Repository를 주입받아 저장
     # Oracle이 원문을 읽고 Neo4j가 고정 관계를 찾는다. 연결 수명은 두 Repository와 Controller가 제어한다.
     # ==============================================================
-    def __init__(self, repository, graph) -> None:
+    def __init__(self, repository: TradeRepository, graph: TradeGraphRepository) -> None:
         self.repository = repository                                                                                             # Oracle (근거 원문)
         self.graph = graph                                                                                                       # Neo4j (관계)
 
@@ -50,12 +54,12 @@ class TradeGraphSearchService:
     # 탐색마다 DONE 경로 목록 또는 시작값 부족 표시를 남기며, 탐색 금지와 실행 실패는 별도의 상태로 반환한다.
     # endregion
     # ==============================================================
-    def explore(self, question: str, analysis: QuestionAnalysis, cases: list[dict], traversals: list[str],
-                policy: DataUsagePolicy) -> dict:
+    def explore(self, question: str, analysis: QuestionAnalysis, cases: list[CaseDocument], traversals: list[str],
+                policy: DataUsagePolicy) -> GraphSearchResult:
         allowed = self.allowed_sources(policy)                                                                                   # 데이터 사용 정책을 통과한 결정·규정·코드 원천 목록 계산
         allowed_ids = {value for values in allowed.values() for value in values}                                                 # 세 종류의 허용 원천 ID를 한 집합으로 합쳐 반환 경로 검증에 사용
         entries = analysis.entry_numbers or [case["decision"]["entry_no"] for case in cases[:MAX_GRAPH_START]]                   # 질문 연번이 있으면 Oracle 사례에서 고른 시작점보다 우선
-        trace = {"status": "DONE", "start_entries": entries, "traversals": []}                                                   # 완료 상태와 탐색별 원시 경로 목록을 모을 dict
+        trace: GraphTrace = {"status": "DONE", "start_entries": entries, "traversals": []}                                       # 완료 상태와 탐색별 원시 경로 목록을 모을 dict
 
         if not allowed["decision_sources"]:                                                                                      # 결정 원천이 전부 제한되면 Neo4j에 접근할 이유가 없음
             return {"graph": trace | {"status": "RESTRICTED"}, "graph_documents": []}                                            # dict | dict로 상태만 제한으로 바꾸고 그래프 근거는 비움
@@ -70,7 +74,7 @@ class TradeGraphSearchService:
                     continue                                                                                                     # 시작 정보가 없는 문장만 건너뛰고 다음 탐색은 계속
                 rows = self.graph.select(name, parameters)                                                                       # Cypher에서 정렬·제한된 행을 Repository로부터 수신
                 # 조회 조건과 별개로 한 번 더 확인: 허용되지 않은 원천이 섞인 경로는 버린다
-                paths = [self.path(name, row) for row in rows if set(row["sources"]) <= allowed_ids]                             # 집합의 부분집합 검사로 모든 반환 원천이 허용됐는지 재확인
+                paths: list[GraphPath] = [self.path(name, row) for row in rows if set(row["sources"]) <= allowed_ids]            # 집합의 부분집합 검사로 모든 반환 원천이 허용됐는지 재확인
                 trace["traversals"].append({"name": name, "label": LABELS[name], "paths": paths})                                # 문장 이름·표시명·허용 경로를 추적 결과에 추가
         except Exception as error:                                                                                               # Neo4j 장애·설정 누락: Oracle 근거만 쓴다
             logger.warning("그래프 탐색 실패: %s", type(error).__name__)                                                                # 응답에는 오류 내용을 노출하지 않고 예외 종류만 기록
@@ -82,8 +86,8 @@ class TradeGraphSearchService:
     # 탐색 문장별 시작점과 정책 허용 목록을 Cypher 파라미터에 연결
     # 공통 한도는 각 문장별 반환 행 제한이다. 시작값이나 필요한 원천 목록이 없으면 None으로 호출을 생략한다.
     # ==============================================================
-    def parameters(self, name: str, question: str, analysis: QuestionAnalysis, cases: list[dict],
-                   entries: list[int], allowed: dict) -> dict | None:
+    def parameters(self, name: str, question: str, analysis: QuestionAnalysis, cases: list[CaseDocument],
+                   entries: list[int], allowed: dict[str, list[str]]) -> dict[str, object] | None:
         base = {"limit": GRAPH_PATH_LIMIT, "decision_sources": allowed["decision_sources"]}                                      # 공통 반환 행 제한과 시작·끝 결정의 사용 가능 원천 바인드
 
         if name in NEEDS_START:                                                                                                  # 시작 연번이 필요한 고정 문장인지 확인
@@ -111,7 +115,7 @@ class TradeGraphSearchService:
     # Cypher 반환 행을 시작·중간·끝과 확인 수준을 가진 표시용 dict로 변환
     # 경로를 뜻하는 text·relation은 Mapper가 반환한 관계를 설명한다. Oracle 원문의 근거 ID는 documents에서 별도로 연결한다.
     # ==============================================================
-    def path(self, name: str, row: dict) -> dict:
+    def path(self, name: str, row: dict) -> GraphPath:
         end = f"(결정 {row['entry_no']})"                                                                                          # Cypher 결과의 도착 연번을 화면용 결정 노드로 표시
         found = {"decision_id": row["decision_id"], "entry_no": row["entry_no"], "published_on": row["published_on"]}            # 모든 탐색 유형에 공통인 결정 식별 정보
 
@@ -124,7 +128,8 @@ class TradeGraphSearchService:
         # endregion
         # --------------------------------------------------------------
         if name == "reclassification":                                                                                           # 재변경 문장은 출발 결정과 연결 방식에 따라 확인 수준을 다르게 구성
-            start, via = f"(결정 {row['start_entry']})", row["via"]                                                                # 튜플 언패킹으로 시작 노드 표시와 관계 종류를 함께 수신
+            start = f"(결정 {row['start_entry']})"                                                                                 # 재변경 문장에 표시할 시작 결정
+            via = row["via"]                                                                                                     # 두 결정을 잇는 관계 종류
 
             if via == "TCA_CITES_PRIOR":                                                                                         # 두 결정의 공통 종전공문 인용은 재변경 후보로 표시
                 shared = ", ".join(row["shared"])                                                                                # 공통으로 인용한 종전공문 목록을 읽기 쉬운 문자열로 결합
@@ -165,7 +170,7 @@ class TradeGraphSearchService:
     # 한도 때문에 선택되지 않거나 원문을 읽을 수 없는 경로는 그래프 화면에 남지만 답변의 관계 근거에서 빠진다.
     # endregion
     # ==============================================================
-    def documents(self, trace: dict, cases: list[dict], policy: DataUsagePolicy) -> list[dict]:
+    def documents(self, trace: GraphTrace, cases: list[CaseDocument], policy: DataUsagePolicy) -> list[CaseDocument]:
         have = {case["decision"]["entry_no"] for case in cases}                                                                  # 이미 Retrieval Agent가 원문을 읽은 결정 연번
         queues = [[path for path in step["paths"] if path["entry_no"] not in have] for step in trace["traversals"]]              # 이미 원문이 있는 연번을 추가 조회 큐에서 제외
         chosen: dict[str, int] = {}                                                                                              # 도착 결정 ID를 키로 중복 원문 조회 방지
@@ -185,7 +190,7 @@ class TradeGraphSearchService:
                 if queue and len(chosen) < MAX_GRAPH_CASES:
                     path = queue.pop(0)                                                                                          # 탐색 종류를 번갈아 순회하면서 다음 Oracle 재조회 후보를 꺼냄
                     chosen[path["decision_id"]] = path["entry_no"]                                                               # 중복 방지 키는 그래프의 결정 ID, 값은 Oracle 조회용 연번
-        documents = self.repository.decision_documents(policy, list(chosen))                                                     # 그래프의 ID로 Oracle Mapper를 호출하며 같은 데이터 사용 정책 적용
+        documents: list[CaseDocument] = self.repository.decision_documents(policy, list(chosen))                                 # 그래프의 ID로 Oracle Mapper를 호출하며 같은 데이터 사용 정책 적용
         usable = have | {doc["decision"]["entry_no"] for doc in documents}                                                       # 기존 원문과 재조회 성공 원문만 근거 연결 대상으로 합침
 
         for step in trace["traversals"]:
@@ -201,7 +206,7 @@ class TradeGraphSearchService:
 # Oracle 근거 ID가 연결된 경로만 답변·검증 메시지에 전달
 # 같은 ID와 관계 설명 쌍을 첫 등장 순서로 중복 제거한다.
 # ==============================================================
-def relations_of(graph: dict | None) -> list[tuple[str, str]]:
+def relations_of(graph: GraphTrace | None) -> list[tuple[str, str]]:
     found = [(path["evidence_id"], f"{path['relation']} (경로: {path['text']})") for step in (graph or {}).get("traversals", [])
              for path in step["paths"] if path.get("evidence_id")]                                                               # 근거 원문과 연결된 경로만 (ID, 관계 설명) 쌍으로 구성
     return list(dict.fromkeys(found))                                                                                            # dict 삽입 순서를 이용해 같은 근거·경로 쌍을 첫 등장 순서대로 중복 제거

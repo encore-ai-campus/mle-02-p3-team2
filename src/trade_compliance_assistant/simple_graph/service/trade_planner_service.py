@@ -10,7 +10,9 @@ from openai import OpenAI                                                       
 
 from ..config import MAX_COUNTRIES                                                                                            # 한 요청에서 고려할 최대 수입 영역 수
 from .question_analysis_service import QuestionAnalysis, QuestionAnalysisService, reference_in_question                       # 질문 분석 스키마·실행 객체와 기준일 추출
+from ..model.agent_state_model import DataRestriction, SearchPlan, TradeState                                                 # 계획·State·제한 자료형
 from ..repository.trade_repository import today_text                                                                          # 한국 시간 기준 오늘 날짜 조회
+from .trade_search_service import TradeSearchService                                                                          # Planner 가 정책·제한 조회에 쓰는 검색 서비스
 
 OUT_OF_SCOPE_GAP = "품목분류·관세에 관한 질문이 아니어서 검색하지 않았습니다."                                                                         # 범위 밖 질문을 근거 누락으로 오해하지 않게 하는 안내문
 
@@ -44,7 +46,7 @@ def graph_traversals(question: str, analysis: QuestionAnalysis) -> list[str]:
 #   search: 결정 사례·해석 규정 검색 / graph: 그래프 탐색 종류 목록 / tariff: 관세율 SQL 조회 / hs_selection: 조회할 HS 후보 선택
 # 질문이 명시한 코드와 주제·정책 제한·그래프 표현을 조합해 실행 플래그를 정함
 # ==============================================================
-def make_plan(analysis: QuestionAnalysis, restricted: int, question: str = "") -> dict:
+def make_plan(analysis: QuestionAnalysis, restricted: int, question: str = "") -> SearchPlan:
     topics = set(analysis.topics) or {"classification"}                                                                       # 중복 주제를 집합으로 정리하고 주제 분석이 없으면 분류 질문으로 기본 처리
     # HS 코드를 적고 세율만 물은 질문은 사례 검색 없이 SQL 조회만 한다
     search = bool(topics & {"classification", "rule"}) or not analysis.hs_codes                                               # 분류·규정 질문이거나 HS 번호가 없을 때 사례·규정 검색 활성화
@@ -76,7 +78,7 @@ class TradePlannerService:
     # ==============================================================
     # Controller에서 조립한 OpenAI Client와 검색 Service를 받아 보관
     # ==============================================================
-    def __init__(self, client: OpenAI, search) -> None:
+    def __init__(self, client: OpenAI, search: TradeSearchService) -> None:
         self.client = client                                                                                                  # 질문 분석 시 이미 조립된 모델 접속 객체 재사용
         self.search = search                                                                                                  # 지원 관세 영역과 데이터 사용 정책 확인
 
@@ -85,17 +87,18 @@ class TradePlannerService:
     # 분석만 구조화 모델에 맡기고 탐색 종류는 질문 원문을 본 코드 규칙으로 결정한다.
     # 범위 밖 질문은 계획 대신 종료 사유를 반환해 Supervisor가 검색 없이 처리하도록 한다.
     # ==============================================================
-    def plan(self, question: str) -> dict:
+    def plan(self, question: str) -> TradeState:
         analysis = QuestionAnalysisService(self.client, self.search.repository.territories).analyze(question)                 # Oracle이 제공한 최신 관세 영역 코드·이름을 분석 입력에 사용
         # 평가 기준일: 사용자가 날짜를 말했으면 그 날짜, 아니면 조회 당일. 원천 자료 기준일(SOURCE_AS_OF)과는 다른 의미다.
         reference = reference_in_question(question, datetime.strptime(today_text(), "%Y%m%d").date())                         # 질문의 기준일 표현을 조회 당일 날짜와 함께 정형화
         reference["evaluated_date"] = reference["requested_date"] or today_text()                                             # 명시 날짜를 우선하며 없으면 한국 시간의 조회 당일을 사용
         self.search.policy                                                                                                    # 정책을 읽지 못하면 검색하지 않고 실패한다
-        planned = {"analysis": analysis.model_dump(), "reference": reference, "restrictions": [], "plan": None}               # Supervisor가 사용할 분석·기준일·제한·계획 기본 State 구성
+        planned: TradeState = {"analysis": analysis.model_dump(), "reference": reference,                                     # Supervisor가 사용할 분석·기준일·제한·계획 기본 State 구성
+                               "restrictions": [], "plan": None}
 
         if not analysis.in_scope:                                                                                             # 무역 규제 업무 범위를 벗어나면 검색 계획을 생성하지 않음
             return planned | {"gaps": [OUT_OF_SCOPE_GAP]}                                                                     # dict 합집합으로 공유 결과를 복사하고 미실행 사유를 덧붙임
         requested = analysis.importers[:MAX_COUNTRIES]                                                                        # 분석 결과의 수입 영역 가운데 조회 상한까지만 선택
-        restricted = (self.search.restrictions(requested, reference["evaluated_date"])                                        # 관세율 요청과 수입 영역이 있을 때만 기준일의 지원 제한을 확인
-                      if "tariff" in analysis.topics and requested else {})                                                   # 요청 영역이 있을 때만 조회하고 나머지는 빈 dict 사용
+        restricted: dict[str, DataRestriction] = (self.search.restrictions(requested, reference["evaluated_date"])            # 관세율 요청과 수입 영역이 있을 때만 기준일의 지원 제한을 확인
+                                                  if "tariff" in analysis.topics and requested else {})                       # 요청 영역이 있을 때만 조회하고 나머지는 빈 dict 사용
         return planned | {"restrictions": list(restricted.values()), "plan": make_plan(analysis, len(restricted), question)}  # 공통 분석 State에 제한 행과 계획을 새 키로 병합

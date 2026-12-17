@@ -17,8 +17,10 @@ import io                                                                       
 import zipfile                                                                                                           # 국가별 원본 XLSX를 담은 압축 파일 탐색
 from collections import Counter                                                                                          # 부모 세율 형태와 컬럼별 차이 건수 집계
 from datetime import date                                                                                                # 원천 날짜 형식 확인과 유효기간 문자열 변환
+from collections.abc import Iterator                                                                                     # 제너레이터 반환 타입 표기
 
 import openpyxl                                                                                                          # 국가별 실제 XLSX 머리글에서 열 번호 확인
+import oracledb                                                                                                          # Oracle 연결·커서 타입 표기
 
 from . import source_catalog as catalog                                                                                  # 관세율 로컬 원천 경로와 공개본 카탈로그
 from .load_reference_data import clip                                                                                    # 세번 품명의 공백 정리와 길이 제한
@@ -52,7 +54,7 @@ COMPONENT_NAMES = {"COMPONENT_KIND": "COMPONENT_KIND", "RATE_PERCENT": "RATE_PER
 # 압축 CSV를 문자열 스트림으로 열고 행 dict를 한 건씩 넘김
 # yield from이 내부 CSV 반복자를 이어 주며 파일은 반복 종료 시 닫힌다.
 # ==============================================================
-def read_gzip(name: str):
+def read_gzip(name: str) -> Iterator[dict[str, str]]:
     with gzip.open(PROCESSED / name, "rt", encoding="utf-8-sig", newline="") as handle:
         yield from csv.DictReader(handle)                                                                                # CSV 행 반복자를 호출부에 이어 전달하고 파일은 반복 종료 시 닫음
 
@@ -69,7 +71,7 @@ def zip_members(archive: zipfile.ZipFile) -> dict:
 # ==============================================================
 # ZIP 내 XLSX의 첫 시트 머리글을 정리해 이름과 1부터 세는 원천 열 번호를 연결
 # ==============================================================
-def column_numbers(archive, info) -> dict[str, int]:
+def column_numbers(archive: zipfile.ZipFile, info: zipfile.ZipInfo) -> dict[str, int]:
     """국가 파일 첫 시트의 머리글 -> 열 번호(1부터). 가공본과 같게 줄바꿈과 앞뒤 공백을 없앤다."""
     book = openpyxl.load_workbook(io.BytesIO(archive.read(info)), read_only=True)                                        # ZIP 안 XLSX 바이트를 메모리에서 읽기 전용 Workbook으로 열기
     header = next(book.worksheets[0].iter_rows(values_only=True))                                                        # 첫 시트의 첫 행을 원천 헤더로 사용
@@ -101,7 +103,7 @@ def read_country_rates() -> tuple[list[dict], dict[str, dict[str, int]]]:
 # ==============================================================
 # 선행 적재가 있어야 하는 업무 키를 조회하며 누락 시 임의로 만들지 않고 중단
 # ==============================================================
-def required(found: dict, key: tuple, label: str):
+def required(found: dict, key: tuple, label: str) -> object:
     if key not in found:
         raise LookupError(f"{label} {key} 가 DB 에 없습니다. 기준 데이터와 원천 파일을 먼저 등록해야 합니다.")                                     # 선행 기준 데이터가 없으면 추측 ID를 만들지 않고 중단
     return found[key]                                                                                                    # DB에서 확인된 식별자만 반환
@@ -110,7 +112,7 @@ def required(found: dict, key: tuple, label: str):
 # ==============================================================
 # 현행 영역 코드 기준으로 Oracle 관세 영역 종류와 ID를 조회
 # ==============================================================
-def read_territories(connection) -> dict[str, tuple[str, str]]:
+def read_territories(connection: oracledb.Connection) -> dict[str, tuple[str, str]]:
     """{영역 코드: (TERRITORY_KIND_CD, TERRITORY_ID)}."""
     found = select_map(connection, "TCA_TERRITORY", ["TERRITORY_CD", "TERRITORY_KIND_CD"], "TERRITORY_ID")               # 관세 영역 코드·종류 키로 저장 ID 조회
     return {code: (kind, territory_id) for (code, kind), territory_id in found.items()}                                  # 호출부에서 코드만으로 영역 종류와 ID 접근
@@ -119,7 +121,7 @@ def read_territories(connection) -> dict[str, tuple[str, str]]:
 # ==============================================================
 # 슬롯·공개본·파일 바이트 해시가 같은 원천 등록 ID를 확인
 # ==============================================================
-def find_artifact(connection, slot: str, release_key: str, data: bytes) -> str:
+def find_artifact(connection: oracledb.Connection, slot: str, release_key: str, data: bytes) -> str:
     """등록된 원천 파일 행. 파일 내용이 등록 당시 해시와 다르면 중단한다."""
     found = select_map(connection, "TCA_SOURCE_ARTIFACT", ["ARTIFACT_SLOT", "RELEASE_KEY", "CONTENT_HASH"],
                        "SOURCE_ARTIFACT_ID")                                                                             # 파일 구분·공개본·내용 해시를 업무 키로 등록 ID 조회
@@ -129,7 +131,7 @@ def find_artifact(connection, slot: str, release_key: str, data: bytes) -> str:
 # ==============================================================
 # 국가별 판본, 한국 HSK, 원본 파일과 유효한 코드 식별자를 Oracle에서 읽음
 # ==============================================================
-def read_context(connection, rates: list[dict]) -> dict:
+def read_context(connection: oracledb.Connection, rates: list[dict]) -> dict:
     """세율 행이 참조하는 ID 를 DB 에서 읽는다 (읽기만 한다)."""
     territories = read_territories(connection)                                                                           # 이미 등록된 관세 영역 ID 조회
     editions_found = select_map(connection, "TCA_HS_EDITION",
@@ -238,7 +240,7 @@ def korean_entry(row: dict, context: dict) -> tuple[dict, list[dict]]:
 # 생성한 부모 세율과 구성 요소를 이미 저장된 같은 원천 셀과 비교
 # 중복 셀·새 셀·컬럼 차이·DB에만 있는 셀의 건수와 예시를 돌려준다.
 # ==============================================================
-def compare_entries(connection, pairs: list) -> dict:
+def compare_entries(connection: oracledb.Connection, pairs: list) -> dict:
     """원천으로 만든 행을 DB 의 같은 셀과 비교한다. 반환: 건수와 컬럼별 차이."""
     component_columns = list(COMPONENT_NAMES.values())                                                                   # DB 구성요소 비교에 필요한 열 이름 순서
     stored = {}                                                                                                          # 원천 셀 키를 기존 부모 ID와 열 값 튜플에 연결
@@ -302,7 +304,7 @@ def hs_code_rows(national: dict, context: dict) -> tuple[list[dict], list[dict]]
 # ==============================================================
 # 원천 셀 복합 키가 미등록인 부모·자식 행을 배치 단위로 추가
 # ==============================================================
-def insert_entries(connection, pairs, known: set) -> tuple[int, int]:
+def insert_entries(connection: oracledb.Connection, pairs, known: set) -> tuple[int, int]:
     """(entry, components) 중 원천 셀이 새로운 것만 넣고 (세율 수, 구성 요소 수)."""
     entry_count = component_count = 0                                                                                    # 커밋한 부모 세율과 구성요소 행 수
     batch: list = []                                                                                                     # 새 원천 셀의 부모 행·구성요소 입력 배치
@@ -312,7 +314,7 @@ def insert_entries(connection, pairs, known: set) -> tuple[int, int]:
                                                                                                                          # nonlocal을 통해 바깥 함수의 누적 건수를 갱신한다.
                                                                                                                          # 실행 분기의 채번은 현행 공통 함수 대신 기존 시퀀스 직접 호출 경로를 사용한다.
                                                                                                                          # ==============================================================
-    def flush(cursor) -> None:
+    def flush(cursor: oracledb.Cursor) -> None:
         nonlocal entry_count, component_count
         components = []                                                                                                  # 발급한 부모 ID를 포함하는 자식 행들을 누적
 

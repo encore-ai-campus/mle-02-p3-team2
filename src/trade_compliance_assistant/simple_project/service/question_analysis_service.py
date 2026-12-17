@@ -7,16 +7,20 @@ LLM 호출이 실패하면 코드 규칙(이름 대조, 숫자 추출)으로 대
 import logging                                                                                                                   # 대체 사유 기록
 from datetime import date                                                                                                        # 질문의 기준일 검증
 import re                                                                                                                        # HS 코드·연번 추출
-from typing import Literal                                                                                                       # 주제 값 제한
+from typing import Literal, TypeVar                                                                                              # 주제 값 제한
 
 from langchain.chat_models import init_chat_model                                                                                # 공급자 문자열로 채팅 모델 생성
+from langchain_core.language_models import BaseChatModel                                                                         # init_chat_model 이 반환하는 채팅 모델 타입
 from langchain_core.messages import HumanMessage, SystemMessage                                                                  # LLM 입력 메시지 형식
+from langchain_core.runnables import Runnable                                                                                    # with_structured_output 이 반환하는 실행 가능 객체 타입
 from openai import OpenAI                                                                                                        # 모델 호출 client
 from pydantic import BaseModel, Field                                                                                            # 구조화 출력 스키마
 
 from ..config import ANSWER_MODEL                                                                                                # 질문 분석·근거 검증 모델 이름
+from ..model.agent_state_model import QuestionReference                                                                          # 기준일 정보 자료형
 
 logger = logging.getLogger(__name__)                                                                                             # LLM 실패를 예외 원문 없이 기록하는 모듈 로거
+StructuredAnswer = TypeVar("StructuredAnswer", bound=BaseModel)                                                                  # ask_structured 가 받은 스키마와 같은 타입으로 응답을 돌려주기 위한 타입 변수
 
 Topic = Literal["classification", "rule", "tariff"]                                                                              # 타입과 스키마에서 허용할 업무 주제 값 세 가지
 TOPIC_WORDS = {"classification": ("분류", "사례", "세번", "HS", "품목번호"), "rule": ("통칙", "주 ", "규정"),
@@ -71,7 +75,7 @@ class QuestionAnalysis(BaseModel):
 # ==============================================================
 # 주입된 OpenAI Client를 재사용하는 LangChain 채팅 객체 조립
 # ==============================================================
-def create_chat_model(client: OpenAI):
+def create_chat_model(client: OpenAI) -> BaseChatModel:
     """OpenAI client 를 쓰는 LangChain 채팅 모델 (재시도 없음)."""
     return init_chat_model(f"openai:{ANSWER_MODEL}", reasoning_effort="none", max_retries=0,
                            client=client.chat.completions, root_client=client)                                                   # 주입된 SDK Client를 LangChain 요청 객체와 연결
@@ -82,11 +86,11 @@ def create_chat_model(client: OpenAI):
 # 모델 결과가 전달된 Pydantic 타입이면 그대로 반환한다.
 # 호출 예외나 다른 타입의 결과는 None으로 돌려 호출자 정책에 맡긴다.
 # ==============================================================
-def ask_structured(client: OpenAI, schema: type[BaseModel], instruction: str, content: str):
+def ask_structured(client: OpenAI, schema: type[StructuredAnswer], instruction: str, content: str) -> StructuredAnswer | None:
     """구조화 출력으로 LLM 에 한 번 묻기 (유료 API 1회). 실패하면 None."""
 
     try:                                                                                                                         # 달력 생성은 잘못된 월·일을 ValueError로 거부하므로 이를 질문 후보 오류로 처리
-        model = create_chat_model(client).with_structured_output(schema, method="function_calling")                              # 함수 호출 방식으로 Pydantic 응답 계약을 모델에 전달
+        model: Runnable = create_chat_model(client).with_structured_output(schema, method="function_calling")                    # 함수 호출 방식으로 Pydantic 응답 계약을 모델에 전달
         result = model.invoke([SystemMessage(content=instruction), HumanMessage(content=content)])                               # 지시문과 질문을 다른 메시지 역할로 전송
     except Exception as error:
         logger.warning("LLM 호출 실패: %s %s", schema.__name__, type(error).__name__)                                                # 응답 원문을 남기지 않고 스키마와 예외 유형만 기록
@@ -99,7 +103,7 @@ def ask_structured(client: OpenAI, schema: type[BaseModel], instruction: str, co
 # ==============================================================
 def codes_in_question(question: str) -> list[str]:
     """'HS 3304.99', '850760' 처럼 질문에 적힌 코드. 4자리는 'HS'·'호' 가 붙은 경우만 (연도와 구분)."""
-    found = []                                                                                                                   # 날짜를 제외하고 질문에 실제 적힌 HS 숫자만 누적
+    found: list[str] = []                                                                                                        # 날짜를 제외하고 질문에 실제 적힌 HS 숫자만 누적
     dates = [match.span() for match in DATE_PATTERN.finditer(question)]                                                          # 기준일 숫자를 HS 번호로 읽지 않는다
 
     for match in HS_PATTERN.finditer(question):                                                                                  # 점·하이픈 표기를 포함한 HS 후보 구간을 차례로 찾음
@@ -118,7 +122,7 @@ def codes_in_question(question: str) -> list[str]:
 # ==============================================================
 # 질문 원문에서 명시 날짜·현재 적용 질문·일반 질문을 구분해 조회 기준 결정에 전달
 # ==============================================================
-def reference_in_question(question: str, today: date) -> dict:
+def reference_in_question(question: str, today: date) -> QuestionReference:
     """질문이 어느 시점의 세율을 묻는지 코드로 정한다. 질문 분석 LLM 이 정하지 않는다.
     AS_OF: 날짜를 적은 질문 (requested_date) / CURRENT: 현재 적용 여부를 묻는 질문 / GENERAL: 그 밖의 세율 질문.
     requested_date 는 사용자가 요청한 기준일이며 원천 자료 기준일과 다른 의미다."""

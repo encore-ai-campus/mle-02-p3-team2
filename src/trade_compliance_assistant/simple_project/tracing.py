@@ -9,16 +9,19 @@ import inspect                                                                  
 import logging                                                                                                    # 초기화 장애와 요청 Trace 식별 정보를 로컬에 기록
 import os                                                                                                         # 키·URL의 존재와 원문 기록 여부를 환경 설정에서 확인
 import re                                                                                                         # 예외 메타데이터와 요청 원문의 단순 민감 패턴 검사
+from collections.abc import Callable                                                                              # traced 가 감싸는 함수의 형
+from typing import TypeVar                                                                                        # traced 가 원래 함수의 반환 형을 유지하기 위한 타입 변수
 
 from dotenv import load_dotenv                                                                                    # 프로젝트 환경변수 로딩
 from langfuse import Langfuse, get_client                                                                         # 공식 SDK: client 생성·조회
-from langfuse.types import MaskOtelSpansResult, OtelSpanPatch                                                     # 전송 직전 span 마스킹 결과
+from langfuse.types import MaskOtelSpansParams, MaskOtelSpansResult, OtelSpanPatch                                # 전송 직전 span 마스킹 결과
 
 from common.query_logger import QueryLogger                                                                       # 쿼리 로그와 같은 민감 키 목록
 
 from .config import PROJECT_ROOT                                                                                  # .env 위치 계산
 
 logger = logging.getLogger(__name__)                                                                              # 추적 설정 문제를 알리는 로거
+TracedResult = TypeVar("TracedResult")                                                                            # 추적 대상 함수의 반환 타입(decorator 가 바꾸지 않는다)
 
 load_dotenv(PROJECT_ROOT / ".env")                                                                                # 기존 값을 유지하면서 환경변수 로딩
 
@@ -44,7 +47,7 @@ TRACING_ON = (all(os.getenv(name) for name in KEYS)
 # 이 함수가 실패하면 SDK 는 해당 묶음을 전송하지 않으므로 원문이 새지 않는다.
 # endregion
 # ==============================================================
-def mask_spans(*, params) -> MaskOtelSpansResult:
+def mask_spans(*, params: MaskOtelSpansParams) -> MaskOtelSpansResult:
     patches = {}                                                                                                  # Span ID별로 삭제·교체할 속성 변경 객체를 모음
 
     for identifier, span in params.spans.items():                                                                 # SDK가 내보내기 직전 제공한 관측 ID와 속성을 순회
@@ -89,13 +92,13 @@ else:
 # 예외는 SDK 안으로 흘려보내지 않고 종류만 기록한 뒤 밖에서 다시 던진다 (SDK 는 예외 메시지 전체를 서버로 보낸다).
 # endregion
 # ==============================================================
-def traced(name: str, as_type: str = "span"):
+def traced(name: str, as_type: str = "span") -> Callable[[Callable[..., TracedResult]], Callable[..., TracedResult]]:
 
     # ==============================================================
     # 데코레이터 설정의 이름과 종류를 기억하는 래퍼 생성 함수
     # 클로저가 원래 함수와 signature를 보관해 각 호출에서 같은 메타데이터 규칙을 적용한다.
     # ==============================================================
-    def decorate(function):
+    def decorate(function: Callable[..., TracedResult]) -> Callable[..., TracedResult]:
         signature = inspect.signature(function)                                                                   # 인자 이름을 알기 위한 함수 서명
 
         # ==============================================================
@@ -103,7 +106,7 @@ def traced(name: str, as_type: str = "span"):
         # *args와 **kwargs를 펼쳐 기존 인자 전달을 유지하며 wraps로 이름·문서·서명 탐색 정보를 보존한다.
         # ==============================================================
         @functools.wraps(function)
-        def run(*args, **kwargs):
+        def run(*args: object, **kwargs: object) -> TracedResult:
             failure = None                                                                                        # 함수에서 발생한 예외
 
             with get_client().start_as_current_observation(name=name, as_type=as_type) as span:                   # 컨텍스트에 관측을 등록해 하위 호출을 연결하고 블록을 나갈 때 종료
@@ -140,6 +143,7 @@ trace_request = traced(TRACE_NAME)                                              
 # ==============================================================
 # 현재 요청 Trace 에 실행 정보를 붙이고 Trace ID 를 로그에 남김
 # 입력: 쿼리 로그의 request_id, 그 밖의 실행 구분(search_only 등) / 반환: 없음
+# technique 는 Controller 가 넘기면 Trace 메타데이터에만 기록한다(고급 RAG 기법이 검색에 연결되지 않아 동작을 바꾸지 않는다).
 # ==============================================================
 def describe_request(request_id: str, **info) -> None:
     client = get_client()                                                                                         # 현재 요청의 Trace 를 가진 client
