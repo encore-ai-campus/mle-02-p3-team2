@@ -6,49 +6,53 @@
 검색 전용에서도 안전성 검사·질문 분석·임베딩은 OpenAI API 로 실행합니다.
 """
 
-import argparse
-import logging
+import argparse                                                                                        # 위치 인자 질문과 선택 플래그를 파싱
+import logging                                                                                         # 터미널 로그 수준과 형식 설정
 
-from common.query_log_config import QUERY_LOG_FORMAT, load_project_environment
+from common.query_log_config import QUERY_LOG_FORMAT, load_project_environment                         # 공통 환경 설정 로딩과 요청 로그 형식
 
-from .trade_graph_controller import answer_trade_graph_question
+from .controller.trade_graph_controller import answer_trade_graph_question                             # CLI와 Streamlit이 사용하는 단일 질문 처리 진입점
 
 
+# ==============================================================
+# 질문과 검색 전용 인자를 읽고 GraphRAG 요청의 결과를 터미널에 출력
+# 결정 근거·탐색 상태와 경로·사용 정책 제한·답변을 보여 주며 요청 ID로 쿼리 로그를 찾을 수 있다.
+# ==============================================================
 def main() -> None:
-    parser = argparse.ArgumentParser(description="품목분류·관세 Multi-Agent GraphRAG")
-    parser.add_argument("question", help="질문")
-    parser.add_argument("--search-only", action="store_true", help="답변 생성 없이 검색 결과만")
-    args = parser.parse_args()
-    load_project_environment()
-    logging.basicConfig(level=logging.INFO, format=QUERY_LOG_FORMAT)
-    result = answer_trade_graph_question(args.question, search_only=args.search_only)
-    print(f"상태: {result['status']} · 실행 순서: {' → '.join(result['steps'])}")
+    parser = argparse.ArgumentParser(description="품목분류·관세 Multi-Agent GraphRAG")                       # 터미널 인자 정의를 모을 argparse 파서 생성
+    parser.add_argument("question", help="질문")                                                         # 첫 번째 위치 인자를 사용자 질문으로 지정
+    parser.add_argument("--search-only", action="store_true", help="답변 생성 없이 검색 결과만")                  # 옵션 존재 여부를 bool로 받아 검색만 수행하도록 지정
+    args = parser.parse_args()                                                                         # 위치 인자와 --search-only 옵션의 타입을 argparse가 처리
+    load_project_environment()                                                                         # Oracle·Neo4j·모델 설정을 요청 처리 전에 환경에서 로딩
+    logging.basicConfig(level=logging.INFO, format=QUERY_LOG_FORMAT)                                   # 요청 ID와 실행 단계가 포함된 공통 로그 형식 적용
+    result = answer_trade_graph_question(args.question, search_only=args.search_only)                  # CLI가 직접 검색을 호출하지 않고 Controller를 통해 Workflow 실행
+    print(f"상태: {result['status']} · 실행 순서: {' → '.join(result['steps'])}")                            # 종료 상태와 LangGraph에서 실제 밟은 단계를 출력
 
-    for doc in result["documents"]:
-        print(f"  [{doc['id']}] {doc['title']} - {doc['source']['title']}")
+    for doc in result["documents"]:                                                                    # Oracle 원문과 관세율 근거를 ID·제목·출처로 출력
+        print(f"  [{doc['id']}] {doc['title']} - {doc['source']['title']}")                            # 검색 결과에 연결된 원문 식별자와 출처를 한 행으로 표시
 
-    if result.get("graph"):
-        print(f"[그래프 탐색] 상태 {result['graph']['status']} · 시작 연번 {result['graph']['start_entries']}")
+    if result.get("graph"):                                                                            # 실행 결과에서 그래프가 공개 가능한 상태인 경우 탐색 정보 출력
+        print(f"[그래프 탐색] 상태 {result['graph']['status']} · 시작 연번 {result['graph']['start_entries']}")   # 결과에서 공개된 탐색 상태와 출발 결정을 표시
 
         for step in result["graph"]["traversals"]:
-            print(f"  {step['label']}: {len(step['paths'])}건 {step.get('skipped', '')}")
+            print(f"  {step['label']}: {len(step['paths'])}건 {step.get('skipped', '')}")               # 탐색별 경로 수와 시작 정보 부족으로 생략된 이유 표시
 
-            for path in step["paths"][:5]:
-                print(f"    {path['text']}  [{path['evidence_id'] or '근거로 읽지 않음'}]")
+            for path in step["paths"][:5]:                                                             # 터미널에는 탐색당 다섯 경로까지만 출력하고 근거 ID 유무를 표시
+                print(f"    {path['text']}  [{path['evidence_id'] or '근거로 읽지 않음'}]")                   # 그래프 관계 경로와 Oracle 원문 확보 여부를 함께 표시
 
-    for item in result["restrictions"]:
-        print(f"사용 제한: {item['message']}")
+    for item in result["restrictions"]:                                                                # 사용 정책이 제한한 원천의 안내 문장 출력
+        print(f"사용 제한: {item['message']}")                                                             # 자료를 답변 근거로 쓰지 않은 이유를 표시
 
-    for gap in result["gaps"]:
-        print(f"확인하지 못함: {gap}")
+    for gap in result["gaps"]:                                                                         # 계획했으나 확인할 수 없었던 자료·탐색 항목 순회
+        print(f"확인하지 못함: {gap}")                                                                       # 실패·미확인 사유를 답변과 분리해 출력
 
-    if result.get("answer"):
-        print("\n" + result["answer"])
+    if result.get("answer"):                                                                           # 검색 전용 요청처럼 답변이 생략된 경우 출력하지 않음
+        print("\n" + result["answer"])                                                                 # Controller가 결정한 답변 또는 보류 안내 출력
 
     for notice in result["notices"]:
-        print(f"※ {notice}")
-    print(f"REQUEST_ID: {result['request_id']}")
+        print(f"※ {notice}")                                                                           # Oracle 원문·사용 정책과 관련된 주의 문구 표시
+    print(f"REQUEST_ID: {result['request_id']}")                                                       # SQL·Cypher 로그 및 Langfuse 추적을 찾을 요청 식별자 출력
 
 
-if __name__ == "__main__":
-    main()
+if __name__ == "__main__":                                                                             # python -m으로 실행할 때만 터미널 인자 파싱
+    main()                                                                                             # import 시에는 실행하지 않고 CLI 진입점에서만 main 호출

@@ -1,7 +1,7 @@
 # Oracle Simple RAG 가이드 — 품목분류·관세 지원
 
 복합·세트 물품의 **품목분류 후보**를 과거 결정 사례와 해석 규정으로 설명하고, 국가별 **관세율**을 DB 에서 조회해 함께 보여 주는 RAG 다.
-패키지: `src/trade_compliance_assistant/simple/`, 적재 도구: `.../data_pipeline/`, DB: Oracle `TRADE_COMPLIANCE_ASSISTANT` 스키마의 `TCA_` 테이블.
+패키지: `src/trade_compliance_assistant/simple/`, 적재 도구: `.../tools/data_pipeline/`, DB: Oracle `TRADE_COMPLIANCE_ASSISTANT` 스키마의 `TCA_` 테이블.
 
 > 상태 (2026-12-11): DB 구조 적용, 데이터 적재, 임베딩, CLI·Streamlit, 실제 LLM 검증까지 마쳤다.
 > 발표 질문은 [PRESENTATION_QUESTIONS.md](PRESENTATION_QUESTIONS.md), 평가용 질문 40개는 [QUESTION_SET.md](QUESTION_SET.md).
@@ -44,12 +44,12 @@
 
 | Agent | 하는 일 | 소스 |
 |---|---|---|
-| Supervisor | State 를 보고 다음 Agent 를 규칙으로 선택 (LLM 없음) | `trade_supervisor_service.py` |
-| Planner | 질문 분석(LLM 1회), 평가 기준일, 제한 영역 확인, 실행 계획 | `trade_planner_service.py` |
-| Retrieval | 임베딩 1회, 결정 사례·해석 규정 검색 (①②) | `trade_search_service.py` `find_evidence` |
-| Data | HS 후보 선택(③), 관세율 SQL 조회(④) | `trade_search_service.py` `hs_candidates`, `tariffs` |
-| Answer | 답변 생성(⑤) | `trade_answer_service.py` |
-| code_check | 코드 검사(⑥) | `trade_answer_service.py` `check_answer` |
+| Supervisor | State 를 보고 다음 Agent 를 규칙으로 선택 (LLM 없음) | `service/trade_supervisor_service.py` |
+| Planner | 질문 분석(LLM 1회), 평가 기준일, 제한 영역 확인, 실행 계획 | `service/trade_planner_service.py` |
+| Retrieval | 임베딩 1회, 결정 사례·해석 규정 검색 (①②) | `service/trade_search_service.py` `find_evidence` |
+| Data | HS 후보 선택(③), 관세율 SQL 조회(④) | `service/trade_search_service.py` `hs_candidates`, `tariffs` |
+| Answer | 답변 생성(⑤) | `service/trade_answer_service.py` |
+| code_check | 코드 검사(⑥) | `service/trade_answer_service.py` `check_answer` |
 
 | 질문 | 거치는 Agent |
 |---|---|
@@ -61,9 +61,9 @@
 각 Agent 는 한 요청에 많아야 한 번 실행한다. 검증 LLM, 재검색·재생성, Guardrails, Langfuse 는 `simple` 에 없다(`simple_project` 의 기능).
 
 **실행 추적:** 결과의 `agent_log` 에 Agent, 배정 사유, 검색 조건(검색어, top-k, 수입 영역, HS 코드, 기준일), 근거 ID, 시간이 남는다(CLI 는 처리 경로를 출력).
-실제 실행한 SQL 과 바인드는 `logs/trade_compliance_assistant/simple/sql.log` 에 요청별 `REQUEST_ID` 로 남는다. SQL 원문은 `trade_repository.sql`:
+실제 실행한 SQL 과 바인드는 `logs/trade_compliance_assistant/simple/sql.log` 에 요청별 `REQUEST_ID` 로 남는다. SQL 원문은 `repository/trade_repository.sql`:
 벡터 검색 `select_chunks_by_vector`, 검색 대상 청크 `select_chunks`, 결정 `select_decisions`·`select_decision_items`, 관세율 `select_rates`.
-BM25 와 RRF 는 메모리에서 `trade_search_service.py` 가 계산한다.
+BM25 와 RRF 는 메모리에서 `service/trade_search_service.py` 가 계산한다.
 
 **확인 범위 (2026-12-16):** 평가 문항 40개를 검색 전용·답변 두 모드로 `a7dfe53` 과 나란히 실행해 80건의 결과, SQL ID·바인드, 벡터 검색 조건, LLM 입력이 같음을 확인했다.
 Oracle 은 실제(읽기 전용)이고 LLM·임베딩 응답은 양쪽에 같은 모의값을 썼다(질문 분석은 코드 규칙).
@@ -102,14 +102,14 @@ Oracle 은 실제(읽기 전용)이고 LLM·임베딩 응답은 양쪽에 같은
 
 | 파일 | 역할 |
 |---|---|
-| `data_usage_service.py` | 데이터 사용 정책 판정 (한 곳) |
-| `trade_controller.py` | 진입점, 자원 관리, 정책 재확인 |
-| `trade_workflow_service.py`, `trade_supervisor_service.py`, `trade_planner_service.py` | Agent 그래프, 배정 규칙, 실행 계획 |
-| `question_analysis_service.py` | 질문 분석 |
-| `trade_search_service.py` | 검색(RRF), 인용 규정 추적, HS 후보, 관세율 조회 대상 결정 |
-| `trade_answer_service.py` | 답변 생성, 코드 검사, 주의 문구 |
-| `trade_repository.py` / `.sql` | Oracle 조회 (Common `OracleDbSession`, 읽기 전용, ADMIN 거부) |
-| `main.py`, `streamlit_app.py`, `result_view.py` | CLI 와 화면 |
+| `service/data_usage_service.py` | 데이터 사용 정책 판정 (한 곳) |
+| `controller/trade_controller.py` | 진입점, 자원 관리, 정책 재확인 |
+| `service/trade_workflow_service.py`, `service/trade_supervisor_service.py`, `service/trade_planner_service.py` | Agent 그래프, 배정 규칙, 실행 계획 |
+| `service/question_analysis_service.py` | 질문 분석 |
+| `service/trade_search_service.py` | 검색(RRF), 인용 규정 추적, HS 후보, 관세율 조회 대상 결정 |
+| `service/trade_answer_service.py` | 답변 생성, 코드 검사, 주의 문구 |
+| `repository/trade_repository.py` / `.sql` | Oracle 조회 (Common `OracleDbSession`, 읽기 전용, ADMIN 거부) |
+| `main.py`, `view/streamlit_app.py`, `view/result_view.py` | CLI 와 화면 |
 
 ### 1.2 GraphRAG (`simple_graph`, 2026-12-16)
 
@@ -134,7 +134,7 @@ planner → retrieval_agent → graph_agent → data_agent → answer_agent → 
 
 ```bash
 uv run python -m trade_compliance_assistant.simple_graph.main "연번 473 결정이 나중에 재변경 됐는지 알려줘"
-uv run streamlit run src/trade_compliance_assistant/simple_graph/streamlit_app.py
+uv run streamlit run src/trade_compliance_assistant/simple_graph/view/streamlit_app.py
 ```
 
 검증 (2026-12-16): LLM·임베딩은 모의, Oracle·Neo4j 는 실제 읽기 전용. 탐색 4종, 정책 차단, Neo4j 접속 실패, 관계를 묻지 않는 질문 3종이 `simple` 과 같은 결과인지 확인했다 (`tests/trade_oracle/test_trade_tca_simple_graph.py`). **실제 LLM 으로는 실행하지 않았다.**
@@ -155,7 +155,7 @@ input_guard → supervisor ⇄ planner / retrieval_agent / graph_agent / data_ag
 
 ```bash
 uv run python -m trade_compliance_assistant.simple_project_graph.main "연번 473 결정이 나중에 재변경 됐는지 알려줘"
-uv run streamlit run src/trade_compliance_assistant/simple_project_graph/streamlit_app.py
+uv run streamlit run src/trade_compliance_assistant/simple_project_graph/view/streamlit_app.py
 ```
 
 검증 (2026-12-16): LLM·임베딩·Guardrails 판정은 모의, Oracle·Neo4j 는 실제 읽기 전용 (`tests/trade_oracle/test_trade_tca_simple_project_graph.py`).
@@ -166,7 +166,7 @@ uv run streamlit run src/trade_compliance_assistant/simple_project_graph/streaml
 `.env` 에 `ORACLE_*`(Wallet)와 `OPENAI_API_KEY` 가 필요하다. PostgreSQL·Neo4j 는 쓰지 않는다.
 
 ```bash
-uv run streamlit run src/trade_compliance_assistant/simple/streamlit_app.py
+uv run streamlit run src/trade_compliance_assistant/simple/view/streamlit_app.py
 
 uv run python -m trade_compliance_assistant.simple.main "330499 를 한국으로 수입하면 관세율은?"
 uv run python -m trade_compliance_assistant.simple.main "질문" --search-only   # 답변 생성 없이 검색만
@@ -209,7 +209,7 @@ uv run python -m trade_compliance_assistant.simple.main "질문" --verbose      
 # 주의(2026-12-16): load_tariff_data 만 현행 컬럼 이름에 맞췄다. 나머지 적재·검증 도구는 고치기 전에는 실행할 수 없다.
 # load_tariff_data 는 --execute 없이 실행하면 원천으로 만든 행을 DB 와 읽기 전용으로 비교한다 (현재 적재분 674,545행 일치).
 # 새로 적재한 원천 파일은 검증 후 TCA_DATA_USAGE 에 정책을 등록하기 전까지 조회되지 않는다.
-P=trade_compliance_assistant.data_pipeline
+P=trade_compliance_assistant.tools.data_pipeline
 uv run python -m $P.load_reference_data --execute        # 출처, 국가, 관세 영역, HS 코드
 uv run python -m $P.load_tariff_data --execute           # 관세율 (약 67만 행, 수십 분)
 uv run python -m $P.load_documents --execute             # 고시·관세율표 원문, 위치, 결정
@@ -355,16 +355,18 @@ TRADE_TCA_INTEGRATION=1 uv run pytest tests/trade_oracle -q -k tca              
 
 ### 7.1 구조와 실행
 
+각 패키지는 `controller/`, `service/`, `repository/`, `view/`로 나뉜다. `simple`과 `simple_graph`에는 외부 관세 API 초안용 `client/`, `model/`도 있다. SQL·Cypher Mapper는 Repository 옆에, Guardrails 설정은 `service/guardrails_config/`에 둔다. 평가 계획은 `uv run python -m trade_compliance_assistant.tools.evaluate`로 확인한다.
+
 | 항목 | simple | simple_project | simple_graph | simple_project_graph |
 |---|---|---|---|---|
 | 그래프 탐색 | 없음 | 없음 | 있음 | 있음 |
 | 검사 | 코드 검사 | Verification Agent, 복구 1회 | 코드 검사 | Verification Agent, 복구 1회 |
 | Guardrails·Langfuse | 없음 | 있음 | 없음 | 있음 |
-| Controller 파일 | `trade_controller.py` | `trade_controller.py`, `request_controller.py` | `trade_graph_controller.py` | `trade_graph_controller.py`, `request_controller.py` |
+| Controller 파일 | `controller/trade_controller.py` | `controller/trade_controller.py`, `controller/request_controller.py` | `controller/trade_graph_controller.py` | `controller/trade_graph_controller.py`, `controller/request_controller.py` |
 
 ```bash
 uv run python -m trade_compliance_assistant.<패키지>.main "질문"
-uv run streamlit run src/trade_compliance_assistant/<패키지>/streamlit_app.py
+uv run streamlit run src/trade_compliance_assistant/<패키지>/view/streamlit_app.py
 ```
 
 `--search-only`(답변 생성 없이 검색)는 네 패키지 모두, `--verbose`(SQL 로그 출력)는 `simple`·`simple_graph` 에 있다. 실행하면 OpenAI API 비용이 든다.
@@ -373,15 +375,15 @@ uv run streamlit run src/trade_compliance_assistant/<패키지>/streamlit_app.py
 
 | Agent | 파일 |
 |---|---|
-| Supervisor (규칙) | `trade_supervisor_service.py` |
-| Agent 실행·State | `trade_workflow_service.py` (`plan_work`, `retrieval_work`, `graph_work`, `data_work`, `answer_work`, `verification_work`) |
-| Planner | `trade_planner_service.py`, `question_analysis_service.py` |
-| Retrieval, Data | `trade_search_service.py`, `trade_repository.py` |
-| Graph (`*_graph`) | `trade_graph_search_service.py`, `trade_graph_repository.py` |
-| Answer | `trade_answer_service.py` |
-| Verification (project) | `trade_verification_service.py` |
-| Guardrails (project) | `trade_guard_service.py`, `guardrails_config/` |
-| 데이터 사용 정책 | `data_usage_service.py` |
+| Supervisor (규칙) | `service/trade_supervisor_service.py` |
+| Agent 실행·State | `service/trade_workflow_service.py` (`plan_work`, `retrieval_work`, `graph_work`, `data_work`, `answer_work`, `verification_work`) |
+| Planner | `service/trade_planner_service.py`, `service/question_analysis_service.py` |
+| Retrieval, Data | `service/trade_search_service.py`, `repository/trade_repository.py` |
+| Graph (`*_graph`) | `service/trade_graph_search_service.py`, `repository/trade_graph_repository.py` |
+| Answer | `service/trade_answer_service.py` |
+| Verification (project) | `service/trade_verification_service.py` |
+| Guardrails (project) | `service/trade_guard_service.py`, `guardrails_config/` |
+| 데이터 사용 정책 | `service/data_usage_service.py` |
 
 ### 7.3 SQL, 바인드 변수, Oracle 원천 테이블
 
@@ -408,7 +410,7 @@ SQL 은 모두 `<패키지>/trade_repository.sql` 에 있고 네 패키지의 �
 
 ### 7.4 Vector Search, BM25, RRF
 
-모두 `trade_search_service.py` 에 있다. 벡터 검색은 `search` → `select_chunks_by_vector`(코사인 거리), BM25 는 `Corpus` 클래스(`select_chunks` 로 읽은 청크를 Kiwi 형태소로 나눠 메모리에서 계산), 결합은 `rrf_fusion`(상수는 `config.py`)이다. project 계열은 여러 검색어의 결과를 `merge_hits` 로 합친다.
+모두 `service/trade_search_service.py` 에 있다. 벡터 검색은 `search` → `select_chunks_by_vector`(코사인 거리), BM25 는 `Corpus` 클래스(`select_chunks` 로 읽은 청크를 Kiwi 형태소로 나눠 메모리에서 계산), 결합은 `rrf_fusion`(상수는 `config.py`)이다. project 계열은 여러 검색어의 결과를 `merge_hits` 로 합친다.
 
 BM25 는 SQL 로그에 남지 않는다. 청크별 벡터·키워드·최종 순위는 Streamlit 화면의 검색 순위 표(결과의 `chunk_hits`)에서 본다. `select_chunks` 는 프로세스에서 처음 읽을 때만 기록될 수 있다.
 
