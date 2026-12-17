@@ -251,7 +251,7 @@ JOIN TRADE_COMPLIANCE_ASSISTANT.TCA_DOC X ON X.DOC_ID = E.DOC_ID
 
 ## 8. Neo4j 적재 Cypher
 
-`$rows` 는 7절 결과(1,000행 단위)다. 위에서 아래 순서로 실행한다. 아래는 핵심 문장이며, 실행 문장(`ON CREATE SET load_batch` 포함)은 `data_pipeline/load_tca_graph.cypher` 가 기준이다.
+`$rows` 는 7절 결과(1,000행 단위)다. 위에서 아래 순서로 실행한다. 아래는 핵심 문장이며, 실행 문장(`ON CREATE SET load_batch` 포함)은 `tools/data_pipeline/load_tca_graph.cypher` 가 기준이다.
 
 **TCA_DECISION**
 
@@ -432,7 +432,7 @@ SELECT NOTICE_ENTRY_NO, SUCCESSOR_ENTRY_RAW FROM TRADE_COMPLIANCE_ASSISTANT.TCA_
 
 ## 11. 구현 위치
 
-| 파일 (`trade_compliance_assistant/data_pipeline/`) | 내용 |
+| 파일 (`trade_compliance_assistant/tools/data_pipeline/`) | 내용 |
 |---|---|
 | `load_tca_graph.py` | dry-run(기본) · `--execute --confirm-database` 적재 · `--verify` 대조, 파생 관계 규칙, 사전 점검 |
 | `load_tca_graph.sql` | 7절의 Oracle 추출 SQL (바인드 변수 없음) |

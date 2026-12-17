@@ -12,7 +12,7 @@ HS 코드를 몰라도 상품과 나라를 평소 말로 물으면, 공식 품�
 
 ```bash
 uv sync --locked
-uv run streamlit run src/trade_compliance_assistant/simple/streamlit_app.py
+uv run streamlit run src/trade_compliance_assistant/simple/view/streamlit_app.py
 uv run python -m trade_compliance_assistant.simple.main "유모차용 햇빛가리개와 커버 세트를 베트남에 수출하면 관세율은?"
 ```
 
@@ -36,6 +36,10 @@ mle-02-p3-team2/
 │   │   ├── simple_project_graph/      # 객체지향 실전 참조: GraphRAG
 │   │   ├── evaluation/
 │   │   └── tools/                     # 그래프 적재, 개선 루프, Simple Project 평가
+│   ├── trade_compliance_assistant/    # Oracle RAG·GraphRAG 4개 독립 패키지
+│   │   ├── simple{,_graph,_project,_project_graph}/
+│   │   ├── tools/data_pipeline/        # 적재·검증 도구
+│   │   └── evaluation/                 # 평가 지표
 │   └── trade_compliance_assistant_postgresql/
 │       ├── data_pipeline/             # 벡터 색인, Neo4j 적재 도구
 │       ├── simple/                    # RAG

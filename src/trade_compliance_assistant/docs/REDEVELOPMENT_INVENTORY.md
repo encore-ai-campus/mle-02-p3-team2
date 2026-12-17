@@ -6,22 +6,22 @@
 
 | 파일 | 불일치 | 비고 |
 |---|---|---|
-| `data_pipeline/load_reference_data.py` | `TCA_HS_CODE`, `TCA_HS_CODE_EVIDENCE`, `TCA_CUSTOMS_TERRITORY`, `HS_CODE`, `EFFECTIVE_FROM`, `EFFECTIVE_TO_EXCL`, `COUNTRY_CODE` 등 | 현행은 `TCA_HS_CD`, `TCA_HS_CD_EVD`, `TCA_TERRITORY`, `HS_CD`, `VALID_START_DATE`, `VALID_END_DATE`, `COUNTRY_CD` |
-| `data_pipeline/load_tariff_data.py` | 2026-12-16 현행 컬럼 이름으로 수정 | 읽기 전용 대조에서 674,545행·구성 요소 일치. `--execute` 는 실행하지 않았다. 관세 영역·HS 판본·원천 파일은 DB 에 등록돼 있어야 한다 |
-| `data_pipeline/load_documents.py` | `TCA_DOCUMENT*`, `TCA_CLASSIFICATION_DECISION*`, `TCA_DOC_VERSION_ARTIFACT`, `TCA_HS_CODE` 등 | 현행은 `TCA_DOC`, `TCA_DOC_*`, `TCA_CLSF_DCSN*` |
-| `data_pipeline/build_chunks.py` | `TCA_DOCUMENT`, `TCA_DOCUMENT_CHUNK`, `TCA_DOCUMENT_VERSION` | 현행 청크는 `TCA_DOC_CHUNK`, `TCA_DOC_SEM_CHUNK` |
-| `data_pipeline/verify_load.py`, `verify_graph.sql` | 위와 같은 이전 테이블·컬럼 | |
-| `data_pipeline/tariff_rate_parser.py`, `source_catalog.py` | 반환 키가 `RATE_FORM_CODE`, `COMBINE_RULE_CODE`, `UNIT_BASIS_CODE`, `DECISION_CODE` 등 이전 이름 | 파서 로직은 재사용 가능, 키 이름만 변경 |
-| `data_pipeline/build_vector_index.py` | `CLASSIFICATION_CASE_ID`, `ORIGIN_RULE_ID`, `ROW_ID` | 이전 구조 가정 |
+| `tools/data_pipeline/load_reference_data.py` | `TCA_HS_CODE`, `TCA_HS_CODE_EVIDENCE`, `TCA_CUSTOMS_TERRITORY`, `HS_CODE`, `EFFECTIVE_FROM`, `EFFECTIVE_TO_EXCL`, `COUNTRY_CODE` 등 | 현행은 `TCA_HS_CD`, `TCA_HS_CD_EVD`, `TCA_TERRITORY`, `HS_CD`, `VALID_START_DATE`, `VALID_END_DATE`, `COUNTRY_CD` |
+| `tools/data_pipeline/load_tariff_data.py` | 2026-12-16 현행 컬럼 이름으로 수정 | 읽기 전용 대조에서 674,545행·구성 요소 일치. `--execute` 는 실행하지 않았다. 관세 영역·HS 판본·원천 파일은 DB 에 등록돼 있어야 한다 |
+| `tools/data_pipeline/load_documents.py` | `TCA_DOCUMENT*`, `TCA_CLASSIFICATION_DECISION*`, `TCA_DOC_VERSION_ARTIFACT`, `TCA_HS_CODE` 등 | 현행은 `TCA_DOC`, `TCA_DOC_*`, `TCA_CLSF_DCSN*` |
+| `tools/data_pipeline/build_chunks.py` | `TCA_DOCUMENT`, `TCA_DOCUMENT_CHUNK`, `TCA_DOCUMENT_VERSION` | 현행 청크는 `TCA_DOC_CHUNK`, `TCA_DOC_SEM_CHUNK` |
+| `tools/data_pipeline/verify_load.py`, `verify_graph.sql` | 위와 같은 이전 테이블·컬럼 | |
+| `tools/data_pipeline/tariff_rate_parser.py`, `source_catalog.py` | 반환 키가 `RATE_FORM_CODE`, `COMBINE_RULE_CODE`, `UNIT_BASIS_CODE`, `DECISION_CODE` 등 이전 이름 | 파서 로직은 재사용 가능, 키 이름만 변경 |
+| `tools/data_pipeline/build_vector_index.py` | `CLASSIFICATION_CASE_ID`, `ORIGIN_RULE_ID`, `ROW_ID` | 이전 구조 가정 |
 | `simple/trade_repository.sql`, `simple_graph/...`, `simple_project/...`, `simple_project_graph/...` 의 `trade_repository.sql` | `TCA_CLASSIFICATION_DECISION*`, `TCA_DOCUMENT*`, `CLASSIFICATION_CASE_ID`, `DECISION_CODE`, `EFFECTIVE_FROM`, `BASIS_RAW` 등 | 조회 SQL 전면 재작성. simple 3계열 SQL 은 서로 거의 같은 이전 구조 |
 | 위 4곳의 `trade_repository.py`, `trade_answer_service.py` | 결과 키 `HS_CODE`, `COUNTRY_CODE`, `AGREEMENT_CODE` | SQL 과 함께 변경 |
-| `data_pipeline/apply_ddl.py` | 읽는 파일이 이전 `02_create_tables.sql` | 공통 `database/oracle/tools/apply_ddl.py` 와 90번 사용 |
+| `tools/data_pipeline/apply_ddl.py` | 읽는 파일이 이전 `02_create_tables.sql` | 공통 `database/oracle/tools/apply_ddl.py` 와 90번 사용 |
 
 ## 재사용 후보 (이름 불일치 없음, 단 동작은 재검증 필요)
 
 | 구분 | 파일 |
 |---|---|
-| 접속·공통 | `data_pipeline/oracle_connection.py`, `tca_support.py` |
+| 접속·공통 | `tools/data_pipeline/oracle_connection.py`, `tca_support.py` |
 | 원천 읽기 | `document_parsers.py`(문서 파서), `hwp_reader.py`, `postgres_source.py`, `migrate_from_postgres.py` |
 | 검증 | `verify_migration.py`, `verify_schema_isolation.py`, `verify_graph.py`, `verify_graph.cypher` |
 | 애플리케이션 | `simple*/config.py`, `main.py`, `*_controller.py`, `question_analysis_service.py`, `trade_search_service.py`, `result_view.py`, `streamlit_app.py`, Neo4j 계열 `trade_graph_*`, `tracing.py`, `trade_guard_service.py`, `trade_verification_service.py`, `trade_workflow_service.py`, `trade_supervisor_service.py` |
@@ -41,7 +41,7 @@
 
 | 파일 | 영향 | 조치 |
 |---|---|---|
-| `data_pipeline/tca_support.py` 의 `allocate_ids()` | `SEQ_<테이블>.NEXTVAL` 을 직접 호출한다. 현행 시퀀스 이름 규칙과는 맞지만 함수 표준을 쓰지 않는다 | `FN_GET_BIZ_ID('<TABLE>')` 호출로 교체 (재사용 후보에서 수정 필요로 이동) |
+| `tools/data_pipeline/tca_support.py` 의 `allocate_ids()` | `SEQ_<테이블>.NEXTVAL` 을 직접 호출한다. 현행 시퀀스 이름 규칙과는 맞지만 함수 표준을 쓰지 않는다 | `FN_GET_BIZ_ID('<TABLE>')` 호출로 교체 (재사용 후보에서 수정 필요로 이동) |
 | `tca_support.py` 의 `insert_rows()`, 각 `load_*.py` 의 INSERT | 9개 대리키 테이블(TCA_CLSF_DCSN, TCA_DATA_SOURCE, TCA_DOC, TCA_HS_EDITION, TCA_SOURCE_ARTIFACT, TCA_STRATEGIC_CONTROL, TCA_TARIFF_ENTRY, TCA_TERRITORY, TCA_TRADE_MEASURE)에 ID 를 생략하면 DEFAULT 가 없어 ORA-01400 | INSERT 에 ID 를 항상 포함 |
 | 위 테이블을 INSERT 하는 모든 신규 SQL | 같음 | 13.1절 예제 참고 |
 
