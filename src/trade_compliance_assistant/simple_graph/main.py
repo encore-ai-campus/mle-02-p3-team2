@@ -6,90 +6,96 @@
 검색 전용에서도 질문 분석·임베딩·HS 후보 선택(관세율 질문)은 OpenAI API 로 실행합니다.
 """
 
-import argparse
-import logging
-import sys
+import argparse                                                                                            # 질문과 검색 전용·자세한 로그 옵션 해석
+import logging                                                                                             # 인자에 따라 로그 수준과 형식을 설정
+import sys                                                                                                 # 터미널 출력 인코딩을 UTF-8로 설정
 
-from common.query_log_config import QUERY_LOG_FORMAT, load_project_environment
+from common.query_log_config import QUERY_LOG_FORMAT, load_project_environment                             # 프로젝트 환경 로드와 공통 로그 포맷
 
-from .trade_answer_service import readable_answer, source_label
-from .trade_graph_controller import answer_trade_graph_question
+from .service.trade_answer_service import readable_answer, source_label                                    # 근거 인용과 출처 ID를 읽기 쉬운 이름으로 표시
+from .controller.trade_graph_controller import answer_trade_graph_question                                 # 화면과 공유하는 GraphRAG 요청 진입점
 
 
+# ==============================================================
+# 질문 결과를 상태·근거·그래프 탐색·Agent 순서와 해당 로그 요청 ID로 출력
+# ==============================================================
 def print_result(result: dict) -> None:
-    print(f"상태: {result['status']}")
+    print(f"상태: {result['status']}")                                                                       # Controller가 분류한 요청 상태를 먼저 출력해 아래 결과의 의미를 구분
 
-    if result.get("answer"):
-        print("\n" + readable_answer(result["answer"], result["documents"]))
+    if result.get("answer"):                                                                               # 답변 생성 결과가 있을 때만 근거 인용을 포함한 문장을 표시
+        print("\n" + readable_answer(result["answer"], result["documents"]))                               # 내부 인용 ID를 출처명과 연결해 사람이 읽을 답변으로 출력
 
-    if result.get("withheld_reason"):
-        print(f"보류 분류: {result['withheld_reason']}")
+    if result.get("withheld_reason"):                                                                      # 정책·근거 검사로 답변을 보류한 경우 그 사유 코드 표시
+        print(f"보류 분류: {result['withheld_reason']}")                                                       # 답변 내용과 별도로 분류값을 확인할 수 있게 출력
 
-    for item in result["restrictions"]:
-        print(f"지원하지 않는 자료: {item['message']}")
+    for item in result["restrictions"]:                                                                    # 사용 정책으로 조회에서 제외된 원천 안내를 순서대로 출력
+        print(f"지원하지 않는 자료: {item['message']}")                                                            # 정책 제한 메시지를 사용자에게 표시
 
-    for problem in result["problems"]:
-        print(f"보류 사유: {problem}")
+    for problem in result["problems"]:                                                                     # 실행 중 확인된 추가 검증 문제를 각각 표시
+        print(f"보류 사유: {problem}")                                                                         # 여러 문제가 있을 때 한 항목씩 출력
 
-    if result["hs_candidates"]:
-        print("\n[구성품별 HS 후보 - 확정 아님]")
+    if result["hs_candidates"]:                                                                            # 구성품 단위 HS 후보가 있을 때 후보 목록 섹션을 표시
+        print("\n[구성품별 HS 후보 - 확정 아님]")                                                                    # 후보와 법적 확정 분류를 혼동하지 않도록 제목에 구분
 
-        for item in result["hs_candidates"]:
-            print(f"  {item['component']}: {item['hs6']} {item['name']} ({item['basis']})")
-    tariffs = [doc for doc in result["documents"] if doc["kind"] == "tariff"]
+        for item in result["hs_candidates"]:                                                               # 각 구성품에 대해 검색된 후보와 판단 근거를 순회
+            print(f"  {item['component']}: {item['hs6']} {item['name']} ({item['basis']})")                # 코드·품명·후보 근거를 한 줄로 표시
+    tariffs = [doc for doc in result["documents"] if doc["kind"] == "tariff"]                              # 정형 관세율 문서는 SQL 조회 결과로 따로 분리
 
-    if tariffs:
-        print("\n[관세율 - SQL 조회 결과]")
+    if tariffs:                                                                                            # 정확한 Oracle SQL 조회 결과가 존재하는 경우에만 표시
+        print("\n[관세율 - SQL 조회 결과]")                                                                       # RAG 문서 근거와 정형 관세율 조회를 구분하는 제목
 
-        for doc in tariffs:
-            print(doc["text"])
-    searched = [doc for doc in result["documents"] if doc["kind"] != "tariff"]
+        for doc in tariffs:                                                                                # 조회된 관세율 문서를 결과 순서대로 출력
+            print(doc["text"])                                                                             # 국가·기간·품목 조건에 맞춘 원문 표시값 출력
+    searched = [doc for doc in result["documents"] if doc["kind"] != "tariff"]                             # 검색하거나 관계 탐색 뒤 읽은 결정·규정 문서를 근거로 출력
 
-    if searched:
-        print("\n[RAG 근거]")
+    if searched:                                                                                           # 관세율 외에 검색으로 확보한 사례·규정 근거가 있을 때 표시
+        print("\n[RAG 근거]")                                                                                # 검색 근거와 SQL 관세율 섹션을 나누는 제목
 
-        for doc in searched:
-            print(f"  {source_label(doc)} [{doc['id']}] {doc['title']} - {doc['locator']}")
+        for doc in searched:                                                                               # 각 문서의 원천 유형과 위치 정보를 순회
+            print(f"  {source_label(doc)} [{doc['id']}] {doc['title']} - {doc['locator']}")                # 출처명·식별자·제목·인용 위치를 함께 출력
 
-    if result["chunk_hits"]:
-        print("\n[검색 청크 - 상위 5개]")
+    if result["chunk_hits"]:                                                                               # 내부 검색에서 반환한 청크 진단 정보가 있을 때만 표시
+        print("\n[검색 청크 - 상위 5개]")                                                                         # 사용자 답변 근거와 검색 후보 진단을 구분하는 제목
 
-        for hit in [hit for hit in result["chunk_hits"] if hit["final_rank"] <= 5]:
-            similarity = "-" if hit["similarity"] is None else f"{hit['similarity']:.4f}"
+        for hit in [hit for hit in result["chunk_hits"] if hit["final_rank"] <= 5]:                        # 최종 결합 순위가 5위 이내인 후보만 표시 대상으로 선택
+            similarity = "-" if hit["similarity"] is None else f"{hit['similarity']:.4f}"                  # 벡터 순위에 없던 청크는 유사도 대신 대시를 표시
             print(f"  {hit['group']} {hit['final_rank']}위 유사도 {similarity} (벡터 {hit['vector_rank']}, "
-                  f"키워드 {hit['keyword_rank']}) {hit['unit_locator']}")
+                  f"키워드 {hit['keyword_rank']}) {hit['unit_locator']}")                                     # 벡터·BM25 순위와 Oracle 원문 위치를 후보별로 출력
 
-    if result["graph"]:
-        print(f"\n[그래프 탐색] 상태 {result['graph']['status']} · 시작 연번 {result['graph']['start_entries']}")
+    if result["graph"]:                                                                                    # 그래프를 실제로 배정한 요청에서만 성공·실패·제한 상태를 표시
+        print(f"\n[그래프 탐색] 상태 {result['graph']['status']} · 시작 연번 {result['graph']['start_entries']}")     # 그래프 상태와 탐색 출발점으로 실제 관계 탐색 여부를 요약
 
-        for step in result["graph"]["traversals"]:
-            print(f"  {step['label']}: {len(step['paths'])}건 {step.get('skipped', '')}")
+        for step in result["graph"]["traversals"]:                                                         # 탐색 종류별 경로 수와 시작점 부족 등 생략 사유를 표시
+            print(f"  {step['label']}: {len(step['paths'])}건 {step.get('skipped', '')}")                   # 탐색 종류별 경로 수와 시작 조건으로 생략된 이유 출력
 
-            for path in step["paths"][:5]:
-                print(f"    {path['text']}  [{path['evidence_id'] or '근거로 읽지 않음'}]")
+            for path in step["paths"][:5]:                                                                 # CLI는 종류별 상위 다섯 경로만 표시하고 원문 확보 여부를 구분
+                print(f"    {path['text']}  [{path['evidence_id'] or '근거로 읽지 않음'}]")                       # 경로 관계와 Oracle 원문 근거 ID 연결 여부 출력
 
-    for gap in result["gaps"]:
-        print(f"확인하지 못함: {gap}")
+    for gap in result["gaps"]:                                                                             # 검색했지만 확인하지 못한 정보 항목을 각각 표시
+        print(f"확인하지 못함: {gap}")                                                                           # 답변에서 다루지 못한 범위를 사용자에게 알림
 
-    for notice in result["notices"]:
-        print(f"※ {notice}")
+    for notice in result["notices"]:                                                                       # 이용 조건·자료 해석에 관한 주의 문구를 순회
+        print(f"※ {notice}")                                                                               # 본문 답변과 구분되는 안내 표시로 출력
 
-    if result["agent_log"]:
-        print("\n[처리 경로] " + " → ".join(entry["agent"] for entry in result["agent_log"]))
-    print(f"REQUEST_ID: {result['request_id']}")
+    if result["agent_log"]:                                                                                # Supervisor가 기록한 실제 실행 단계가 있을 때 표시
+        print("\n[처리 경로] " + " → ".join(entry["agent"] for entry in result["agent_log"]))                  # 각 Agent 이름을 화살표로 연결해 실행 순서를 요약
+    print(f"REQUEST_ID: {result['request_id']}")                                                           # 같은 요청의 SQL·Cypher·JSONL 로그를 찾을 수 있게 식별자 출력
 
 
+# ==============================================================
+# CLI 질문과 검색 전용·로그 출력 옵션을 해석해 GraphRAG Controller에 넘김
+# ==============================================================
 def main() -> None:
-    sys.stdout.reconfigure(encoding="utf-8")
-    parser = argparse.ArgumentParser(description="품목분류·관세 GraphRAG")
-    parser.add_argument("question", help="질문")
-    parser.add_argument("--search-only", action="store_true", help="답변 생성 없이 검색 결과만")
-    parser.add_argument("--verbose", action="store_true", help="SQL·실행 로그 출력")
-    args = parser.parse_args()
-    load_project_environment()
-    logging.basicConfig(level=logging.INFO if args.verbose else logging.WARNING, format=QUERY_LOG_FORMAT)
-    print_result(answer_trade_graph_question(args.question, search_only=args.search_only))
+    sys.stdout.reconfigure(encoding="utf-8")                                                               # 한글 결과가 터미널 인코딩에 깨지지 않도록 출력 인코딩 지정
+    parser = argparse.ArgumentParser(description="품목분류·관세 GraphRAG")                                       # CLI 옵션 도움말과 단일 질문 진입점을 구성
+    parser.add_argument("question", help="질문")                                                             # 실행 시 반드시 입력할 단일 질문을 위치 인자로 등록
+    parser.add_argument("--search-only", action="store_true", help="답변 생성 없이 검색 결과만")                      # 플래그가 있으면 답변 생성 단계를 생략하는 불리언 옵션
+    parser.add_argument("--verbose", action="store_true", help="SQL·실행 로그 출력")                             # 상세 단계 로그를 켜는 불리언 옵션
+    args = parser.parse_args()                                                                             # 질문과 옵션을 실행할 인자 값으로 확정
+    load_project_environment()                                                                             # 저장소 루트와 사용자 환경에서 프로젝트 설정을 읽음
+    logging.basicConfig(level=logging.INFO if args.verbose else logging.WARNING, format=QUERY_LOG_FORMAT)  # 옵션에 따라 출력 수준을 바꾸고 공통 로그 형식을 적용
+    print_result(answer_trade_graph_question(args.question, search_only=args.search_only))                 # 입력 질문을 GraphRAG Controller에 전달하고 응답을 터미널에 표시
 
 
-if __name__ == "__main__":
-    main()
+if __name__ == "__main__":                                                                                 # python -m으로 실행할 때만 질문 인자를 처리
+    main()                                                                                                 # 모듈을 직접 실행한 경우 CLI 진입 함수를 호출
