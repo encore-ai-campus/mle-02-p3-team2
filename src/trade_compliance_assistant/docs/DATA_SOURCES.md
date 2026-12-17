@@ -43,7 +43,7 @@ Oracle `TCA_` 테이블에 적재한 자료는 아래 7개 파일이 전부다. 
 
 ## 3. 가공
 
-| 원천 | 가공 | 코드 (`data_pipeline/`) |
+| 원천 | 가공 | 코드 (`tools/data_pipeline/`) |
 |---|---|---|
 | 엑셀·CSV | 행 단위로 읽어 코드·품목명·세율 저장. 세율 원문을 보존하고, 해석할 수 있는 표기만 구성요소로 나눔 | `load_reference_data.py`, `load_tariff_data.py`, `tariff_rate_parser.py` |
 | 고시 PDF | 텍스트 추출 → 연번 단위 분리, 쪽 위치 기록, 결정 번호 자동 추출 | `document_parsers.py`, `load_documents.py` |

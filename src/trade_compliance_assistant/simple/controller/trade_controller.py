@@ -1,0 +1,178 @@
+"""Controller: 질문 한 건의 실행 순서와 자원을 관리합니다.
+
+    answer_trade_question()          화면·CLI 가 부르는 진입점
+      └ TradeController.run          공유 자원 → 워크플로(Supervisor 와 Agent) → 정책 재확인
+"""
+
+import logging                                                                                                          # 실행 상태와 보류 사유를 터미널에 기록
+import threading                                                                                                        # 최초 자원 준비가 동시에 중복되는 것을 방지
+from functools import lru_cache                                                                                         # 프로세스 범위 자원을 한 번만 생성
+from time import perf_counter                                                                                           # 요청 전체 처리 시간을 측정
+
+from openai import OpenAI                                                                                               # 질문 분석·검색·답변에 쓰는 공식 OpenAI Client
+
+from common.query_log_config import load_project_environment, logged_request                                            # 환경변수와 요청 단위 SQL 로그 설정
+
+from ..config import LOG_MODULE, LOG_PROJECT, SQL_LOG_PATH                                                              # 로그 식별자와 SQL 로그 파일 경로
+from ..service.trade_answer_service import POLICY_CHANGED_ANSWER, TradeAnswerService                                    # 답변 Service와 정책 변경 시 보류 문구
+from ..service.trade_planner_service import TradePlannerService                                                         # 질문 분석·실행 계획 Service
+from ..repository.trade_repository import TradeRepository                                                               # Oracle 읽기 전용 데이터 Repository
+from ..service.trade_search_service import TradeSearchService                                                           # SQL·Vector·BM25 검색 Service
+from ..service.trade_workflow_service import TradeWorkflowService                                                       # Supervisor와 Agent의 LangGraph 실행 Service
+
+logger = logging.getLogger(__name__)                                                                                    # 요청 단계와 실패 사유를 기록하는 모듈 Logger
+
+
+# ==============================================================
+# 여러 Streamlit 요청이 함께 쓰는 자원과 결과 기본 구조
+# ==============================================================
+RESOURCE_LOCK = threading.Lock()                                                                                        # 첫 초기화와 백그라운드 준비를 직렬화
+RESULT_LISTS = {"documents": list, "chunk_hits": list, "hs_candidates": list, "code_names": dict, "gaps": list,         # 화면에서 항상 존재해야 하는 결과 키와 기본 자료형
+                "restrictions": list, "usage_notices": list, "notices": list, "problems": list, "agent_log": list}      # 누락 State를 빈 결과로 채울 키와 자료형
+
+
+# ==============================================================
+# 프로세스에서 공유할 Oracle Repository와 OpenAI Client를 생성
+# 반환: 공용 읽기 전용 Repository와 재시도 없는 OpenAI Client
+# ==============================================================
+@lru_cache(maxsize=1)                                                                                                   # 1)=호출 결과를 프로세스에서 재사용하므로 다음 실행에 같은 객체가 전달됨
+def create_resources() -> tuple[TradeRepository, OpenAI]:
+    """프로세스에서 한 번 만들어 모든 요청이 함께 쓰는 Oracle 세션(커넥션 풀)과 OpenAI client."""
+    load_project_environment()                                                                                          # 프로젝트 .env 값을 현재 프로세스에 반영
+    return TradeRepository(), OpenAI(max_retries=0, timeout=60.0)                                                       # DB 연결은 Repository 첫 조회 때 열고 API 재시도는 끔
+
+
+# ==============================================================
+# 공유 자원과 첫 검색 색인을 준비하고 두 자원을 반환
+# ==============================================================
+def shared_resources() -> tuple[TradeRepository, OpenAI]:
+    """자원과 검색 대상(청크·품명·BM25)을 준비해 돌려준다. 답변은 저장하지 않는다."""
+
+    with RESOURCE_LOCK:                                                                                                 # 미리 준비와 첫 요청이 겹쳐도 한 번만 읽는다
+        repository, client = create_resources()                                                                         # 캐시된 연결 객체를 받고 최초 호출 때만 생성
+        repository.territories, repository.sources                                                                      # 화면과 검색에서 반복 조회할 기준 정보를 미리 읽음
+        TradeSearchService(client, repository).corpus                                                                   # 검색 청크·품명·BM25 색인을 미리 준비하고 정책 변경 시 다시 구성
+    return repository, client                                                                                           # 초기화된 공용 자원 쌍을 실행 계층에 전달
+
+
+# ==============================================================
+# 앱 시작 시 첫 요청의 대기 시간을 줄이도록 자원을 백그라운드 준비
+# ==============================================================
+@lru_cache(maxsize=1)                                                                                                   # 1)=호출 결과를 프로세스에서 재사용하므로 다음 실행에 같은 객체가 전달됨
+def warm_up() -> None:
+    """앱 시작 때 뒤에서 자원을 준비해 첫 질문이 느려지지 않게 한다. 실패해도 첫 질문 때 다시 시도한다."""
+
+                                                                                                                        # ==============================================================
+                                                                                                                        # 준비 실패는 기록만 하고 실제 질문 요청에서 다시 시도
+                                                                                                                        # ==============================================================
+    def prepare() -> None:
+
+        try:                                                                                                            # 백그라운드 준비 실패를 사용자 질문 실행 실패로 전파하지 않음
+            shared_resources()                                                                                          # 동일한 초기화 경로로 자원·검색 색인을 준비
+        except Exception as error:                                                                                      # 시작 시 미리 준비에 실패해도 다음 요청에서 다시 접근 가능
+            logger.warning("미리 준비 실패: %s", type(error).__name__)                                                        # 자격 증명 등 민감한 예외 메시지는 남기지 않음
+
+                                                                                                                        # target에 prepare()가 아닌 함수 자체를 전달하므로 새 스레드가 호출한다.
+    threading.Thread(target=prepare, daemon=True).start()                                                               # 프로세스 종료를 막지 않는 백그라운드 작업 시작
+
+
+# ==============================================================
+# 현재 정책과 날짜 기준으로 관세율 조회를 허용하는 영역 코드 반환
+# 반환: 지원 가능한 관세 영역 코드 집합
+# ==============================================================
+def supported_territories() -> set[str]:
+    """오늘 관세율을 쓸 수 있는 관세 영역 코드 (화면 예시의 지원 범위 표시용)."""
+    repository, _ = create_resources()                                                                                  # 화면 표시에는 DB Repository만 필요
+    return repository.supported_territories(repository.load_policy())                                                   # 최신 데이터 사용 정책을 적용한 코드 집합 반환
+
+
+# ==============================================================
+# 응답을 보류 상태로 바꾸고 사유를 기록
+# ==============================================================
+def withheld(result: dict, reason: str, answer: str) -> dict:
+    """보류 결과. 사유 코드를 결과와 로그에 남긴다."""
+    logger.info("응답 보류 사유: %s", reason)                                                                                 # 사유 코드만 기록해 근거 원문 노출을 피함
+    return result | {"status": "WITHHELD", "withheld_reason": reason, "answer": answer}                                 # 기존 결과를 복사해 보류 필드를 덮어씀
+
+
+# ==============================================================
+# 처리 중 정책 변경을 발견하면 이전 정책으로 모은 자료를 폐기
+# ==============================================================
+def policy_changed(result: dict) -> dict:
+    """처리 중에 정책이 바뀐 요청은 이전 정책으로 모은 자료와 답을 모두 버린다."""
+    cleared = {"documents": [], "chunk_hits": [], "hs_candidates": [], "code_names": {}, "gaps": [],                    # 현재 정책과 다른 시점에 모은 근거·후보·오류 상태를 초기화
+               "restrictions": [], "usage_notices": [], "notices": [], "problems": []}                                  # 이전 정책으로 얻은 근거와 파생 결과
+    return withheld(result | cleared, "POLICY_CHANGED", POLICY_CHANGED_ANSWER)                                          # 복사한 결과에서 민감 결과를 비우고 변경 사유를 표시
+
+
+# ==============================================================
+# 질문 한 건의 자원·Agent 실행과 정책 재확인을 조정
+# ==============================================================
+class TradeController:
+
+                                                                                                                        # ==============================================================
+                                                                                                                        # 질문을 검증하고 공유 자원으로 워크플로를 실행한 뒤 정책 변경 여부를 확인
+                                                                                                                        #   입력: 질문, 검색 전용 여부, 단계별 진행 콜백
+                                                                                                                        #   반환: 검색 결과와 실행 상태·답변·보류 사유
+                                                                                                                        # region 결과 상태와 진행 콜백
+                                                                                                                        # status: SEARCH_ONLY(검색만), ANSWERED(답변), WITHHELD(보류)
+                                                                                                                        # withheld_reason: POLICY_CHANGED, POLICY_RESTRICTED, OUT_OF_SCOPE, NO_EVIDENCE, LLM_WITHHELD, CHECK_FAILED
+                                                                                                                        # progress: 실행 중인 Agent 이름을 받는 함수. 기본 lambda는 호출해도 아무 작업도 하지 않는다.
+                                                                                                                        # endregion
+                                                                                                                        # ==============================================================
+    def run(self, question: str, search_only: bool = False, progress=lambda step: None) -> dict:
+        question = question.strip()                                                                                     # 앞뒤 공백을 제거한 값으로 입력을 확인하고 검색
+
+        if not question:                                                                                                # 공백 제거 뒤에도 질문 내용이 남았는지 확인
+            raise ValueError("질문을 입력하세요.")                                                                              # 빈 질문은 DB·API를 호출하기 전에 거부
+        started = perf_counter()                                                                                        # finally 에서 성공·실패 모두의 실행 시간을 계산
+        repository, client = shared_resources()                                                                         # 프로세스 공유 Oracle Repository와 OpenAI Client
+
+        try:                                                                                                            # 검색·답변 중 예외가 나도 요청 시간 로깅은 finally에서 수행
+            search = TradeSearchService(client, repository)                                                             # 요청 정책과 검색 문서 색인을 가진 검색 Service
+
+            result = self.respond(search, client, question, search_only, progress)                                      # Agent 실행 후 화면 결과 구조로 변환
+
+                                                                                                                        # 답변과 근거를 내보내기 직전 정책을 다시 읽는다. 읽기 실패는 예외로 전달한다.
+            if repository.load_policy().signature != search.policy.signature:                                           # 처리 도중 정책 버전이 바뀌었는지 결과 공개 직전에 재확인
+                return policy_changed(result)                                                                           # 정책 버전이 다르면 이전 근거·답변을 모두 비움
+            return result                                                                                               # 실행 시점과 반환 시점의 정책이 같을 때만 결과 전달
+        finally:
+            logger.info("전체 실행: %.3fs", perf_counter() - started)                                                       # 성공·실패와 관계없이 요청 전체 소요 시간 기록
+
+                                                                                                                        # ==============================================================
+                                                                                                                        # 주입받은 실행 자원을 Agent Workflow에 연결하고 상태를 화면 결과로 변환
+                                                                                                                        #   입력: 검색 Service, OpenAI Client, 질문, 검색 전용 여부, 진행 콜백
+                                                                                                                        #   반환: 결과 목록 기본값과 실행 상태·답변을 포함한 dict
+                                                                                                                        # ==============================================================
+    def respond(self, search: TradeSearchService, client: OpenAI, question: str, search_only: bool, progress) -> dict:
+        workflow = TradeWorkflowService(TradePlannerService(client, search), search, TradeAnswerService(client),        # Planner·검색·답변 Service를 요청 단위 Workflow에 연결
+                                        progress)                                                                       # Controller가 객체를 조립해 Workflow에 의존성을 주입
+        state = workflow.run(question, search_only)                                                                     # LangGraph 실행 결과 State를 받음
+
+                                                                                                                        # --------------------------------------------------------------
+                                                                                                                        # 각 결과 키에 리스트 또는 dict를 만드는 함수를 연결한다.
+                                                                                                                        # State 키가 없거나 값이 비어 있으면 empty()를 호출해 새 기본값을 만든다.
+                                                                                                                        # 화면과 CLI가 매번 누락 키를 검사할 필요 없이 같은 자료형을 받는다.
+                                                                                                                        # --------------------------------------------------------------
+        result = {key: state.get(key) or empty() for key, empty in RESULT_LISTS.items()}                                # 없거나 빈 결과를 키별 기본 자료형으로 맞춤
+
+        result |= {key: state.get(key) for key in ("analysis", "reference", "withheld_reason")}                         # 분석·평가 기준일·보류 사유 추가
+        result["status"] = state["status"]                                                                              # 화면 분기에서 반드시 필요한 상태를 복사
+
+        if state["status"] != "SEARCH_ONLY":                                                                            # 검색 전용이 아닐 때에만 생성된 답변을 결과에 포함
+            result["answer"] = state["answer"]                                                                          # 검색 전용 결과에는 답변 키를 만들지 않음
+
+        if result["withheld_reason"]:                                                                                   # 보류 상태의 원인이 있으면 코드만 로그에 남김
+            logger.info("응답 보류 사유: %s", result["withheld_reason"])                                                      # 사용자 응답과 별도로 원인 코드를 기록
+        return result                                                                                                   # Streamlit·CLI가 공통으로 소비할 결과 반환
+
+
+# ==============================================================
+# CLI·Streamlit이 호출하는 요청 단위 진입점
+#   입력: 질문, 검색 전용 여부, Agent 진행 콜백
+#   반환: TradeController가 만든 검색·답변 결과
+# ==============================================================
+@logged_request(LOG_PROJECT, LOG_MODULE, "RAG", sql_file=SQL_LOG_PATH)
+def answer_trade_question(question: str, *, search_only: bool = False, progress=lambda step: None) -> dict:
+    return TradeController().run(question, search_only, progress)                                                       # Common decorator가 요청 SQL 로그를 묶고 Controller에 위임

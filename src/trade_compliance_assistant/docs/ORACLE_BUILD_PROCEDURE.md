@@ -8,8 +8,8 @@
 | 2 | 사전 점검: 접속 계정, 대상 DB, 권한, VECTOR 지원 | `database/oracle/tools/preflight.py` | 사용 가능 |
 | 3 | 업무 테이블 31개, 인덱스, 시퀀스, 채번 함수 생성 | `90_oracle_standard_current_schema_create.sql` (PL/SQL 이 있어 SQL Developer 스크립트 실행 F5) | 빈 스키마용 (`MAX_STRING_SIZE=EXTENDED`, `DATA` 테이블스페이스, VECTOR·HNSW 필요). 빈 DB 에서 실행해 보지 않았다 |
 | 4 | Private Synonym 등록 | `database/oracle/tools/register_private_synonyms.py --owner TRADE_COMPLIANCE_ASSISTANT` | 사용 가능 |
-| 5 | 원천 파일 등록, 국가·관세 영역·HS 판본·코드 적재 | `data_pipeline/load_reference_data.py` | **사용 불가.** 이전 컬럼 이름을 써서 현행 스키마에서 실행되지 않는다. 재개발 후 사용 |
-| 6 | 관세율 적재 | `data_pipeline/load_tariff_data.py` | 현행 컬럼에 맞췄다(2026-12-16, 읽기 전용 대조만 확인). 5단계 결과가 있어야 하므로 빈 스키마에서는 아직 쓸 수 없다 |
+| 5 | 원천 파일 등록, 국가·관세 영역·HS 판본·코드 적재 | `tools/data_pipeline/load_reference_data.py` | **사용 불가.** 이전 컬럼 이름을 써서 현행 스키마에서 실행되지 않는다. 재개발 후 사용 |
+| 6 | 관세율 적재 | `tools/data_pipeline/load_tariff_data.py` | 현행 컬럼에 맞췄다(2026-12-16, 읽기 전용 대조만 확인). 5단계 결과가 있어야 하므로 빈 스키마에서는 아직 쓸 수 없다 |
 | 7 | 문서·청크·벡터 적재 | `load_documents.py`, `build_chunks.py`, `build_vector_index.py` | `load_documents.py` 는 **사용 불가**(같은 사유). 청크·벡터는 5~6 이후 점검 |
 | 8 | 공통코드 등록 (그룹 29·상세 306 + 기존 8행) | `113_oracle_common_code_load.sql` → 같은 세션에서 `115` 통과 후 COMMIT | 사용 가능. 단 115 의 일부 점검은 5~6 단계 적재 후에 의미가 있다 |
 | 9 | 국가·관세 영역 관계 시드 (39행) | `117_oracle_territory_country_relation_seed.sql` | 사용 가능. 5단계의 국가·영역 마스터가 있어야 한다 |

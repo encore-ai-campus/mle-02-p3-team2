@@ -1,50 +1,74 @@
-"""무역 테스트 중 의도하지 않은 유료 API 호출과 Langfuse 전송을 막는다 (가짜 응답은 만들지 않는다)."""
+"""pytest가 자동으로 읽는 무역 테스트 공통 설정과 재사용 Fixture를 제공한다.
 
-import os
-import sys
-from pathlib import Path
+테스트 중 OpenAI 실제 전송은 막고 Langfuse 전송은 끈다. Oracle 임베딩 Fixture는
+실제 DB에서 읽기 전용으로 가져오며, 테스트별 모의 응답이 필요한 경우에만 명시적으로 요청한다.
+"""
 
-import httpx
-import httpx2
-import pytest
+import os                                                                                                    # 테스트 실행 환경의 tracing 설정을 제어한다
+import sys                                                                                                   # Oracle 접속 헬퍼가 있는 경로를 Fixture에서 등록한다
+from pathlib import Path                                                                                     # 저장소 기준 경로 계산에 사용한다
 
-os.environ.setdefault("LANGFUSE_TRACING_ENABLED", "false")       # .env 에 키가 있어도 테스트 기록은 보내지 않는다
+import httpx                                                                                                 # OpenAI SDK의 동기 HTTP 전송 계층을 보호한다
+import httpx2                                                                                                # OpenAI SDK의 현재 HTTP 전송 계층을 보호한다
+import pytest                                                                                                # Fixture 선언과 테스트 건너뛰기 기능을 제공한다
+
+os.environ.setdefault("LANGFUSE_TRACING_ENABLED", "false")                                                   # 사용자 환경 설정은 보존하면서 테스트 전송만 기본 비활성화
 
 
+# ==============================================================
+# 지정한 HTTP 라이브러리에서 OpenAI 실제 요청을 차단
+# ==============================================================
 def block_openai(library) -> None:
-    send = library.HTTPTransport.handle_request
+    # 입력: httpx 또는 httpx2 모듈
+    # 반환: 없음; 원래 전송 메서드를 차단 검사 래퍼로 교체
+    send = library.HTTPTransport.handle_request                                                              # OpenAI가 아닌 요청은 기존 전송으로 넘길 원본 메서드
 
+    # ==============================================================
+    # OpenAI 호스트면 실패시키고, 다른 호스트면 기존 전송을 유지
+    # ==============================================================
     def blocked(transport, request):
+        if request.url.host == "api.openai.com":                                                             # 호스트 이름으로 유료 모델 API 전송 여부를 구분
+            raise RuntimeError("테스트에서 유료 OpenAI 요청을 차단했습니다.")                                                # 실제 외부 호출 대신 테스트를 즉시 실패시킴
+        return send(transport, request)                                                                      # 허용된 호스트만 원래 네트워크 동작 수행
 
-        if request.url.host == "api.openai.com":
-            raise RuntimeError("테스트에서 유료 OpenAI 요청을 차단했습니다.")
-        return send(transport, request)
-
-    library.HTTPTransport.handle_request = blocked
+    library.HTTPTransport.handle_request = blocked                                                           # 해당 라이브러리의 실제 전송 진입점에 차단 규칙 적용
 
 
+# 두 SDK 전송 모듈을 모두 보호해 동기·비동기 OpenAI 호출이 실제 네트워크로 나가지 않게 한다.
 for library in (httpx, httpx2):
-    block_openai(library)
+    block_openai(library)                                                                                    # 기존 전송 구현에 같은 도메인 차단 규칙 설치
 
 
+# ==============================================================
+# 세션 동안 한 번만 실제 Oracle에서 읽기 전용 임베딩 벡터를 조회하는 Fixture
+# ==============================================================
 @pytest.fixture(scope="session")
 def stored_vector() -> list[float]:
-    """DB 에 저장돼 있는 청크 임베딩 하나 (읽기 전용)."""
-    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "database" / "oracle" / "tools"))
-    from oracle_connect import connect_app
+    """모의 LLM이 임베딩 응답으로 돌려줄 실제 저장 벡터 한 건을 읽기 전용으로 가져온다.
 
-    with connect_app() as connection:
-        cursor = connection.cursor()
-        cursor.execute("SET TRANSACTION READ ONLY")
+    세션 범위 Fixture이므로 pytest 세션 동안 한 번만 Oracle에서 조회한다. DB에 접근하는 테스트가
+    이 Fixture를 요청할 때에만 연결되며, 임베딩 생성이나 저장은 하지 않는다.
+    """
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "database" / "oracle" / "tools"))           # 공통 접속 도구를 Python 검색 경로에 등록
+    from oracle_connect import connect_app                                                                   # ACADEMY_USER Oracle 연결 함수를 저장소 Fixture에 등록
+
+    # 연결 컨텍스트를 벗어나면 세션을 닫고, 조회 트랜잭션은 읽기 전용으로 고정한다.
+    with connect_app() as connection:                                                                        # Fixture를 실제 요청한 테스트에만 읽기 전용 DB 연결을 열고 종료 시 닫음
+        cursor = connection.cursor()                                                                         # Oracle SQL 실행과 조회 결과 수신을 위한 커서
+        cursor.execute("SET TRANSACTION READ ONLY")                                                          # 이후 조회가 변경 트랜잭션으로 동작하지 않게 고정
         cursor.execute("SELECT EMBEDDING FROM TRADE_COMPLIANCE_ASSISTANT.TCA_DOC_SEM_CHUNK "
-                       "WHERE EMBEDDING IS NOT NULL ORDER BY DOC_ID, SEM_CHUNK_NO FETCH FIRST 1 ROWS ONLY")
-        return list(cursor.fetchone()[0])
+                       "WHERE EMBEDDING IS NOT NULL ORDER BY DOC_ID, SEM_CHUNK_NO FETCH FIRST 1 ROWS ONLY")  # 저장된 비어 있지 않은 벡터 한 건만 읽고 새 벡터는 만들지 않음
+        return list(cursor.fetchone()[0])                                                                    # Oracle 벡터 객체를 모의 응답에서 쓰는 Python 실수 목록으로 변환
 
 
+# ==============================================================
+# 요청한 테스트에만 MockLLM을 monkeypatch로 설치하는 함수 범위 Fixture
+# ==============================================================
 @pytest.fixture
 def mock_llm(stored_vector, monkeypatch):
-    from simple_project_mocks import MockLLM
+    """요청한 테스트에만 모의 응답기를 설치하고 Fixture 종료 때 monkeypatch가 패치를 되돌린다."""
+    from simple_project_mocks import MockLLM                                                                 # Project 통합 시험에서 OpenAI와 Guardrails 경계를 대체할 공통 모의 객체
 
-    mock = MockLLM(stored_vector)
-    mock.install(monkeypatch)
-    return mock
+    mock = MockLLM(stored_vector)                                                                            # 기존 임베딩 한 건을 모의 SDK 응답에 제공
+    mock.install(monkeypatch)                                                                                # OpenAI 전송과 Guardrails 판정 지점을 테스트 객체에 연결
+    return mock                                                                                              # 호출·프롬프트·응답 이력을 테스트가 검사할 수 있게 반환

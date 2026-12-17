@@ -4,7 +4,7 @@
 
 ## 1. 기능
 
-단일 질문의 품목분류·관세 질의에 답한다. 진입점은 `simple/main.py`(CLI), `simple/streamlit_app.py`(화면)이며 둘 다 `trade_controller.answer_trade_question()` 을 부른다.
+단일 질문의 품목분류·관세 질의에 답한다. 진입점은 `simple/main.py`(CLI), `simple/view/streamlit_app.py`(화면)이며 둘 다 `controller.trade_controller.answer_trade_question()` 을 부른다.
 
 ```text
 질문
