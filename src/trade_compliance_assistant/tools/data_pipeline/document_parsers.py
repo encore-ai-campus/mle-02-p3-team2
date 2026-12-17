@@ -7,6 +7,7 @@
 
 import re                                                                                                          # 고시·연번·세번과 규정 구조 표지를 확인
 from datetime import date                                                                                          # 파싱한 원문 날짜를 유효한 date 객체로 변환
+from pathlib import Path                                                                                           # 파일 경로 타입 표기
 
 import pymupdf                                                                                                     # PDF 텍스트·표 추출
 
@@ -40,7 +41,7 @@ def squeeze(text: str) -> str:
 # PDF 앞부분의 4열 표에서 연번·고시·제목·쪽을 읽음
 # 목차 마지막 인덱스는 0부터 시작하며 화면과 적재용 쪽 번호는 1부터 센다.
 # ==============================================================
-def read_index(document) -> tuple[dict[int, dict], int]:
+def read_index(document: pymupdf.Document) -> tuple[dict[int, dict], int]:
     """앞부분의 목차 표: {연번: {notice, title, page}} 와 목차의 마지막 쪽(0부터)."""
     index, last_page = {}, 0                                                                                       # 연번별 목차 정보와 목차 마지막 페이지의 0 기반 인덱스
 
@@ -167,7 +168,7 @@ def parse_entry(text: str) -> dict:
 # 오프셋은 Python 절단 구간과 같은 시작 포함·끝 제외 규칙을 쓴다.
 # 목차 뒤에서 연번 순서대로 고시 표지를 확인하며 찾지 못한 본문을 임의로 채우지 않는다.
 # ==============================================================
-def parse_notice(path) -> dict:
+def parse_notice(path: str | Path) -> dict:
     """반환: {body, locations, entries, index}. entries 의 section_no 는 연번 본문의 위치 번호."""
     document = pymupdf.open(path)                                                                                  # PDF 문서를 열어 페이지 텍스트와 표를 읽음
     index, last_index_page = read_index(document)                                                                  # 목차 연번 및 본문 검색 시작 페이지 확보
@@ -237,7 +238,7 @@ NOTE_HEADS = ("주", "주:", "소호주", "소호주:", "보충주", "보충주:
 # HWP 문단을 전문으로 합쳐 통칙·부·류의 주에 해당하는 위치 관계를 구성
 # 세율표는 청크용 위치에서 제외하고 원문 전문에는 유지한다.
 # ==============================================================
-def parse_schedule(path) -> dict:
+def parse_schedule(path: str | Path) -> dict:
     """반환: {body, locations, units}. units: 청크를 만들 단위 {no, title, context}."""
     paragraphs = read_paragraphs(path)                                                                             # HWP 리더가 복원한 비어 있지 않은 본문 문단
     body, offsets = "", []                                                                                         # 전체 전문과 각 문단 시작 오프셋 목록

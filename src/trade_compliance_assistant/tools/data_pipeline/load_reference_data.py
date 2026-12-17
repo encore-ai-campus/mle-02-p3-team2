@@ -12,8 +12,10 @@ HS 코드는 두 판본으로 넣습니다.
 
 import csv                                                                                                                 # BOM이 있을 수 있는 국가와 가공 HS 코드 CSV 파싱
 from datetime import date                                                                                                  # 국제·한국 HS 판본의 적용 날짜 구성
+from pathlib import Path                                                                                                   # 파일 경로 타입 표기
 
 import openpyxl                                                                                                            # 원천 XLSX 각 시트의 실제 품명 위치 조회
+import oracledb                                                                                                            # Oracle 연결·커서 타입 표기
 
 from . import source_catalog as catalog                                                                                    # 공개본과 기준 원천 경로 및 적재 메타데이터
 from .tca_support import RESEARCH_DATA, add_missing, open_connection, parse_arguments                                      # 실행 플래그·계정 확인·누락 행 저장 지원
@@ -73,7 +75,7 @@ def read_hs_codes() -> list[dict]:
 # ==============================================================
 # 원천 XLSX를 읽기 전용으로 열어 코드별 시트·행·국영문명 위치를 색인
 # ==============================================================
-def sheet_positions(path) -> dict[str, list[tuple[int, int, str | None, str | None]]]:
+def sheet_positions(path: str | Path) -> dict[str, list[tuple[int, int, str | None, str | None]]]:
     """{코드: [(시트 번호, 행 번호, 한글명, 영문명)]}. 첫 행은 머리글이다."""
     found: dict[str, list] = {}                                                                                            # 코드별 XLSX 시트·행·한글·영문 품명 위치 목록
     book = openpyxl.load_workbook(path, read_only=True)                                                                    # 대용량 원천을 수정하지 않고 순차 읽기 모드로 열기
@@ -97,7 +99,7 @@ def sheet_positions(path) -> dict[str, list[tuple[int, int, str | None, str | No
 # 연속 공백을 정리하고 컬럼 상한을 적용
 # 값이 없거나 정리 결과가 비면 None을 반환한다.
 # ==============================================================
-def clip(value, limit: int = 1000) -> str | None:
+def clip(value: object, limit: int = 1000) -> str | None:
     text = " ".join(str(value).split()) if value else ""                                                                   # 값이 있을 때만 문자열화하고 연속 공백을 하나로 정리
     return text[:limit] or None                                                                                            # DB 컬럼 상한까지만 보존하고 빈 결과는 None으로 표현
 
@@ -147,7 +149,7 @@ def build_hs_rows(codes: list[dict]) -> tuple[list[dict], list[dict], int]:
 # ==============================================================
 # 관세 영역 종류와 코드의 업무 키를 기준으로 추가하고 영역 ID를 반환
 # ==============================================================
-def ensure_territories(connection, countries: list[dict]) -> dict[str, str]:
+def ensure_territories(connection: oracledb.Connection, countries: list[dict]) -> dict[str, str]:
     known, _ = add_missing(connection, "TCA_CUSTOMS_TERRITORY", ["TERRITORY_SCHEME", "TERRITORY_CODE"],                    # 영역 코드 복합키 기준으로 없는 행만 추가
                            territory_rows(countries), "CUSTOMS_TERRITORY_ID")
     return {key[1]: value for key, value in known.items()}                                                                 # (종류, 코드) 키에서 코드만 꺼내 호출자가 쓰는 맵으로 반환
@@ -156,7 +158,7 @@ def ensure_territories(connection, countries: list[dict]) -> dict[str, str]:
 # ==============================================================
 # 체계·적용 범위·판본 키별로 누락 판본만 저장하고 기존·신규 ID를 반환
 # ==============================================================
-def edition_ids(connection, rows: list[dict]) -> dict[tuple, str]:
+def edition_ids(connection: oracledb.Connection, rows: list[dict]) -> dict[tuple, str]:
     known, _ = add_missing(connection, "TCA_HS_EDITION", ["SCHEME_CODE", "EDITION_SCOPE_KEY", "EDITION_KEY"],              # 체계·범위·판본 복합키를 기준으로 누락만 적재
                            rows, "HS_EDITION_ID")
     return known                                                                                                           # 기존 및 신규 판본의 업무 키별 식별자 맵 반환

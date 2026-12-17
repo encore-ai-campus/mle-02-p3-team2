@@ -34,7 +34,7 @@ def connect() -> psycopg.Connection:
 # ==============================================================
 # PostgreSQL 정보 스키마에서 컬럼 이름·자료형·생성 컬럼 유무를 원본 순서로 조회
 # ==============================================================
-def columns_of(connection, table: str) -> list[dict]:
+def columns_of(connection: psycopg.Connection, table: str) -> list[dict]:
     """[{name, type, generated}] (원본 컬럼 순서)."""
     rows = connection.execute(                                                                                             # 정보 스키마에서 해당 테이블의 실제 컬럼 순서·형식 조회
         "SELECT column_name, data_type, is_generated FROM information_schema.columns "
@@ -45,7 +45,7 @@ def columns_of(connection, table: str) -> list[dict]:
 # ==============================================================
 # PostgreSQL 카탈로그에서 PK 컬럼을 복합 키 선언 순서대로 조회
 # ==============================================================
-def primary_key_of(connection, table: str) -> list[str]:
+def primary_key_of(connection: psycopg.Connection, table: str) -> list[str]:
     rows = connection.execute(                                                                                             # PostgreSQL 카탈로그에서 선언 순서가 있는 PK 열 조회
         "SELECT a.attname FROM pg_index i "
         "JOIN pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = ANY(i.indkey) "
@@ -58,7 +58,7 @@ def primary_key_of(connection, table: str) -> list[str]:
 # Oracle과 PostgreSQL 값을 키나 행 대조에 사용할 형식으로 정규화
 # None은 유지하고 숫자·날짜·UTC 시각의 표현 차이를 없앤다.
 # ==============================================================
-def comparable(value, data_type: str):
+def comparable(value: object, data_type: str) -> object:
     """두 DB 의 값을 같은 모양으로: 숫자는 Decimal, 시각은 UTC, Oracle DATE 는 날짜."""
 
     if value is None:                                                                                                      # DB NULL과 0 또는 빈 문자열의 차이를 유지

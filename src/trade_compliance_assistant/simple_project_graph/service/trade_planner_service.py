@@ -12,8 +12,10 @@ from openai import OpenAI                                                       
 from pydantic import BaseModel, Field                                                                                     # 재검색 모델의 구조화 응답 스키마
 
 from ..config import MAX_COUNTRIES                                                                                        # 한 질문에서 세율을 확인할 최대 관세 영역 수
+from ..model.agent_state_model import DataRestriction, SearchPlan, TradeState                                             # 계획·State·제한 자료형
 from .question_analysis_service import QuestionAnalysis, QuestionAnalysisService, ask_structured, reference_in_question   # 질문 분석 스키마·호출과 기준일 해석을 사용
 from ..repository.trade_repository import today_text                                                                      # Oracle 조회 기준과 같은 형식의 오늘 날짜 문자열 제공
+from .trade_search_service import TradeSearchService                                                                      # Planner 가 정책·제한 조회에 쓰는 검색 서비스
 
 logger = logging.getLogger(__name__)                                                                                      # 재검색 계획 실행을 이 Service의 로그 범주로 구분
 
@@ -64,14 +66,14 @@ class QueryRewrite(BaseModel):
 # 코드가 지정된 계층 탐색을 제외한 그래프 경로는 먼저 Oracle 사례·규정 검색을 켜 시작 자료를 찾는다.
 # endregion
 # ==============================================================
-def make_plan(question: str, analysis: QuestionAnalysis, restricted: bool) -> dict:
+def make_plan(question: str, analysis: QuestionAnalysis, restricted: bool) -> SearchPlan:
     topics = set(analysis.topics) or {"classification"}                                                                   # 분류·규정·관세 주제를 집합으로 만들어 중복 제거
     if any(word in question for word in RULE_WORDS):                                                                      # 명시적인 통칙·분류 기준 표현이 있으면
         topics.add("rule")
     concept = analysis.question_kind == "concept" and not analysis.hs_codes                                               # 질문에 코드가 없는 개념형은 규정 우선 계획 후보
     if concept:                                                                                                           # HS 번호가 없는 개념형 질문이면
         topics.add("rule")
-    targets = analysis.compare_targets if len(analysis.compare_targets) > 1 else []                                       # 실제 비교 대상이 두 개 이상일 때만 별도 질의로 유지
+    targets: list[str] = analysis.compare_targets if len(analysis.compare_targets) > 1 else []                            # 실제 비교 대상이 두 개 이상일 때만 별도 질의로 유지
     blocked = "tariff" in topics and (restricted or bool(analysis.unsupported_countries))                                 # 관세 자료 제한이나 미지원 수입 영역이 있으면 대체 안내가 필요
     search = bool(topics & {"classification", "rule"}) or not analysis.hs_codes or blocked                                # 집합 교집합으로 분류·규정 검색이 필요할지 판단
     graph = graph_traversals(question, analysis)                                                                          # LLM 대신 규칙이 고정 Mapper 목록을 정함
@@ -79,7 +81,7 @@ def make_plan(question: str, analysis: QuestionAnalysis, restricted: bool) -> di
     search = search or any(name != "hs_hierarchy" or not analysis.hs_codes for name in graph)                             # 코드 기반 계층 탐색 외에는 Oracle 시작 결정을 찾도록 검색 활성화
     hs_selection = bool(not concept and search and analysis.components and not analysis.hs_codes                          # 물품 분류 검색이 필요하지만 질문에 번호가 없고 구성품을 찾았으며
                         and topics & {"classification", "tariff"})                                                        # 분류·관세 주제일 때 제한된 후보 선택이 필요한지 결정
-    queries = [analysis.search_query or question]                                                                         # 분석된 검색 문장이 비어 있으면 원문 질문을 기본 질의로 사용
+    queries: list[str] = [analysis.search_query or question]                                                              # 분석된 검색 문장이 비어 있으면 원문 질문을 기본 질의로 사용
     queries += targets                                                                                                    # 대상별 비교 검색 질의를 본 질문 뒤에 이어 붙임
     if len(analysis.components) > 1 and any(word in question for word in COMPARE_WORDS):                                  # 여러 구성 요소를 비교하는 표현이면 요소별 검색어도 추가
         queries += analysis.components                                                                                    # 비교 질문은 대상마다 따로도 찾는다
@@ -102,7 +104,7 @@ class TradePlannerService:
     # ==============================================================
     # Controller에서 조립한 OpenAI Client와 검색 Service를 받아 보관
     # ==============================================================
-    def __init__(self, client: OpenAI, search) -> None:
+    def __init__(self, client: OpenAI, search: TradeSearchService) -> None:
         self.client = client                                                                                              # 질문 분석 시 이미 조립된 모델 접속 객체 재사용
         self.search = search                                                                                              # 지원 관세 영역과 데이터 사용 정책 확인
 
@@ -110,7 +112,7 @@ class TradePlannerService:
     # 질문을 분석하고 기준일·자료 제한·필요 작업을 State 갱신값으로 조립
     # Oracle Repository에서 조회한 관세 영역을 질문 분석에 공급하고 정책상 제한된 영역은 계획에 반영한다.
     # ==============================================================
-    def plan(self, question: str) -> dict:
+    def plan(self, question: str) -> TradeState:
         analysis = QuestionAnalysisService(self.client, self.search.repository.territories).analyze(question)             # Oracle에 등록된 영역을 주입해 질의 속 국가 이름을 코드와 연결
         reference = reference_in_question(question, datetime.strptime(today_text(), "%Y%m%d").date())                     # 자연어 기준일을 당일 기준 날짜와 함께 정형화
         reference["evaluated_date"] = reference["requested_date"] or today_text()                                         # 요청 날짜가 없으면 정책·세율 조회 기준일을 오늘로 보완
@@ -118,7 +120,7 @@ class TradePlannerService:
             analysis = analysis.model_copy(update={"components": analysis.compare_targets})                               # Pydantic 원본을 유지하며 비교 대상 목록을 후보 선택 구성품으로 반영
         self.search.policy                                                                                                # 정책 조회에 실패하면 여기서 중단한다
         requested = analysis.importers[:MAX_COUNTRIES]                                                                    # 계획에서 실제 확인할 수입 영역을 최대 건수로 제한
-        restricted = {}                                                                                                   # 제한 대상이 없는 경우에도 결과 자료형을 dict로 유지
+        restricted: dict[str, DataRestriction] = {}                                                                       # 제한 대상이 없는 경우에도 결과 자료형을 dict로 유지
         if analysis.in_scope and "tariff" in analysis.topics and requested:                                               # 업무 범위 안이며 관세 주제가 실제 있을 때만 영역별 정책 확인
             restricted = self.search.restrictions(requested, reference["evaluated_date"])                                 # 요청 기준일에서 관세 데이터 사용이 제한되는 영역을 확인
         return {"analysis": analysis.model_dump(), "reference": reference,
@@ -130,8 +132,8 @@ class TradePlannerService:
     # 기존 그래프 탐색 종류를 보존하면서 Oracle 근거의 검색어와 조회 폭을 변경
     # dict 병합은 기존 키를 유지하되 search·wider·queries만 새 값으로 바꾸므로 시작 사례가 달라지면 Graph Agent도 새 결과를 얻을 수 있다.
     # ==============================================================
-    def replan(self, question: str, plan: dict, problems: list[str]) -> dict:
-        found = "\n".join(f"- {problem}" for problem in problems)                                                         # Verification Agent의 실패 이유를 모델에 전달할 글머리표로 구성
+    def replan(self, question: str, plan: SearchPlan, problems: list[str]) -> SearchPlan:
+        found: str = "\n".join(f"- {problem}" for problem in problems)                                                    # Verification Agent의 실패 이유를 모델에 전달할 글머리표로 구성
         result = ask_structured(self.client, QueryRewrite, REWRITE_PROMPT, f"질문: {question}\n\n부족했던 점:\n{found}")         # 기존 질문과 문제 이유로 검색 문장 재작성 요청
         rewritten = result.query.strip() if result else ""                                                                # 실패·빈 응답은 원 질문을 재사용할 수 있도록 빈 값으로 정리
         queries = list(dict.fromkeys([rewritten or question, *plan["queries"]]))                                          # 새 검색어를 앞에 두고 중복을 제거하면서 삽입 순서 유지

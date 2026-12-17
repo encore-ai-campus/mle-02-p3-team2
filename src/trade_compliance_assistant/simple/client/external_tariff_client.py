@@ -3,6 +3,7 @@
 import time                                                                       # 시스템 시각 조정에 영향을 받지 않는 경과 시간의 기준
 from abc import ABC, abstractmethod                                               # 하위 Client가 구현할 추상 메서드 계약
 from collections import deque                                                     # 가장 오래된 호출 시각을 앞에서 제거할 양방향 큐
+from collections.abc import Callable                                              # 시간 함수를 인자로 받기 위한 함수 형
 from threading import Lock                                                        # 동시에 호출 한도를 확인할 때 큐 수정 순서를 보호
 
 from ..model.external_tariff_model import ExternalLookup                          # 외부 응답의 관세율·출처·실패 상태를 표현할 자료형
@@ -46,7 +47,7 @@ class CallLimiter:
                                                                                   # ==============================================================
                                                                                   # 호출 상한과 시각 함수를 받고 최근 요청 시각 큐와 잠금을 생성
                                                                                   # ==============================================================
-    def __init__(self, max_calls_per_minute: int, clock=time.monotonic) -> None:
+    def __init__(self, max_calls_per_minute: int, clock: Callable[[], float] = time.monotonic) -> None:
         self.max_calls = max_calls_per_minute                                     # 분당 상한 (0 이하면 모두 거부)
         self.clock = clock                                                        # 시각 함수
         self.calls: deque[float] = deque()                                        # 최근 호출 시각

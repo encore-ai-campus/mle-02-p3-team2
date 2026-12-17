@@ -362,7 +362,7 @@ TRADE_TCA_INTEGRATION=1 uv run pytest tests/trade_oracle -q -k tca              
 | 그래프 탐색 | 없음 | 없음 | 있음 | 있음 |
 | 검사 | 코드 검사 | Verification Agent, 복구 1회 | 코드 검사 | Verification Agent, 복구 1회 |
 | Guardrails·Langfuse | 없음 | 있음 | 없음 | 있음 |
-| Controller 파일 | `controller/trade_controller.py` | `controller/trade_controller.py`, `controller/request_controller.py` | `controller/trade_graph_controller.py` | `controller/trade_graph_controller.py`, `controller/request_controller.py` |
+| Controller 파일 | `controller/trade_controller.py` | `controller/trade_controller.py` | `controller/trade_graph_controller.py` | `controller/trade_graph_controller.py` |
 
 ```bash
 uv run python -m trade_compliance_assistant.<패키지>.main "질문"

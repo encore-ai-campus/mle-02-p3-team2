@@ -14,12 +14,13 @@ from common.query_log_config import QUERY_LOG_FORMAT, load_project_environment  
 
 from .service.trade_answer_service import readable_answer, source_label                                    # 근거 인용과 출처 ID를 읽기 쉬운 이름으로 표시
 from .controller.trade_graph_controller import answer_trade_graph_question                                 # 화면과 공유하는 GraphRAG 요청 진입점
+from .model.trade_result_model import TradeResult                                                          # Controller 가 돌려주는 결과 자료형
 
 
 # ==============================================================
 # 질문 결과를 상태·근거·그래프 탐색·Agent 순서와 해당 로그 요청 ID로 출력
 # ==============================================================
-def print_result(result: dict) -> None:
+def print_result(result: TradeResult) -> None:
     print(f"상태: {result['status']}")                                                                       # Controller가 분류한 요청 상태를 먼저 출력해 아래 결과의 의미를 구분
 
     if result.get("answer"):                                                                               # 답변 생성 결과가 있을 때만 근거 인용을 포함한 문장을 표시

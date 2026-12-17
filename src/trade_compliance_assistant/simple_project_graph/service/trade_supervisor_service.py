@@ -8,6 +8,8 @@
 복구(재생성 또는 재검색)는 요청당 1회, Supervisor 배정은 12회까지입니다.
 """
 
+from ..model.agent_state_model import SearchPlan, SupervisorUpdate, TradeState, VerificationReport                                                                                         # State 와 Supervisor 변경값 자료형
+
 # ==============================================================
 # Supervisor가 무한 순환하지 않게 하는 요청별 실행 상한
 # ==============================================================
@@ -21,8 +23,21 @@ WITHHELD_REASONS = {"unsupported": "unsupported_claims", "insufficient": "insuff
 
 # 다시 검색하거나 답을 다시 쓸 때 제거할 State 키 목록
 ANSWER_KEYS = ("answer", "verification")                                                                                                                                                   # 새 답변을 만들면 이전 답과 판정은 폐기
-RESEARCH_KEYS = ("evidence", "graph", "graph_documents", "target_candidates", "target_evidence", "tariffs", "hs_candidates", "code_names", "chunk_hits", "documents", "gaps", "grounds",
-                 *ANSWER_KEYS)                                                                                                                                                             # 다시 검색하면 파생 자료와 답변·검증을 함께 초기화
+RESEARCH_KEYS = (                                                                                                                                                                          # 다시 검색하면 파생 자료와 답변·검증을 함께 초기화
+    "evidence",
+    "graph",
+    "graph_documents",
+    "target_candidates",
+    "target_evidence",
+    "tariffs",
+    "hs_candidates",
+    "code_names",
+    "chunk_hits",
+    "documents",
+    "gaps",
+    "grounds",
+    *ANSWER_KEYS,
+)
 
 
 # ==============================================================
@@ -30,7 +45,7 @@ RESEARCH_KEYS = ("evidence", "graph", "graph_documents", "target_candidates", "t
 #   입력: 배정 사유, 선택적 종료 상태, 추가 State 항목
 #   반환: next_agent=finish 와 호출자가 지정한 갱신 값
 # ==============================================================
-def finish(reason: str, status: str | None = None, **update) -> dict:
+def finish(reason: str, status: str | None = None, **update) -> SupervisorUpdate:
     return {"next_agent": "finish", "route_reason": reason, **({"status": status} if status else {}), **update}                                                                            # **는 전달받은 키·값을 결과 dict에 펼침
 
 
@@ -39,7 +54,7 @@ def finish(reason: str, status: str | None = None, **update) -> dict:
 #   입력: Agent 이름, 배정 이유, 선택적 State 갱신값
 #   반환: LangGraph 조건부 Edge가 읽을 라우팅 dict
 # ==============================================================
-def send(agent: str, reason: str, **update) -> dict:
+def send(agent: str, reason: str, **update) -> SupervisorUpdate:
     return {"next_agent": agent, "route_reason": reason, **update}                                                                                                                         # 기존 State에 병합할 키만 반환하고 전체 State는 복사하지 않음
 
 
@@ -53,8 +68,8 @@ def send(agent: str, reason: str, **update) -> dict:
 # 결과가 아직 없다는 뜻으로 None을 저장하므로 빈 목록([])과 미실행 상태를 구분한다.
 # endregion
 # ==============================================================
-def pending_work(state: dict) -> dict | None:
-    plan = state["plan"]                                                                                                                                                                   # Planner가 만든 이번 질문의 검색 단계 선택
+def pending_work(state: TradeState) -> SupervisorUpdate | None:
+    plan: SearchPlan = state["plan"]                                                                                                                                                       # Planner가 만든 이번 질문의 검색 단계 선택
 
     if state.get("replan"):                                                                                                                                                                # 복구 플래그가 있으면 다른 미완료 업무보다 계획을 먼저 수정
         return send("planner", "근거가 부족해 검색 계획을 다시 세움")                                                                                                                                     # 재검색 전에 Planner가 질의 계획을 갱신
@@ -83,25 +98,25 @@ def pending_work(state: dict) -> dict | None:
 # 재검색의 RESEARCH_KEYS는 graph와 graph_documents까지 None으로 되돌린다.
 # 재생성은 ANSWER_KEYS만 비워 기존 그래프·Oracle 근거와 사용 정책을 유지한다.
 # ==============================================================
-def after_verification(state: dict) -> dict:
-    report = state["verification"]                                                                                                                                                         # 검증 Agent가 남긴 판정·문제 목록
-    verdict = report["verdict"]                                                                                                                                                            # supported, insufficient 등 분기 기준
+def after_verification(state: TradeState) -> SupervisorUpdate:
+    report: VerificationReport = state["verification"]                                                                                                                                     # 검증 Agent가 남긴 판정·문제 목록
+    verdict: str = report["verdict"]                                                                                                                                                       # supported, insufficient 등 분기 기준
 
     if verdict == "policy_violation":                                                                                                                                                      # 다시 만들어 우회하지 않는다
         return finish("데이터 사용 정책 위반", "BLOCKED", blocked_reason="policy_violation")                                                                                                        # 정책 위반은 BLOCKED로 끝냄
 
     if verdict == "supported":                                                                                                                                                             # 동일 근거와 코드 검사를 통과하면 출력 안전 검사 경로로 이동
         return finish("검증 통과", "ANSWERED")                                                                                                                                                 # 근거가 답을 지지하면 정상 종료
-    recovery = state.get("recovery_count", 0)                                                                                                                                              # State에 횟수가 없으면 첫 복구로 취급
+    recovery: int = state.get("recovery_count", 0)                                                                                                                                         # State에 횟수가 없으면 첫 복구로 취급
 
     if verdict in ("unavailable", "invalid_data") or recovery >= MAX_RECOVERY:                                                                                                             # 조회 결과 오류는 다시 만들지 않는다
         return finish("검증을 통과하지 못해 보류", "WITHHELD", withheld_reason=WITHHELD_REASONS[verdict])                                                                                             # 재시도 불가 사유 또는 상한 초과
 
     if verdict == "insufficient" and (state.get("graph") or {}).get("status") == "RESTRICTED":                                                                                             # 그래프 정책 제한 상태이면 근거 부족 판정이어도 재검색하지 않고 보류
         return finish("그래프 사용이 정책상 제한됨: 다시 찾지 않음", "WITHHELD", withheld_reason="policy_restricted")                                                                                        # 정책 제한 자료로 재검색하지 않음
-    mode = "research" if verdict == "insufficient" else "regenerate"                                                                                                                       # 근거 부족이면 재검색, 그 외는 답변만 재작성
-    update = {"recovery": mode, "recovery_count": recovery + 1, "previous_problems": report["problems"],                                                                                   # 단 한 번 허용되는 복구의 종류·횟수·원래 문제를 기록
-              **dict.fromkeys(RESEARCH_KEYS if mode == "research" else ANSWER_KEYS)}                                                                                                       # dict.fromkeys로 폐기할 State 키를 None으로 초기화
+    mode: str = "research" if verdict == "insufficient" else "regenerate"                                                                                                                  # 근거 부족이면 재검색, 그 외는 답변만 재작성
+    update: TradeState = {"recovery": mode, "recovery_count": recovery + 1, "previous_problems": report["problems"],                                                                       # 단 한 번 허용되는 복구의 종류·횟수·원래 문제를 기록
+                          **dict.fromkeys(RESEARCH_KEYS if mode == "research" else ANSWER_KEYS)}                                                                                           # dict.fromkeys로 폐기할 State 키를 None으로 초기화
 
     if mode == "research":                                                                                                                                                                 # 재검색만 Planner로 돌아가며 Graph 결과도 RESEARCH_KEYS에 따라 다시 계산
         return send("planner", "근거 부족: 검색어를 바꿔 다시 검색", replan=True, **update)                                                                                                              # 새 계획부터 다시 시작하도록 라우팅
@@ -118,7 +133,7 @@ def after_verification(state: dict) -> dict:
 # Graph 검색은 Plan에 포함된 경우에만 pending_work가 Graph Agent로 연결한다.
 # endregion
 # ==============================================================
-def decide(state: dict) -> dict:
+def decide(state: TradeState) -> SupervisorUpdate:
     """다음 Agent 와 배정 사유. 종료할 때는 next_agent 가 finish."""
 
     if state.get("status"):                                                                                                                                                                # 결과 상태가 정해졌으면 더 배정하지 않음

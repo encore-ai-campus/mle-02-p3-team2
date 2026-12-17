@@ -11,6 +11,8 @@
 
 from collections import Counter                                                                                       # 목차·본문 위치·검토 상태의 계획 건수를 집계
 
+import oracledb                                                                                                       # Oracle 연결·커서 타입 표기
+
 from . import source_catalog as catalog                                                                               # PDF·HWP 원천 경로와 출처·파일 등록 함수
 from .document_parsers import deletion_status, notice_number_and_date, parse_notice, parse_schedule                   # 원문 문단·위치·결정 상태와 날짜를 파싱
 from .load_reference_data import ensure_territories, read_countries                                                   # 국가 원천과 관세 영역 등록 로직 재사용
@@ -85,7 +87,7 @@ def build_items(decision: dict, hsk_codes: set[str], hsk_edition: str | None) ->
 # 출처별 문서를 만든 후 판본·파일 연결·원문 위치에 ID를 넘겨 적재
 # 위치 본문과 해시는 파싱 전문의 시작·끝 오프셋을 기준으로 만든다.
 # ==============================================================
-def save_document(connection, source_id: str, artifact_id: str, spec: tuple, version: dict, parsed: dict) -> tuple:
+def save_document(connection: oracledb.Connection, source_id: str, artifact_id: str, spec: tuple, version: dict, parsed: dict) -> tuple:
     """문서·판본·첨부 연결·위치를 넣고 (DOCUMENT_ID, VERSION_NO)."""
     document_key, kind, version_key, extraction = spec                                                                # 문서 종류·고정 판본 키·파서 버전 설정을 분해
     known, _ = add_missing(connection, "TCA_DOCUMENT", ["DATA_SOURCE_ID", "DOCUMENT_KEY"], [                          # 출처·업무 키 기준으로 부모 문서 누락분 등록
@@ -123,7 +125,7 @@ def save_document(connection, source_id: str, artifact_id: str, spec: tuple, ver
 # ==============================================================
 # 결정 부모 ID를 확보하고 각 세번 상세 및 Oracle 문서 위치 연결을 기록
 # ==============================================================
-def save_decisions(connection, source_id: str, territory_id: str, document: tuple, decisions: list[dict]) -> None:
+def save_decisions(connection: oracledb.Connection, source_id: str, territory_id: str, document: tuple, decisions: list[dict]) -> None:
     editions = select_map(connection, "TCA_HS_EDITION", ["SCHEME_CODE", "EDITION_KEY"], "HS_EDITION_ID")              # 현행 코드 체계·판본 키별 ID 조회
     hsk_edition = editions[("KOREAN_HSK", "HSK2026")]                                                                 # 2026 대한민국 HSK 판본 ID를 상세 연결 기준으로 선택
     codes = select_map(connection, "TCA_HS_CODE", ["HS_EDITION_ID", "HS_CODE"])                                       # 현재 적재된 판본별 HS 코드 집합 조회

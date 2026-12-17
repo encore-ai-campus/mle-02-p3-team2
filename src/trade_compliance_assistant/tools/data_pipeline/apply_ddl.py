@@ -11,6 +11,8 @@
 import argparse                                                                                                         # 계획 출력과 실제 생성 실행의 CLI 옵션
 import re                                                                                                               # 파일의 줄 끝 문장 구분을 처리
 
+import oracledb                                                                                                         # Oracle 연결·커서 타입 표기
+
 from ...simple.config import DB_SCHEMA, PROJECT_ROOT                                                                    # 저장소 기준 경로와 무역 Oracle 스키마 이름
 from .oracle_connection import connect                                                                                  # 대상 스키마 관리에 사용할 Oracle 연결
 
@@ -41,7 +43,7 @@ def statements(text: str) -> list[str]:
 # ALL_USERS·USER_SCHEMA_PRIVS·ALL_OBJECTS를 읽어 스키마와 권한·객체 수를 확인
 # OWNER 바인드는 같은 대상 스키마를 데이터 값으로 전달한다.
 # ==============================================================
-def schema_state(cursor) -> dict:
+def schema_state(cursor: oracledb.Cursor) -> dict:
     cursor.execute("SELECT COUNT(*) FROM ALL_USERS WHERE USERNAME = :OWNER", OWNER=DB_SCHEMA)                           # 대상 스키마 이름을 바인드해 존재 여부 조회
     exists = cursor.fetchone()[0] == 1                                                                                  # COUNT 결과가 한 건이면 스키마가 존재
     cursor.execute("SELECT PRIVILEGE FROM USER_SCHEMA_PRIVS WHERE SCHEMA = :OWNER", OWNER=DB_SCHEMA)                    # 실행 계정에 부여된 해당 스키마 작업 권한 확인

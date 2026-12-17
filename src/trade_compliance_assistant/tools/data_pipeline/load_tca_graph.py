@@ -55,7 +55,7 @@ PRIOR_REF = re.compile(r"^[가-힣]+\d*[가-힣]*\d*-\d+$")
 # ==============================================================
 # Oracle·Neo4j 값을 Neo4j 속성으로 쓸 수 있게 바꾼다 (시각 없는 DATE -> date, 정수인 소수 -> int)
 # ==============================================================
-def property_value(value):
+def property_value(value: object) -> object:
 
     if isinstance(value, datetime.datetime) and value.time() == datetime.time.min:
         return value.date()                                                                                           # 자정 시각으로 반환된 Oracle DATE를 Neo4j의 날짜 속성으로 저장
@@ -140,23 +140,44 @@ def precheck(data: dict) -> dict[str, int]:
     sets = {label: set(values) for label, values in keys.items()}                                                     # 관계 양끝 검사용으로 키 목록을 집합화
     problems = {"노드 식별키 중복": sum(len(keys[label]) - len(sets[label]) for label in keys), "관계 연결 대상 누락": 0}            # 중복 키와 관계 누락 건수 초기화
 
-    for name, rows in relationships.items():                                                                          # 각 관계 매퍼가 기대하는 시작·끝 노드 라벨 확인
+    for name, rows in relationships.items():                                                                          # 각 관계 매퍼가 기대하는 시작·끝 노드 라벨의 키 집합으로 연결 대상을 검사
         _, start, end = RELATIONSHIPS[name]                                                                           # 관계 타입과 양쪽 노드 라벨 설정 분해
-        problems["관계 연결 대상 누락"] += sum(1 for row in rows
-                                       if row["start"] not in sets[start] or row["end"] not in sets[end])
-                                                                                                                      # 상위 코드가 있다고 되어 있는데 적재 대상에 없는 코드, 최상위(2자리)가 아닌데 상위 코드가 없는 코드
+
+        for row in rows:                                                                                              # 관계 한 건씩 시작·끝 키가 적재 대상 노드에 있는지 확인
+            if row["start"] not in sets[start] or row["end"] not in sets[end]:                                        # 둘 중 하나라도 없으면 연결 대상이 없는 관계
+                problems["관계 연결 대상 누락"] += 1                                                                          # 누락 관계를 한 건씩 누적
+
     codes = nodes["TCA_HS_CODE"]                                                                                      # 상위 HS 연결 점검을 위한 코드 노드 후보
-    problems["상위 HS 코드 누락"] = sum(1 for row in codes
-                                   if row["parent_key"] and row["parent_key"] not in sets["TCA_HS_CODE"])
-    problems["상위 연결 없는 하위 코드"] = sum(1 for row in codes if not row["parent_key"] and len(row["hs_code"]) > 2)
-    problems["EXACT 인데 대상 코드 없음"] = sum(
-        1 for row in nodes["TCA_DECISION_ITEM"]
-        if row["current_match"] == "EXACT" and row["hs_code_key"] not in sets["TCA_HS_CODE"])
+    missing_parent = 0                                                                                                # 상위 코드가 지정됐지만 적재 대상 HS 코드에 없는 행 수
+    orphan_child = 0                                                                                                  # 상위 코드가 없는데 2자리를 넘는 하위 코드 행 수
+
+    for row in codes:                                                                                                 # HS 코드 노드를 한 건씩 상위 코드가 대상 집합에 있는지 확인
+        if row["parent_key"] and row["parent_key"] not in sets["TCA_HS_CODE"]:                                        # 상위 코드를 지정했지만 대상 집합에 없음
+            missing_parent += 1                                                                                       # 상위 코드 누락 누적
+
+    for row in codes:                                                                                                 # 상위 코드 없이 2자리를 넘는 하위 코드를 별도로 확인(기존 점검 순서 유지)
+        if not row["parent_key"] and len(row["hs_code"]) > 2:                                                         # 상위 코드 없이 2자리를 넘는 코드는 하위 코드이므로 연결 누락
+            orphan_child += 1                                                                                         # 상위 연결 없는 하위 코드 누적
+    problems["상위 HS 코드 누락"] = missing_parent                                                                          # 기존 점검 항목 순서와 이름을 유지해 결과에 기록
+    problems["상위 연결 없는 하위 코드"] = orphan_child                                                                         # 기존 점검 항목 이름 유지
+
+    exact_without_code = 0                                                                                            # EXACT 판정인데 대상 HS 코드 노드가 없는 판단 항목 수
+
+    for row in nodes["TCA_DECISION_ITEM"]:                                                                            # 판단 항목마다 EXACT 일치의 대상 코드 존재 여부 확인
+        if row["current_match"] == "EXACT" and row["hs_code_key"] not in sets["TCA_HS_CODE"]:                         # EXACT 인데 코드 노드에 없는 항목
+            exact_without_code += 1                                                                                   # EXACT 대상 누락 누적
+    problems["EXACT 인데 대상 코드 없음"] = exact_without_code                                                                # 기존 점검 항목 이름 유지
+
     allowed = {(row["source_artifact_id"], row["data_kind_cd"]) for row in data["allowed"]}                           # 허용 출처와 데이터 종류 조합을 정책 대조 집합으로 구성
     kinds = {"TCA_DECISION": "CLSF_DECISION", "TCA_DECISION_ITEM": "CLSF_DECISION", "TCA_HS_CODE": "HS_CODE",
              "TCA_RULE": "RULE_DOC"}
-    problems["데이터 사용 정책 위반"] = sum(1 for label, kind in kinds.items() for row in nodes[label]
-                                    if (row["source_artifact_id"], kind) not in allowed)
+    violations = 0                                                                                                    # 허용 목록에 없는 (원천 파일, 데이터 종류) 조합을 가진 노드 수
+
+    for label, kind in kinds.items():                                                                                 # 노드 라벨마다 대응하는 데이터 종류로 사용 정책 확인
+        for row in nodes[label]:                                                                                      # 해당 라벨의 노드를 한 건씩 확인
+            if (row["source_artifact_id"], kind) not in allowed:                                                      # 허용된 출처·종류 조합이 아니면 정책 위반
+                violations += 1                                                                                       # 정책 위반 노드 누적
+    problems["데이터 사용 정책 위반"] = violations                                                                             # 기존 점검 항목 이름 유지
     return problems                                                                                                   # 문제 유형별 건수를 적재 진입 조건에 전달
 
 
@@ -217,16 +238,23 @@ def verify(graph: Neo4jDbSession, data: dict) -> int:
                           if row["source_artifact_id"] and row["source_artifact_id"] not in allowed_ids)              # 정책 허용 목록에 없는 출처 노드 집계
         print(f"  {label}: Oracle {len(expected_keys):,} · Neo4j {len(actual_keys):,} · 누락 {missing} · 초과 {extra}")
 
-    def key_of(labels: list[str], properties: dict):
+    def key_of(labels: list[str], properties: dict) -> tuple[str, object]:
         label = next(label for label in labels if label != "TCA_NODE")                                                # 공통 보조 라벨을 제외한 실제 TCA_ 라벨 식별
         return label, properties[NODE_KEYS[label]]                                                                    # 라벨별 업무 키를 관계 끝점 표준 형태로 반환
 
-    actual_relationships = {(row["type"], key_of(row["start_labels"], row["start"]),                                  # 실제 관계 타입과 시작 라벨·키를 묶음
-                             key_of(row["end_labels"], row["end"]))
-                            for row in graph.select_list(f"{NAMESPACE}.relationship_keys")}
-    expected_relationships = {(type_, (start, row["start"]), (end, row["end"]))                                       # Oracle에서 준비한 기대 관계를 같은 튜플 구조로 변환
-                              for name, (type_, start, end) in RELATIONSHIPS.items()
-                              for row in data["relationships"][name]}
+    actual_relationships: set[tuple] = set()                                                                          # Neo4j 에 실제로 있는 (관계 타입, 시작 노드 키, 끝 노드 키) 집합
+
+    for row in graph.select_list(f"{NAMESPACE}.relationship_keys"):                                                   # 그래프의 관계를 한 건씩 읽어 양 끝점을 표준 형태로 변환
+        start_key = key_of(row["start_labels"], row["start"])                                                         # 시작 노드의 (라벨, 업무 키)
+        end_key = key_of(row["end_labels"], row["end"])                                                               # 끝 노드의 (라벨, 업무 키)
+        actual_relationships.add((row["type"], start_key, end_key))                                                   # 집합이므로 같은 관계는 한 번만 보관
+
+    expected_relationships: set[tuple] = set()                                                                        # Oracle 입력으로 만든 기대 관계를 같은 튜플 형태로 모을 집합
+
+    for name, (type_, start, end) in RELATIONSHIPS.items():                                                           # 관계 매퍼마다 관계 타입과 양쪽 노드 라벨 설정을 읽음
+        for row in data["relationships"][name]:                                                                       # 해당 관계의 Oracle 입력 행을 한 건씩 기대 집합에 추가
+            expected_relationships.add((type_, (start, row["start"]), (end, row["end"])))                             # (타입, (시작 라벨, 시작 키), (끝 라벨, 끝 키))
+
     missing = expected_relationships - actual_relationships                                                           # Oracle에는 있지만 그래프에서 찾지 못한 관계 집합
     extra = actual_relationships - expected_relationships                                                             # 그래프에만 존재하는 관계 집합
     crossing = graph.select_one(f"{NAMESPACE}.crossing")["total"]                                                     # 다른 그래프 네임스페이스 노드와 닿은 관계 건수

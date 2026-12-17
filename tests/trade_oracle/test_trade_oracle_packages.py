@@ -22,7 +22,7 @@ ALL = ("simple", "simple_graph", "simple_project", "simple_project_graph")      
 PROJECT = ("simple_project", "simple_project_graph")                                                                    # 기존 동일성 검사를 적용할 Project 쌍
 SHARED = [                                                                                                              # 동일 바이트를 유지해야 하는 Project 공통 운영 파일의 비교 입력 목록
     # 각 운영 파일 경로를 Project 두 패키지와 짝지어 매개변수 테스트 데이터로 구성한다.
-    *((name, PROJECT) for name in ("tracing.py", "controller/request_controller.py", "service/trade_guard_service.py",
+    *((name, PROJECT) for name in ("tracing.py", "service/trade_guard_service.py",
                                    "service/advanced_search_service.py", "service/guardrails_config/chat/config.yml",
                                    "service/guardrails_config/documents/config.yml")),
 ]

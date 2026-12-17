@@ -9,6 +9,10 @@ from ..config import GRAPH_PATH_LIMIT, MAX_GRAPH_CASES, MAX_GRAPH_START         
 from .data_usage_service import CLSF_DECISION, GRAPH_PATH, HS_CODE, RAG_PATH, RULE_DOC, DataUsagePolicy                     # 자료 종류와 RAG·그래프 경로별 정책 적용
 from .question_analysis_service import QuestionAnalysis                                                                     # 질문의 명시 연번과 HS 코드를 읽는 구조화 모델
 from .trade_search_service import cited_rules                                                                               # 질문 원문에서 통칙·주의 인용 위치를 추출
+from ..model.evidence_model import CaseDocument                                                                             # 근거 문서 자료형
+from ..model.graph_model import GraphPath, GraphSearchResult, GraphTrace                                                    # 그래프 경로·탐색 결과 자료형
+from ..repository.trade_graph_repository import TradeGraphRepository                                                        # Neo4j 조회 Repository
+from ..repository.trade_repository import TradeRepository                                                                   # Oracle 원문 조회 Repository
 
 logger = logging.getLogger(__name__)                                                                                        # 그래프 검색 실패를 모듈 이름과 함께 기록
 
@@ -26,7 +30,7 @@ class TradeGraphSearchService:
     # ==============================================================
     # Controller에서 Oracle Repository와 Neo4j Repository를 받아 관할 데이터 접근을 분리
     # ==============================================================
-    def __init__(self, repository, graph) -> None:
+    def __init__(self, repository: TradeRepository, graph: TradeGraphRepository) -> None:
         self.repository = repository                                                                                        # Oracle에서 정책에 맞는 결정 원문을 읽는 의존 객체
         self.graph = graph                                                                                                  # Neo4j의 고정 Cypher Mapper를 실행하는 의존 객체
 
@@ -49,12 +53,12 @@ class TradeGraphSearchService:
     # 결정 원천 허용 목록이 비면 RESTRICTED다. Neo4j 질의 또는 경로 해석에 실패하면 FAILED와 빈 그래프 자료를 반환한다.
     # endregion
     # ==============================================================
-    def explore(self, question: str, analysis: QuestionAnalysis, cases: list[dict], traversals: list[str],
-                policy: DataUsagePolicy) -> dict:
+    def explore(self, question: str, analysis: QuestionAnalysis, cases: list[CaseDocument], traversals: list[str],
+                policy: DataUsagePolicy) -> GraphSearchResult:
         allowed = self.allowed_sources(policy)                                                                              # 자료 종류마다 RAG와 그래프 경로에서 허용된 원천 ID 수집
         allowed_ids = {value for values in allowed.values() for value in values}                                            # 세 허용 목록을 평탄화한 집합으로 경로 결과를 한 번 더 점검
         entries = analysis.entry_numbers or [case["decision"]["entry_no"] for case in cases[:MAX_GRAPH_START]]              # 연번이 없을 때만 Oracle 검색 결과의 상위 결정 사용
-        trace = {"status": "DONE", "start_entries": entries, "traversals": []}                                              # 실행 상태와 시작 연번, 탐색별 결과를 누적할 응답 틀
+        trace: GraphTrace = {"status": "DONE", "start_entries": entries, "traversals": []}                                  # 실행 상태와 시작 연번, 탐색별 결과를 누적할 응답 틀
 
         if not allowed["decision_sources"]:                                                                                 # 결정 원문이 정책으로 막힌 경우 Neo4j 접속도 하지 않음
             return {"graph": trace | {"status": "RESTRICTED"}, "graph_documents": []}                                       # 결정 원천이 금지되면 그래프 후보와 답변용 원문을 모두 비움
@@ -70,7 +74,7 @@ class TradeGraphSearchService:
                     continue                                                                                                # 시작점 없는 이 문장은 건너뛰고 다음 탐색 유형으로 이동
                 rows = self.graph.select(name, parameters)                                                                  # Planner가 선택한 고정 문장 이름과 값만 Repository에 전달
                 # 조회 조건과 별개로 한 번 더 확인: 허용되지 않은 원천이 섞인 경로는 버린다
-                paths = [self.path(name, row) for row in rows if set(row["sources"]) <= allowed_ids]                        # RETURN의 sources가 허용 집합의 부분집합인 경로만 구조화
+                paths: list[GraphPath] = [self.path(name, row) for row in rows if set(row["sources"]) <= allowed_ids]       # RETURN의 sources가 허용 집합의 부분집합인 경로만 구조화
                 trace["traversals"].append({"name": name, "label": LABELS[name], "paths": paths})                           # 이름·표시명·허용 경로를 State에 전달할 추적 객체에 저장
         except Exception as error:                                                                                          # Neo4j 장애·설정 누락: Oracle 근거만 쓴다
             logger.warning("그래프 탐색 실패: %s", type(error).__name__)                                                           # 민감할 수 있는 오류 메시지 대신 예외 유형만 로그로 남김
@@ -87,8 +91,8 @@ class TradeGraphSearchService:
     # 필요한 시작점이나 규정·품명 원천이 없는 경우 None으로 반환해 그 탐색을 건너뛴다.
     # endregion
     # ==============================================================
-    def parameters(self, name: str, question: str, analysis: QuestionAnalysis, cases: list[dict],
-                   entries: list[int], allowed: dict) -> dict | None:
+    def parameters(self, name: str, question: str, analysis: QuestionAnalysis, cases: list[CaseDocument],
+                   entries: list[int], allowed: dict[str, list[str]]) -> dict[str, object] | None:
         base = {"limit": GRAPH_PATH_LIMIT, "decision_sources": allowed["decision_sources"]}                                 # 모든 문장에서 공유하는 탐색 상한과 결정 원천 바인드
 
         if name in NEEDS_START:                                                                                             # 이 탐색들은 시작 결정의 연번 목록을 필수 조건으로 사용
@@ -122,12 +126,13 @@ class TradeGraphSearchService:
     # 다른 탐색의 confirmed=True는 같은 코드·규정 등 질의한 연결이 있다는 표시다. 현행 법적 품목분류 판정은 아니다.
     # endregion
     # ==============================================================
-    def path(self, name: str, row: dict) -> dict:
+    def path(self, name: str, row: dict) -> GraphPath:
         end = f"(결정 {row['entry_no']})"                                                                                     # 현재 결과 결정의 연번을 경로 표시용 노드 표기로 구성
         found = {"decision_id": row["decision_id"], "entry_no": row["entry_no"], "published_on": row["published_on"]}       # 결정 내부 ID와 연번·공표일은 후속 조회와 사용자 표시에 각각 사용
 
         if name == "reclassification":                                                                                      # 같은 종전공문 후보와 원천에 기록된 후속 결정 관계를 구분
-            start, via = f"(결정 {row['start_entry']})", row["via"]                                                           # 시작 결정과 실제 Cypher가 반환한 관계 유형을 분리
+            start = f"(결정 {row['start_entry']})"                                                                            # 재변경 문장에 표시할 시작 결정
+            via = row["via"]                                                                                                # 두 결정을 잇는 관계 종류
 
             if via == "TCA_CITES_PRIOR":                                                                                    # 두 결정이 같은 종전공문을 인용했다는 간접 증거
                 shared = ", ".join(row["shared"])                                                                           # 양쪽 결정이 함께 인용한 종전공문 번호를 화면 문자열로 결합
@@ -169,7 +174,7 @@ class TradeGraphSearchService:
     # 기존 또는 새로 읽은 결정에 연결된 경로만 CASE:연번을 갖는다. Oracle에서 제외된 경로는 화면 추적에 남더라도 답변 관계에는 들어가지 않는다.
     # endregion
     # ==============================================================
-    def documents(self, trace: dict, cases: list[dict], policy: DataUsagePolicy) -> list[dict]:
+    def documents(self, trace: GraphTrace, cases: list[CaseDocument], policy: DataUsagePolicy) -> list[CaseDocument]:
         have = {case["decision"]["entry_no"] for case in cases}                                                             # Oracle 검색에서 이미 원문을 확보한 결정 연번의 집합
         queues = [[path for path in step["paths"] if path["entry_no"] not in have] for step in trace["traversals"]]         # 탐색 종류별 후보 큐에서 원문을 이미 읽은 결정을 제외
         chosen: dict[str, int] = {}                                                                                         # 그래프 내부 ID별로 중복 없이 선택한 연번을 보관
@@ -181,7 +186,7 @@ class TradeGraphSearchService:
                 if queue and len(chosen) < MAX_GRAPH_CASES:                                                                 # 비어 있지 않은 큐에서만, 허용 상한 안에서 꺼냄
                     path = queue.pop(0)                                                                                     # 해당 유형의 다음 후보 경로를 선택
                     chosen[path["decision_id"]] = path["entry_no"]                                                          # 동일한 내부 결정 ID를 한 건으로 취급
-        documents = self.repository.decision_documents(policy, list(chosen))                                                # 정책을 다시 적용하는 Oracle 조회에 결정 ID 목록을 전달
+        documents: list[CaseDocument] = self.repository.decision_documents(policy, list(chosen))                            # 정책을 다시 적용하는 Oracle 조회에 결정 ID 목록을 전달
         usable = have | {doc["decision"]["entry_no"] for doc in documents}                                                  # 기존 근거와 Oracle 재조회 성공 근거의 연번을 합집합으로 결합
 
         for step in trace["traversals"]:                                                                                    # Planner가 요청한 탐색 유형별 경로를 다시 방문
@@ -196,7 +201,7 @@ class TradeGraphSearchService:
 # ==============================================================
 # Oracle 근거 ID가 연결된 경로만 골라 중복 없는 (근거 ID, 관계 설명) 목록을 반환
 # ==============================================================
-def relations_of(graph: dict | None) -> list[tuple[str, str]]:
+def relations_of(graph: GraphTrace | None) -> list[tuple[str, str]]:
     found = [(path["evidence_id"], path["relation"]) for step in (graph or {}).get("traversals", [])                        # 추적 값이 None이어도 빈 결과로 다루고 근거 연결 관계만 추출
              for path in step["paths"] if path.get("evidence_id")]
     return list(dict.fromkeys(found))                                                                                       # 근거 ID와 관계 설명이 모두 같은 항목은 첫 등장만 유지

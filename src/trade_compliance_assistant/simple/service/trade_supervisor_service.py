@@ -6,18 +6,20 @@
 검증에 실패해도 다시 검색하거나 다시 생성하지 않습니다. 한 요청에서 각 Agent 는 많아야 한 번 실행합니다.
 """
 
+from ..model.agent_state_model import SearchPlan, SupervisorUpdate, TradeState                             # State 와 Supervisor 변경값 자료형
+
 
 # ==============================================================
 # 다음 노드 이름과 배정 사유 및 추가 State를 한 dict로 반환
 # ==============================================================
-def send(agent: str, reason: str, **update) -> dict:
+def send(agent: str, reason: str, **update) -> SupervisorUpdate:
     return {"next_agent": agent, "route_reason": reason, **update}                                         # **update로 키워드 인자에 모인 State 변경값을 펼쳐 반환
 
 
 # ==============================================================
 # 그래프의 종료 분기에 연결할 finish 표시와 결과 상태를 반환
 # ==============================================================
-def finish(reason: str, **update) -> dict:
+def finish(reason: str, **update) -> SupervisorUpdate:
     return send("finish", reason, **update)                                                                # 종료 노드와 사유를 공통 State 갱신 함수에 위임
 
 
@@ -30,7 +32,7 @@ def finish(reason: str, **update) -> dict:
 # status는 앞 단계에서 종료가 정해졌음을 나타낸다. 코드 검사 실패는 보류로 끝난다.
 # endregion
 # ==============================================================
-def decide(state: dict) -> dict:
+def decide(state: TradeState) -> SupervisorUpdate:
     """다음 Agent 와 배정 사유. assemble 은 모은 근거를 하나로 묶으라는 표시."""
 
     if state.get("status"):                                                                                # 결과 상태가 정해졌으면 더 배정하지 않음
@@ -44,7 +46,7 @@ def decide(state: dict) -> dict:
         if state["search_only"]:                                                                           # 범위 밖 질문도 검색 전용 호출이면 답변 보류 대신 종료 상태만 반환
             return finish("검색 전용 요청", status="SEARCH_ONLY")                                                # 답변 생성 없이 종료하도록 검색 전용 상태 지정
         return finish("품목분류·관세 질문이 아님", status="WITHHELD", withheld_reason="OUT_OF_SCOPE")                 # 일반 요청은 업무 범위 밖 사유로 보류 처리
-    plan = state["plan"]                                                                                   # Planner가 만든 검색·관세 조회·후보 선택 플래그를 이후 분기에서 재사용
+    plan: SearchPlan = state["plan"]                                                                       # Planner가 만든 검색·관세 조회·후보 선택 플래그를 이후 분기에서 재사용
 
     if plan["search"] and state.get("evidence") is None:                                                   # 검색 완료 후 evidence가 빈 목록이어도 여기서는 다시 실행하지 않음
         return send("retrieval_agent", "결정 사례·해석 규정 근거가 필요함")                                              # None은 아직 미실행이므로 사례·규정 검색 Agent를 배정

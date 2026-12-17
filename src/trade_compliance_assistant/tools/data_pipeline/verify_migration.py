@@ -7,8 +7,10 @@ PK 로 행을 짝지어 비교하므로 건수, PK, NULL, 세율 숫자와 rate_
 """
 
 import argparse                                                                                                          # 전체 또는 일부 테이블 검증 선택 옵션 처리
+from collections.abc import Iterable                                                                                     # 행 반복 입력 타입 표기
 
 import oracledb
+import psycopg                                                                                                           # PostgreSQL 연결 타입 표기
 
 from . import postgres_source
 from .migrate_from_postgres import BATCH_SIZE, target_name
@@ -21,7 +23,7 @@ from .oracle_connection import connect
 # ==============================================================
 # 읽은 행을 기본 키와 컬럼 해시로 정규화
 # ==============================================================
-def read_rows(rows, columns: list[dict], key: list[str]) -> dict[tuple, tuple]:
+def read_rows(rows: Iterable[tuple], columns: list[dict], key: list[str]) -> dict[tuple, tuple]:
     """행을 공통 비교 형식으로 정규화하고 PK에서 컬럼별 해시 튜플로 연결한다.
 
     원본 값을 계속 들고 있지 않아 메모리를 절약한다. 내장 hash 값은 같은 프로세스에서
@@ -40,7 +42,7 @@ def read_rows(rows, columns: list[dict], key: list[str]) -> dict[tuple, tuple]:
 # ==============================================================
 # 한 테이블의 원천·대상 행을 키 단위로 대조
 # ==============================================================
-def compare_table(source, target, table: str) -> dict:
+def compare_table(source: psycopg.Connection, target: oracledb.Connection, table: str) -> dict:
     """한 테이블을 양쪽에서 읽어 행 수, PK 누락·초과와 컬럼 값 차이를 집계한다."""
     columns = postgres_source.columns_of(source, table)                                                                  # PostgreSQL 원본 컬럼 이름·형식·순서 확인
     key = postgres_source.primary_key_of(source, table)                                                                  # 양쪽 DB 행을 짝지을 원본 PK 컬럼 순서
