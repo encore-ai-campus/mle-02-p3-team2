@@ -12,10 +12,10 @@ import pytest                                                                   
 from openai import OpenAI                                                                                                 # 네트워크 대신 MockTransport를 쓰는 SDK Client 생성
 from simple_project_mocks import MockLLM                                                                                  # 승인된 고정 응답기와 호출 이력 수집기
 
-from trade_compliance_assistant.simple.controller import trade_controller                                                 # Simple 업무 실행 Controller와 자원 조립 지점
-from trade_compliance_assistant.simple.service import trade_supervisor_service                                            # 규칙 기반 Agent 다음 단계 배정 로직
+from trade_compliance_assistant.simple.controller import trade_controller                              # Simple 업무 실행 Controller와 자원 조립 지점
+from trade_compliance_assistant.simple.service import trade_supervisor_service                         # 규칙 기반 Agent 다음 단계 배정 로직
 
-PACKAGE = (Path(__file__).resolve().parents[2] / "src" / "trade_compliance_assistant" / "simple")                         # 정적 독립성 검사 대상
+PACKAGE = (Path(__file__).resolve().parents[2] / "src" / "trade_compliance_assistant" / "simple")  # 정적 독립성 검사 대상
 needs_oracle = pytest.mark.skipif(os.environ.get("TRADE_TCA_INTEGRATION") != "1",
                                   reason="TRADE_TCA_INTEGRATION=1 일 때만 실제 Oracle 을 조회")                                   # Repository를 사용하는 시험만 명시적으로 실행
 TARIFF = {"goods": "", "components": [], "hs_codes": ["330499"], "importers": ["KOR"], "topics": ["tariff"]}              # 한국 관세율 단독 질문의 Planner 입력
@@ -83,7 +83,8 @@ def test_failed_code_check_withholds_without_searching_or_answering_again(mock):
 @needs_oracle
 @pytest.mark.parametrize(("analysis", "question", "reason", "path"), [
     ({"in_scope": False}, "오늘 날씨 어때?", "OUT_OF_SCOPE", ["planner"]),
-    (TARIFF | {"importers": ["VNM"]}, "330499 를 베트남에 수출하면 관세율은?", "POLICY_RESTRICTED", ["planner", "data_agent"]),
+    (TARIFF | {"importers": ["TWN"]}, "330499 를 대만에 수출하면 관세율은?", "POLICY_RESTRICTED", ["planner", "data_agent"]),
+    (TARIFF | {"importers": ["VNM"]}, "330499 를 베트남에 수출하면 관세율은?", "NO_EVIDENCE", ["planner", "data_agent"]),
     (TARIFF, "2025-01-01 기준으로 330499 를 한국으로 수입하면 관세율은?", "NO_EVIDENCE", ["planner", "data_agent"]),
 ])
 def test_no_answer_is_generated_without_usable_evidence(mock, analysis, question, reason, path):

@@ -5,6 +5,12 @@
 | 문서 | 내용 |
 |---|---|
 | [문서 목록](../src/trade_compliance_assistant/docs/README.md) | 소개, 데이터 출처, DB·그래프 설계, 질문 세트, 검증 결과 |
+| [프로젝트 개요](../src/trade_compliance_assistant/docs/project_overview.md) | 목적, 기능, 네 패키지 비교 |
+| [아키텍처](../src/trade_compliance_assistant/docs/architecture.md) | 계층·클래스·실행 흐름·로그(`replay.sql`/`replay.cypher`) |
+| [Multi-Agent 설계](../src/trade_compliance_assistant/docs/multi_agent_design.md) | LangGraph, 규칙 기반 Supervisor, Agent |
+| [RAG 설계](../src/trade_compliance_assistant/docs/rag_design.md) · [GraphRAG 설계](../src/trade_compliance_assistant/docs/graphrag_design.md) | 검색 기술(BM25·벡터·RRF), Neo4j M3 그래프 |
+| [Guardrails·Verification](../src/trade_compliance_assistant/docs/guardrails_design.md) | 입력·문서·출력 검사, 답변 검증·복구 |
+| [평가](../src/trade_compliance_assistant/docs/evaluation.md) · [개발 이력](../src/trade_compliance_assistant/docs/development_history.md) | 개인 아카이브에서 측정한 평가 결과(출처·기준 커밋 명시), 개발 이력 |
 | [실행 가이드](../src/trade_compliance_assistant/docs/ORACLE_GUIDE.md) | 처리 흐름, 실행 명령, 데이터, 검증, 한계 |
 | [최종 발표 질문 검증](../src/trade_compliance_assistant/docs/FINAL_QUESTIONS_RUN.md) | 답변, 검색 근거, 관세율 SQL 결과 |
 | [SQL 실행 안내](../database/oracle/trade_compliance_assistant/README.md) | 관리자용·일반 사용자용 SQL 구분 |

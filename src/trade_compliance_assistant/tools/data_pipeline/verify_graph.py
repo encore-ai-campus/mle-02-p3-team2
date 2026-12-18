@@ -10,10 +10,10 @@ from pathlib import Path                                                        
 
 from neo4j import READ_ACCESS                                                                                          # Neo4j 세션을 읽기 모드로 강제
 
-from common.neo4j_db_session import Neo4jDbSession                                                                     # Cypher Mapper 로딩 및 Neo4j 세션 관리
+from common.neo4j_db_session import Neo4jDbSession                                                  # Cypher Mapper 로딩 및 Neo4j 세션 관리
 
 from ...simple_project.repository.trade_repository import create_session
-from ...simple_graph.repository.trade_graph_repository import create_driver
+from ...simple_graph.repository.trade_repository import create_driver
 
 # Neo4j 읽기 모드와 공유 세션을 사용하고, 기존 패키지의 연결 설정을 이용해 그래프를 읽는다.
 # SQL·Cypher 본문은 이 폴더의 Mapper에 두며 문장 ID로 호출한다.

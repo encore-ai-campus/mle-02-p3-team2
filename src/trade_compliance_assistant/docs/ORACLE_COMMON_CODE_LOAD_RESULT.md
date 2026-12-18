@@ -2,7 +2,7 @@
 
 2026-12-15, `ACADEMY_USER` 로 `TRADE_COMPLIANCE_ASSISTANT` 에 공통코드 그룹 29개와 상세 306건을 등록했다. 사용자가 이번 작업에 한해 `ADMIN` 사용을 승인했으나 `INSERT ANY TABLE` 로 충분해 `ADMIN` 은 쓰지 않았다. 프로젝트 지침의 `ADMIN` 제한은 그대로다.
 
-설계 근거는 설계 제안서 8.7·16절(이 저장소에는 없음), 적용 SQL 은 `database/oracle/trade_compliance_assistant/` 의 `113`(등록)·`114`(사전 점검)·`115`(사후 검증)·`116`(원복, 미실행)이다.
+설계 근거는 [설계 제안서 8.7·16절](../../../research/trade_compliance_assistant/COMMON_CODE_DESIGN_PROPOSAL.md), 적용 SQL 은 `database/oracle/trade_compliance_assistant/` 의 `113`(등록)·`114`(사전 점검)·`115`(사후 검증)·`116`(원복, 미실행)이다.
 
 ## 결과
 

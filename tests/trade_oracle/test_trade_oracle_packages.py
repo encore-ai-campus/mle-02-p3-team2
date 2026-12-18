@@ -15,9 +15,9 @@ from pathlib import Path                                                        
 
 import pytest                                                                                                           # 패키지 조합별 동일성 검사를 반복 실행한다
 
-from trade_compliance_assistant.tools.data_pipeline.apply_ddl import DDL_PATH, statements                               # DDL 파서의 허용·거부 규칙을 실제 함수로 검사
+from trade_compliance_assistant.tools.data_pipeline.apply_ddl import DDL_PATH, statements            # DDL 파서의 허용·거부 규칙을 실제 함수로 검사
 
-ROOT = Path(__file__).resolve().parents[2] / "src" / "trade_compliance_assistant"                                       # 네 독립 업무 패키지의 공통 경로
+ROOT = Path(__file__).resolve().parents[2] / "src" / "trade_compliance_assistant"                # 네 독립 업무 패키지의 공통 경로
 ALL = ("simple", "simple_graph", "simple_project", "simple_project_graph")                                              # import 독립성을 확인할 네 패키지
 PROJECT = ("simple_project", "simple_project_graph")                                                                    # 기존 동일성 검사를 적용할 Project 쌍
 SHARED = [                                                                                                              # 동일 바이트를 유지해야 하는 Project 공통 운영 파일의 비교 입력 목록
@@ -43,7 +43,7 @@ def test_shared_files_are_identical(name, packages):
 # ==============================================================
 @pytest.mark.parametrize("package", ALL)
 def test_business_packages_do_not_import_each_other(package):
-    prefix = "trade_compliance_assistant"                                                                               # 전체 패키지 경로 앞부분
+    prefix = "trade_compliance_assistant"                                                            # 전체 패키지 경로 앞부분
     others = {f"{prefix}.{other}" for other in ALL if other != package}                                                 # 현재 패키지를 제외한 금지 대상 절대 경로
 
     for path in (ROOT / package).rglob("*.py"):                                                                         # 패키지 안의 모든 Python 파일을 실행 없이 훑음

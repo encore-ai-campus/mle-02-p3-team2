@@ -13,7 +13,7 @@ from pydantic import BaseModel, Field                                           
 
 from ..config import MAX_COUNTRIES                                                                                        # 한 질문에서 세율을 확인할 최대 관세 영역 수
 from ..model.agent_state_model import DataRestriction, SearchPlan, TradeState                                             # 계획·State·제한 자료형
-from .question_analysis_service import QuestionAnalysis, QuestionAnalysisService, ask_structured, reference_in_question   # 질문 분석 스키마·호출과 기준일 해석을 사용
+from .question_analysis_service import QuestionAnalysis, QuestionAnalysisService, direct_tariff_analysis, direct_tariff_query, ask_structured, reference_in_question  # 질문 분석 스키마·호출과 기준일 해석을 사용
 from ..repository.trade_repository import today_text                                                                      # Oracle 조회 기준과 같은 형식의 오늘 날짜 문자열 제공
 from .trade_search_service import TradeSearchService                                                                      # Planner 가 정책·제한 조회에 쓰는 검색 서비스
 
@@ -109,11 +109,34 @@ class TradePlannerService:
         self.search = search                                                                                              # 지원 관세 영역과 데이터 사용 정책 확인
 
     # ==============================================================
+    # L1 경량 경로: 코드로 한국 수입 관세율만 묻는 질문이면 분석 LLM 없이 규칙으로 분석 결과를 만든다
+    # 코드 바로 뒤 괄호 설명이 있으면 Oracle 의 공식 품명과 같을 때만 쓰고, 그 밖의 불명확한 경우는 None 이다.
+    # 이후의 기준일·데이터 사용 정책·계획·검증은 기존 경로와 같다.
+    # ==============================================================
+    def direct_analysis(self, question: str) -> QuestionAnalysis | None:
+        query = direct_tariff_query(question)                                                                             # 규칙으로 읽은 코드와 괄호 설명(L1 조건에 안 맞으면 None)
+
+        if query is None:                                                                                                 # 조건이 불명확하면 기존 질문 분석 LLM 경로
+            return None                                                                                                   # 호출한 쪽이 LLM 분석을 한다
+
+        if query["description"]:                                                                                          # 괄호 설명이 있으면 공식 품명과 같은지 확인
+            reference = reference_in_question(question, datetime.strptime(today_text(), "%Y%m%d").date())                 # 질문의 기준일(없으면 조회 당일)
+
+            if not self.search.is_official_name(query["code"], query["description"], reference["requested_date"] or today_text()):
+                return None                                                                                               # 공식 품명이 아니면 새 분류 조건이나 다른 요청일 수 있어 기존 경로
+
+        return direct_tariff_analysis(query)                                                                              # 기존 QuestionAnalysis 구조로 만든 L1 분석 결과
+
+    # ==============================================================
     # 질문을 분석하고 기준일·자료 제한·필요 작업을 State 갱신값으로 조립
     # Oracle Repository에서 조회한 관세 영역을 질문 분석에 공급하고 정책상 제한된 영역은 계획에 반영한다.
     # ==============================================================
     def plan(self, question: str) -> TradeState:
-        analysis = QuestionAnalysisService(self.client, self.search.repository.territories).analyze(question)             # Oracle에 등록된 영역을 주입해 질의 속 국가 이름을 코드와 연결
+        analysis = self.direct_analysis(question)                                                                         # L1 경량 경로(코드로 한국 수입 관세율만 묻는 질문): 분석 LLM 없이 규칙으로 분석
+        from_l1 = analysis is not None                                                                                    # L1 규칙 경로로 분석했는지 기억해 정형 답변(L2) 대상 판정에 사용
+
+        if analysis is None:                                                                                              # L1 조건이 아니거나 불명확하면 기존 질문 분석 LLM 경로
+            analysis = QuestionAnalysisService(self.client, self.search.repository.territories).analyze(question)         # Oracle에 등록된 영역을 주입해 질의 속 국가 이름을 코드와 연결
         reference = reference_in_question(question, datetime.strptime(today_text(), "%Y%m%d").date())                     # 자연어 기준일을 당일 기준 날짜와 함께 정형화
         reference["evaluated_date"] = reference["requested_date"] or today_text()                                         # 요청 날짜가 없으면 정책·세율 조회 기준일을 오늘로 보완
         if len(analysis.compare_targets) > 1:                                                                             # 비교 대상마다 HS 후보를 고른다
@@ -123,9 +146,13 @@ class TradePlannerService:
         restricted: dict[str, DataRestriction] = {}                                                                       # 제한 대상이 없는 경우에도 결과 자료형을 dict로 유지
         if analysis.in_scope and "tariff" in analysis.topics and requested:                                               # 업무 범위 안이며 관세 주제가 실제 있을 때만 영역별 정책 확인
             restricted = self.search.restrictions(requested, reference["evaluated_date"])                                 # 요청 기준일에서 관세 데이터 사용이 제한되는 영역을 확인
-        return {"analysis": analysis.model_dump(), "reference": reference,
-                "restrictions": list(restricted.values()),
-                "plan": make_plan(question, analysis, bool(restricted)) if analysis.in_scope else None}                   # 질문 분석·기준일·제한과 업무 범위 질문에만 작성한 실행 계획을 전달
+        plan = make_plan(question, analysis, bool(restricted)) if analysis.in_scope else None                             # 실행 계획(범위 밖이면 None)
+
+        if plan is not None:
+            plan["direct_tariff"] = bool(from_l1 and plan["tariff"] and not (                                             # L1 분석이면서 검색·후보 선택·제한·비교·그래프 없이 관세율 조회만 하는 계획
+                plan["search"] or plan["hs_selection"] or plan["guidance_only"] or plan["concept"] or plan["targets"]
+                or plan.get("graph") or restricted or analysis.unsupported_countries))
+        return {"analysis": analysis.model_dump(), "reference": reference, "restrictions": list(restricted.values()), "plan": plan}  # 질문 분석·기준일·제한과 계획
 
     # ==============================================================
     # 근거 부족으로 다시 찾을 때: 검색 문장을 새로 쓰고 검색 범위를 넓힌다

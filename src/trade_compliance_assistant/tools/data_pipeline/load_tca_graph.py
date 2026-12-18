@@ -17,9 +17,9 @@ import re                                                                       
 from collections import Counter                                                                                       # 대조 불일치 관계 종류의 건수 집계
 from pathlib import Path                                                                                              # Cypher Mapper 파일이 있는 현재 디렉터리 경로 구성
 
-from common.neo4j_connection import create_neo4j_driver                                                               # 공통 Neo4j 접속 설정으로 Driver 생성
-from common.neo4j_db_session import Neo4jDbSession                                                                    # Cypher Mapper 조회·실행과 DB 세션 연결
-from common.oracle_db_session import OracleDbSession                                                                  # Oracle 읽기 전용 세션으로 TCA 입력 조회
+from common.neo4j_connection import create_neo4j_driver                                            # 공통 Neo4j 접속 설정으로 Driver 생성
+from common.neo4j_db_session import Neo4jDbSession                                                 # Cypher Mapper 조회·실행과 DB 세션 연결
+from common.oracle_db_session import OracleDbSession                                               # Oracle 읽기 전용 세션으로 TCA 입력 조회
 
 from ...simple.service.trade_search_service import cited_rules                                                        # 결정 원문이 인용한 통칙·주를 찾는 규칙 (simple 과 동일)
 

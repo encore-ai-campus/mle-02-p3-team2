@@ -8,7 +8,7 @@ Trade Compliance Assistant (패키지명: PostgreSQL 판 `trade_compliance_assis
 ## Oracle 판 (품목분류·관세, RAG·GraphRAG)
 
 HS 코드를 몰라도 상품과 나라를 평소 말로 물으면, 공식 품목분류 결정 사례를 찾아 HS 코드 후보와 관세율을 출처와 함께 답한다.
-`.env` 의 `ORACLE_*` 와 `OPENAI_API_KEY` 가 필요하다.
+`.env` 의 `ORACLE_*`(Oracle 패키지), `NEO4J_*`(그래프 패키지), `OPENAI_API_KEY` 가 필요하다.
 
 ```bash
 uv sync --locked
@@ -19,9 +19,13 @@ uv run python -m trade_compliance_assistant.simple.main "유모차용 햇빛가�
 네 패키지(`simple`, `simple_graph`, `simple_project`, `simple_project_graph`)는 서로 import 하지 않는 독립 구현이다. `_graph` 두 패키지는 Neo4j `TCA_` 그래프를 함께 쓰며 `.env` 의 `NEO4J_*` 가 필요하다.
 문서: [패키지 문서](src/trade_compliance_assistant/docs/README.md), [실행 가이드](src/trade_compliance_assistant/docs/ORACLE_GUIDE.md).
 
-### 목표 시스템 아키텍처 (2026-12-18 재설계 방향)
+### 시스템 아키텍처 (2026-12-18, 개인 아카이브 `35669fc` 기준 반영)
 
-**아직 팀 소스에 반영되지 않은 목표 설계이다.** 현재 GraphRAG는 Oracle 검색·원문 및 관세율 조회에 Neo4j 관계 탐색을 추가한 구조이며, 개인 저장소에서 아래 독립 실행 구조로의 재설계를 진행할 예정이다.
+아래 독립 실행 구조는 소스에 반영되어 있다. `simple_graph`·`simple_project_graph` 는 실행 중 Oracle 에 접속하지 않고 Neo4j 만 사용한다. 구현은 개인 아카이브(`darkping1980/my-project-archive`)에서 개발한 것을 옮겼고, 아래 평가·측정 결과는 그 저장소에서 측정한 것이며 이 저장소에서 다시 검증한 값이 아니다.
+
+상세 설계는 패키지 문서를 본다: [프로젝트 개요](src/trade_compliance_assistant/docs/project_overview.md) · [아키텍처](src/trade_compliance_assistant/docs/architecture.md) · [Multi-Agent 설계](src/trade_compliance_assistant/docs/multi_agent_design.md) · [RAG 설계](src/trade_compliance_assistant/docs/rag_design.md) · [GraphRAG 설계](src/trade_compliance_assistant/docs/graphrag_design.md) · [Guardrails·Verification](src/trade_compliance_assistant/docs/guardrails_design.md) · [평가](src/trade_compliance_assistant/docs/evaluation.md) · [개발 이력](src/trade_compliance_assistant/docs/development_history.md)
+
+실행 로그는 `logs/trade_compliance_assistant/<패키지>/<날짜>/` 의 `replay.sql`(Oracle 패키지)·`replay.cypher`(Neo4j 패키지)·`performance.log` 와 `trace.jsonl` 에 `REQUEST_ID` 로 남고(Git 제외), 터미널에는 요청 요약만 출력된다(`LOG_LEVEL=DEBUG` 로 라이브러리 로그 표시).
 
 데이터 구축은 두 시스템의 질의 실행과 별개다. Oracle은 원본 업무 DB이며, Neo4j는 변환·적재로 구축한다.
 
@@ -33,7 +37,7 @@ flowchart TD
 
 아래 RAG와 GraphRAG는 기본 실행 경로에서 각각 독립적으로 실행한다. 두 패키지 사이의 분기·합류 또는 상호 호출은 없다.
 
-| 패키지 | 목표 실행 DB | 역할 |
+| 패키지 | 실행 DB | 역할 |
 |---|---|---|
 | `simple` | Oracle | 기본 RDB 기반 RAG |
 | `simple_project` | Oracle | 실전 RDB 기반 RAG |
@@ -41,14 +45,14 @@ flowchart TD
 | `simple_project_graph` | Neo4j | 실전 독립 GraphRAG |
 
 - Oracle RAG는 단순 벡터 검색에 그치지 않고 관계형 업무 모델, SQL JOIN, Oracle Vector Search, BM25·RRF 및 정형 데이터 조회를 활용한다.
-- Neo4j GraphRAG는 Oracle 원본에서 변환·적재한 업무 그래프를 기반으로 검색, 관계 탐색, 근거 및 관세율 조회와 데이터 사용 정책 검증을 수행하도록 재설계한다. 기본 실행 경로는 Neo4j만 사용한다.
+- Neo4j GraphRAG는 Oracle 원본에서 변환·적재한 업무 그래프를 기반으로 검색, 관계 탐색, 근거 및 관세율 조회와 데이터 사용 정책 검증을 수행하도록 수행한다. 기본 실행 경로는 Neo4j만 사용한다.
 - **관세율 저장 모델(M3):** 국가별 세부 품목 코드 노드에 관세율 상세 및 구성 요소를 JSON 속성으로 저장한다. HS 계층, 품목분류 결정, 규정, 문서·청크, 데이터 이용 정책 등 나머지 업무 데이터는 그래프 노드·관계 및 필요한 속성으로 구성한다. 관세율은 Cypher로 정확 조회하고 Python에서 기준일·유효기간·이용 정책 및 세율 조건을 검증한다.
 - **Oracle 보조 조회(향후 확장, 미구현):** 세율 조건 기반 전체 품목 검색, 집계·통계 등 JSON 조회에 비효율적인 업무에 한해 선택적으로 SQL 조회 기능을 추가할 수 있다. 기본 GraphRAG 실행 경로, Neo4j 장애 시 대체 경로 및 RAG·GraphRAG 비교 평가에는 사용하지 않는다.
 - 네 패키지는 서로 직접 import하지 않는다. 정확한 정형 데이터 조회 및 정책 검증은 프로그램이 담당하고, LLM은 필요한 자연어 분석·해석·답변 생성에 활용한다.
 
 실전판은 기존 LangGraph Multi-Agent, OpenAI LLM, NeMo Guardrails 및 Langfuse 구성을 유지한다.
 
-### 목표 처리 흐름 (실전판)
+### 처리 흐름 (실전판)
 
 #### RDB 기반 RAG — Oracle 전용 (`simple_project`)
 
@@ -66,7 +70,7 @@ flowchart TD
     G -->|복구 불가| J[답변 보류]
 ```
 
-#### 독립 GraphRAG — Neo4j 기본, Oracle 보조 조회는 향후 선택 기능 (`simple_project_graph`, 목표)
+#### 독립 GraphRAG — Neo4j 기본, Oracle 보조 조회는 향후 선택 기능 (`simple_project_graph`)
 
 ```mermaid
 flowchart TD
@@ -88,7 +92,7 @@ flowchart TD
 
 실선은 Neo4j만 사용하는 기본 실행 경로이며, 점선은 복잡한 정형 데이터 질의를 위한 향후 선택 기능(미구현)이다. 점선 경로는 기본적으로 비활성화하며 Neo4j 장애 시 대체 경로나 비교 평가에 사용하지 않는다.
 
-실전판의 대표 처리 흐름(목표)이다. RAG와 GraphRAG는 별도 패키지로 실행되며, 질문에 따라 문서 검색·관계 탐색·관세율 조회를 생략할 수 있다. 기존 안전성 검사와 검증 기준을 유지하며, 검증 실패 시 최대 한 번 복구를 시도하고 실패하면 답변을 보류한다. 관세율 표는 각 데이터베이스의 실제 조회 결과를 프로그램에서 구성하며 LLM이 세율을 임의로 생성하지 않는다.
+실전판의 대표 처리 흐름이다. RAG와 GraphRAG는 별도 패키지로 실행되며, 질문에 따라 문서 검색·관계 탐색·관세율 조회를 생략할 수 있다. 기존 안전성 검사와 검증 기준을 유지하며, 검증 실패 시 최대 한 번 복구를 시도하고 실패하면 답변을 보류한다. 관세율 표는 각 데이터베이스의 실제 조회 결과를 프로그램에서 구성하며 LLM이 세율을 임의로 생성하지 않는다.
 
 ## 프로젝트 목적
 

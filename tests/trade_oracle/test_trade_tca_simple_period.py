@@ -11,8 +11,8 @@ import pytest                                                                   
 
 from trade_compliance_assistant.simple.service.question_analysis_service import (codes_in_question,
                                                                                          reference_in_question)                          # 질문에서 날짜 기준과 HS 코드를 추출하는 함수
-from trade_compliance_assistant.simple.service.trade_answer_service import build_notices, period_notices                                 # 세율 문서별 기준일·유효기간 안내 구성
-from trade_compliance_assistant.simple.repository.trade_repository import date_text, format_rate                                         # Oracle 날짜와 관세 원문 표시 함수
+from trade_compliance_assistant.simple.service.trade_answer_service import build_notices, period_notices              # 세율 문서별 기준일·유효기간 안내 구성
+from trade_compliance_assistant.simple.repository.trade_repository import date_text, format_rate                      # Oracle 날짜와 관세 원문 표시 함수
 
 TODAY = date(2026, 12, 15)                                                                                                               # 날짜 해석 시험을 실행일에 좌우되지 않게 고정
 
@@ -144,7 +144,7 @@ needs_oracle = pytest.mark.skipif(os.environ.get("TRADE_TCA_INTEGRATION") != "1"
 # ==============================================================
 @pytest.fixture(scope="module")
 def repository():
-    from trade_compliance_assistant.simple.controller.trade_controller import create_resources                                           # 실제 Controller에서 기간 검색에 필요한 업무 객체를 조립
+    from trade_compliance_assistant.simple.controller.trade_controller import create_resources                        # 실제 Controller에서 기간 검색에 필요한 업무 객체를 조립
     return create_resources()[0]                                                                                                         # 실제 업무 Controller와 동일한 조립 경로에서 Repository를 반환
 
 

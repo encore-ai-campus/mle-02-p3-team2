@@ -1,6 +1,6 @@
 # Oracle RAW 컬럼 정리 결과 (RATE_KIND_RAW 제거)
 
-2026-12-15, `ACADEMY_USER` 로 `TRADE_COMPLIANCE_ASSISTANT` 에 한정해 실행했다. `ADMIN` 은 쓰지 않았다.
+2026-12-15, `ACADEMY_USER` 로 `TRADE_COMPLIANCE_ASSISTANT` 에 한정해 실행했다. `ADMIN` 은 쓰지 않았다. 분석과 근거는 [RAW 추적성 분석](../../../research/trade_compliance_assistant/RAW_DATA_LINEAGE_RESEARCH.md)(14절)과 정리 계획에 있다.
 
 ## 결정
 
