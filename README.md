@@ -96,30 +96,48 @@ flowchart TD
 
 ## 디렉터리 구조
 
+현재 저장소의 주요 디렉터리와 파일은 다음과 같다.
+
 ```text
 mle-02-p3-team2/
 ├── src/
-│   ├── common/                        # 공통 기능
-│   ├── trade_compliance_assistant/    # Oracle RAG·GraphRAG 4개 독립 패키지
-│   │   ├── simple{,_graph,_project,_project_graph}/
-│   │   ├── tools/data_pipeline/        # 적재·검증 도구
-│   │   └── evaluation/                 # 평가 지표
-│   └── trade_compliance_assistant_postgresql/
-│       ├── data_pipeline/             # 벡터 색인, Neo4j 적재 도구
-│       ├── simple/                    # RAG
-│       ├── simple_graph/              # GraphRAG
-│       ├── simple_project/            # 실전판 RAG (LangGraph·Agent·Guardrails)
-│       ├── simple_project_graph/      # 실전판 GraphRAG (Supervisor·Multi-hop)
-│       ├── evaluation/                # 평가
-│       └── tools/                     # 평가 연동
-├── data/
-├── docs/                              # 팀 공유 문서 (docs/INDEX.md)
-├── notebooks/
+│   ├── common/                                  # 공통 기능
+│   ├── trade_compliance_assistant/              # Oracle RAG·GraphRAG
+│   │   ├── simple/
+│   │   ├── simple_graph/
+│   │   ├── simple_project/
+│   │   ├── simple_project_graph/
+│   │   ├── evaluation/
+│   │   └── tools/data_pipeline/
+│   └── trade_compliance_assistant_postgresql/   # PostgreSQL RAG·GraphRAG
+│       ├── data_pipeline/
+│       ├── simple/
+│       ├── simple_graph/
+│       ├── simple_project/
+│       ├── simple_project_graph/
+│       ├── evaluation/
+│       └── tools/
 ├── tests/
+│   ├── trade/
+│   ├── trade_oracle/
+│   ├── test_common_background_loop.py
+│   └── test_trade_evaluation.py
+├── database/oracle/                             # Oracle DDL·운영 도구
+├── sql/postgresql/                              # PostgreSQL SQL
+├── docs/
+│   ├── database/
+│   ├── guides/
+│   ├── reports/
+│   └── INDEX.md
+├── research/trade_compliance_assistant/
+├── notebooks/
+├── data/
 ├── logs/
 ├── .env.example
 ├── .gitignore
+├── .python-version
 ├── pyproject.toml
+├── uv.lock
 └── README.md
 ```
 
