@@ -59,6 +59,6 @@
 
 ## 기록
 
-- 변경 전 카탈로그(이 저장소에는 없음)
-- 변경 후 카탈로그(이 저장소에는 없음)
-- 105번 실행 결과(이 저장소에는 없음)
+- [변경 전 카탈로그](database/BACKUP/20261215_TCA_CMN_CD_PERIOD_PRE_CATALOG.json)
+- [변경 후 카탈로그](database/BACKUP/20261215_TCA_CMN_CD_PERIOD_POST_CATALOG.json)
+- [105번 실행 결과](database/BACKUP/20261215_TCA_CMN_CD_PERIOD_VERIFY_RESULT.json)

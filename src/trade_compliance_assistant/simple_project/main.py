@@ -7,11 +7,12 @@
 """
 
 import argparse                                                                                     # 위치 인자 질문과 선택 플래그를 파싱
-import logging                                                                                      # 터미널 로그 수준과 형식 설정
 
-from common.query_log_config import QUERY_LOG_FORMAT, load_project_environment                      # 공통 환경 설정 로딩과 요청 로그 형식
+from common.query_log_config import configure_terminal_logging, load_project_environment   # 공통 환경 설정 로딩과 요청 로그 형식
 
 from .controller.trade_controller import answer_trade_question                                      # CLI와 Streamlit이 공유하는 단일 질문 진입점
+
+APP_LOGGERS = ("trade_compliance_assistant",)
 
 
 # ==============================================================
@@ -24,7 +25,7 @@ def main() -> None:
     parser.add_argument("--search-only", action="store_true", help="답변 생성 없이 검색 결과만")               # 플래그가 있으면 답변 생성 단계를 생략하는 불리언 옵션
     args = parser.parse_args()                                                                      # 질문 문자열과 검색 전용 플래그를 속성으로 받음
     load_project_environment()                                                                      # 저장소 루트와 사용자 환경에서 프로젝트 설정을 읽음
-    logging.basicConfig(level=logging.INFO, format=QUERY_LOG_FORMAT)                                # 요청·Agent 로그를 공통 형식으로 터미널에 출력
+    configure_terminal_logging(APP_LOGGERS)                                                         # 요청·Agent 로그를 공통 형식으로 터미널에 출력
     result = answer_trade_question(args.question, search_only=args.search_only)                     # CLI가 Oracle이나 Agent를 직접 호출하지 않고 Controller에 위임
     print(f"상태: {result['status']} · 실행 순서: {' → '.join(result['steps'])}")                         # 끝 상태와 실제 방문한 Node 순서를 출력
 

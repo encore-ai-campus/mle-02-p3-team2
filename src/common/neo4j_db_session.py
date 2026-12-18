@@ -372,6 +372,23 @@ def log_cypher_result(statement_id: str, rows: int, elapsed_ms: float) -> None:
                     request_query_suffix("cypher", advance=False))
 
 
+def log_cypher_failure(statement_id: str, exc: BaseException, elapsed_ms: float) -> None:
+    """실행에 실패한 쿼리의 ``FAILED`` 줄을 파일과 터미널(ERROR)에 남긴다. 예외 종류와 Neo4j 상태 코드만 기록한다.
+
+    예외 메시지에는 파라미터·접속 정보가 섞일 수 있어 기록하지 않는다. 호출자는 이 함수 뒤에 예외를 그대로 다시 올린다.
+    """
+    code = getattr(exc, "code", None)
+    detail = f"{type(exc).__name__}" + (f" code={code}" if isinstance(code, str) else "")
+    try:
+        target = logging.getLogger(CYPHER_FILE_LOGGER_NAME)
+        if target.handlers:
+            target.error("FAILED [%s]: %s elapsed_ms=%.3f%s", statement_id, detail, elapsed_ms,
+                         request_query_suffix("cypher", advance=False))
+        logger.error("NEO4J QUERY FAILED [%s]: %s", statement_id, detail)
+    except Exception:
+        pass                                                                                                                         # 로그 실패가 원래 예외를 가리지 않게 한다
+
+
 def format_graph_value(value: Any) -> str:
     """결과 표 로그용으로 그래프 값을 짧은 문자열로 만든다. 반환 데이터 자체는 바꾸지 않는다.
 
@@ -681,10 +698,14 @@ class Neo4jDbSession(QuerySession):
         # `result.consume()`은 남은 결과를 버리고 실행 통계(ResultSummary)를 반환한다.
         # Session이 닫히면 result를 더 읽을 수 없으므로, with 블록 안에서 모두 읽어 둔다.
         # endregion
-        result = runner.run(query, bound_parameters)
-        columns = result.keys()
-        records = list(result)
-        summary = result.consume()
+        try:
+            result = runner.run(query, bound_parameters)
+            columns = result.keys()
+            records = list(result)
+            summary = result.consume()
+        except Exception as exc:
+            log_cypher_failure(statement_id, exc, (perf_counter() - fetch_started) * 1000)                                           # 실패를 기록하고 예외는 그대로 다시 올린다
+            raise
         timings["query_fetch_ms"] = (perf_counter() - fetch_started) * 1000
         return columns, records, summary
 

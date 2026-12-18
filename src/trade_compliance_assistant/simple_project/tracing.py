@@ -16,7 +16,7 @@ from dotenv import load_dotenv                                                  
 from langfuse import Langfuse, get_client                                                                         # 공식 SDK: client 생성·조회
 from langfuse.types import MaskOtelSpansParams, MaskOtelSpansResult, OtelSpanPatch                                # 전송 직전 span 마스킹 결과
 
-from common.query_logger import QueryLogger                                                                       # 쿼리 로그와 같은 민감 키 목록
+from common.query_logger import QueryLogger                                                    # 쿼리 로그와 같은 민감 키 목록
 
 from .config import PROJECT_ROOT                                                                                  # .env 위치 계산
 

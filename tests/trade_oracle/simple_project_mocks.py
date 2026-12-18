@@ -163,8 +163,8 @@ class MockLLM:
         # 부수 효과: 테스트 종료 시 pytest가 교체된 속성을 자동 복구
         from openai import OpenAI                                                                                               # HTTP 요청은 아래 MockTransport로 가로채는 실제 SDK Client 생성에 사용
 
-        from trade_compliance_assistant.simple_project.controller import trade_controller                                       # 요청 Controller의 OpenAI Client 생성 경계를 monkeypatch하기 위한 모듈
-        from trade_compliance_assistant.simple_project.service.trade_guard_service import TradeGuardService                     # 실제 Guardrails 대신 시험별 모의 판정을 연결할 Service 클래스
+        from trade_compliance_assistant.simple_project.controller import trade_controller                    # 요청 Controller의 OpenAI Client 생성 경계를 monkeypatch하기 위한 모듈
+        from trade_compliance_assistant.simple_project.service.trade_guard_service import TradeGuardService  # 실제 Guardrails 대신 시험별 모의 판정을 연결할 Service 클래스
 
         # ==============================================================
         # 모의 HTTP transport를 사용하는 실제 SDK Client를 생성

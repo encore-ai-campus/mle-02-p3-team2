@@ -13,6 +13,7 @@ from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage    
 from openai import OpenAI                                                                                                               # 요청과 함께 조립된 모델 Client의 타입
 
 from .question_analysis_service import create_chat_model                                                                                # 같은 모델 설정으로 채팅 호출 생성
+from .trade_classification_service import ClassificationJudgment, judgment_text                                                         # 답변 입력에 붙일 판단 조건
 from ..model.agent_state_model import QuestionReference                                                                                 # 기준일 정보 자료형
 from ..model.evidence_model import EvidenceDocument                                                                                     # 근거 문서 자료형
 from ..model.search_model import HsCandidate                                                                                            # 구성품별 HS 후보 자료형
@@ -66,8 +67,9 @@ ANSWER_RULE = """당신은 수출입을 처음 하는 중소기업 실무자에�
 - 하나의 번호로 분류하는지, 구성품마다 나눠 분류하는지를 분명히 말하세요.
 - "공식 결정 사례에서는 …" 과 "질문하신 상품은 … 가능성이 있습니다(후보)" 를 구분해 말하세요. 분류를 확정하지 마세요. 최종 판단은 관세청이 합니다.
 - 사례의 물품과 질문의 물품이 다른 점이 있으면 한 문장으로 말하세요. 같은 상품의 결정 사례가 없으면 "같은 상품의 결정 사례는 찾지 못했습니다"라고 먼저 말하고, 비슷한 사례의 번호를 질문 상품의 답처럼 말하지 마세요.
-- 사례의 물품 종류와 구성이 질문과 맞으면 브랜드·모델·세부 사양이 달라도 비슷한 사례로 보고, 그 사례의 결론(하나로 분류했는지, 나눴는지)을 첫 문장에서 말하세요. 예: "공식 결정 사례에서는 따로 나누지 않고 하나로 분류했습니다." 이때는 "조건에 따라 다릅니다"로 시작하지 않습니다. 다른 점은 뒤에 덧붙입니다.
+- 사례의 물품 종류와 구성이 질문과 맞고 [판단 조건]의 확정 상태가 DETERMINED 이면 브랜드·모델·세부 사양이 달라도 비슷한 사례로 보고, 그 사례의 결론(하나로 분류했는지, 나눴는지)을 첫 문장에서 말하세요. 예: "공식 결정 사례에서는 따로 나누지 않고 하나로 분류했습니다." 이때는 "조건에 따라 다릅니다"로 시작하지 않습니다. 다른 점은 뒤에 덧붙입니다. 확정 상태가 DETERMINED 가 아니면 사례가 질문과 같은 포장·판매 형태인지 알 수 없으므로, 사례의 결론을 질문 물품의 결론처럼 말하지 말고 참고 사례로만 알리세요.
 - 그런 사례가 하나도 없을 때에만 다음을 따릅니다. 근거에 통칙이 있으면, 어떤 기준으로 판단하는지(예: 함께 파는 세트로 인정되면 세트의 성격을 정하는 구성품에 따라 한 번호가 될 수 있음)를 쉬운 말로 설명하세요. 이때는 예/아니요로 단정하지 마세요.
+- [판단 조건]의 확정 상태가 CONDITIONAL 이면 하나로 분류하는지 구성품마다 나누는지 확정하지 말고, 조건별로(예: 각각 따로 포장해 판매하면 …, 하나의 소매 포장으로 함께 판매하면 …) 분류 방향을 나눠 설명하세요. [판단 조건]의 "확정하지 않는 이유"는 쉬운 말로 알리고, "확인할 질문"은 '더 확인할 것'에 그대로 쓰세요. NEED_INFO 이면 확인할 질문을 먼저 짧게 묻되 거기서 멈추지 말고, 구성품마다(통칙 제1호 기준) 가능한 HS 후보와 그 근거, 근거에 있는 참고 관세율을 함께 알리세요. CONDITIONAL 에서도 조건별 후보 코드와 참고 관세율을 근거에 있는 만큼 제시하세요. 후보 코드와 세율은 근거에 있는 것만 쓰고, 확정이 아니라 조건에 따른 참고임을 밝히세요. [판단 조건]에 없는 포장·판매 사실을 지어내지 마세요.
 - 부·류의 주는 그 부·류에 속하는 물품에만 적용됩니다. 질문 물품이 그 범위인지 확인되지 않으면 그 주를 결론의 이유로 쓰지 마세요.
 - 비슷한 물품의 결정들이 서로 다른 번호이면 둘 다 알리고, 공표일이 더 늦은 결정을 먼저 말하세요.
 - 삭제되었거나 다시 변경된 사례, "현행 HSK 에 없음" 표시가 있는 번호는 그 사실을 알리세요.
@@ -365,6 +367,48 @@ COMPARE_RULE = """
 
 
 # ==============================================================
+# 정형 답변 고정 안내: 조회 결과일 뿐 품목분류나 실제 적용 관세율의 확정이 아님을 알림
+# ==============================================================
+DIRECT_NOTICE = "이 답변은 입력하신 HS 코드에 대한 관세율 조회 결과이며, 해당 물품의 품목분류 또는 실제 적용 관세율을 확정하는 것은 아닙니다."                                             # 모든 정형 답변 끝에 붙는 고정 문구
+
+
+# ==============================================================
+# L2 정형 답변: 코드로 관세율만 물은 질문에 모델 호출 없이 정해진 문장을 만든다
+# 입력은 질문 분석, 답변 근거 문서, 기준일, 조회 누락 안내, 사용 제한이다.
+# 한국 수입 관세율 문서가 정확히 하나이고 누락·제한이 없을 때만 문장을 반환하고, 아니면 None(모델 답변 경로)을 반환한다.
+# 세율 숫자와 국가 세번은 쓰지 않는다. 실제 값은 화면의 SQL 관세율 표가 보여 준다.
+# ==============================================================
+def direct_answer(analysis: dict, documents: list[EvidenceDocument], as_of: str, gaps: list[str], restrictions: list) -> str | None:
+    codes: list[str] = analysis.get("hs_codes", [])                                                                                     # 질문에서 읽은 HS·HSK 코드
+
+    if gaps or restrictions or len(codes) != 1 or analysis.get("importers") != ["KOR"] or len(documents) != 1:                          # 단순 한국 수입 관세율 조회가 아니면
+        return None                                                                                                                     # 모델 답변 경로로
+    doc = documents[0]                                                                                                                  # 답변 근거는 관세율 문서 하나뿐이어야 한다
+    code: str = codes[0]                                                                                                                # HS 6자리 또는 HSK 10자리
+
+    if doc["kind"] != "tariff" or doc["id"] != f"TARIFF:KOR:{code[:6]}" or not doc["rates"] or doc["national_count"] < 1:               # 요청한 코드의 한국 세율 행이 없으면
+        return None                                                                                                                     # 모델 답변 경로로
+    goods: str = analysis.get("goods") or ""                                                                                            # 질문에 괄호로 적고 공식 품명으로 확인한 이름
+    named: str = f"({goods})" if goods else ""                                                                                          # 이름이 없으면 번호만 쓴다
+    date: str = f"{as_of[:4]}년 {int(as_of[4:6])}월 {int(as_of[6:8])}일"                                                                   # 평가 기준일 표기(근거 날짜 형식과 겹치지 않는 글)
+    lines: list[str] = [f"입력하신 HS {code[:6]}{named}의 한국 수입 관세율은 아래 관세율 표에서 확인할 수 있습니다. [{doc['id']}]",
+                        f"기준일은 {date}입니다."]                                                                                             # 결론과 기준일
+
+    if len(code) == 10:
+        lines.append("입력하신 세부 번호의 세율만 표시했습니다.")                                                                                         # HSK 10자리 직접 조회
+    elif doc["national_count"] > 1:
+        detail = f"이 번호에는 한국 세부 번호가 {doc['national_count']}개 있어 세율이 서로 다를 수 있으므로 하나로 정하지 않았습니다."                                        # 복수 세부 번호는 고르지 않는다
+        detail += f" 표에는 그중 {doc['shown_count']}개를 표시했습니다." if doc["shown_count"] < doc["national_count"] else " 표에서 세부 번호별로 확인하세요."
+        lines.append(detail)
+    else:
+        lines.append("이 번호에는 한국 세부 번호가 1개 있습니다.")                                                                                       # 세부 번호가 하나인 경우
+    lines.append("기본세율, WTO협정세율, 협정세율은 서로 다른 세율입니다. 협정세율은 원산지 기준을 충족하고 증빙을 갖춘 경우에만 적용될 수 있으므로 표의 조건을 확인해야 합니다.")                        # 세율 종류 안내
+    lines.append(DIRECT_NOTICE)                                                                                                         # 조회 결과이며 확정이 아니라는 고정 안내
+    return "\n".join(lines)                                                                                                             # 정형 답변
+
+
+
+# ==============================================================
 # Controller가 주입한 모델 접속 자원으로 근거 기반 메시지를 만들고 답변을 생성
 # ==============================================================
 class TradeAnswerService:
@@ -387,7 +431,8 @@ class TradeAnswerService:
     # ==============================================================
     def build_prompt(self, question: str, documents: list[EvidenceDocument], candidates: list[HsCandidate], gaps: list[str],
                      code_names: dict[str, str] | None = None, concept: bool = False,
-                     target_evidence: dict[str, list[str]] | None = None) -> list[BaseMessage]:
+                     target_evidence: dict[str, list[str]] | None = None,
+                     judgment: ClassificationJudgment | None = None) -> list[BaseMessage]:
         content: str = "[근거 자료]\n" + "\n\n".join(
                  f"[{doc['id']}] {doc['title']} (출처: {doc['source']['title']}, {doc['locator']})\n{doc['text']}"
                  for doc in documents)                                                                                                  # 검색·정형 조회 결과를 출처와 위치가 포함된 근거 본문으로 연결
@@ -414,6 +459,9 @@ class TradeAnswerService:
 
         if gaps:                                                                                                                        # 조회하지 못했거나 제한된 항목도 명시해 답변 범위를 정함
             content += "\n\n[확인하지 못한 것]\n" + "\n".join(f"- {gap}" for gap in gaps)                                                      # 누락 항목을 줄별 목록으로 붙여 추정 답변을 막음
+
+        if judgment is not None:
+            content += "\n\n" + judgment_text(judgment)
         return [SystemMessage(content=instructions), HumanMessage(content=f"{content}\n\n질문: {question}")]                              # 제어 지시와 실제 답변·검증 대상 근거를 다른 메시지로 반환
 
     # ==============================================================

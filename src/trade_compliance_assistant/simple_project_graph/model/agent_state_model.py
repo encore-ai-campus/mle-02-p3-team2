@@ -28,6 +28,7 @@ class SearchPlan(TypedDict):
     guidance_only: bool                                                                  # 관세율 자료를 쓸 수 없어 분류 안내만 하는가
     concept: bool                                                                        # 특정 물품이 아니라 분류 원칙·개념을 묻는가
     targets: list[str]                                                                   # 비교 질문의 비교 대상 이름
+    direct_tariff: NotRequired[bool]                                                     # 코드로 한국 수입 관세율만 물어 정형 답변(L2)을 시도할 수 있는가
     graph: list[str]                                                                     # 실행할 그래프 탐색 종류
 
 
@@ -145,6 +146,7 @@ class TradeState(TypedDict, total=False):
     recovery: str                                                                        # research 또는 regenerate
     recovery_count: int                                                                  # 재검색·재생성에 공통으로 쓰는 복구 횟수
     previous_problems: list[str]                                                         # 재계획·재생성에 넘기는 앞선 답변 검증 문제나 근거 부족 사유
+    answer_mode: str                                                                     # template(정형 답변) 또는 llm(모델 답변). 정형 답변 검증에 실패하면 llm 으로 한 번만 바꾼다
     documents: list[EvidenceDocument]                                                    # Oracle 텍스트·그래프 재조회 문서·관세율을 합친 답변 근거
     usage_notices: list[str]                                                             # 답변 근거에 적용되는 자료 및 판본 이용 안내
     # Planner

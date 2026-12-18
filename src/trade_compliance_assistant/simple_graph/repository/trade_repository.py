@@ -1,28 +1,32 @@
-"""Oracle(TCA_ 테이블)에서 청크·결정 사례·품명·관세율을 읽는 Repository. SQL 은 trade_repository.sql 에 있습니다.
+"""Neo4j(M3 그래프)에서 청크·결정 사례·품명·관세율·관계를 읽는 Repository. Cypher 는 trade_repository.cypher 에 있습니다.
 
-테이블·컬럼 이름과 값의 해석은 이 파일에만 둔다.
+실행 중 Oracle 에는 접속하지 않습니다. 노드·속성 이름과 값의 해석은 이 파일에만 둔다.
 근거 문서 모양: {"id", "kind", "title", "text", "locator", "source": {"title", "provider", "url", "notice"}}
   id 예: CASE:193 · RULE:42 · TARIFF:VNM:330499
 """
 
-import json                                                                                                                               # 목록 바인드를 JSON 배열 문자열로 전달
-from array import array                                                                                                                   # Oracle VECTOR 바인드
-from datetime import datetime, time, timedelta, timezone                                                                                  # Oracle DATE 를 날짜로 변환, 한국 시간 기준 당일
-from decimal import Decimal                                                                                                               # 세율 숫자의 정확한 표기
-from functools import cached_property                                                                                                     # 요청 안에서 한 번만 읽는 기준 정보
-from pathlib import Path                                                                                                                  # SQL Mapper 폴더 위치
+import json                                                                                                                               # 세율·목록 JSON 해석
+import os                                                                                                                                 # 공통 또는 무역 전용 Neo4j 설정을 환경 변수에서 읽음
+from datetime import datetime, timedelta, timezone                                                                                        # 기준일(한국 시간) 계산
+from decimal import Decimal                                                                                                               # 세율 숫자를 부동소수점 오차 없이 표현
+from functools import cached_property                                                                                                     # 영역·출처 기준 정보를 요청 안에서 한 번만 조회
+from pathlib import Path                                                                                                                  # Repository 와 같은 폴더의 Cypher Mapper 탐색 기준
+from time import perf_counter                                                                                                             # 읽기 트랜잭션 실행과 결과 수집 시간 측정
 
-from common.oracle_db_session import OracleDbSession                                                                                      # SQL 실행·SQL 로그를 맡는 Common 세션
-from common.query_log_config import attach_query_log_handlers, load_project_environment                                                   # 환경 설정 로드와 파일 SQL 로그 처리기 연결
-from common.query_logger import QueryLogger                                                                                               # 비밀번호·키 바인드 마스킹 기본 목록
-from ..model.evidence_model import CaseDocument, SourceInfo, TariffDocument, TariffRateLine                                               # 결정 사례·관세율 문서와 출처 자료형
-from ..model.search_model import ChunkRow, HsHeadingRow                                                                                   # 청크·HS 품명 SQL 행 자료형
-from ..model.tariff_model import RateSqlRow, TariffRateRow                                                                                # 관세율 SQL 행과 항목별 묶음 자료형
+from neo4j import READ_ACCESS, Driver, GraphDatabase                                                                                      # Python 드라이버 진입점과 읽기 접근 모드
 
-from ..config import (CASE_TEXT_LIMIT, DB_SCHEMA, DENIED_DB_USERS, MAX_RATE_ROWS, MAX_TARIFF_LINES,
-                     SQL_LOG_PATH)                                                                                                        # 읽기 정책과 화면에 표시할 원문·세율 행 한도
+from common.neo4j_connection import driver_arguments                                                                   # URI 옵션을 드라이버가 받는 연결 인자로 분리
+from common.neo4j_db_session import Neo4jDbSession, log_cypher_replay, log_cypher_result                               # Mapper 래퍼와 Cypher 재현·결과 로그
+from common.query_log_config import attach_cypher_file_handler, load_project_environment                               # 프로젝트 환경 로드와 요청별 Cypher 파일 로그
+from common.query_logger import QueryLogger                                                                            # 로그에 출력할 때 가릴 민감 파라미터 이름
+
+from ..model.evidence_model import CaseDocument, SourceInfo, TariffDocument, TariffRateLine                                               # 결정 사례·출처·관세율 근거 문서 자료형
+from ..model.search_model import ChunkRow, HsHeadingRow                                                                                   # 청크·HS 품명 행 자료형
+from ..model.tariff_model import RateSqlRow, TariffRateRow                                                                                # 관세율 행 자료형
+from ..performance import add_cypher                                                                                                      # 요청별 Cypher 호출 횟수·시간 누적
+from ..config import (CASE_TEXT_LIMIT, MAX_RATE_ROWS, MAX_TARIFF_LINES, NEO4J_KEYS, NEO4J_TIMEOUT, cypher_log_path)                       # 표시 상한과 Neo4j 접속 설정 이름·대기 제한
 from ..service.data_usage_service import (CLSF_DECISION, EMBEDDING_PATH, HS_CODE, RAG_PATH, RULE_DOC, SQL_PATH,
-                                 DataUsagePolicy)                                                                                         # 데이터 사용 정책 판정
+                                          DataUsagePolicy)                                                                                # 데이터 종류·이용 경로 이름과 정책 판정
 
 STATUS_NAMES = {"ACTIVE": "유효", "REPLACED": "삭제 후 재변경", "DELETED": "삭제"}                                                                  # 결정 상태 코드를 근거 문서의 표시 이름으로 변환
 MATCH_NAMES = {"EXACT": "현행 HSK 에 있음", "HS6_ONLY": "현행 HSK 에는 6자리만 있음", "NOT_FOUND": "현행 HSK 에 없음",                                       # Oracle 일치 코드 값을 근거 문서에서 읽기 쉬운 표시 문구로 대응
@@ -32,52 +36,12 @@ OPEN_END_DATE = "99991231"                                                      
 
 
 # ==============================================================
-# 읽기 전용 Oracle 세션 설정에 호출 옵션을 병합
-# 입력: Mapper 폴더, 호출자가 덮어쓸 이름 있는 옵션
-# 반환: 계정 확인과 바인드 로그 설정을 가진 Common 세션
-# region create_session 상세 흐름
-# **options는 이름 있는 인자를 dict로 받고 오른쪽 옵션이 기존 키를 우선한다.
-# endregion
-# ==============================================================
-def create_session(mapper_root: Path, **options: object) -> OracleDbSession:
-    """읽기 전용 Oracle 세션. ADMIN 계정은 거부하고 실제 접속 계정을 확인한다."""
-    load_project_environment()                                                                                                            # Oracle 접속에 필요한 프로젝트 환경변수를 읽음
-    settings = {"mapper_root": mapper_root, "camel_case_keys": False, "sql_log_mode": "replay",                                           # Repository와 같은 폴더의 SQL Mapper 및 추적 가능한 실행 설정 구성
-                "sensitive_log_keys": QueryLogger.DEFAULT_SENSITIVE_KEYS, "read_only": True,
-                "denied_users": DENIED_DB_USERS, "verify_session_user": True,
-                "max_string_size": "EXTENDED"}                                                                                            # SQL 로그의 긴 문자열 표기 기준
-    return OracleDbSession(**{**settings, **options})                                                                                     # 세션 생성자가 받는 키워드 인자로 설정값을 펼침
-
-
-# ==============================================================
-# Oracle 값 중 실수와 시각 없는 날짜를 업무 코드에서 쓰는 형식으로 변환
-# ==============================================================
-def python_value(value: object) -> object:
-    """Oracle 드라이버의 값을 다루기 쉬운 형으로: 소수는 Decimal, 시각 없는 DATE 는 date."""
-
-    if isinstance(value, float):                                                                                                          # 드라이버가 반환한 부동소수점은 정확한 소수 표기를 위해 변환
-        return Decimal(repr(value))                                                                                                       # 실수의 문자열 표현을 거쳐 Decimal로 변환
-
-    if isinstance(value, datetime) and value.tzinfo is None and value.time() == time.min:                                                 # Oracle DATE가 시간대 없는 자정이면 업무 날짜로 취급
-        return value.date()                                                                                                               # Oracle DATE의 시각이 자정이고 시간대가 없으면 날짜만 사용
-    return value                                                                                                                          # 변환 대상이 아닌 값은 드라이버 원래 자료형 유지
-
-
-# ==============================================================
 # 세율 숫자에서 의미 없는 소수점 아래 0을 지워 표시 문자열 반환
 # ==============================================================
 def number(value: Decimal | float | int | str) -> str:
     """Decimal('8.0000') -> '8', Decimal('6.5000') -> '6.5'."""
     text = f"{Decimal(str(value)):f}"                                                                                                     # 고정 소수점 문자열로 만들어 지수 표기를 피함
     return text.rstrip("0").rstrip(".") if "." in text else text                                                                          # 소수점이 있는 경우에만 끝의 0을 제거
-
-
-# ==============================================================
-# 허용 원천 ID 목록을 Oracle 목록 바인드용 JSON으로 변환
-# ==============================================================
-def id_list(ids: list[str]) -> str:
-    """허용 원천 파일 ID 바인드. 비어 있으면 어떤 행도 일치하지 않는다."""
-    return json.dumps(list(ids))                                                                                                          # Oracle에 ID 배열을 SQL 문자열 조립 없이 값으로 전달
 
 
 # ==============================================================
@@ -180,162 +144,160 @@ def rate_priority(rate: TariffRateRow) -> tuple[int, str, str]:
     return (first.index(kind) if kind in first else len(first), rate["agreement_label"] or "", kind)                                      # 우선 세율, 협정명, 코드 순으로 안정된 정렬 기준 반환
 
 
+
 # ==============================================================
-# Oracle Mapper를 실행하고 조회 행을 서비스가 소비하는 근거 구조로 변환
-# 세션을 첫 조회까지 지연하고 인스턴스에서 재사용
+# 접속 설정: 무역 전용 값(TRADE_NEO4J_*)을 하나라도 지정하면 넷 다 전용 값이어야 한다
+# 전용 접속 정보 또는 기본 접속 정보 중 한 세트를 골라 누락을 검사
+# ==============================================================
+def neo4j_settings() -> dict[str, str]:
+    load_project_environment()                                                                                                            # 저장소 루트와 공통 설정에 정의된 환경 변수 로드
+    trade = any((os.getenv(f"TRADE_NEO4J_{key}") or "").strip() for key in NEO4J_KEYS)                                                    # 전용 값이 하나라도 있으면 전용 세트를 선택
+    prefix = "TRADE_NEO4J_" if trade else "NEO4J_"                                                                                        # 선택한 접두어로 환경 변수 이름을 구성
+    settings = {key: (os.getenv(prefix + key) or "").strip() for key in NEO4J_KEYS}                                                       # 선택한 접두어의 값을 키별로 정리
+    missing = [prefix + key for key, value in settings.items() if not value]                                                              # 값이 비어 있는 환경 변수 이름만 모음
+
+    if missing:                                                                                                                           # 공유 DB 를 암묵적으로 고르지 않는다
+        raise ValueError("Neo4j 설정이 필요합니다: " + ", ".join(missing))                                                                  # 비어 있는 설정 키를 한 번에 알림
+    return settings                                                                                                                       # 이후 Driver 생성에 필요한 접속 값 반환
+
+
+# ==============================================================
+# 접속 설정을 Neo4j 연결 풀의 Driver와 대상 DB 이름으로 변환
+# ==============================================================
+def create_driver() -> tuple[Driver, str]:
+    """반환: (드라이버, 데이터베이스 이름). 장애 때 오래 기다리지 않게 대기 시간을 제한한다."""
+    settings = neo4j_settings()                                                                                                           # 전용 또는 공통 접속 설정을 검증
+    uri, options = driver_arguments(settings["URI"])                                                                                      # 드라이버가 받는 URI와 추가 옵션 분리
+    driver = GraphDatabase.driver(uri, auth=(settings["USERNAME"], settings["PASSWORD"]),                                                 # 연결 풀을 한 번 생성하고 인증·시간 제한을 설정
+                                  notifications_min_severity="OFF", connection_timeout=NEO4J_TIMEOUT,
+                                  connection_acquisition_timeout=NEO4J_TIMEOUT,
+                                  max_transaction_retry_time=NEO4J_TIMEOUT, **options)
+    return driver, settings["DATABASE"]                                                                                                   # Driver와 질의 대상 DB 반환
+
+
+# ==============================================================
+# Neo4j Mapper 를 실행하고 조회 행을 서비스가 소비하는 근거 구조로 변환
+# 객체 하나가 Driver 하나(연결 풀)를 가지며 처음 조회할 때 만든다. 여러 요청이 함께 써도 된다(읽기 전용).
 # ==============================================================
 class TradeRepository:
-    """객체 하나가 요청 하나의 DB 세션을 가진다. 세션은 처음 조회할 때 만들고 close() 로 닫는다."""
+    """GraphRAG 의 유일한 데이터 조회 Repository. 노드·속성·관계 해석은 이 클래스에만 둔다."""
 
     # ==============================================================
-    # 인스턴스 멤버 변수 (값은 기존 생성자에서 할당)
+    # 인스턴스 멤버 변수
     # ==============================================================
-    _session: OracleDbSession | None                                                                                                      # 요청 처리에서 지연 생성·재사용하는 Oracle 세션 래퍼
+    _session: Neo4jDbSession | None                                                                                                       # 첫 조회에서 만든 Mapper 래퍼
 
-    # ==============================================================
-    # 아직 Oracle 세션을 열지 않은 상태로 초기화
-    # ==============================================================
     def __init__(self) -> None:
-        self._session: OracleDbSession | None = None                                                                                      # 첫 조회 전에는 열린 세션이 없음
+        self._session: Neo4jDbSession | None = None                                                                                       # 첫 조회 전에는 Driver 를 만들지 않음
 
     # ==============================================================
-    # 처음 접근하면 세션을 만들고 업무 테이블 조회 가능 여부를 확인
-    # 반환: 확인을 마친 읽기 전용 세션
-    # @property로 호출 괄호 없이 사용할 수 있다.
+    # 첫 Cypher 조회 시 Driver·DB·Mapper 를 준비하고 이후 재사용
     # ==============================================================
     @property
-    def session(self) -> OracleDbSession:
+    def session(self) -> Neo4jDbSession:
 
-        if self._session is None:                                                                                                         # 처음 접근하거나 세션을 닫은 경우만 생성
-            attach_query_log_handlers(terminal=False, file_path=SQL_LOG_PATH)                                                             # 쿼리 로그 파일 처리기 연결
-            session = create_session(Path(__file__).resolve().parent)                                                                     # 현재 Repository 옆의 SQL Mapper 사용
+        if self._session is None:                                                                                                         # 아직 최초 조회가 일어나지 않음
+            attach_cypher_file_handler(cypher_log_path())                                                                                 # Cypher 로그를 별도 파일에 추가
+            driver, database = create_driver()                                                                                            # 최초 조회에서 Driver 와 DB 이름 준비
 
-            if session.select_one("trade_repository.select_schema_check", {})["TABLE_COUNT"] < 2:                                         # TCA 조회에 필요한 테이블이 보이는지 스키마 확인
-                session.close()                                                                                                           # 업무 테이블 확인에 실패한 세션은 인스턴스에 저장하기 전에 닫음
-                raise PermissionError(f"접속한 DB 에 {DB_SCHEMA} 스키마의 TCA_ 테이블이 없거나 조회 권한이 없습니다.")                                            # 업무 테이블 확인이 끝난 세션만 인스턴스에 저장
-            self._session = session                                                                                                       # 이후 호출도 같은 세션을 사용
-        return self._session                                                                                                              # 확인과 연결 준비가 끝난 요청별 읽기 전용 세션 반환
+            try:                                                                                                                          # 래퍼 초기화 실패 시 Driver 자원까지 정리
+                self._session = Neo4jDbSession(mapper_root=Path(__file__).resolve().parent, driver=driver, database=database,             # 현재 폴더의 Cypher Mapper 로 래퍼 생성
+                                               cypher_log_mode="none", sensitive_log_keys=QueryLogger.DEFAULT_SENSITIVE_KEYS)
+            except Exception:                                                                                                             # 래퍼 생성 중 오류가 나도 연결 풀은 남기지 않음
+                driver.close()
+                raise
+        return self._session
 
     # ==============================================================
-    # 열려 있는 세션을 닫고 다음 조회가 다시 초기화하도록 상태를 비움
+    # 이 Repository 가 소유한 Driver 를 닫고 래퍼 참조를 해제
     # ==============================================================
     def close(self) -> None:
 
-        if self._session is not None:                                                                                                     # 조회에 사용한 세션이 열린 경우에만 종료 처리
-            self._session.close()                                                                                                         # Oracle 연결과 세션 자원을 닫음
-            self._session = None                                                                                                          # 닫힌 연결을 다음 조회에서 재사용하지 않게 함
+        if self._session is not None:                                                                                                     # Driver 가 실제 생성된 경우에만 닫기
+            self._session.driver.close()                                                                                                  # 연결 풀 종료
+            self._session = None                                                                                                          # 닫힌 연결을 다시 쓰지 않도록 해제
 
     # ==============================================================
-    # Mapper 이름과 바인드로 조회하고 행 키와 값을 Python에서 쓰는 형식으로 변환
+    # Mapper 문장 하나를 읽기 전용 트랜잭션으로 실행하고 행 dict 목록을 반환
     # ==============================================================
     def select(self, name: str, parameters: dict | None = None) -> list[dict]:
-        rows = self.session.select_list(f"trade_repository.{name}", parameters or {})                                                     # Mapper namespace와 문장 ID를 연결하고 이름 있는 바인드를 전달
-        return [{key.lower(): python_value(value) for key, value in row.items()} for row in rows]                                         # 행마다 컬럼 키를 소문자로 바꾸고 드라이버 값을 정규화
+        session = self.session                                                                                                            # 첫 select 라면 Driver·Mapper 를 준비
+        statement_id = f"trade_repository.{name}"                                                                                         # 파일 namespace 와 문장 이름
+        query = session.mappers[statement_id]                                                                                             # 고정 Cypher 문자열
+        values = parameters or {}                                                                                                         # 바인드 값 (없으면 빈 dict)
+        log_cypher_replay(session.query_logger, statement_id, query, values)                                                              # 재현 가능한 Cypher 로그
+        started = perf_counter()                                                                                                          # 실행·수집 시간 측정 시작
 
-    # ---------------------------------------------------------------- 기준 정보
+        with session.driver.session(database=session.database, default_access_mode=READ_ACCESS) as neo4j_session:                         # 읽기 모드의 SDK Session
+            rows = neo4j_session.execute_read(lambda tx: [dict(record) for record in tx.run(query, values)])                              # 콜백 안에서 모든 행을 dict 로 읽음
+        add_cypher(perf_counter() - started)                                                                                              # 요청 성능 기록에 Cypher 시간 누적
+        log_cypher_result(statement_id, len(rows), (perf_counter() - started) * 1000)                                                     # 결과 건수와 경과 시간 로그
+        return rows
 
     # ==============================================================
-    # 관세 영역 코드별 표시 이름을 읽고 Repository 인스턴스에서 재사용
+    # 영역 코드 -> 한글 이름(없으면 영문), 출처 키 -> 표시 정보. 요청 안에서 한 번만 조회
     # ==============================================================
     @cached_property
     def territories(self) -> dict[str, str]:
-        return {row["territory_code"]: row["name_ko"] or row["name_en"] for row in self.select("select_territories")}                     # 영역 코드를 키로 하고 한글 우선 표시명을 값으로 만든 캐시 사전
+        return {row["territory_code"]: row["name_ko"] or row["name_en"] for row in self.select("select_territories")}
 
-    # ==============================================================
-    # 원천 키별 기관·제목·URL·이용 안내를 읽고 인스턴스에서 재사용
-    # ==============================================================
     @cached_property
     def sources(self) -> dict[str, SourceInfo]:
-        return {row["source_key"]: {"title": row["source_title"], "provider": row["provider_name"],                                       # 데이터 원천 ID를 키로 두고 표시·제공자 정보를 빠르게 찾는 사전 구성
+        return {row["source_key"]: {"title": row["source_title"], "provider": row["provider_name"],
                                     "url": row["source_url"], "notice": row["display_notice"]}
                 for row in self.select("select_sources")}
 
-    # ==============================================================
-    # 원천 키로 출처를 찾고 개별 문서 URL이 있으면 출처 URL보다 우선
-    # ==============================================================
     def source(self, key: str, url: str | None = None) -> SourceInfo:
-        source = self.sources.get(key, {"title": key, "provider": None, "url": None, "notice": None})                                     # 미등록 출처도 식별 키를 제목으로 표시할 기본 구조 사용
-        return {**source, "url": url or source["url"]}                                                                                    # 문서 고유 URL이 있으면 출처 기본 URL보다 우선하도록 복사 병합
-
-    # ---------------------------------------------------------------- 데이터 사용 정책
-    # 요청마다 새로 읽는다. 읽지 못하면 예외가 그대로 올라가 요청이 실패한다 (허용으로 우회하지 않는다).
+        source = self.sources.get(key, {"title": key, "provider": None, "url": None, "notice": None})                                     # 미등록 출처도 식별 키로 표시
+        return {**source, "url": url or source["url"]}                                                                                    # 문서 고유 URL 이 있으면 우선
 
     # ==============================================================
-    # 요청마다 현재 데이터 사용 정책을 읽어 판정 객체 반환
-    # 조회 실패는 호출부로 전달해 이전 정책으로 진행하지 않게 함
+    # 최신 이용 판정(DataUsagePolicy)과 관세율 원천 파일, 기준일에 관세율을 쓸 수 있는 영역
     # ==============================================================
     def load_policy(self) -> DataUsagePolicy:
-        return DataUsagePolicy(self.select("select_usage_policy"))                                                                        # 정책 조회 행으로 요청 시점 판정 객체 구성
+        return DataUsagePolicy(self.select("select_usage_policy"))
 
-    # ==============================================================
-    # 관세 영역별 관세율 원천 ID를 모으고 미적재 영역은 빈 목록 유지
-    # ==============================================================
     def tariff_artifacts(self, territories: list[str]) -> dict[str, list[str]]:
-        """{관세 영역: 관세율이 적재된 원천 파일 ID}. 적재가 없는 영역은 빈 목록이다."""
-        found: dict[str, list[str]] = {code: [] for code in territories}                                                                  # 조회 행이 없어도 요청 영역의 키를 보존
+        """{관세 영역: 관세율 원천 파일 ID}. 원천이 없는 영역은 빈 목록이다."""
+        found: dict[str, list[str]] = {code: [] for code in territories}                                                                  # 행이 없어도 요청 영역 키를 유지
 
-        for row in self.select("select_tariff_artifacts", {"TERRITORIES_JSON": json.dumps(list(territories))}):                           # 관세 영역 목록을 JSON 바인드로 넘겨 적재 원천을 읽음
-            found[row["territory_code"]].append(row["source_artifact_id"])                                                                # 해당 영역에 적재된 관세 원천 파일 ID를 누적
-        return found                                                                                                                      # 요청 영역별 원천 목록을 빈 영역까지 포함해 반환
+        for row in self.select("select_tariff_artifacts", {"territories": list(territories)}):
+            found[row["territory_code"]].append(row["source_artifact_id"])
+        return found
 
-    # ==============================================================
-    # 원천별 정책과 기준일을 모두 만족하는 관세 영역 집합 반환
-    # ==============================================================
     def supported_territories(self, policy: DataUsagePolicy, as_of: str | None = None) -> set[str]:
         """기준일에 관세율을 쓸 수 있는 관세 영역 코드."""
-        date_value = as_of or today_text()                                                                                                # 평가 날짜 미지정 시 한국 시간의 오늘 날짜 적용
-        return {code for code, artifacts in self.tariff_artifacts(list(self.territories)).items()                                         # 허용 원천이 있는 관세 영역 코드만 중복 없는 집합으로 반환
-                if policy.tariff_sources(artifacts, date_value)[0]}                                                                       # 정책·기준일에 허용된 원천이 하나라도 있는 코드만 집합에 포함
-
-    # ---------------------------------------------------------------- 검색 대상
+        date_value = as_of or today_text()                                                                                                # 기준일 미지정 시 한국 시간 오늘
+        return {code for code, artifacts in self.tariff_artifacts(list(self.territories)).items()
+                if policy.tariff_sources(artifacts, date_value)[0]}
 
     # ==============================================================
-    # 결정 사례·해석 규정에서 검색 허용된 청크 행을 BM25 색인 구성에 전달
+    # 검색 대상 청크, 품명, 벡터 검색
     # ==============================================================
     def load_chunks(self, policy: DataUsagePolicy) -> list[ChunkRow]:
-        return self.select("select_chunks", {"CASE_IDS_JSON": id_list(policy.allowed(CLSF_DECISION, RAG_PATH)),                           # 사례 검색에 허용된 원천 파일만 전달
-                                             "RULE_IDS_JSON": id_list(policy.allowed(RULE_DOC, RAG_PATH))})                               # 해석 규정 검색에 허용된 원천 ID를 별도 바인드로 전달
+        return self.select("select_chunks", {"case_ids": policy.allowed(CLSF_DECISION, RAG_PATH),                                         # 사례 검색에 허용된 원천
+                                             "rule_ids": policy.allowed(RULE_DOC, RAG_PATH)})                                             # 해석 규정 검색에 허용된 원천
 
-    # ==============================================================
-    # 허용 원천과 평가 기준일을 바인드해 HS 품명 조회
-    # ==============================================================
     def load_hs_headings(self, policy: DataUsagePolicy, as_of: str | None = None) -> list[HsHeadingRow]:
-        return self.select("select_hs_headings", {"ARTIFACT_IDS_JSON": id_list(policy.allowed(HS_CODE, SQL_PATH, RAG_PATH)),              # 정책 허용 품명 파일 ID와 기준일을 바인드해 HS 품명 Mapper 실행
-                                                  "AS_OF_DATE": as_of or today_text()})                                                   # 날짜 미지정 시 한국 기준 당일을 HS 명칭 유효성에 사용
+        return self.select("select_hs_headings", {"artifact_ids": policy.allowed(HS_CODE, SQL_PATH, RAG_PATH),                            # 정책 허용 품명 파일
+                                                  "as_of_date": as_of or today_text()})
 
-    # ==============================================================
-    # 허용 원천과 문서 종류에서 벡터 거리순 청크 조회
-    # 입력: 사용 정책, 질문 벡터, 문서 종류, 결과 상한
-    # 반환: 청크 ID와 코사인 유사도 튜플 목록
-    # ==============================================================
     def search_chunks_by_vector(self, policy: DataUsagePolicy, vector: list[float], document_kind: str,
                                 limit: int) -> list[tuple[str, float]]:
-        """[(청크 ID, 코사인 유사도)]. 유사도 = 1 - 코사인 거리. 허용 파일만 거리 계산 대상이다."""
-        data_kind = CLSF_DECISION if document_kind == "CLASSIFICATION_DECISION" else RULE_DOC                                             # 문서 종류를 데이터 정책이 쓰는 종류 코드로 변환
+        """[(청크 ID, 코사인 유사도)]. Neo4j 점수 (1 + 코사인) / 2 를 코사인 유사도로 되돌린다. 허용 파일만 대상이다."""
+        data_kind = CLSF_DECISION if document_kind == "CLASSIFICATION_DECISION" else RULE_DOC                                             # 문서 종류를 정책 종류로
+        rows = self.select("select_chunks_by_vector",
+                           {"vector": vector, "document_kind": document_kind, "limit_count": limit, "candidate_count": 1000,             # 인덱스 후보를 충분히 받고 허용 파일로 거름
+                            "artifact_ids": policy.allowed(data_kind, RAG_PATH, EMBEDDING_PATH)})
+        return [(row["chunk_id"], 2.0 * float(row["score"]) - 1.0) for row in rows]
 
-        # --------------------------------------------------------------
-        # 질문 벡터를 Oracle VECTOR에 맞춰 float 배열로 바인드
-        # 문서 종류·건수와 허용 파일 JSON을 함께 전달
-        # Mapper가 허용 원천 안에서만 거리 순위를 계산
-        # --------------------------------------------------------------
-        rows = self.select("select_chunks_by_vector",                                                                                     # Oracle Vector 검색 문장에 임베딩과 정책 허용 원천을 전달
-                           {"QUERY_VECTOR": array("f", vector), "DOCUMENT_KIND": document_kind, "LIMIT_COUNT": limit,
-                            "ARTIFACT_IDS_JSON": id_list(policy.allowed(data_kind, RAG_PATH, EMBEDDING_PATH))})
-        return [(row["chunk_id"], 1.0 - float(row["distance"])) for row in rows]                                                          # 거리가 작을수록 높은 점수가 되도록 1에서 빼고 순서는 유지
-
-    # ---------------------------------------------------------------- 결정 사례
-
-    # ==============================================================
-    # 고시 연번을 허용 원천에서 찾아 내부 결정 ID로 변환
-    # ==============================================================
     def decision_ids_by_entry(self, policy: DataUsagePolicy, entries: list[int]) -> list[str]:
+        if not entries:                                                                                                                   # 연번이 없으면 조회하지 않음
+            return []
+        rows = self.select("select_decision_ids_by_entry",
+                           {"entries": entries, "artifact_ids": policy.allowed(CLSF_DECISION, RAG_PATH)})
+        return [row["classification_decision_id"] for row in rows]
 
-        if not entries:                                                                                                                   # 검색 결과에서 추출된 연번이 없으면 ID Mapper 호출 생략
-            return []                                                                                                                     # 연번 목록이 비어 있으면 SQL 실행을 생략
-        rows = self.select("select_decision_ids_by_entry",                                                                                # 사용자 질문 또는 검색 결정의 연번을 기준으로 원천 ID를 조회
-                           {"ENTRIES_JSON": json.dumps(entries),
-                            "ARTIFACT_IDS_JSON": id_list(policy.allowed(CLSF_DECISION, RAG_PATH))})
-        return [row["classification_decision_id"] for row in rows]                                                                        # 연번에 해당하는 내부 결정 ID를 쿼리 순서대로 반환
 
     # ==============================================================
     # 허용된 결정과 품목번호를 결합해 입력 ID 순서로 근거 문서 반환
@@ -350,13 +312,12 @@ class TradeRepository:
         # 1단계: 허용된 출처의 결정 원문 행 조회
         # --------------------------------------------------------------
         rows = {row["classification_decision_id"]: row for row in self.select(                                                            # 허용 원천의 결정만 품목번호 조회 대상으로 삼음
-            "select_decisions", {"IDS_JSON": json.dumps(ids),
-                                 "ARTIFACT_IDS_JSON": id_list(policy.allowed(CLSF_DECISION, RAG_PATH))})}
+            "select_decisions", {"ids": ids, "artifact_ids": policy.allowed(CLSF_DECISION, RAG_PATH)})}
 
         # --------------------------------------------------------------
         # 2단계: 결정별 번호 항목 조회
         # --------------------------------------------------------------
-        parameters = {"IDS_JSON": json.dumps(list(rows))}                                                                                 # 허용된 결정의 번호만 읽는다
+        parameters = {"ids": list(rows)}                                                                                 # 허용된 결정의 번호만 읽는다
         items: dict[str, list[dict]] = {}                                                                                                 # 결정 ID별 품목번호 행을 모을 인덱스
 
         for item in self.select("select_decision_items", parameters):                                                                     # 허용된 결정 ID에 연결된 추출 HS 코드 행을 조회
@@ -400,64 +361,75 @@ class TradeRepository:
             })
         return documents                                                                                                                  # 요청 순서를 지킨 사례 근거 문서 목록 반환
 
-    # ---------------------------------------------------------------- 관세율 (SQL 정확 조회)
-
     # ==============================================================
-    # 관세 영역과 HS 6자리 조합의 세율을 조회해 세율별 구성 요소를 묶음
-    # 입력: 정책, 관세 영역 목록, HS6 목록, 평가 기준일
-    # 반환: (관세 영역, HS6)별 세율 목록
-    # region rates_for 상세 흐름
-    # 세율 조회 전에 영역별 원천 적재 목록을 읽고 정책으로 거른다.
-    # endregion
+    # 관세율: 세번 노드의 JSON 속성을 정확 조회하고 유효기간·적용 조건은 여기서 판정
+    # 반환 {(관세 영역, HS 6자리): 세율 행 목록}. 구성 요소는 각 행의 components 에 모은다.
+    # as_of(YYYYMMDD)는 유효기간을 평가할 날짜이며 없으면 조회 당일이다. 원천 자료 기준일과 다른 의미다.
     # ==============================================================
     def rates_for(self, policy: DataUsagePolicy, territories: list[str], hs6_codes: list[str],
                   as_of: str | None = None) -> dict[tuple[str, str], list[TariffRateRow]]:
-        """{(관세 영역, HS 6자리): 세율 행 목록} 을 SQL 한 번으로 읽는다. 구성 요소는 각 행의 components 에 모은다.
-        as_of(YYYYMMDD)는 유효기간을 평가할 날짜이며 없으면 조회 당일이다. 원천 자료 기준일과 다른 의미다."""
-        entries: dict[str, TariffRateRow] = {}                                                                                            # 세율 ID당 대표 행과 구성 요소 목록
-        date_value = as_of or today_text()                                                                                                # 질문 기준일을 우선하며 없으면 당일을 사용
-        allowed = [artifact for artifacts in self.tariff_artifacts(territories).values()                                                  # 요청 영역의 원천 중 기준일 정책을 통과한 파일만 모음
-                   for artifact in policy.tariff_sources(artifacts, date_value)[0]]                                                       # 기준일 사용 정책을 통과한 파일만 SQL 바인드 후보로 펼침
+        date_value = as_of or today_text()                                                                                                # 질문 기준일을 우선하며 없으면 조회 당일
+        allowed = [artifact for artifacts in self.tariff_artifacts(territories).values()
+                   for artifact in policy.tariff_sources(artifacts, date_value)[0]]                                                       # 기준일 사용 정책을 통과한 원천만
 
-        if not allowed:                                                                                                                   # 요청한 영역에 정책 허용 원천이 없으면 세율 SQL을 실행하지 않음
-            return {}                                                                                                                     # 허용된 세율 원천이 없으면 세율 SQL을 실행하지 않음
+        if not allowed:                                                                                                                   # 허용된 세율 원천이 없으면 조회하지 않음
+            return {}
+        confirmed_only = date_value < today_text()                                                                                        # 평가일이 과거이면 유효 시작일이 확인된 세율만
+        grouped: dict[tuple[str, str], list[TariffRateRow]] = {}                                                                          # 관세 영역과 HS6 를 복합 키로 묶음
+        rows = self.select("select_rate_codes", {"territories": list(territories), "hs6_codes": list(dict.fromkeys(hs6_codes)),
+                                                 "artifact_ids": allowed, "name_ids": policy.allowed(HS_CODE, SQL_PATH, RAG_PATH)})
 
-        # --------------------------------------------------------------
-        # SQL 문자열은 Mapper에 두고 값만 바인드
-        # HS6은 dict.fromkeys로 첫 등장 순서를 보존하며 중복 제거
-        # 세율 원천과 품명 원천은 서로 다른 허용 목록을 전달
-        # region 데이터 전달과 예외
-        # CONFIRMED_ONLY는 과거 기준일의 불명 시작일을 제외하는 정수 플래그
-        # endregion
-        # --------------------------------------------------------------
-        parameters = {"TERRITORIES_JSON": json.dumps(list(territories)),                                                                  # 컬렉션 바인드는 SQL Mapper가 기대하는 JSON 문자열로 직렬화
-                      "HS6_JSON": json.dumps(list(dict.fromkeys(hs6_codes))), "AS_OF_DATE": date_value,
-                      "ARTIFACT_IDS_JSON": id_list(allowed), "CONFIRMED_ONLY": int(date_value < today_text()),                            # 평가일이 과거이면 유효 시작일이 확인된 행만 허용하는 바인드
-                      "NAME_IDS_JSON": id_list(policy.allowed(HS_CODE, SQL_PATH, RAG_PATH))}
+        for row in rows:                                                                                                                  # 세번 노드 하나의 세율 JSON 을 행으로 풀어 냄
+            names = json.loads(row["code_names_json"])                                                                                    # 코드 -> 이름 대조표(세율 구분·용도 부호)
+            entry_constants = {key.lower(): value for key, value in json.loads(row["entry_constants_json"]).items()}                      # 묶음 전체에 같은 세율 열
+            component_constants = {key.lower(): value for key, value in json.loads(row["component_constants_json"]).items()}              # 묶음 전체에 같은 구성 요소 열
+            territory = row["territory_code"]
 
-        for row in self.select("select_rates", parameters):                                                                               # Mapper가 반환한 세율과 종가·종량 구성 행을 순서대로 처리
-            entry = entries.get(row["tariff_entry_id"])                                                                                   # 같은 세율 ID의 대표 행이 이미 만들어졌는지 확인
+            for entry in json.loads(row["rates_json"]):
+                merged = {**entry_constants, **entry}                                                                                     # 묶음 상수와 세번별 값을 합침
+                start, end = merged.get("valid_start_date"), merged.get("valid_end_date")                                                 # 유효 시작일·종료일
+                in_period = ((start is None or start <= date_value) and (end is None or end == OPEN_END_DATE or end >= date_value)
+                             and not (confirmed_only and start is None))                                                                  # 양쪽 경계 포함 유효기간 판정
+                korean_or_open = (merged.get("agreement_label") is None or merged.get("origin_country_cd") in (None, "KOR"))              # 협정 세율은 원산지가 한국이거나 구분 없는 열만
 
-            if entry is None:                                                                                                             # 세율 ID의 첫 행이면 기본 정보와 빈 구성 목록을 초기화
-                entry = {**row, "territory": row["territory_code"], "hs6": row["hs6_code"], "components": []}                             # 첫 구성 행에서 세율 대표 정보와 빈 구성 목록을 만듦
-                entries[row["tariff_entry_id"]] = entry                                                                                   # 같은 세율 ID의 다음 행이 이 대표 행을 재사용하도록 등록
+                if not (in_period and korean_or_open):                                                                                    # 기준일에 쓸 수 없는 세율
+                    continue
+                base: dict = {
+                    "territory_code": territory, "hs6_code": merged["hs6_cd"], "tariff_entry_id": merged["tariff_entry_id"],
+                    "national_code_raw": merged["national_cd_raw"], "name_ko": row["name_ko"], "name_en": row["name_en"],
+                    "rate_kind_code": merged.get("rate_kind_cd"), "rate_kind_name": names["rate_kind_cd"].get(merged.get("rate_kind_cd")),
+                    "agreement_label": merged.get("agreement_label"), "origin_country_code": merged.get("origin_country_cd"),
+                    "origin_condition": merged.get("origin_condition"), "usage_code": merged.get("usage_cd"),
+                    "usage_name": names["usage_cd"].get(merged.get("usage_cd")), "rate_form_code": merged.get("rate_form_cd"),
+                    "combine_rule_code": merged.get("combine_rule_cd"), "rate_expression": merged.get("rate_expression"),
+                    "valid_start_date": start, "valid_end_date": end, "source_as_of": row["source_as_of"],
+                    "validity_status": START_UNKNOWN if start is None else "CONFIRMED", "basis_raw": merged.get("basis_raw"),
+                    "note_text": merged.get("note_text"), "source_key": row["source_key"], "source_artifact_id": row["source_artifact_id"],
+                    "file_name": row["file_name"], "sheet_no": int(merged["sheet_no"]), "row_no": int(merged["row_no"])}
+                parts: list[dict] = []                                                                                                    # 구성 요소마다 세율 행 정보에 구성 열을 덧붙인 행
 
-                if entry["territory"] == "KOR" and not entry["source_as_of"]:                                                             # 한국 자료의 원천 기준일 누락 시 확인된 공개본 기준일만 보완
-                    entry["source_as_of"] = policy.korean_tariff_as_of(entry["source_artifact_id"])                                       # 데이터 사용 정책의 확인된 보조 값을 연결
+                for component in entry.get("components", []):
+                    part = {**component_constants, **component}
+                    parts.append({**base, "component_no": int(part["component_no"]), "component_kind": part["component_kind"],
+                                  "rate_percent": Decimal(part["rate_percent"]) if part.get("rate_percent") is not None else None,
+                                  "unit_amount": Decimal(part["unit_amt"]) if part.get("unit_amt") is not None else None,
+                                  "currency_code": part.get("currency_cd"), "quantity_unit": part.get("qty_unit"),
+                                  "condition_text": part.get("condition_text")})
+                first = parts[0] if parts else {**base, "component_no": None, "component_kind": None, "rate_percent": None,
+                                                "unit_amount": None, "currency_code": None, "quantity_unit": None, "condition_text": None}
+                rate: TariffRateRow = {**first, "territory": territory, "hs6": merged["hs6_cd"], "components": parts}                    # 첫 구성 행이 대표 행, 구성 요소는 따로 모음
 
-            if row["component_no"] is not None:                                                                                           # LEFT JOIN에서 실제 구성 요소가 붙은 행인지 확인
-                entry["components"].append(row)                                                                                           # 구성 요소가 실제로 있는 JOIN 행만 보존
-        grouped: dict[tuple[str, str], list[TariffRateRow]] = {}                                                                          # 관세 영역과 HS6 값을 복합 키로 묶음
+                if territory == "KOR" and not rate["source_as_of"]:                                                                       # 한국 자료의 원천 기준일이 없으면 정책의 확정값 사용
+                    rate["source_as_of"] = policy.korean_tariff_as_of(rate["source_artifact_id"])
+                grouped.setdefault((territory, merged["hs6_cd"]), []).append(rate)
 
-        for entry in entries.values():                                                                                                    # 세율 ID별 대표 행을 검색 키 단위로 다시 묶음
-            grouped.setdefault((entry["territory"], entry["hs6"]), []).append(entry)                                                      # 관세 영역·HS6 조합마다 여러 세율 행을 누적
-        return grouped                                                                                                                    # 화면·서비스가 관세 영역과 HS6으로 찾아 쓸 결과 반환
+        for rates in grouped.values():                                                                                                    # 이전 정렬 기준: 국가 세번, 협정, 세율 구분, 세율 ID
+            rates.sort(key=lambda rate: (rate["national_code_raw"], rate["agreement_label"] or "", rate["rate_kind_code"] or "", rate["tariff_entry_id"]))
+        return grouped
 
-    # ==============================================================
-    # 단일 관세 영역과 HS6의 세율만 꺼내고 누락 시 빈 목록 반환
-    # ==============================================================
     def rates(self, policy: DataUsagePolicy, territory: str, hs6: str) -> list[TariffRateRow]:
-        return self.rates_for(policy, [territory], [hs6]).get((territory, hs6), [])                                                       # 다건 조회 결과에서 요청 조합을 꺼내고 없으면 빈 목록 반환
+        return self.rates_for(policy, [territory], [hs6]).get((territory, hs6), [])
+
 
     # ==============================================================
     # 정확 조회한 관세율을 답변용 문자열과 화면용 행 목록으로 변환

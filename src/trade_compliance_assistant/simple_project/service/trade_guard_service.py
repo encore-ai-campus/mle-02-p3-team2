@@ -14,16 +14,21 @@ VerificationService 는 "답변이 근거에 맞는가"를, 이 Service 는 "안
 import logging                                                                                                           # 예외 종류와 rail 통과·차단 결과를 기록
 import os                                                                                                                # NeMo 로딩 전에 사용 통계 옵션의 기본값을 설정
 from pathlib import Path                                                                                                 # 이 파일을 기준으로 YAML 하위 디렉터리 계산
+from dataclasses import dataclass                                                                                        # 검사 한 건의 측정 결과를 담는 자료형
+from time import perf_counter                                                                                            # 검사 전체 시간 측정
+from typing import Any, Coroutine                                                                                        # 측정 감싸기 함수의 코루틴 타입
 
 os.environ.setdefault("NEMO_GUARDRAILS_NO_USAGE_STATS", "1")                                                             # 사용 통계를 외부로 보내지 않는다 (import 전에 설정)
 
 from langfuse import get_client                                                                                          # 현재 guardrail 관측에 검사 결과를 기록
+from nemoguardrails.context import llm_stats_var                                                                         # NeMo 가 검사 안에서 세는 모델 호출 통계(호출 수·시간·토큰)
 from nemoguardrails import Guardrails, RailsConfig                                                                       # 설정 폴더를 읽고 비동기 안전 검사를 실행할 객체
 from nemoguardrails.rails.llm.options import RailsResult, RailStatus, RailType                                           # 검사 방향과 결과 상태를 enum으로 비교
 
-from common.background_loop import run_in_background_loop                                                                # 전용 이벤트 루프에서 실행
+from common.background_loop import run_in_background_loop                                             # 전용 이벤트 루프에서 실행
 
 from ..tracing import traced                                                                                             # 입력·문서·출력 검사 각각을 요청 Trace 아래에 기록
+from ..performance import add_guard                                                                                      # 요청 성능 기록에 Guardrails 검사 결과를 추가
 from ..model.agent_state_model import GuardResult                                                                        # Guardrails 판정 자료형
 
 logger = logging.getLogger(__name__)                                                                                     # 모듈 단위로 Guardrails 처리 상태와 실패를 기록
@@ -33,6 +38,40 @@ OUT_OF_SCOPE_ANSWER = "관세율, FTA, 원산지결정기준, 품목분류, 무�
 MAX_CHECK_CHARS = 150_000                                                                                                # YAML 의 max_length 보다 작아야 한다
 CHECK_TIMEOUT_SECONDS = 75                                                                                               # YAML 의 모델 호출 30초 × 2회보다 크게
 RAILS: dict[str, Guardrails] = {}                                                                                        # 설정 폴더별 NeMo 객체. 모든 요청이 재사용
+
+
+# ==============================================================
+# 검사 한 건 안에서 NeMo 가 센 모델 호출 값. 확인하지 못한 값은 None 으로 두고 추정하지 않는다.
+# ==============================================================
+@dataclass
+class GuardMeasure:
+    llm_calls: int | None = None                                                                                         # 검사 안의 모델 호출 수
+    llm_seconds: float | None = None                                                                                     # 그 모델 호출 시간 합계(검사 전체 시간에 포함됨)
+    input_tokens: int | None = None                                                                                      # API 가 알려 준 입력 토큰 합계(제공되지 않으면 None)
+    output_tokens: int | None = None                                                                                     # API 가 알려 준 출력 토큰 합계(제공되지 않으면 None)
+
+
+# ==============================================================
+# 전용 이벤트 루프 안에서 검사 코루틴을 실행하고 NeMo 의 모델 호출 통계를 읽어 측정 객체에 담는다
+# NeMo 는 검사마다 통계(llm_stats_var)를 새로 만들어 같은 Task 에 남기므로, 검사가 끝난 직후 같은 코루틴에서 읽는다.
+# 검사 결과와 예외는 그대로 전달한다.
+# ==============================================================
+async def measure_rails(check: Coroutine[Any, Any, RailsResult], measure: GuardMeasure) -> RailsResult:
+    llm_stats_var.set(None)                                                                                              # 이전 검사의 통계가 섞이지 않게 비움
+    try:
+        return await check                                                                                               # 실제 NeMo 검사 실행
+    finally:
+        stats = llm_stats_var.get()                                                                                      # 이 검사가 만든 통계(모델을 부르지 않았으면 None)
+
+        if stats is not None and stats.get_stat("total_calls") > 0:                                                      # 모델 호출이 센 경우에만 값을 채움
+            measure.llm_calls = int(stats.get_stat("total_calls"))                                                       # NeMo 가 센 모델 호출 수
+            measure.llm_seconds = round(float(stats.get_stat("total_time")), 3)                                          # 모델 호출 시간 합계
+            prompt_tokens = stats.get_stat("total_prompt_tokens")                                                        # API 응답에 토큰이 있을 때만 0보다 큼
+            completion_tokens = stats.get_stat("total_completion_tokens")
+
+            if prompt_tokens or completion_tokens:                                                                       # 토큰이 없으면 0 으로 위장하지 않고 None 으로 둠
+                measure.input_tokens = int(prompt_tokens)
+                measure.output_tokens = int(completion_tokens)
 
 
 # ==============================================================
@@ -87,13 +126,33 @@ class TradeGuardService:
         finally:
             rails.rails_engine.events_history_cache.clear()                                                              # NeMo 가 쌓는 대화 기록(원문)을 비운다
 
+    # ==============================================================
+    # 검사 한 건을 실행하고 시간·통과 여부·모델 호출 값을 요청 성능 기록에 남긴다
+    # 검사 방식과 결과는 execute_rails 가 정한 그대로이며, 측정이 실패 처리나 예외를 바꾸지 않는다.
+    # check: input(질문) / documents(근거 자료, answer_agent 안에서 실행) / output(답변)
+    # ==============================================================
+    def run_rails(self, config_name: str, messages: list[dict], rail_type: RailType) -> str | None:
+        check = "documents" if config_name == "documents" else rail_type.value                                           # 성능 기록에서 쓰는 검사 종류 이름
+        measure = GuardMeasure()                                                                                         # 검사 안의 모델 호출 값을 받을 객체(확인하지 못하면 None 유지)
+        started = perf_counter()                                                                                         # 검사 전체 시간 측정 시작
+        status = "ERROR"                                                                                                 # 아래에서 끝까지 도달하면 PASSED 또는 BLOCKED 로 바꿈
+
+        try:
+            rail = self.execute_rails(config_name, messages, rail_type, measure)                                         # 기존 검사 로직 그대로 실행
+            status = "PASSED" if rail is None else "BLOCKED"                                                             # 정책 차단은 실패가 아니라 BLOCKED 로 구분
+            return rail                                                                                                  # 통과는 None, 차단은 Rail 이름
+        finally:
+            add_guard(check, perf_counter() - started, status, measure.llm_calls, measure.llm_seconds,                   # 예외가 나도 검사 시간과 ERROR 상태를 기록
+                      measure.input_tokens, measure.output_tokens)
+
     # NeMo 검사 1회: 통과하면 None, 차단하면 차단한 rail 이름, 검사를 못 하면 RuntimeError
 
     # ==============================================================
     # 동기 호출을 전용 루프로 넘겨 통과·정책 차단·실행 실패를 구분
+    # measure 에는 검사 안의 모델 호출 값을 담는다(측정 전용, 검사 결과에는 쓰지 않는다).
     # 반환은 None 또는 차단 rail 이름이다. 실패·시간 초과·알 수 없는 상태는 guard_unavailable 예외로 종료한다.
     # ==============================================================
-    def run_rails(self, config_name: str, messages: list[dict], rail_type: RailType) -> str | None:
+    def execute_rails(self, config_name: str, messages: list[dict], rail_type: RailType, measure: GuardMeasure) -> str | None:
 
         # --------------------------------------------------------------
         # 검사 장애와 정책 차단 구분
@@ -104,7 +163,8 @@ class TradeGuardService:
             raise RuntimeError("guard_unavailable")                                                                      # NeMo 는 너무 긴 입력을 정책 차단처럼 돌려준다
 
         try:
-            result = run_in_background_loop(self.check_rails(config_name, messages, rail_type), CHECK_TIMEOUT_SECONDS)   # 동기 노드는 전용 루프에서 나온 결과를 제한 시간까지 기다림
+            check = measure_rails(self.check_rails(config_name, messages, rail_type), measure)                           # 같은 검사에 모델 호출 통계 읽기를 덧붙인 코루틴
+            result = run_in_background_loop(check, CHECK_TIMEOUT_SECONDS)                                                # 동기 노드는 전용 루프에서 나온 결과를 제한 시간까지 기다림
         except Exception as error:
             logger.error("Guardrails 실행 실패: type=%s", type(error).__name__)                                              # 사용자 입력이나 비밀값 대신 예외 종류만 로그로 남김
             raise RuntimeError("guard_unavailable") from None                                                            # except의 원인 메시지 연결을 숨기고 호출자에 표준 실패 코드 전달

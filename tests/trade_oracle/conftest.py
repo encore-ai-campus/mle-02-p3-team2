@@ -5,6 +5,7 @@
 """
 
 import os                                                                                                    # 테스트 실행 환경의 tracing 설정을 제어한다
+import socket                                                                                               # 외부 네트워크 연결 시도를 차단하고 탐지
 import sys                                                                                                   # Oracle 접속 헬퍼가 있는 경로를 Fixture에서 등록한다
 from pathlib import Path                                                                                     # 저장소 기준 경로 계산에 사용한다
 
@@ -40,6 +41,46 @@ for library in (httpx, httpx2):
 
 
 # ==============================================================
+# 외부 접속 시험(TRADE_TCA_INTEGRATION·TRADE_NEO4J_INTEGRATION·TRADE_ORACLE_INTEGRATION=1)을 명시하지 않으면
+# 루프백이 아닌 모든 소켓 연결(Oracle·Neo4j·OpenAI·Langfuse 포함)을 막고, 시도 자체를 시험 실패로 알리는 Fixture
+# 환경변수를 비우는 것만으로는 접속 경로를 보장할 수 없어 연결 시도 지점에서 직접 차단한다. 접속 정보는 출력하지 않는다.
+# ==============================================================
+INTEGRATION_FLAGS = ("TRADE_TCA_INTEGRATION", "TRADE_NEO4J_INTEGRATION", "TRADE_ORACLE_INTEGRATION")                # 실제 외부 접속을 허용하는 명시적 승인 표식
+LOOPBACK_HOSTS = ("127.0.0.1", "::1", "localhost")                                                           # 같은 PC 안의 연결은 허용
+
+
+@pytest.fixture(autouse=True)
+def block_external_connections(monkeypatch):
+    attempts: list[str] = []                                                                                 # 막은 연결 시도(포트 번호만 기록)
+
+    if any(os.environ.get(flag) == "1" for flag in INTEGRATION_FLAGS):                                       # 외부 접속 시험을 명시한 실행은 그대로 둔다
+        yield attempts
+        return
+    real_connect = socket.socket.connect                                                                     # 허용할 루프백 연결에 쓸 원래 함수
+    real_connect_ex = socket.socket.connect_ex
+
+    def is_external(address: object) -> bool:
+        return isinstance(address, tuple) and str(address[0]) not in LOOPBACK_HOSTS                          # 튜플 주소의 호스트가 루프백이 아니면 외부
+
+    def guarded_connect(self, address):
+        if is_external(address):
+            attempts.append(str(address[1]))                                                                 # 호스트 대신 포트만 남겨 접속 정보를 노출하지 않는다
+            raise RuntimeError(f"테스트에서 외부 네트워크 연결을 차단했습니다 (포트 {address[1]}).")
+        return real_connect(self, address)
+
+    def guarded_connect_ex(self, address):
+        if is_external(address):
+            attempts.append(str(address[1]))
+            return 1                                                                                         # connect_ex 는 예외 대신 오류 코드를 돌려주는 규약
+        return real_connect_ex(self, address)
+
+    monkeypatch.setattr(socket.socket, "connect", guarded_connect)
+    monkeypatch.setattr(socket.socket, "connect_ex", guarded_connect_ex)
+    yield attempts
+    assert not attempts, f"외부 연결 시도가 있었습니다(포트 {attempts}). 외부 접속 시험은 TRADE_TCA_INTEGRATION=1 등으로 명시하세요."
+
+
+# ==============================================================
 # 세션 동안 한 번만 실제 Oracle에서 읽기 전용 임베딩 벡터를 조회하는 Fixture
 # ==============================================================
 @pytest.fixture(scope="session")
@@ -68,7 +109,10 @@ def stored_vector() -> list[float]:
 def mock_llm(stored_vector, monkeypatch):
     """요청한 테스트에만 모의 응답기를 설치하고 Fixture 종료 때 monkeypatch가 패치를 되돌린다."""
     from simple_project_mocks import MockLLM                                                                 # Project 통합 시험에서 OpenAI와 Guardrails 경계를 대체할 공통 모의 객체
+    from trade_compliance_assistant.simple_project.controller import trade_controller     # 공유 자원 캐시를 시험마다 비우기 위한 Controller 모듈
 
+    trade_controller.close_shared_resources()                                                                # 앞선 시험의 모의 클라이언트가 공유 자원에 남지 않도록 기존 자원을 닫고 캐시를 비움
     mock = MockLLM(stored_vector)                                                                            # 기존 임베딩 한 건을 모의 SDK 응답에 제공
     mock.install(monkeypatch)                                                                                # OpenAI 전송과 Guardrails 판정 지점을 테스트 객체에 연결
-    return mock                                                                                              # 호출·프롬프트·응답 이력을 테스트가 검사할 수 있게 반환
+    yield mock                                                                                              # 호출·프롬프트·응답 이력을 테스트가 검사할 수 있게 반환
+    trade_controller.close_shared_resources()                                                                # 이 시험의 모의 클라이언트가 다음 시험에 남지 않도록 자원을 닫고 캐시를 비움

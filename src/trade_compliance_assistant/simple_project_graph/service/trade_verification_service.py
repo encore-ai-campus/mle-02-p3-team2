@@ -17,8 +17,9 @@ from typing import Literal                                                      
 from openai import OpenAI                                                                                               # Controller가 공급하는 모델 Client 타입
 from pydantic import BaseModel, Field                                                                                   # 검증 응답의 JSON 필드 타입과 기본값 정의
 
-from .question_analysis_service import ask_structured                                                                   # LangChain의 구조화 모델 호출을 공통 이용
-from .trade_answer_service import DATE, WITHHOLD_MARK, check_answer, long_codes                                         # 답변의 보류 표시와 인용·세율·번호 검사 재사용
+from .question_analysis_service import QuestionAnalysis, ask_structured                                                 # LangChain의 구조화 모델 호출을 공통 이용
+from .trade_classification_service import check_stance_wording, judge                                                   # 확정 상태와 맞지 않는 분류 확정 표현 검사
+from .trade_answer_service import CITATION, DATE, DIRECT_NOTICE, WITHHOLD_MARK, check_answer, long_codes                                         # 답변의 보류 표시와 인용·세율·번호 검사 재사용
 from ..model.agent_state_model import DataRestriction, TradeState, VerificationReport                                   # State·제한·검증 판정 자료형
 from ..model.evidence_model import EvidenceDocument                                                                     # 근거 문서 자료형
 from ..model.search_model import HsCandidate                                                                            # 구성품별 HS 후보 자료형
@@ -213,6 +214,42 @@ def check_required(answer: str, candidates: list[HsCandidate]) -> list[str]:
 
 
 # ==============================================================
+# L2 정형 답변 검사: 정해진 문장이 요청한 한국 관세율 문서와 정확히 맞는지 코드로 확인
+# 일반 코드 검사(인용·세율 숫자·번호·날짜·분류 단정)는 review 가 따로 수행하고, 여기서는 정형 답변에만 필요한 조건을 본다.
+# ==============================================================
+def check_direct_answer(answer: str, documents: list[EvidenceDocument], analysis: dict, restrictions: list[DataRestriction]) -> list[str]:
+    codes: list[str] = analysis.get("hs_codes", [])                                                                     # 질문에서 읽은 코드
+    problems: list[str] = []                                                                                            # 정형 답변 조건 위반 목록
+
+    if restrictions or analysis.get("importers") != ["KOR"] or len(codes) != 1:                                         # 단순 한국 관세율 조회 조건
+        problems.append("정형 답변 대상 조건이 아닙니다.")                                                                           # 조건 자체가 어긋남
+    tariffs = [doc for doc in documents if doc["kind"] == "tariff"]                                                     # 관세율 문서
+
+    if len(documents) != 1 or len(tariffs) != 1:                                                                        # 근거는 관세율 문서 하나뿐이어야 한다
+        problems.append("정형 답변은 관세율 문서 하나만 근거로 삼을 수 있습니다.")                                                             # 사례·규정이 섞인 경우 포함
+    elif len(codes) == 1:
+        doc = tariffs[0]                                                                                                # 유일한 관세율 문서
+        code = re.sub(r"\D", "", codes[0])                                                                              # 정규화한 요청 코드
+
+        if doc["id"] != f"TARIFF:KOR:{code[:6]}":
+            problems.append(f"요청한 한국 HS6의 관세율 문서가 아닙니다: {doc['id']}")                                                   # 영역·HS6 불일치
+
+        if not doc["rates"] or doc["national_count"] < 1:
+            problems.append("관세율 표에 세부 번호가 없습니다.")                                                                      # 표시할 세율 행 없음
+
+        if len(code) == 10 and any(re.sub(r"\D", "", rate["national_code"]) != code for rate in doc["rates"]):
+            problems.append("HSK 10자리 조회인데 입력한 번호와 정확히 같지 않은 세부 번호가 표에 있습니다.")                                          # 정규화 코드의 정확한 일치
+        cited = set(CITATION.findall(answer))                                                                           # 답변이 인용한 근거 ID
+
+        if cited != {doc["id"]}:
+            problems.append("정형 답변이 관세율 문서 외의 근거를 인용했거나 인용하지 않았습니다.")                                                   # 인용은 해당 문서 하나
+    if DIRECT_NOTICE not in answer:
+        problems.append("정형 답변의 고정 안내 문구가 없습니다.")                                                                       # 확정 아님 안내 누락
+    return problems                                                                                                     # 비어 있으면 정형 답변 조건 충족
+
+
+
+# ==============================================================
 # 답변과 이를 생성할 때 사용한 같은 근거의 정합성을 판정
 # 코드로 확인 가능한 조건을 먼저 확인하고 남은 의미 판단을 LLM에 위임한다.
 # ==============================================================
@@ -259,9 +296,14 @@ class TradeVerificationService:
         problems = (check_answer(answer, state["question"], documents, candidates)
                     + check_written_codes(answer, state["grounds"]) + check_dates(answer, state["grounds"])
                     + check_required(answer, candidates) + check_candidate_history(answer, state.get("graph"))
-                    + check_compared_codes(answer, documents, candidates, state.get("target_evidence") or {}))          # 인용·품목번호·날짜·대상별 필수항목 검사를 한 목록으로 결합
+                    + check_compared_codes(answer, documents, candidates, state.get("target_evidence") or {})
+                    + check_stance_wording(answer, judge(QuestionAnalysis(**state["analysis"]))))          # 인용·품목번호·날짜·대상별 필수항목 검사를 한 목록으로 결합
+        if state.get("answer_mode") == "template":                                                                      # 정형 답변이면 정형 답변 조건도 함께 검사
+            problems += check_direct_answer(answer, documents, state["analysis"], state.get("restrictions") or [])      # 요청 코드·문서·인용·고정 안내 일치
         if problems:                                                                                                    # 코드 검사 결과가 있으면 의미 검증 API보다 먼저 종료
             return self.report("unsupported", problems, "code")                                                         # 문제 목록을 Supervisor에 전달해 복구 경로 선택에 활용
+        if state.get("answer_mode") == "template":                                                                      # 코드 검사를 모두 통과한 정형 답변은 문장 주장이 없어 의미 검증 모델을 부르지 않는다
+            return self.report("supported", [], "code")                                                                 # 모델 호출 없는 지원 판정
 
         # --------------------------------------------------------------
         # 3단계: LLM 의미 검증 (코드 검사를 통과한 답변만)

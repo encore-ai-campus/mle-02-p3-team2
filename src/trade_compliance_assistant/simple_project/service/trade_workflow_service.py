@@ -22,8 +22,10 @@ from ..model.agent_state_model import (AgentLogEntry, AgentNode, AgentWork, Data
 from ..model.evidence_model import CaseDocument, EvidenceDocument, RagDocument, TariffDocument                            # 근거 문서 자료형
 from ..model.search_model import HsCandidate                                                                              # 구성품별 HS 후보 자료형
 from .question_analysis_service import QuestionAnalysis                                                                   # Planner 분석 dict를 검증된 자료형으로 복원
+from .trade_classification_service import judge                                                                           # 판단 유형과 확정 상태
 from ..tracing import get_client, traced                                                                                  # Langfuse trace 접근과 노드별 실행 추적
-from .trade_answer_service import (POLICY_WITHHELD_ANSWER, WITHHELD_ANSWER, TradeAnswerService, build_notices)            # 답변과 정책 안내 생성
+from ..performance import add_stage                                                                                       # compile 시간을 요청 성능 기록에 추가
+from .trade_answer_service import (POLICY_WITHHELD_ANSWER, WITHHELD_ANSWER, TradeAnswerService, build_notices, direct_answer)  # 답변과 정책 안내 생성
 from .trade_guard_service import BLOCKED_ANSWER, TradeGuardService                                                        # 질문·문서·최종 답변 안전 검사
 from .trade_planner_service import TradePlannerService                                                                    # 질문 분석과 검색 계획 수립
 from .trade_search_service import TradeSearchService                                                                      # 문서·HS 코드·관세 자료 검색
@@ -55,9 +57,9 @@ AGENT_STATE = {
     "data_agent": (("question", "analysis", "plan", "reference", "restrictions", "evidence", "code_names",
                     "target_candidates"),
                    ("hs_candidates", "code_names", "tariffs", "gaps", "target_evidence")),
-    "answer_agent": (("question", "documents", "hs_candidates", "code_names", "gaps", "restrictions",
+    "answer_agent": (("question", "analysis", "documents", "hs_candidates", "code_names", "gaps", "restrictions",
                       "recovery", "previous_problems", "plan", "target_evidence"),
-                     ("answer", "grounds", "status", "blocked_reason")),
+                     ("answer", "grounds", "status", "blocked_reason", "answer_mode")),
     "verification_agent": (("question", "answer", "grounds", "documents", "hs_candidates", "restrictions",
                             "analysis", "plan", "reference", "target_evidence"),
                            ("verification", "verification_history")),
@@ -149,8 +151,11 @@ class TradeWorkflowService:
     #   반환: 최종 State에 이 요청의 LLM 호출·토큰 합계를 추가한 dict
     # ==============================================================
     def run(self, question: str, search_only: bool = False, technique: str | None = None) -> TradeState:
-        state = self.build().invoke({"question": question, "search_only": search_only},                                   # 시작 State에는 외부 입력만 넣음
-                                    config={"callbacks": [self.usage], "recursion_limit": RECURSION_LIMIT})               # callback과 최종 순환 상한을 실행 설정으로 전달
+        compile_started = perf_counter()                                                                                  # StateGraph 조립·compile 시간 측정 시작
+        graph: CompiledStateGraph = self.build()                                                                          # 요청마다 새로 조립해 compile(재사용하지 않음)
+        add_stage("compile", perf_counter() - compile_started)                                                            # compile 시간(workflow 단계 시간 안에 포함됨)
+        state = graph.invoke({"question": question, "search_only": search_only},                                          # 시작 State에는 외부 입력만 넣음
+                             config={"callbacks": [self.usage], "recursion_limit": RECURSION_LIMIT})                      # callback과 최종 순환 상한을 실행 설정으로 전달
         return {**state, "llm_usage": self.usage.totals}                                                                  # **state 복사 뒤 사용량 결과 키를 덧붙임
 
     # ==============================================================
@@ -360,17 +365,24 @@ class TradeWorkflowService:
         concept = state["plan"]["concept"]                                                                                # 개념 질문 여부에 따라 HS 번호 정보를 차단
         messages: list[BaseMessage] = self.answer.build_prompt(state["question"], state["documents"], state.get("hs_candidates") or [],
                                                                gaps, {} if concept else state.get("code_names") or {}, concept,
-                                                               state.get("target_evidence"))                              # 질문·문서·대상별 근거 ID를 프롬프트에 전달
+                                                               state.get("target_evidence"), judgment=judge(QuestionAnalysis(**state["analysis"])))  # 질문·문서·대상별 근거 ID를 프롬프트에 전달
         grounds = messages[1].content                                                                                     # 사용자 메시지 본문을 Verification에도 동일하게 전달
+        direct: str | None = None                                                                                         # 정형 답변이 만들어지면 그 문장
 
-        if state.get("recovery") != "regenerate":                                                                         # 최초 답변과 재검색 뒤 답변은 새 근거에 대해 문서 검사를 수행
+        if state["plan"].get("direct_tariff") and state.get("answer_mode") is None:                                       # 첫 시도에서만 정형 답변을 쓰고 전환한 뒤에는 다시 쓰지 않는다
+            direct = direct_answer(state["analysis"], state["documents"], state["reference"]["evaluated_date"],
+                                   state.get("gaps") or [], state.get("restrictions") or [])                              # 조건이 어긋나면 None 이므로 기존 모델 답변 경로
+
+        if state.get("recovery") not in ("regenerate", "template_fallback"):                                              # 최초 답변과 재검색 뒤 답변은 새 근거에 대해 문서 검사를 수행
 
             if blocked := self.guard.check_documents(grounds):
                 return {"status": blocked["status"], "blocked_reason": blocked["blocked_reason"],
                         "answer": blocked["answer"], "grounds": grounds}                                                  # 문서가 검사에 걸리면 답변 생성 전에 차단 결과를 반환
-        else:
+        elif state.get("recovery") == "regenerate":
             messages = self.answer.add_feedback(messages, state["previous_problems"])                                     # 재생성 요청에 이전 검증 문제를 추가
-        return {"answer": self.answer.generate(messages), "grounds": grounds}                                             # 생성 답변과 다음 검증에 전달할 근거 본문을 함께 반환
+        if direct is not None:
+            return {"answer": direct, "grounds": grounds, "answer_mode": "template"}                                      # 모델 호출 없이 정형 답변
+        return {"answer": self.answer.generate(messages), "grounds": grounds, "answer_mode": "llm"}                       # 기존 모델 답변
 
     # ==============================================================
     # Answer 결과를 검증하고 검증 횟수·복구 이력을 State에 추가

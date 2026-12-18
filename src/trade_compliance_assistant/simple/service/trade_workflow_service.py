@@ -4,7 +4,7 @@
                  └──(종료)──→ END
 질문에 따라 거치는 Agent 가 다릅니다. 검색·SQL·답변·검사 로직은 각 Service 에 있고 여기서는 순서만 정합니다.
 어떤 Agent 가 왜 실행됐고 무슨 조건으로 찾았는지는 agent_log 와 로그에 남습니다.
-(실행한 SQL 과 바인드 값은 logs/trade_compliance_assistant/simple/sql.log)
+(실행한 SQL 과 바인드 값은 logs/trade_compliance_assistant/simple/<날짜>/sql.log)
 """
 
 import logging                                                                                                            # Agent 배정과 처리 시간 로그
@@ -16,6 +16,7 @@ from langgraph.graph.state import CompiledStateGraph                            
 from . import trade_supervisor_service as supervisor                                                                      # 다음 Agent를 고르는 규칙 기반 Supervisor
 from ..config import FUSED_TOP_K, SEARCH_TOP_K                                                                            # 개별 검색 및 결합 순위 상한
 from .question_analysis_service import QuestionAnalysis                                                                   # State의 분석 dict를 다시 해석할 Pydantic 모델
+from .trade_classification_service import check_stance_wording, judge                                                     # 판단 유형과 확정 상태
 from .trade_answer_service import (POLICY_WITHHELD_ANSWER, WITHHELD_ANSWER, WITHHOLD_MARK, TradeAnswerService,
                                    build_notices, check_answer)                                                           # 답변 생성과 코드 검사, 보류·안내 문구 구성
 from .trade_planner_service import TradePlannerService                                                                    # 질문 분석과 조회 계획 수립
@@ -197,7 +198,7 @@ class TradeWorkflowService:
         gaps = [*(item["message"] for item in state["restrictions"]), *(state.get("gaps") or [])]                         # 정책 제한 및 세율 자료 누락을 모델 입력용 목록으로 합침
         answer: str = self.answer.generate(self.answer.build_prompt(                                                      # 검색 근거·HS 후보·누락 정보를 포함한 프롬프트로 답변 생성
                  state["question"], state["documents"], state.get("hs_candidates") or [], gaps,
-                 state.get("code_names") or {}))
+                 state.get("code_names") or {}, judgment=judge(QuestionAnalysis(**state["analysis"]))))
         conditions: AgentConditions = {"document_ids": [doc["id"] for doc in state["documents"]]}                         # 실행 추적에 모델에게 전달한 근거 문서 ID 기록
 
         if answer.startswith(WITHHOLD_MARK):                                                                              # 근거가 질문에 맞지 않는다고 판단한 경우
@@ -212,6 +213,7 @@ class TradeWorkflowService:
     def check_work(self, state: TradeState) -> tuple[TradeState, AgentConditions]:
         candidates: list[HsCandidate] = state.get("hs_candidates") or []                                                  # 검색 전용 등 후보 키가 없는 State는 빈 후보 목록으로 검사
         problems: list[str] = check_answer(state["answer"], state["question"], state["documents"], candidates)            # LLM 검증 호출 없이 답변 주장과 입력 근거를 대조
+        problems += check_stance_wording(state["answer"], judge(QuestionAnalysis(**state["analysis"])))                                       # 확정 전 상태에서 분류를 확정하는 표현을 막음
         conditions: AgentConditions = {"checks": "check_answer", "problems": len(problems)}                               # 실행 추적에 수행한 검사와 발견한 위반 수를 기록
 
         if problems:                                                                                                      # 인용·번호·세율 검사에 실패하면 답변 상태를 완료로 표시하지 않음

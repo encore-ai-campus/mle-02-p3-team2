@@ -122,7 +122,7 @@ needs_oracle = pytest.mark.skipif(os.environ.get("TRADE_TCA_INTEGRATION") != "1"
 # ==============================================================
 @pytest.fixture(scope="module")
 def repository():
-    from trade_compliance_assistant.simple.controller.trade_controller import create_resources                               # 실제 Controller의 객체 조립 결과에서 Repository를 준비
+    from trade_compliance_assistant.simple.controller.trade_controller import create_resources            # 실제 Controller의 객체 조립 결과에서 Repository를 준비
     return create_resources()[0]                                                                                             # 조립된 업무 객체 튜플에서 Repository만 반환
 
 
@@ -151,8 +151,8 @@ def changed(rows: list[dict], kind: str, usage: str) -> DataUsagePolicy:
 def retrieve(repository, question: str, policy: DataUsagePolicy | None = None) -> dict:
     # 입력: 질문 및 선택 정책
     # 반환: Controller가 만든 검색 결과 구조
-    from trade_compliance_assistant.simple.controller.trade_controller import TradeController                                # 데이터 사용 정책의 허용·제한 분기를 검사할 Controller
-    from trade_compliance_assistant.simple.service.trade_search_service import TradeSearchService                            # Oracle 검색 대신 정책 및 검색 호출 경계를 검사할 Search Service
+    from trade_compliance_assistant.simple.controller.trade_controller import TradeController             # 데이터 사용 정책의 허용·제한 분기를 검사할 Controller
+    from trade_compliance_assistant.simple.service.trade_search_service import TradeSearchService         # Oracle 검색 대신 정책 및 검색 호출 경계를 검사할 Search Service
     search = TradeSearchService(None, repository, policy)                                                                    # 정책을 고정 주입해 실제 검색 흐름의 판정만 관찰
     return TradeController().respond(search, None, question, True, lambda step: None)                                        # 화면 추적 콜백만 비우고 검색 전용 Controller 응답 반환
 
@@ -165,7 +165,7 @@ def test_loaded_policy_supports_only_korea_and_keeps_foreign_hs_codes(repository
     policy = DataUsagePolicy(rows)                                                                                           # 읽기 전용으로 가져온 실제 정책행을 판정 객체로 구성
     assert repository.supported_territories(policy) == {"KOR"}                                                               # 현행 정책이 관세율 지원 국가를 한국으로 제한하는지 확인
     assert len(policy.allowed(TARIFF_RATE, SQL_PATH)) == 1                                                                   # SQL 조회 허용 관세 원천이 예상 한 건인지 확인
-    assert len(policy.allowed(HS_CODE, SQL_PATH)) == 13                                                                      # 국내 2 + 외국 11: 관세율 정책과 별도 보존
+    assert len(policy.allowed(HS_CODE, SQL_PATH)) == 4                                                                       # 국내 2 + 미국·대만 2: 관세율 정책과 별도 보존, 4개국 밖 영역 자료는 정비로 삭제됨
     for kind in ("FIXED_CHUNK", "STANDARD_ITEM", "STRATEGIC", "TRADE_MEASURE"):                                              # 현행 SQL 조회에서 제외해야 하는 자료 종류 순회
         assert policy.allowed(kind, SQL_PATH) == []                                                                          # 각 종류가 업무 검색 허용 목록에 들어오지 않는지 확인
 
@@ -185,7 +185,7 @@ def test_korean_2026_rates_are_answered_with_conditional_notice(repository):
 # ==============================================================
 @needs_oracle
 @pytest.mark.parametrize(("question", "reason", "word"), [
-    ("330499 를 베트남에 수출하면 관세율은?", "NOT_USE", "지원하지 않는 자료"),
+    ("330499 를 대만에 수출하면 관세율은?", "NOT_USE", "지원하지 않는 자료"),               # 4개국 중 관세율 사용 판정이 NOT_USE 인 대만(정책 제한 검증 유지)
     ("2027-01-01 기준으로 330499 를 한국으로 수입하면 관세율은?", NOT_SECURED, "2027년 관세율은 자료 미확보"),
 ])
 def test_restricted_tariff_is_distinguished_from_missing_data(repository, question, reason, word):
@@ -194,6 +194,21 @@ def test_restricted_tariff_is_distinguished_from_missing_data(repository, questi
     assert [item["reason"] for item in result["restrictions"]] == [reason]                                                   # 예상한 정책 코드 하나만 제한 사유로 반환
     assert word in result["restrictions"][0]["message"]                                                                      # 사용자용 안내에 조건별 설명이 포함되는지 확인
     assert not any("자료가 없습니다" in gap for gap in result["gaps"])                                                              # 정책 제한을 단순 자료 누락 메시지와 혼동하지 않음
+
+
+# ==============================================================
+# 정비로 자료를 삭제한 국가(베트남)는 정책 제한이 아닌 자료 없음으로 처리하고 세율을 답하지 않는지 확인
+# ==============================================================
+@needs_oracle
+def test_country_outside_the_four_has_no_rate_data_and_no_rate_is_answered(repository):
+    from trade_compliance_assistant.simple.controller.trade_controller import TradeController             # 정책 판정 이후 검색 호출을 검사할 Controller
+
+    result = retrieve(repository, "330499 를 베트남에 수출하면 관세율은?")                                                       # 검색 전용 경로에서 삭제된 영역 질문 처리
+    assert result["documents"] == [] and result["restrictions"] == []                                                            # 세율 근거가 없고 정책 제한(NOT_USE)이 아니라 자료 없음으로 구분되는지 확인
+    assert any("베트남의 HS 330499 현재 관세율 자료가 없습니다" in gap for gap in result["gaps"])                                      # 자료 없음 사유가 사용자 안내에 남는지 확인
+    answer = TradeController().run("330499 를 베트남에 수출하면 관세율은?")                                                         # 일반 업무 Controller 경로에서도 같은 질문 처리
+    assert (answer["status"], answer["withheld_reason"]) == ("WITHHELD", "NO_EVIDENCE")                                          # 답변 보류와 근거 없음 사유(정책 제한과 다른 코드) 확인
+    assert answer["documents"] == [] and "%" not in answer["answer"]                                                             # 미지원 국가의 세율이 답변에 들어가지 않는지 확인
 
 
 # ==============================================================
@@ -211,9 +226,9 @@ def test_past_date_before_validity_is_no_data_not_a_policy_restriction(repositor
 # ==============================================================
 @needs_oracle
 def test_controller_withholds_foreign_tariff_with_policy_reason(repository):
-    from trade_compliance_assistant.simple.controller.trade_controller import TradeController                                # 정책 판정 이후 검색 호출을 검사할 Controller
+    from trade_compliance_assistant.simple.controller.trade_controller import TradeController             # 정책 판정 이후 검색 호출을 검사할 Controller
 
-    result = TradeController().run("330499 를 베트남에 수출하면 관세율은?")                                                               # 일반 업무 Controller 경로에서 제한 질문 처리
+    result = TradeController().run("330499 를 대만에 수출하면 관세율은?")                                                                # 일반 업무 Controller 경로에서 NOT_USE 국가 질문 처리
     assert (result["status"], result["withheld_reason"]) == ("WITHHELD", "POLICY_RESTRICTED")                                # 답변 보류와 정책 제한 상태 코드 확인
     assert "지원하지 않는 자료" in result["answer"] and result["documents"] == []                                                    # 안내는 주되 허용되지 않은 문서는 반환하지 않음
 
@@ -223,7 +238,7 @@ def test_controller_withholds_foreign_tariff_with_policy_reason(repository):
 # ==============================================================
 @needs_oracle
 def test_policy_change_is_applied_to_rates_search_index_and_cache(repository, rows):
-    from trade_compliance_assistant.simple.service.trade_search_service import (CASE_KIND, RULE_KIND,                        # 검색 종류 식별값과 실제 검색 동작을 함께 확인할 상수·Service
+    from trade_compliance_assistant.simple.service.trade_search_service import (CASE_KIND, RULE_KIND,     # 검색 종류 식별값과 실제 검색 동작을 함께 확인할 상수·Service
                                                                                            TradeSearchService)
     current = DataUsagePolicy(rows)                                                                                          # 현재 정책으로 검색할 때의 기준 코퍼스 생성
     before = TradeSearchService(None, repository, current).corpus                                                            # 현재 허용 자료 종류를 기준 객체로 보관
@@ -250,13 +265,14 @@ def test_policy_change_is_applied_to_rates_search_index_and_cache(repository, ro
 @needs_oracle
 def test_allowing_a_foreign_file_needs_no_country_code_change(repository, rows):
     opened = changed(rows, TARIFF_RATE, "USE")                                                                               # DB 행 대신 읽은 정책 사본에서 외국 파일 사용을 허용
-    assert "VNM" in repository.supported_territories(opened)                                                                 # 국가 마스터를 바꾸지 않아도 파일 정책으로 국가가 노출됨
-    document = repository.tariff_document("VNM", "330499", "33049990",                                                       # 시험 국가·HS에 대한 Oracle 세율 문서 구성
-                                          repository.rates(opened, "VNM", "330499"))
-    assert {rate["rate_kind"]: rate["raw"] for rate in document["rates"]} == {                                               # 네 세율 종류의 원문 값과 유형별 대응 확인
-        "MFN": "18%", "KORAS": "5%", "KORVN": "0%", "RCEP": "12%"}
+    assert {"TWN", "USA"} <= repository.supported_territories(opened)                                                        # 국가 마스터를 바꾸지 않아도 파일 정책으로 국가가 노출됨
+    assert "VNM" not in repository.supported_territories(opened)                                                             # 정비로 자료를 삭제한 영역은 정책을 열어도 지원 국가가 되지 않음
+    document = repository.tariff_document("TWN", "330499", "33049990",                                                       # 시험 국가·HS에 대한 Oracle 세율 문서 구성
+                                          repository.rates(opened, "TWN", "330499"))
+    assert {rate["rate_kind"]: rate["raw"] for rate in document["rates"]} == {                                               # 대만 일반세율(MFN) 원문 값 확인
+        "MFN": "0%"}
     assert document["source_as_of"] == "20251231" and document["start_unknown_count"] == len(document["rates"])              # 원천 제공일 및 시작일 미확인 수를 모든 반환 행과 비교
-    past = repository.rates_for(opened, ["VNM"], ["330499"], "20240501")                                                     # 세율 시작 전 과거 날짜로 별도 조회
+    past = repository.rates_for(opened, ["TWN"], ["330499"], "20240501")                                                     # 세율 시작 전 과거 날짜로 별도 조회
     assert past == {}                                                                                                        # 확인된 시작일보다 앞선 기간에는 행을 반환하지 않음
 
 
@@ -271,7 +287,7 @@ def test_policy_read_failure_does_not_fall_back_to_allowing(repository):
     class Broken(Exception):
         pass
 
-    from trade_compliance_assistant.simple.service.trade_search_service import TradeSearchService                            # 검색어 전달 및 필터링 결과를 확인할 Search Service
+    from trade_compliance_assistant.simple.service.trade_search_service import TradeSearchService         # 검색어 전달 및 필터링 결과를 확인할 Search Service
 
     # ==============================================================
     # 정책을 읽으려는 시점에 Broken 예외를 발생시키는 지역 함수
@@ -296,7 +312,7 @@ def test_policy_read_failure_does_not_fall_back_to_allowing(repository):
 def test_concurrent_requests_never_share_an_index_built_with_another_policy(repository, rows):
     from concurrent.futures import ThreadPoolExecutor                                                                        # 동시 검색 호출 시 스레드 풀 실행을 확인할 도구
 
-    from trade_compliance_assistant.simple.service.trade_search_service import (CASE_KIND, RULE_KIND,                        # 검색 종류별 동작 및 호출 인자를 확인할 상수·Service
+    from trade_compliance_assistant.simple.service.trade_search_service import (CASE_KIND, RULE_KIND,     # 검색 종류별 동작 및 호출 인자를 확인할 상수·Service
                                                                                            TradeSearchService)
     current, blocked = DataUsagePolicy(rows), changed(rows, CLSF_DECISION, "NOT_USE")                                        # 허용 정책과 제한 정책을 동시에 비교할 입력 준비
 
@@ -316,7 +332,7 @@ def test_concurrent_requests_never_share_an_index_built_with_another_policy(repo
 # ==============================================================
 @needs_oracle
 def test_policy_change_during_a_request_discards_the_result(repository, rows):
-    from trade_compliance_assistant.simple.controller.trade_controller import TradeController                                # Controller 응답과 정책 판정 결과를 확인할 객체
+    from trade_compliance_assistant.simple.controller.trade_controller import TradeController             # Controller 응답과 정책 판정 결과를 확인할 객체
 
     original = repository.load_policy                                                                                        # 진행 중 복구를 위해 정책 조회 메서드 원본 저장
     blocked = changed(rows, TARIFF_RATE, "NOT_USE")                                                                          # 요청 중 전환될 정책 판정의 사본

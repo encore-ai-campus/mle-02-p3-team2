@@ -3,7 +3,7 @@
     answer_trade_question()          화면·CLI 가 부르는 진입점
       └ TradeGraphController.run     공유 자원 → 워크플로(Supervisor 와 Agent) → 정책 재확인 → 추적 기록
 
-추적: REQUEST_ID 하나로 logs/trade_compliance_assistant/simple_graph/ 의 sql.log, cypher.log, trace.jsonl 을 잇습니다.
+추적: REQUEST_ID 하나로 logs/trade_compliance_assistant/simple_graph/<날짜>/ 의 replay.cypher, performance.log 와 simple_graph/trace.jsonl 을 잇습니다.
 """
 
 import json                                                                                                                                  # Graph Agent 추적 결과를 JSON 한 줄로 기록
@@ -14,11 +14,10 @@ from time import perf_counter                                                   
 
 from openai import OpenAI                                                                                                                    # 질문 분석·임베딩·답변에 사용할 모델 접속 객체
 
-from common.query_log_config import load_project_environment, log_request, logged_request                                                    # 파일 쿼리 로그의 요청 구분
+from common.query_log_config import load_project_environment, log_request, logged_request                                 # 파일 쿼리 로그의 요청 구분
 
-from ..config import CYPHER_LOG_PATH, LOG_DIR, LOG_MODULE, LOG_PROJECT, SQL_LOG_PATH                                                         # SQL·Cypher·JSONL 파일 위치와 요청 로그 분류
+from ..config import LOG_MODULE, LOG_PROJECT, trace_log_path                                                                                 # SQL·Cypher·JSONL 파일 위치와 요청 로그 분류
 from ..service.trade_answer_service import CITATION, POLICY_CHANGED_ANSWER, TradeAnswerService                                               # 인용 추출 규칙·정책 변경 안내와 답변 생성 Service
-from ..repository.trade_graph_repository import TradeGraphRepository                                                                         # 요청 단위 Neo4j Driver와 Cypher Mapper 관리
 from ..service.trade_graph_search_service import TradeGraphSearchService                                                                     # 허용 그래프 경로를 Oracle 근거로 연결하는 Service
 from ..service.trade_planner_service import TradePlannerService                                                                              # 질문 분석과 검색·관계 탐색 계획 수립
 from ..repository.trade_repository import TradeRepository                                                                                    # 공유 Oracle 세션과 키별 원문 조회
@@ -26,6 +25,7 @@ from ..service.trade_search_service import TradeSearchService                   
 from ..service.trade_workflow_service import TradeWorkflowService, ignore_progress                                                           # Agent 노드와 Supervisor 분기를 실행
 from ..model.agent_state_model import ProgressCallback, TradeState                                                                           # Workflow 최종 State 와 진행 콜백 자료형
 from ..model.trade_result_model import TradeResult                                                                                           # 화면·CLI 에 돌려주는 결과 자료형
+from ..performance import add_stage, finish_performance, log_request_start, new_work_id, prepare_log_files, start_performance                # 날짜별 로그 파일 준비와 요청 성능 기록
 
 logger = logging.getLogger(__name__)                                                                                                         # 요청 단계와 실패 사유를 기록하는 모듈 Logger
 
@@ -36,18 +36,18 @@ RESULT_LISTS = {"documents": list, "chunk_hits": list, "hs_candidates": list, "c
 
 
 # ==============================================================
-# 프로세스에서 재사용할 Oracle Repository와 OpenAI Client를 생성
+# 프로세스에서 재사용할 Neo4j Repository와 OpenAI Client를 생성
 # @lru_cache는 같은 인자의 결과를 보관한다. 이 함수는 인자가 없어 초기화 결과 하나를 재사용한다.
 # ==============================================================
 @lru_cache(maxsize=1)                                                                                                                        # 1)=호출 결과를 프로세스에서 재사용하므로 다음 실행에 같은 객체가 전달됨
 def create_resources() -> tuple[TradeRepository, OpenAI]:
-    """프로세스에서 한 번 만들어 모든 요청이 함께 쓰는 Oracle 세션(커넥션 풀)과 OpenAI client."""
+    """프로세스에서 한 번 만들어 모든 요청이 함께 쓰는 Neo4j Driver(연결 풀)와 OpenAI client. 실행 중 Oracle 에는 접속하지 않는다."""
     load_project_environment()                                                                                                               # Oracle과 OpenAI 접속 객체를 만들기 전에 프로젝트 환경을 준비
     return TradeRepository(), OpenAI(max_retries=0, timeout=60.0)                                                                            # DB 연결은 Repository 첫 조회 때 열고 API 재시도는 끔
 
 
 # ==============================================================
-# 공유 Oracle 기준 정보와 정책별 BM25 색인을 준비하고 접속 자원을 반환
+# 공유 Neo4j 기준 정보와 정책별 BM25 색인을 준비하고 접속 자원을 반환
 # ==============================================================
 def shared_resources() -> tuple[TradeRepository, OpenAI]:
     """자원과 검색 대상(청크·품명·BM25)을 준비해 돌려준다. 답변은 저장하지 않는다."""
@@ -70,11 +70,16 @@ def warm_up() -> None:
     # 미리 준비가 실패해도 오류 유형만 기록하고 화면 흐름으로 예외를 전파하지 않음
     # ==============================================================
     def prepare() -> None:
+        record = start_performance(new_work_id("warm_up"), "warm_up")                                                                        # 요청과 구분되는 준비 작업 성능 기록 시작
+        failure: BaseException | None = None                                                                                                 # 준비 실패 시 기록할 예외
 
         try:                                                                                                                                 # 백그라운드 준비 실패를 사용자 질문 실행 실패로 전파하지 않음
             shared_resources()                                                                                                               # 동일한 초기화 경로로 자원·검색 색인을 준비
-        except Exception as error:                                                                                                           # 시작 시 미리 준비에 실패해도 다음 요청에서 다시 접근 가능
-            logger.warning("미리 준비 실패: %s", type(error).__name__)                                                                             # 자격 증명 등 민감한 예외 메시지는 남기지 않음
+        except Exception as error:                                                                                                           # 시작 시 미리 준비에 실패해도 첫 질문에서 다시 시도
+            failure = error                                                                                                                  # 성능·오류 기록에 남길 실패 예외
+            logger.warning("미리 준비 실패: %s", type(error).__name__)                                                                       # 자격 증명 등 민감 정보가 섞일 수 있어 종류만 남김
+        finally:
+            finish_performance(record, None, failure)                                                                                        # 준비 시간과 SQL 호출 수를 warm_up 으로 기록
 
     threading.Thread(target=prepare, daemon=True).start()                                                                                    # 함수를 즉시 호출하지 않고 스레드가 target을 실행. 데몬은 종료를 막지 않음
 
@@ -116,9 +121,10 @@ def write_trace(request_id: str, question: str, result: TradeResult) -> None:
                                  "withheld_reason": result["withheld_reason"], "agents": result["agent_log"], "graph": result["graph"],
                                  "evidence_ids": [doc["id"] for doc in result["documents"]],
                                  "cited_ids": result["cited_ids"]}
-    LOG_DIR.mkdir(parents=True, exist_ok=True)                                                                                               # 로그 디렉터리가 없을 때 만들고 이미 있으면 유지
+    trace_path = trace_log_path()                                                                                                            # 날짜 폴더 밖 trace.jsonl 위치(pytest·TRADE_LOG_SUBDIR 실행은 하위 폴더)
 
-    with open(LOG_DIR / "trace.jsonl", "a", encoding="utf-8") as file:                                                                       # 한 줄 추가 모드로 열고 정상·예외 종료 때 파일을 닫음
+    trace_path.parent.mkdir(parents=True, exist_ok=True)                                                                                     # 첫 요청에서도 부모 폴더가 없으면 만들고 이미 있으면 재사용
+    with open(trace_path, "a", encoding="utf-8") as file:                                                                                    # 한 줄 추가 모드로 열고 정상·예외 종료 때 파일을 닫음
         file.write(json.dumps(record, ensure_ascii=False, default=str) + "\n")                                                               # 한글을 이스케이프하지 않은 JSON 한 줄을 추가 기록
 
 
@@ -128,12 +134,12 @@ def write_trace(request_id: str, question: str, result: TradeResult) -> None:
 class TradeGraphController:
 
     # ==============================================================
-    # 공용 Oracle 자원을 쓰고 Neo4j Repository는 요청에 한해 관리
+    # 프로세스 공용 Neo4j Repository 로 검색·그래프 탐색·답변을 실행
     # 반환은 검색·그래프 자료, 상태, 안내와 보류 사유를 담은 dict다.
     # 실행 완료 뒤 최신 데이터 사용 정책을 읽어 시작 때의 서명과 비교한다.
     # 조회 실패는 예외로 처리하며 정책이 다르면 기존 결과를 비운다.
-    # region 공용 Oracle 자원을 쓰고 Neo4j Repository는 요청에 한해 관리
-    # finally에서 Neo4j Driver를 닫고 요청 시간을 기록한다. 그래프 미사용 요청은 닫을 Driver가 없다.
+    # region 프로세스 공용 Neo4j Repository 로 검색·그래프 탐색·답변을 실행
+    # Driver 는 프로세스가 공유하므로 요청에서 닫지 않고 finally 에서 요청 시간만 기록한다. Neo4j 장애 때 Oracle 로 전환하지 않는다.
     # 보류 사유는 정책 변경·제한, 범위 밖, 근거 부족, 모델 보류, 검사 실패로 구분한다.
     # endregion
     # ==============================================================
@@ -143,20 +149,21 @@ class TradeGraphController:
         if not question:                                                                                                                     # 공백 제거 뒤에도 질문 내용이 남았는지 확인
             raise ValueError("질문을 입력하세요.")                                                                                                   # 빈 질문은 DB·API를 호출하기 전에 거부
         started = perf_counter()                                                                                                             # finally 에서 성공·실패 모두의 실행 시간을 계산
-        repository, client = shared_resources()                                                                                              # 프로세스 공유 Oracle Repository와 OpenAI Client
-        graph: TradeGraphRepository = TradeGraphRepository()                                                                                 # 처음 탐색할 때만 Neo4j 에 접속한다
+        repository, client = shared_resources()                                                                                              # 프로세스 공유 Neo4j Repository와 OpenAI Client
+        add_stage("resources", perf_counter() - started)                                                                                     # 공유 자원 확보(첫 요청이면 준비 포함) 시간
 
         try:                                                                                                                                 # 검색·답변 중 예외가 나도 요청 시간 로깅은 finally에서 수행
             search: TradeSearchService = TradeSearchService(client, repository)                                                              # 요청 정책과 검색 문서 색인을 가진 검색 Service
-            result = self.respond(search, TradeGraphSearchService(repository, graph), client, question,                                      # Oracle 검색과 Graph 탐색 Service를 같은 요청 자원에 연결
+            respond_started = perf_counter()                                                                                                 # Agent 실행·결과 조립 시간 측정 시작
+            result = self.respond(search, TradeGraphSearchService(repository), client, question,                                      # 검색과 Graph 탐색 Service를 같은 요청 자원에 연결
                                   search_only, progress)
 
             # 돌려주기 직전에 정책을 다시 읽는다. 읽지 못하면 예외로 끝나 결과를 내지 않는다.
+            add_stage("respond", perf_counter() - respond_started)                                                                           # Agent 실행과 결과 조립 시간
             if repository.load_policy().signature != search.policy.signature:                                                                # 그래프와 Oracle 원문은 모두 시작 정책과 반환 시점의 정책이 일치할 때만 공개
                 return policy_changed(result)                                                                                                # 정책 버전이 다르면 이전 근거·답변을 모두 비움
             return result                                                                                                                    # 실행 시점과 반환 시점의 정책이 같을 때만 결과 전달
         finally:
-            graph.close()                                                                                                                    # 정상 반환·보류·예외 모두에서 요청이 소유한 Neo4j 자원을 해제
             logger.info("전체 실행: %.3fs", perf_counter() - started)                                                                            # 성공·실패와 관계없이 요청 전체 소요 시간 기록
 
     # ==============================================================
@@ -184,13 +191,29 @@ class TradeGraphController:
 # @logged_request가 요청 로그의 시작과 종료를 관리하며 with 블록은 기존 요청 정보를 읽는다.
 # 검색 전용과 보류에는 인용 ID를 비우고 정상 답변에서는 정규식으로 추출한다.
 # ==============================================================
-@logged_request(LOG_PROJECT, LOG_MODULE, "GraphRAG", sql_file=SQL_LOG_PATH, cypher_file=CYPHER_LOG_PATH)
+@logged_request(LOG_PROJECT, LOG_MODULE, "GraphRAG")
 def answer_trade_graph_question(question: str, *, search_only: bool = False, progress: ProgressCallback = ignore_progress) -> TradeResult:
 
-    with log_request(LOG_PROJECT, LOG_MODULE, "GraphRAG") as request:                                                                        # 이미 시작한 요청의 REQUEST_ID 를 읽는다
-        result: TradeResult = TradeGraphController().run(question, search_only, progress)                                                    # 요청 전용 Controller에서 그래프 검색 포함 전체 실행
-        result["request_id"] = request.request_id                                                                                            # SQL·Cypher 로그 및 그래프 경로 추적을 같은 요청으로 찾는 키
-        answer = result.get("answer") or ""                                                                                                  # 보류·검색 전용처럼 답변이 없을 때 정규식 입력을 빈 문자열로 준비
-        result["cited_ids"] = (list(dict.fromkeys(CITATION.findall(answer))) if result["status"] == "ANSWERED" else [])                      # 정상 답변의 CASE·RULE ID만 중복 없이 추출하고 나머지는 빈 목록
-        write_trace(request.request_id, question.strip(), result)                                                                            # 정책 재확인이 끝난 최종 응답 상태로 JSONL 기록 작성
-    return result                                                                                                                            # 요청 ID·인용 ID·기록이 반영된 응답 반환
+    with log_request(LOG_PROJECT, LOG_MODULE, "GraphRAG") as request:                                                                        # 이미 시작한 요청 로그를 이어받아 요청 ID를 읽는다
+        prepare_log_files(request)                                                                                                           # 날짜가 바뀌었으면 오늘 폴더의 로그 파일로 옮김
+        performance = start_performance(request.request_id)                                                                                  # 이 요청의 SQL·Cypher·LLM 호출 시간을 모을 성능 기록 시작
+        log_request_start(request.request_id, "GraphRAG", question)                                                                          # 요청 시작을 터미널에 한 줄로 알림
+        result_status: str | None = None                                                                                                     # 성능 기록에 남길 응답 상태(실패 시 None)
+        failure: BaseException | None = None                                                                                                 # 성능 기록에 남길 실패 예외(성공 시 None)
+
+        try:
+            result: TradeResult = TradeGraphController().run(question, search_only, progress)                                                # 요청 전용 Controller 가 자원 확보부터 정책 재확인까지 수행
+            performance.agents = [{"agent": entry["agent"], "seconds": entry["seconds"]} for entry in result.get("agent_log", [])]           # Agent별 실행 시간
+            result_status = result["status"]                                                                                                 # 성능 기록에 남길 응답 상태
+            performance.verification = result.get("verification_history", [])                                                                # 터미널 요약에 쓸 검증 이력
+            performance.recovery = result.get("recovery")                                                                                    # 터미널 요약에 쓸 복구 방식
+            result["request_id"] = request.request_id                                                                                        # SQL·Cypher 로그 및 추적 기록과 연결할 요청 ID
+            answer = result.get("answer") or ""                                                                                              # 보류·검색 전용 결과에는 답변이 없을 수 있다
+            result["cited_ids"] = (list(dict.fromkeys(CITATION.findall(answer))) if result["status"] == "ANSWERED" else [])                  # 정상 답변의 CASE·RULE 인용 ID를 첫 등장 순서대로 추출
+            write_trace(request.request_id, question.strip(), result)                                                                        # 정책 재확인이 끝난 최종 결과를 추적 파일에 기록
+        except Exception as error:
+            failure = error                                                                                                                  # 성능 기록에 남길 실패 예외
+            raise
+        finally:
+            finish_performance(performance, result_status, failure)                                                                          # 성공·실패와 관계없이 요청 성능 한 줄 기록
+    return result

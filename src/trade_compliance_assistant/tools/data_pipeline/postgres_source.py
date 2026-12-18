@@ -6,7 +6,7 @@ from decimal import Decimal                                                     
 
 import psycopg                                                                                                             # 원본 PostgreSQL 접속과 파라미터 바인딩
 
-from common.query_log_config import load_project_environment                                                               # URL 검색 전 저장소 환경을 읽음
+from common.query_log_config import load_project_environment                                            # URL 검색 전 저장소 환경을 읽음
 
 SOURCE_SCHEMA = "trade_compliance_assistant"                                                                               # 원본 PostgreSQL에서만 사용하는 스키마
 SOURCE_URL_ENVS = ("TRADE_DB_URL", "DB_URL")                                                                               # 업무 전용 URL을 공통 URL보다 먼저 검사

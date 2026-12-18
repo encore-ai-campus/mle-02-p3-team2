@@ -6,7 +6,7 @@
 
 > 2026-12-15 공통코드 그룹 31개, 상세 312건을 등록했고 업무 테이블 전체는 1,727,890행이다. 논리 관계는 기존 57개와 공통코드 참조 31개를 합쳐 88개이며 모두 고아 0건이다. 구조는 바뀌지 않았다. [공통코드 등록 결과](../ORACLE_COMMON_CODE_LOAD_RESULT.md)
 
-> Columns 표는 컬럼 순서 전환 후 Oracle COLUMN_ID 순서다. 31개 테이블 전후 비교(이 저장소에는 없음) · 복구와 검증(이 저장소에는 없음)
+> Columns 표는 컬럼 순서 전환 후 Oracle COLUMN_ID 순서다. [31개 테이블 전후 비교](BACKUP/20261214_161921_TCA_COLUMN_ORDER_PLAN.md) · [복구와 검증](BACKUP/20261214_161921_TCA_COLUMN_ORDER_REPORT.md)
 
 ## 적재 및 애플리케이션 검증 규칙
 

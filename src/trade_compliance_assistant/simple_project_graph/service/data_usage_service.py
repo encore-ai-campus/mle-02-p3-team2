@@ -62,7 +62,7 @@ class DataUsagePolicy:
 
     # rows: trade_repository.select_usage_policy 의 결과 (판정 이력 전체 + 원천 파일 + 최신 이용 조건)
     # ==============================================================
-    # Oracle 조회 행을 원천·종류별 최신 판정 및 캐시 비교용 서명으로 바꿈
+    # Neo4j 조회 행을 원천·종류별 최신 판정 및 캐시 비교용 서명으로 바꿈
     # ==============================================================
     def __init__(self, rows: list[dict]) -> None:
         latest: dict[tuple[str, str], dict] = {}                                                                # 원천 파일과 데이터 종류를 튜플 키로 쓴 대표 판정 표
@@ -185,7 +185,7 @@ def tariff_restriction(name: str, territory: str, reason: str, as_of: str, years
     """관세율을 내지 못한 이유. 자료가 없는 것(NO_DATA)과 정책에 의한 제한을 구분한다."""
 
     if reason == NOT_SECURED:                                                                                   # 기준 연도에 맞는 자료가 확보되지 않은 상황을 별도 안내
-        message = (f"{name}의 {as_of[:4]}년 관세율은 자료 미확보입니다 (보유: {', '.join(years)}년 적용분). "
+        message = (f"{name}의 {as_of[:4]}년 관세율은 자료 미확보입니다 (이 서비스의 조회 기간 밖, 보유: {', '.join(years)}년 적용분). "
                    "유효기간이 남은 일부 행이 있어도 전체 결과로 보여 주지 않습니다.")                                                     # 기준 연도 자료 전체가 없다는 점과 부분 행을 섞지 않는 이유를 함께 설명
     else:                                                                                                       # 그 밖의 사유는 사용 정책상 제한으로 설명
         message = (f"{name}의 관세율은 지원하지 않는 자료입니다: {REASON_TEXT[reason]}입니다. "
