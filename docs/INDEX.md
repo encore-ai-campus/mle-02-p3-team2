@@ -26,17 +26,3 @@
 | [데이터 PoC](../research/trade_compliance_assistant/README.md) | 구현 가능성 검증 자료와 보고서 |
 | [데이터 출처 및 이용 조건](../research/trade_compliance_assistant/DATA_LICENSE.md) | 공유 가능한 데이터와 출처 표시 |
 | [평가 모듈](../src/trade_compliance_assistant_postgresql/evaluation/README.md) | 입력 형식, 지표, 사용 방법 |
-
-## Steam 참고 구현
-
-처음에는 실행·학습 가이드부터 읽는다.
-
-| 문서 | 내용 |
-|---|---|
-| [실행·학습 가이드](guides/simple_project/SIMPLE_PROJECT_STUDY_GUIDE.md) | 설치·설정, 실행·평가·테스트 명령, 읽는 순서, 클래스별 역할 |
-| [Simple Project 구조](guides/simple_project/SIMPLE_PROJECT_ARCHITECTURE.md) | 패키지, 계층, 실행 함수와 결과, 안전·추적 |
-| [RAG 구조](guides/simple_project/SIMPLE_PROJECT_RAG_GUIDE.md) | `simple_project` 의 클래스와 실행 흐름 |
-| [GraphRAG 구조](guides/simple_project/SIMPLE_PROJECT_GRAPH_GUIDE.md) | Supervisor, Multi-hop, 상속한 부분 |
-| [고급 RAG](guides/simple_project/SIMPLE_PROJECT_ADVANCED_RAG_GUIDE.md) | Rewriting·Decomposition·HyDE·Corrective RAG |
-| [검증 보고서](reports/simple_project/VERIFICATION_REPORT.md) | 실제 검증 결과와 한계 |
-| [Steam 평가 모듈](../src/steam_game_recommender_postgresql/evaluation/README.md) | 평가 레코드와 사용 방법 |
