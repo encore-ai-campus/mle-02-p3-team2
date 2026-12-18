@@ -19,37 +19,54 @@ uv run python -m trade_compliance_assistant.simple.main "유모차용 햇빛가�
 네 패키지(`simple`, `simple_graph`, `simple_project`, `simple_project_graph`)는 서로 import 하지 않는 독립 구현이다. `_graph` 두 패키지는 Neo4j `TCA_` 그래프를 함께 쓰며 `.env` 의 `NEO4J_*` 가 필요하다.
 문서: [패키지 문서](src/trade_compliance_assistant/docs/README.md), [실행 가이드](src/trade_compliance_assistant/docs/ORACLE_GUIDE.md).
 
-### 시스템 아키텍처
+### 목표 시스템 아키텍처 (2026-12-18 재설계 방향)
 
-Oracle 기반 실전판 GraphRAG(`simple_project_graph`)의 전체 구성이다.
-
-```mermaid
-flowchart LR
-    A[Streamlit] --> B[LangGraph Multi-Agent]
-    B <--> C[(Oracle)]
-    B <--> D[(Neo4j)]
-    B <--> E[OpenAI LLM]
-    B <--> F[NeMo Guardrails]
-    B -.-> G[Langfuse]
-```
-
-### 처리 흐름
+**아직 팀 소스에 반영되지 않은 목표 설계이다.** 현재 GraphRAG는 Oracle 검색·원문 및 관세율 조회에 Neo4j 관계 탐색을 추가한 구조이며, 개인 저장소에서 아래 독립 실행 구조로의 재설계를 진행할 예정이다.
 
 ```mermaid
 flowchart TD
-    A[사용자 질문] --> B[입력 검사]
-    B --> C[질문 분석]
-    C --> D[Hybrid Search]
-    D --> E[Graph Search]
-    E --> F[HS 후보 및 관세율 조회]
-    F --> G[답변 생성]
-    G --> H{답변 검증}
-    H -->|통과| I[출력 검사]
-    H -->|재작성| G
-    I --> J[최종 답변]
+    A[(Oracle 원본 업무 DB)] --> B[데이터 변환 및 적재]
+    B --> C[(Neo4j 업무 그래프)]
+    A --> D[Oracle RAG]
+    C --> E[Neo4j GraphRAG]
+    D --> F[품목분류·관세율 답변]
+    E --> G[품목분류·관세율 답변]
 ```
 
-대표 실행 경로를 단순화한 흐름이다. 질문에 따라 문서 검색, 그래프 탐색, 관세율 조회를 생략할 수 있으며 검증 실패 시 최대 한 번 복구(재검색 또는 재작성)를 시도하고 복구할 수 없으면 답변을 보류한다. 최종 답변은 품목분류 및 근거 설명과 SQL 조회 결과 기반 관세율 표로 제공한다.
+| 패키지 | 목표 실행 DB | 역할 |
+|---|---|---|
+| `simple` | Oracle | 기본 RDB 기반 RAG |
+| `simple_project` | Oracle | 실전 RDB 기반 RAG |
+| `simple_graph` | Neo4j | 기본 독립 GraphRAG |
+| `simple_project_graph` | Neo4j | 실전 독립 GraphRAG |
+
+- Oracle RAG는 단순 벡터 검색에 그치지 않고 관계형 업무 모델, SQL JOIN, Oracle Vector Search, BM25·RRF 및 정형 데이터 조회를 활용한다.
+- Neo4j GraphRAG는 Oracle 원본에서 변환·적재한 업무 그래프를 기반으로 검색, 관계 탐색, 근거 및 관세율 조회와 데이터 사용 정책 검증을 수행하도록 재설계한다. 목표 구조에서는 애플리케이션 실행 중 Oracle에 접속하지 않는다.
+- 네 패키지는 서로 직접 import하지 않는다. 정확한 정형 데이터 조회 및 정책 검증은 프로그램이 담당하고, LLM은 필요한 자연어 분석·해석·답변 생성에 활용한다.
+
+실전판은 기존 LangGraph Multi-Agent, OpenAI LLM, NeMo Guardrails 및 Langfuse 구성을 유지한다.
+
+### 목표 처리 흐름 (실전판)
+
+```mermaid
+flowchart TD
+    A[사용자 질문] --> B[입력 검사 및 질문 분석]
+    B --> C[Oracle RAG]
+    B --> D[Neo4j GraphRAG]
+    C --> E[문서 검색 및 SQL 관계 조회]
+    D --> F[시작점 검색 및 Cypher 관계 탐색]
+    E --> G[Oracle 근거·관세율 조회]
+    F --> H[Neo4j 근거·관세율 조회]
+    G --> I[답변 생성]
+    H --> I
+    I --> J{답변 검증}
+    J -->|통과| K[출력 검사 및 최종 답변]
+    J -->|복구 가능·최대 1회| L[재검색 또는 재작성]
+    L --> I
+    J -->|복구 불가| M[답변 보류]
+```
+
+실전판의 대표 처리 흐름(목표)이다. RAG와 GraphRAG는 별도 패키지로 실행되며, 질문에 따라 문서 검색·관계 탐색·관세율 조회를 생략할 수 있다. 기존 안전성 검사와 검증 기준을 유지하며, 검증 실패 시 최대 한 번 복구를 시도하고 실패하면 답변을 보류한다. 관세율 표는 각 데이터베이스의 실제 조회 결과를 프로그램에서 구성하며 LLM이 세율을 임의로 생성하지 않는다.
 
 ## 프로젝트 목적
 
@@ -114,7 +131,7 @@ uv run streamlit run src/steam_game_recommender_postgresql/simple_project_graph/
 구조는 [Simple Project 구조](docs/guides/simple_project/SIMPLE_PROJECT_ARCHITECTURE.md),
 검증 결과와 한계는 [검증 보고서](docs/reports/simple_project/VERIFICATION_REPORT.md)를 본다.
 
-## 무역 업무 서비스
+## 무역 업무 서비스 (PostgreSQL 판)
 
 | 패키지 | 내용 |
 |---|---|
