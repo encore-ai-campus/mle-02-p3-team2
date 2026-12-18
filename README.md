@@ -27,11 +27,11 @@ uv run python -m trade_compliance_assistant.simple.main "유모차용 햇빛가�
 
 ```mermaid
 flowchart TD
-    A[(Oracle 원본 업무 DB)] --> B[데이터 변환 및 적재]
-    B --> C[(Neo4j 업무 그래프)]
+    A[(Oracle 원본 업무 DB)] --> B[업무 그래프 변환 및 관세율 JSON 생성]
+    B --> C[(Neo4j 업무 그래프와 세율 JSON)]
 ```
 
-아래 RAG와 GraphRAG는 각각 독립적으로 실행한다. 질의 실행 중 두 시스템 사이의 분기·합류 또는 상호 호출은 없다.
+아래 RAG와 GraphRAG는 기본 실행 경로에서 각각 독립적으로 실행한다. 두 패키지 사이의 분기·합류 또는 상호 호출은 없다.
 
 | 패키지 | 목표 실행 DB | 역할 |
 |---|---|---|
@@ -41,7 +41,9 @@ flowchart TD
 | `simple_project_graph` | Neo4j | 실전 독립 GraphRAG |
 
 - Oracle RAG는 단순 벡터 검색에 그치지 않고 관계형 업무 모델, SQL JOIN, Oracle Vector Search, BM25·RRF 및 정형 데이터 조회를 활용한다.
-- Neo4j GraphRAG는 Oracle 원본에서 변환·적재한 업무 그래프를 기반으로 검색, 관계 탐색, 근거 및 관세율 조회와 데이터 사용 정책 검증을 수행하도록 재설계한다. 목표 구조에서는 애플리케이션 실행 중 Oracle에 접속하지 않는다.
+- Neo4j GraphRAG는 Oracle 원본에서 변환·적재한 업무 그래프를 기반으로 검색, 관계 탐색, 근거 및 관세율 조회와 데이터 사용 정책 검증을 수행하도록 재설계한다. 기본 실행 경로는 Neo4j만 사용한다.
+- **관세율 저장 모델(M3):** 국가별 세부 품목 코드 노드에 관세율 상세 및 구성 요소를 JSON 속성으로 저장한다. HS 계층, 품목분류 결정, 규정, 문서·청크, 데이터 이용 정책 등 나머지 업무 데이터는 그래프 노드·관계 및 필요한 속성으로 구성한다. 관세율은 Cypher로 정확 조회하고 Python에서 기준일·유효기간·이용 정책 및 세율 조건을 검증한다.
+- **Oracle 보조 조회(향후 확장, 미구현):** 세율 조건 기반 전체 품목 검색, 집계·통계 등 JSON 조회에 비효율적인 업무에 한해 선택적으로 SQL 조회 기능을 추가할 수 있다. 기본 GraphRAG 실행 경로, Neo4j 장애 시 대체 경로 및 RAG·GraphRAG 비교 평가에는 사용하지 않는다.
 - 네 패키지는 서로 직접 import하지 않는다. 정확한 정형 데이터 조회 및 정책 검증은 프로그램이 담당하고, LLM은 필요한 자연어 분석·해석·답변 생성에 활용한다.
 
 실전판은 기존 LangGraph Multi-Agent, OpenAI LLM, NeMo Guardrails 및 Langfuse 구성을 유지한다.
@@ -71,8 +73,9 @@ flowchart TD
     A[사용자 질문] --> B[입력 검사 및 질문 분석]
     B --> C[Neo4j GraphRAG]
     C --> D[시작점 검색 및 Cypher 관계 탐색]
-    D --> E[Neo4j 근거·관세율 조회]
-    E --> F[답변 생성]
+    D --> E[Neo4j 근거 및 세번별 세율 JSON 조회]
+    E --> P[Python 기준일·세율 조건 검증]
+    P --> F[답변 생성]
     F --> G{답변 검증}
     G -->|통과| H[출력 검사 및 최종 답변]
     G -->|복구 가능·최대 1회| I[재검색 또는 재작성]
