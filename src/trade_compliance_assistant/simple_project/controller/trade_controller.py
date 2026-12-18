@@ -1,24 +1,28 @@
 """Controller: Multi-Agent RAG 요청에 필요한 객체를 조립합니다.
 
     answer_trade_question()            화면·CLI·평가가 부르는 진입점 (파일 쿼리 로그와 Trace 의 요청 단위)
-      └ TradeController.answer         입력 확인 → 자원 생성 → Workflow 실행 → 결과 조립 → 자원 정리를 이 클래스가 직접 수행
-           ├ (Repository 생성)         Oracle Repository 를 answer 안에서 직접 만든다
+      └ TradeController.answer         입력 확인 → 공유 자원 확보 → Workflow 실행 → 결과 조립을 이 클래스가 직접 수행
+           ├ shared_resources          프로세스에서 공유하는 Repository·Client (첫 요청 또는 warm_up 이 생성)
            ├ create_workflow           Agent Service 들을 만들어 워크플로에 전달
            ├ build_result              결과 조립과 최종 정책 서명 확인
-           └ close_resources           Repository·Client 정리
+           └ close_shared_resources    프로세스 종료 때 close_resources 로 공유 자원 정리
 처리 중에 데이터 사용 정책이 바뀌면 이전 정책으로 만든 결과를 모두 버립니다.
 """
 
+import atexit                                                                                                           # 프로세스 종료 때 공유 자원을 닫도록 등록
 import logging                                                                                                          # 실패한 단계와 예외 종류, 전체 처리 시간을 남기는 로거
+import threading                                                                                                        # 공유 자원의 최초 생성·정리가 겹치지 않게 잠금
 from time import perf_counter                                                                                           # 시스템 시각 보정의 영향을 받지 않는 경과 시간 측정
+from functools import lru_cache                                                                                         # 프로세스에서 한 번 만든 자원을 모든 요청이 재사용
 
 from langfuse import get_client as get_trace_client                                                                     # 현재 Trace 식별자와 조회 URL 읽기(span 메타데이터용 get_client 와 구분되는 읽기 전용 참조)
 
-from common.query_log_config import load_project_environment, log_request, logged_request                               # 프로젝트 환경 설정 로드와 요청 로그 컨텍스트, 진입점 요청 로그 데코레이터
+from common.query_log_config import load_project_environment, log_request, logged_request            # 프로젝트 환경 설정 로드와 요청 로그 컨텍스트, 진입점 요청 로그 데코레이터
 
-from ..config import LOG_MODULE, LOG_PROJECT, SQL_LOG_PATH                                                              # 요청 로그 구분명과 SQL 로그 경로
+from ..config import LOG_MODULE, LOG_PROJECT                                                                            # 요청 로그 구분명(날짜별 로그 파일 경로는 performance.py 가 준비)
 from ..tracing import OpenAI, describe_request, get_client, record_text, trace_request                                  # 추적 설정별 OpenAI 구현, Trace 메타데이터 기록 함수, 요청 Trace 데코레이터
 from ..model.agent_state_model import TradeState                                                                        # Workflow 최종 State 자료형
+from ..performance import finish_performance, log_request_start, new_work_id, prepare_log_files, start_performance      # 날짜별 로그 파일 준비와 요청 성능 기록
 from ..model.trade_result_model import TradeResult                                                                      # 화면·CLI 에 돌려주는 결과 자료형
 from ..service.trade_answer_service import TradeAnswerService                                                           # 근거를 입력 메시지로 가공하고 답변을 생성
 from ..service.trade_guard_service import TradeGuardService                                                             # 질문·근거·검증을 통과한 최종 답변의 안전 검사
@@ -39,6 +43,73 @@ SEARCH_RESULT_EMPTY = {"documents": [], "gaps": [], "hs_candidates": [], "code_n
                        "target_evidence": {}}
 TECHNIQUE_MESSAGE = "고급 검색 기법은 아직 새 검색 계층에 연결하지 않았습니다."                                                                 # 지원하지 않는 technique 인자가 들어왔을 때 반환할 예외 메시지
 
+
+RESOURCE_LOCK = threading.Lock()                                                                                        # 공유 자원의 최초 생성·정리를 한 번에 한 스레드만 하게 하는 잠금
+
+# ==============================================================
+# 프로세스에서 공유할 Oracle Repository·OpenAI Client를 생성
+# 연결 풀·Driver·HTTP 연결은 프로세스에서 한 번만 만들고 요청은 거기서 연결을 빌려 쓴다. 요청 상태는 이 객체들에 두지 않는다.
+# 생성이 실패하면 결과를 보관하지 않아 다음 요청이 다시 시도하고, 만들던 자원은 닫는다.
+# @lru_cache 는 인자가 같은 호출의 결과를 보관한다. 이 함수는 인자가 없어 결과 하나를 재사용한다.
+# ==============================================================
+@lru_cache(maxsize=1)
+def create_resources() -> tuple[TradeRepository, OpenAI]:
+    repository = TradeRepository()                                                                                      # DB 연결 풀은 첫 조회 때 만든다
+    try:
+        client = OpenAI(max_retries=0, timeout=30.0)                                                                    # SDK 자동 재시도 없이 호출당 제한 시간 30초
+    except Exception:
+        try:
+            repository.close()
+        except Exception as close_error:
+            logger.error("자원 정리 실패: type=%s", type(close_error).__name__)
+        raise
+    return repository, client
+
+
+# ==============================================================
+# 요청이 쓸 공유 자원을 반환. 동시에 들어온 첫 요청들이 자원을 중복 생성하지 않도록 잠근다.
+# ==============================================================
+def shared_resources() -> tuple[TradeRepository, OpenAI]:
+    with RESOURCE_LOCK:                                                                                                 # 공유 자원의 최초 생성·정리를 한 번에 한 스레드만 하게 하는 잠금
+        return create_resources()
+
+
+# ==============================================================
+# 공유 자원을 닫고 다음 호출이 새로 만들게 비운다. 프로세스 종료 때 자동 실행되며, 정리가 실패해도 나머지를 모두 닫고 첫 예외를 올린다.
+# ==============================================================
+def close_shared_resources() -> None:
+    with RESOURCE_LOCK:                                                                                                 # 공유 자원의 최초 생성·정리를 한 번에 한 스레드만 하게 하는 잠금
+        if create_resources.cache_info().currsize == 0:
+            return
+        repository, client = create_resources()
+        create_resources.cache_clear()                                                                                  # 닫은 자원을 다음 호출이 다시 쓰지 않게 비움
+    TradeController().close_resources(repository, client)
+
+
+atexit.register(close_shared_resources)                                                                                 # 프로세스가 끝날 때 연결 풀·Driver·HTTP 연결을 정리
+
+
+# ==============================================================
+# 앱 시작 때 첫 질문의 대기 시간을 줄이도록 자원과 검색 색인을 백그라운드에서 준비
+# 준비가 실패해도 질문 요청이 같은 경로로 다시 시도한다.
+# ==============================================================
+@lru_cache(maxsize=1)
+def warm_up() -> None:
+    def prepare() -> None:
+        record = start_performance(new_work_id("warm_up"), "warm_up")
+        failure: BaseException | None = None
+
+        try:
+            repository, client = shared_resources()
+            repository.territories, repository.sources                                                                  # 화면과 검색에서 반복 조회할 기준 정보를 미리 읽음
+            TradeSearchService(client, repository).corpus                                                               # 검색 청크·품명·BM25 색인을 미리 만들어 첫 요청의 대기를 줄임
+        except Exception as error:
+            failure = error
+            logger.warning("미리 준비 실패: %s", type(error).__name__)
+        finally:
+            finish_performance(record, None, failure)
+
+    threading.Thread(target=prepare, daemon=True).start()                                                               # 프로세스 종료를 막지 않는 백그라운드 작업
 
 # ==============================================================
 # 요청 한 건의 입력 확인 → 자원 생성 → Workflow 조립·실행 → 결과 조립 → 자원 정리를 직접 수행하는 Controller
@@ -72,24 +143,36 @@ class TradeController:
         started = perf_counter()                                                                                        # 자원 조립부터 정리까지 포함하는 전체 실행 시간의 측정 시작점
 
         with log_request(LOG_PROJECT, LOG_MODULE, self.MODE, question) as request:                                      # 요청 로그 컨텍스트가 요청 ID의 수명과 로그 연결을 관리
+            prepare_log_files(request)                                                                                  # 날짜가 바뀌었으면 오늘 폴더의 로그 파일로 옮김
+            performance = start_performance(request.request_id)                                                         # 이 요청의 SQL·LLM 호출 시간을 모을 성능 기록 시작
+            log_request_start(request.request_id, self.MODE, question)                                                  # 요청 시작을 터미널에 한 줄로 알림
+            result_status: str | None = None                                                                            # 성능 기록에 남길 응답 상태(실패 시 None)
+            failure: BaseException | None = None                                                                        # 성능 기록에 남길 실패 예외(성공 시 None)
             describe_request(request.request_id, search_only=search_only, technique=None)                               # 파일 로그의 요청 ID를 현재 Trace와 연결(technique은 항상 None)
             record_text(question=question)                                                                              # 평가·시연 설정일 때만 질문 원문 기록
-            repository: TradeRepository | None = None                                                                   # 조립 중 실패해도 닫을 Oracle Repository 유무를 구분
-            client: OpenAI | None = None                                                                                # 조립 중 실패해도 닫을 Client 유무를 구분
             workflow: TradeWorkflowService | None = None                                                                # 오류 로그의 실행 단계(stage) 확인용
 
             # --------------------------------------------------------------
             # 요청 자원 수명
-            # Repository 생성 시점과 실제 연결 시점은 다르다. Workflow를 만든 뒤 실행하며 정상 반환과 오류 모두 finally에서 정리 경로로 진입한다.
+            # 연결 풀·Driver·OpenAI Client 는 프로세스에서 공유하므로 요청이 만들지도 닫지도 않는다. 요청마다 새로 만드는 것은 검색 객체(정책 스냅샷)와 Workflow 이다.
             # --------------------------------------------------------------
             try:
-                repository = TradeRepository()                                                                          # DB 접속은 검색이 시작될 때
-                client = OpenAI(max_retries=0, timeout=30.0)                                                            # 요청마다 Client를 만들고 SDK 자동 재시도 없이 호출당 제한 시간을 적용
+                repository, client = shared_resources()                                                                 # 공유 Oracle Repository 와 OpenAI Client(연결 풀은 프로세스 단위)
                 search: TradeSearchService = TradeSearchService(client, repository)                                     # Planner와 Retrieval Agent가 같은 정책 스냅샷을 쓰는 검색 객체
                 workflow = self.create_workflow(client, search)                                                         # Agent Service를 조립한 Workflow 생성
+                performance.stages["setup"] = perf_counter() - started                                                  # Controller 초기화(자원·Workflow 조립) 시간
+                workflow_started = perf_counter()                                                                       # Workflow 실행 시간 측정 시작
                 state: TradeState = workflow.run(question, search_only)                                                 # Agent 실행과 분기는 조립한 Workflow에 위임
+                performance.stages["workflow"] = perf_counter() - workflow_started                                      # Agent 실행 전체 시간
+                performance.agents = [{"agent": entry["agent"], "seconds": entry["seconds"]} for entry in state.get("agent_log", [])]  # Agent별 실행 시간
+                result_started = perf_counter()                                                                         # 결과 조립·정책 재확인 시간 측정 시작
                 result: TradeResult = self.build_result(state, repository, search)                                      # 화면·CLI가 읽을 결과 조립과 최종 정책 서명 확인
+                performance.stages["result"] = perf_counter() - result_started                                          # 결과 조립과 정책 재확인 시간
+                result_status = result["status"]                                                                        # 성능 기록에 남길 응답 상태
+                performance.verification = result.get("verification_history", [])                                       # 터미널 요약에 쓸 검증 이력
+                performance.recovery = result.get("recovery")                                                           # 터미널 요약에 쓸 복구 방식
                 trace_id: str | None = get_trace_client().get_current_trace_id()                                        # 추적을 사용하지 않으면 ID가 없을 수 있음
+                performance.trace_id = trace_id                                                                         # performance.log 에 같은 Langfuse Trace ID 를 남김
                 result |= {"request_id": request.request_id, "trace_id": trace_id,                                      # 파일 로그 요청 ID와 추적이 활성화된 경우의 Trace 조회 정보를 응답에 추가
                            "trace_url": get_trace_client().get_trace_url(trace_id=trace_id) if trace_id else None}
                 record_text(answer=result.get("answer"))                                                                # 사용자 응답 원문은 현재 추적 설정이 허용할 때만 기록
@@ -97,10 +180,11 @@ class TradeController:
             except Exception as error:
                 logger.error("실행 실패: stage=%s type=%s",                                                                 # 오류 문구에 섞일 수 있는 비밀값 제외
                              workflow.stage if workflow else "setup", type(error).__name__)
+                failure = error                                                                                         # 성능 기록에 남길 실패 예외
                 raise                                                                                                   # except의 인자 없는 raise는 현재 예외를 원래 경로로 다시 전달
             finally:
-                self.close_resources(repository, client)                                                                # 생성된 Repository와 Client를 만든 순서대로 정리
-                logger.info("전체 실행: %.3fs", perf_counter() - started)                                                   # setup부터 성공·실패 후 정리까지 포함한 경과 시간 기록
+                finish_performance(performance, result_status, failure)                                                 # 요청 처리 실패를 성능 기록에 남김(공유 자원은 요청이 닫지 않음)
+                logger.info("전체 실행: %.3fs", perf_counter() - started)                                                   # setup부터 결과 조립까지 포함한 전체 실행 시간
 
     # ==============================================================
     # Repository·OpenAI Client를 각 Agent Service에 조립해 Workflow를 만든다
@@ -111,15 +195,29 @@ class TradeController:
                                     TradeVerificationService(client), TradeGuardService())
 
     # ==============================================================
-    # 요청에서 만든 Repository들과 Client를 정리
-    # 만들어지지 않은(None) 자원은 건너뛴다. 순서는 Repository → Client 이며 각 close 의 예외는 감싸지 않고 그대로 올린다(기존 동작).
+    # 공유 Repository들과 Client를 정리(close_shared_resources 가 프로세스 종료 때 호출)
+    # 만들어지지 않은(None) 자원은 건너뛴다. 순서는 Repository → Client 이며 하나가 실패해도 나머지를 모두 닫고 처음 생긴 예외를 올린다.
     # ==============================================================
     def close_resources(self, repository: TradeRepository | None, client: OpenAI | None) -> None:
+
+        first_error: Exception | None = None                                                                            # 가장 먼저 생긴 정리 예외(모두 시도한 뒤 이것을 올림)
+
         if repository is not None:                                                                                      # Repository를 만들기 전에 실패했으면 닫을 대상이 없음
-            repository.close()                                                                                          # Oracle 세션 등 하위 객체가 소유한 자원을 닫음
+            try:
+                repository.close()                                                                                      # Oracle 세션 등 하위 객체가 소유한 자원을 닫음
+            except Exception as error:
+                first_error = error                                                                                     # 실패해도 아래 자원 정리를 계속함
+                logger.error("Repository 정리 실패: type=%s", type(error).__name__)                                         # 예외 종류만 기록
 
         if client is not None:                                                                                          # Client를 만들기 전에 실패했으면 닫을 대상이 없음
-            client.close()                                                                                              # 요청이 직접 만든 OpenAI Client 연결을 종료
+            try:
+                client.close()                                                                                          # 요청이 직접 만든 OpenAI Client 연결을 종료
+            except Exception as error:
+                first_error = first_error or error                                                                      # 앞에서 실패했으면 그 예외를 유지
+                logger.error("OpenAI Client 정리 실패: type=%s", type(error).__name__)                                      # 예외 종류만 기록
+
+        if first_error is not None:                                                                                     # 하나라도 실패했으면 모두 시도한 뒤 첫 예외를 호출자에게 전달
+            raise first_error                                                                                           # 정리 실패를 숨기지 않음
 
     # ==============================================================
     # Workflow 종료 State를 공통 응답 형식으로 변환
@@ -176,7 +274,7 @@ class TradeController:
 # CLI·Streamlit·평가의 단일 질문 진입점
 # 데코레이터는 아래부터 적용된다. 호출은 바깥쪽 요청 로그 래퍼에서 시작해 안쪽 Trace 래퍼로 들어간다.
 # ==============================================================
-@logged_request(LOG_PROJECT, LOG_MODULE, TradeController.MODE, sql_file=SQL_LOG_PATH)
+@logged_request(LOG_PROJECT, LOG_MODULE, TradeController.MODE)
 @trace_request
 def answer_trade_question(question: str, *, search_only: bool = False, technique: str | None = None) -> TradeResult:
     return TradeController().answer(question, search_only=search_only, technique=technique)                             # 함수형 진입점의 옵션을 객체 Controller에 전달하고 응답 반환

@@ -33,7 +33,7 @@ REASON_LABELS = {"insufficient_evidence": "근거 부족", "unsupported_claims":
 VERDICT_LABELS = {"supported": "근거와 일치", "unsupported": "근거에 없는 주장", "insufficient": "근거 부족",
                   "conflicting": "근거끼리 모순", "unavailable": "검증 실패", "policy_violation": "정책 위반",
                   "invalid_data": "조회 결과 오류"}                                                                               # 코드·LLM 검증 상태를 화면 판정명으로 바꿈
-RECOVERY_LABELS = {"research": "재검색", "regenerate": "재생성"}                                                                  # Supervisor가 선택한 복구 코드 표시명
+RECOVERY_LABELS = {"research": "재검색", "regenerate": "재생성", "template_fallback": "정형 답변 검사 실패 후 모델 답변"}                      # Supervisor가 선택한 복구 코드 표시명
 
 
 # ==============================================================

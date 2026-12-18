@@ -58,5 +58,5 @@
 
 ## 기록
 
-- 변경 전 카탈로그(이 저장소에는 없음) · 변경 후 카탈로그(이 저장소에는 없음)
-- 변경 전 값 지문(이 저장소에는 없음) · 이름 변경 직후 검증(이 저장소에는 없음) · 최종 검증(이 저장소에는 없음)
+- [변경 전 카탈로그](database/BACKUP/20261215_TCA_VALID_TIME_PRE_CATALOG.json) · [변경 후 카탈로그](database/BACKUP/20261215_TCA_VALID_TIME_POST_CATALOG.json)
+- [변경 전 값 지문](database/BACKUP/20261215_TCA_VALID_TIME_PRE_FINGERPRINT.json) · [이름 변경 직후 검증](database/BACKUP/20261215_TCA_VALID_TIME_RENAME_VERIFY.json) · [최종 검증](database/BACKUP/20261215_TCA_VALID_TIME_FINAL_VERIFY.json)

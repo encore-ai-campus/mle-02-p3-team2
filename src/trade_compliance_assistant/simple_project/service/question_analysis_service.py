@@ -7,7 +7,7 @@ LLM 호출이 실패하면 코드 규칙(이름 대조, 숫자 추출)으로 대
 import logging                                                                                                                   # 대체 사유 기록
 from datetime import date                                                                                                        # 질문의 기준일 검증
 import re                                                                                                                        # HS 코드·연번 추출
-from typing import Literal, TypeVar                                                                                              # 주제 값 제한
+from typing import Literal, TypedDict, TypeVar                                                                                              # 주제 값 제한
 
 from langchain.chat_models import init_chat_model                                                                                # 공급자 문자열로 채팅 모델 생성
 from langchain_core.language_models import BaseChatModel                                                                         # init_chat_model 이 반환하는 채팅 모델 타입
@@ -16,11 +16,13 @@ from langchain_core.runnables import Runnable                                   
 from openai import OpenAI                                                                                                        # 모델 호출 client
 from pydantic import BaseModel, Field                                                                                            # 구조화 출력 스키마
 
-from ..config import ANSWER_MODEL                                                                                                # 질문 분석·근거 검증 모델 이름
+from ..config import ANSWER_MODEL
+from ..performance import PerformanceCallback                                                                                    # LLM 호출 시간·토큰 측정 callback                                                                                                # 질문 분석·근거 검증 모델 이름
 from ..model.agent_state_model import QuestionReference                                                                          # 기준일 정보 자료형
 
 logger = logging.getLogger(__name__)                                                                                             # LLM 실패를 예외 원문 없이 기록하는 모듈 로거
-StructuredAnswer = TypeVar("StructuredAnswer", bound=BaseModel)                                                                  # ask_structured 가 받은 스키마와 같은 타입으로 응답을 돌려주기 위한 타입 변수
+StructuredAnswer = TypeVar("StructuredAnswer", bound=BaseModel)
+SET_WORDS = re.compile(r"세트|set\b|한\s*벌|패키지|묶음|함께\s*(?:포장|담아|판매)", re.IGNORECASE)  # 세트를 암시하는 표현(법적 세트의 근거는 아님)                                                                  # ask_structured 가 받은 스키마와 같은 타입으로 응답을 돌려주기 위한 타입 변수
 
 Topic = Literal["classification", "rule", "tariff"]                                                                              # 타입과 스키마에서 허용할 업무 주제 값 세 가지
 TOPIC_WORDS = {"classification": ("분류", "사례", "세번", "HS", "품목번호"), "rule": ("통칙", "주 ", "규정"),
@@ -49,6 +51,12 @@ ANALYSIS_PROMPT = """품목분류·관세 업무 질문을 분석하세요. 질�
   "물건", "부품", "세트상품"처럼 무엇인지 정해지지 않은 말만 있으면 concept 입니다.
 - compare_targets: 재질·구성·종류가 다른 물품끼리 분류가 어떻게 다른지 비교하는 질문이면 비교 대상을 각각 한 항목씩 적으세요
   (예: "유리 컵과 종이 컵" → ["유리로 만든 컵", "종이로 만든 컵"]). 비교 질문이 아니면 빈 목록.
+- presentation: 질문에 **적혀 있는 사실만** 옮기세요. 질문에 없으면 not_stated 와 빈 문자열로 두고 추측하지 마세요. set_word 는 코드가 정하므로 비워 두세요.
+  packaging: 각각 따로 포장해 판매한다고 하면 separate, 하나의 포장에 함께 담아 판매한다고 하면 together, 물리적으로 붙어 하나의 제품이 되었다고 하면 joined,
+  조립하지 않았거나 분해된 상태라고 하면 unassembled, 그 밖에는 not_stated. "세트"라는 단어만으로 together 로 정하지 마세요.
+  packaging_quote: packaging 을 정한 근거인 질문 원문 문구를 한 글자도 바꾸지 말고 그대로 적으세요. 없으면 빈 문자열.
+  direct_sale: 재포장 없이 최종 사용자에게 그대로 판매하는 형태라고 적혀 있으면 yes, 아니라고 적혀 있으면 no, 없으면 not_stated. direct_sale_quote: 그 근거 원문 문구.
+  common_purpose: 구성품이 함께 쓰이는 용도·활동이 질문에 적혀 있으면 그 원문 문구, 없으면 빈 문자열.
 - topics: classification(어떤 번호로 분류하는지·분류 사례), rule(통칙·부의 주·류의 주 같은 해석 규정), tariff(관세율)
 
 관세 영역 목록: {territories}"""                                                                                                    # 질문 분석 모델에 전달할 구조화 추출 기준
@@ -58,6 +66,38 @@ ANALYSIS_PROMPT = """품목분류·관세 업무 질문을 분석하세요. 질�
 # 질문 분석 모델이 넘겨줄 품목·HS 코드·수입 영역·주제·비교 대상 스키마
 # Pydantic Field 제약과 기본값도 구조화 응답의 계약으로 사용된다.
 # ==============================================================
+# ==============================================================
+# 질문에 적혀 있는 포장·결합·판매 사실. 각 사실은 질문 원문에서 옮긴 문구(quote)가 실제로 질문에 있을 때만 인정한다.
+# 법적 판단(세트·복합 해당 여부)이 아니라 질문의 사실만 담으며, 판단은 trade_classification_service 가 한다.
+# ==============================================================
+class Presentation(BaseModel):
+    set_word: bool = False
+    packaging: Literal["together", "separate", "joined", "unassembled", "not_stated"] = Field(default="not_stated", description="포장·결합 형태")
+    packaging_quote: str = Field(default="", description="포장·결합 형태의 근거가 된 질문 원문 문구")
+    direct_sale: Literal["yes", "no", "not_stated"] = Field(default="not_stated", description="재포장 없이 최종 사용자에게 그대로 판매하는지")
+    direct_sale_quote: str = Field(default="", description="판매 형태의 근거가 된 질문 원문 문구")
+    common_purpose: str = Field(default="", description="구성품이 함께 쓰이는 용도·활동을 말한 질문 원문 문구")
+
+
+# ==============================================================
+# 모델이 뽑은 사실 중 근거 문구가 질문 원문(공백 무시)에 실제로 있는 것만 남기고 나머지는 '적혀 있지 않음'으로 되돌림
+# set_word 는 모델 값을 쓰지 않고 질문 표현을 코드로 찾는다. 세트라는 단어는 사실 하나일 뿐 세트 판정의 근거가 아니다.
+# ==============================================================
+def verify_presentation(presentation: Presentation, question: str) -> Presentation:
+    squeezed: str = re.sub(r"\s+", "", question)
+
+    def written(quote: str) -> bool:
+        return bool(quote.strip()) and re.sub(r"\s+", "", quote) in squeezed
+    packaging_ok: bool = presentation.packaging != "not_stated" and written(presentation.packaging_quote)
+    sale_ok: bool = presentation.direct_sale != "not_stated" and written(presentation.direct_sale_quote)
+    return Presentation(set_word=bool(SET_WORDS.search(question)),
+                        packaging=presentation.packaging if packaging_ok else "not_stated",
+                        packaging_quote=presentation.packaging_quote.strip() if packaging_ok else "",
+                        direct_sale=presentation.direct_sale if sale_ok else "not_stated",
+                        direct_sale_quote=presentation.direct_sale_quote.strip() if sale_ok else "",
+                        common_purpose=presentation.common_purpose.strip() if written(presentation.common_purpose) else "")
+
+
 class QuestionAnalysis(BaseModel):
     in_scope: bool = True                                                                                                        # 품목분류·관세 업무 범위 질문인지 나타내 후속 실행 여부 결정
     goods: str = Field(default="", description="분류 대상 물품")                                                                       # 질문에서 모델이 요약한 분류 대상
@@ -70,6 +110,7 @@ class QuestionAnalysis(BaseModel):
     entry_numbers: list[int] = Field(default_factory=list, description="질문에 적힌 고시 연번")                                           # 고시 연번으로 Graph 시작점을 지정할 때 쓰는 값
     question_kind: Literal["product", "concept"] = Field(default="product", description="물품 질문 또는 개념 질문")                        # 물품별 번호 선택이 필요한지 규정 원칙 질문인지 구분
     compare_targets: list[str] = Field(default_factory=list, description="비교 대상 물품")                                             # 비교 대상별로 검색 결과와 근거 연결을 분리
+    presentation: Presentation = Field(default_factory=Presentation, description="질문에 적힌 포장·결합 사실")                              # 질문 원문 문구로 확인된 사실만 남는다(없으면 not_stated)
 
 
 # ==============================================================
@@ -78,7 +119,8 @@ class QuestionAnalysis(BaseModel):
 def create_chat_model(client: OpenAI) -> BaseChatModel:
     """OpenAI client 를 쓰는 LangChain 채팅 모델 (재시도 없음)."""
     return init_chat_model(f"openai:{ANSWER_MODEL}", reasoning_effort="none", max_retries=0,
-                           client=client.chat.completions, root_client=client)                                                   # 주입된 SDK Client를 LangChain 요청 객체와 연결
+                           client=client.chat.completions, root_client=client,
+                           callbacks=[PerformanceCallback()])                                                                    # 모델 호출마다 시간·토큰을 요청 성능 기록에 남김                                                   # 주입된 SDK Client를 LangChain 요청 객체와 연결
 
 
 # ==============================================================
@@ -117,6 +159,83 @@ def codes_in_question(question: str) -> list[str]:
         if len(digits) >= 6 or "HS" in before or after == "호":                                                                   # 6자리 이상이거나 HS·호가 명시된 번호만 채택
             found.append(digits)                                                                                                 # 원문에서 발견한 순서를 보존하며 후보를 추가
     return list(dict.fromkeys(found))                                                                                            # dict 삽입 순서로 중복 코드를 제거해 반환
+
+
+# ==============================================================
+# L1 경량 경로: HS·HSK 코드로 한국 수입 관세율만 묻는 질문은 분석 LLM 없이 규칙으로 읽는다.
+# 아래 조건을 모두 만족할 때만 쓰고, 하나라도 어긋나거나 불명확하면 None 을 돌려 기존 질문 분석 LLM 경로로 간다.
+#  - 코드가 질문에 하나만 있고 6자리(HS) 또는 10자리(HSK) 이다. 코드 밖의 숫자는 기준일 표현뿐이다.
+#  - 코드 밖의 말이 DIRECT_WORDS(한국·수입·관세율·기준일 안내 같은 정해 둔 낱말)로만 이루어져 있다. 그 밖의 말이 하나라도 있으면
+#    분류·비교·세트·다른 나라·수출·연번 같은 요청이 섞였을 수 있어 L1 을 쓰지 않는다.
+#  - 한국·수입·관세 단어가 모두 있다(지원 국가, 수입 방향, 조회 목적).
+#  - 코드 바로 뒤 괄호 설명은 읽기만 하고, 공식 품명과 같은지는 호출한 쪽(Planner)이 Oracle 자료로 확인한다.
+# 기준일은 reference_in_question 이 질문 날짜를 읽으며, 이 함수는 날짜 표현을 코드 밖의 말에서 제외만 한다.
+# 6자리 코드에 세부 번호가 여럿이어도 하나를 고르지 않는다. 번호별 조회는 관세율 조회(SQL)가 모두 보여 준다.
+# ==============================================================
+class DirectTariffQuery(TypedDict):
+    code: str                                                                                                                    # 질문에 적힌 HS 6자리 또는 HSK 10자리 숫자
+    description: str                                                                                                             # 코드 바로 뒤 괄호 설명(없으면 빈 문자열)
+
+
+DIRECT_WORDS = {"한국으로", "한국에", "한국", "수입할", "수입하는", "수입", "때", "기준으로", "기준", "관세율은", "관세율이", "관세율을", "관세율",                      # L1 허용 낱말(질문에서 공백으로 나눈 한 덩어리)
+                "세율은", "세율이", "세율을", "세율", "관세는", "관세가", "관세를", "관세", "얼마인가요", "얼마입니까", "얼마인지", "얼마예요", "얼마",
+                "알려주세요", "알려줘", "알려", "주세요", "조회해주세요", "조회해", "조회", "확인해주세요", "확인", "해주세요",
+                "HS", "HSK", "코드", "번호", "품목번호", "HS코드", "HSK코드", "의", "에", "를", "을", "는", "은", "좀"}
+
+
+def direct_tariff_query(question: str) -> DirectTariffQuery | None:
+    codes: list[str] = codes_in_question(question)                                                                               # 날짜를 제외하고 질문에 적힌 HS 번호
+    dates = [match.span() for match in DATE_PATTERN.finditer(question)]                                                          # 날짜 표현은 기준일로 따로 읽으므로 코드 밖 말에서 제외
+
+    if len(codes) != 1 or len(codes[0]) not in (6, 10):                                                                          # 코드가 하나이고 HS 6자리 또는 HSK 10자리일 때만
+        return None                                                                                                              # 4자리 호·8자리·복수 코드는 기존 경로
+    matches = [match for match in HS_PATTERN.finditer(question) if re.sub(r"\D", "", match.group()) == codes[0]
+               and not any(start <= match.start() < end for start, end in dates)]                                                # 코드가 적힌 자리(같은 코드를 두 번 쓴 질문은 아래에서 걸러짐)
+
+    if len(matches) != 1:                                                                                                        # 같은 코드를 여러 번 적은 질문도 의도가 불명확하다고 본다
+        return None                                                                                                              # 기존 경로
+    code_match = matches[0]                                                                                                      # 코드가 적힌 한 곳
+    description = ""                                                                                                             # 코드 바로 뒤 괄호 설명(공식 품명 확인은 호출한 쪽이 한다)
+    end = code_match.end()                                                                                                       # 코드 뒤에서 설명을 찾을 시작 위치
+    described = re.match(r"\s*\(([^()]*)\)", question[end:])                                                                     # 코드 바로 뒤의 괄호 하나
+
+    if described:                                                                                                                # 괄호가 있으면 설명으로 읽고 나머지 말에서는 제외
+        description = described.group(1).strip()                                                                                 # 괄호 안의 품명 후보
+        end += described.end()                                                                                                   # 괄호까지를 코드 구간으로 본다
+
+    if SET_WORDS.search(description):                                                                                            # 세트·묶음을 암시하는 설명은 공식 품명이어도 분류 판단이 필요할 수 있어 기존 경로
+        return None                                                                                                              # 기존 질문 분석 LLM 경로
+
+    spans = sorted([(code_match.start(), end), *dates])                                                                          # 코드·설명·날짜 구간을 앞에서부터 정렬
+    rest, position = [], 0                                                                                                       # 코드 밖의 말 조각과 현재 위치
+
+    for start, stop in spans:                                                                                                    # 구간 사이의 말만 모은다
+        rest.append(question[position:start])                                                                                    # 구간 앞의 말
+        position = max(position, stop)                                                                                           # 구간 끝으로 이동
+    rest.append(question[position:])                                                                                             # 마지막 구간 뒤의 말
+    tokens = [token.upper() if token.isascii() else token for token in re.sub(r"[?!.,]", " ", " ".join(rest)).split()]           # 문장부호를 지우고 낱말로 나눔
+
+    if not tokens or any(token not in DIRECT_WORDS for token in tokens):                                                         # 허용 낱말이 아닌 말이 하나라도 있으면 분류·비교·다른 나라 같은 요청이 섞였을 수 있음
+        return None                                                                                                              # 기존 경로
+    text = " ".join(tokens)                                                                                                      # 목적·방향·국가 단어 확인용
+    has_country = any(token.startswith("한국") for token in tokens)                                                                # 지원 국가: 한국(다른 나라 이름은 허용 낱말이 아니므로 이미 제외됨)
+    has_import = any(token.startswith("수입") for token in tokens)                                                                 # 수입 방향
+    has_tariff = any(token.startswith(("관세율", "세율", "관세")) for token in tokens)                                                  # 조회 목적: 관세율
+
+    if not (has_country and has_import and has_tariff):                                                                          # 국가·방향·목적 중 하나라도 불명확하면
+        return None                                                                                                              # 기존 경로
+    return {"code": codes[0], "description": description}                                                                        # L1 대상 질문
+
+
+# ==============================================================
+# L1 로 읽은 질문을 기존 질문 분석 결과 구조(QuestionAnalysis)로 만든다
+# 한국 수입 관세율 조회만 하므로 주제는 tariff, 수입 영역은 KOR 이고 사례·규정 검색은 계획되지 않는다.
+# ==============================================================
+def direct_tariff_analysis(query: DirectTariffQuery) -> QuestionAnalysis:
+    names: list[str] = [query["description"]] if query["description"] else []                                                    # 공식 품명으로 확인된 설명만 구성품 이름으로 둔다
+    logger.info("질문 분석: L1 규칙 경로(분석 LLM 생략) code_length=%d", len(query["code"]))                                                 # 코드 원문 없이 경로만 기록
+    return QuestionAnalysis(in_scope=True, goods=query["description"], components=names, search_query=query["code"],
+                            hs_codes=[query["code"]], importers=["KOR"], topics=["tariff"])                                      # 나머지 필드는 기본값(분류 사실 없음)
 
 
 # ==============================================================
@@ -183,6 +302,7 @@ class QuestionAnalysisService:
             "compare_targets": [name.strip() for name in result.compare_targets if name.strip()][:4],
             "search_query": result.search_query.strip() or question,                                                             # 모델 검색문이 비면 원 질문을 검색어로 되돌림
             "entry_numbers": [int(value) for value in dict.fromkeys(ENTRY_PATTERN.findall(question))],                           # 원문에서 찾은 고시 연번을 중복 제거 후 정수 목록으로 변환
+            "presentation": verify_presentation(result.presentation, question),                                                  # 질문에 실제로 적힌 문구가 있는 사실만 인정
         })
 
     # ==============================================================

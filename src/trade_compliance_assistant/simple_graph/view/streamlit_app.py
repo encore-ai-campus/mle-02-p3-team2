@@ -11,20 +11,22 @@
 import logging                                                                                                                               # 화면 진입점에서 기본 로그 수준 설정
 
 import streamlit as st                                                                                                                       # 질문 실행 중 단계 표시(status)
+from common.query_log_config import configure_terminal_logging
 
-from trade_compliance_assistant.simple_graph.controller.trade_graph_controller import (                                                      # Controller: 질문 실행·지원 영역 조회·자원 준비 (Ctrl+클릭으로 이동)
+from trade_compliance_assistant.simple_graph.controller.trade_graph_controller import (                                   # Controller: 질문 실행·지원 영역 조회·자원 준비 (Ctrl+클릭으로 이동)
     answer_trade_graph_question,
     supported_territories,
     warm_up,
 )
-from trade_compliance_assistant.simple_graph.view.result_view import (                                                                       # 입력 폼·결과 저장·결과 표시 함수
+from trade_compliance_assistant.simple_graph.view.result_view import (                                                    # 입력 폼·결과 저장·결과 표시 함수
     render_question_form,
     save_error,
     save_result,
     show_saved_result,
 )
 
-logging.basicConfig(level=logging.INFO)                                                                                                      # 단계·조회 정보가 로거 기준에 따라 보이도록 기본 수준을 지정
+APP_LOGGERS = ("trade_compliance_assistant",)
+configure_terminal_logging(APP_LOGGERS)                                                                                                      # 단계·조회 정보가 로거 기준에 따라 보이도록 기본 수준을 지정
 warm_up()                                                                                                                                    # Streamlit 은 재실행마다 이 파일을 다시 읽지만 준비는 프로세스에서 한 번이다
 
 # ==============================================================

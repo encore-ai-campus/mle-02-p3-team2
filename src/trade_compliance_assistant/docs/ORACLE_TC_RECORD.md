@@ -4,7 +4,7 @@
 > `simple_graph`, `simple_project`, `simple_project_graph` 패키지는 아직 이 모델을 전제로 하므로 현재 DB 에서는 동작하지 않습니다.
 
 PostgreSQL 판(`src/trade_compliance_assistant_postgresql/`)과 같은 기능의 Oracle 구현이다: `src/trade_compliance_assistant/`.
-패키지 구성·클래스·실행 흐름·검색 방식은 [구조와 실행 가이드](../../../docs/guides/trade/TRADE_GUIDE.md)와 같고, 이 문서는 다른 점만 설명한다.
+패키지 구성·클래스·실행 흐름·검색 방식은 [구조와 실행 가이드](../../trade_compliance_assistant_postgresql/docs/TRADE_GUIDE.md)와 같고, 이 문서는 다른 점만 설명한다.
 두 구현은 서로 import 하지 않는다.
 
 > **현재 상태 (2026-12-10):** 스키마 생성, 데이터 이관(755,933행), 벡터 저장(729건), 실제 LLM 을 쓰는 통합 검증까지 마쳤다.

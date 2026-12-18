@@ -10,18 +10,21 @@ import re                                                                       
 from array import array                                                                                                                    # Oracle VECTOR 바인드
 from datetime import datetime, time, timedelta, timezone                                                                                   # Oracle DATE 를 날짜로 변환, 한국 시간 기준 당일
 from decimal import Decimal                                                                                                                # 세율 숫자의 정확한 표기
-from functools import cached_property                                                                                                      # 요청 안에서 한 번만 읽는 기준 정보
+from functools import cached_property
+from time import perf_counter                                                                                                              # 요청 안에서 한 번만 읽는 기준 정보
+from threading import RLock                                                                                                                # 여러 요청이 동시에 첫 연결을 만들지 못하게 하는 재진입 잠금
 from pathlib import Path                                                                                                                   # SQL Mapper 폴더 위치
 
-from common.oracle_db_session import OracleDbSession                                                                                       # SQL 실행·SQL 로그를 맡는 Common 세션
-from common.query_log_config import attach_query_log_handlers, load_project_environment                                                    # 조회 시 SQL 로그를 연결하고 접속 환경을 로딩
-from common.query_logger import QueryLogger                                                                                                # 비밀번호·키 바인드 마스킹 기본 목록
+from common.oracle_db_session import OracleDbSession                                                                    # SQL 실행·SQL 로그를 맡는 Common 세션
+from common.query_log_config import attach_query_log_handlers, load_project_environment                                 # 조회 시 SQL 로그를 연결하고 접속 환경을 로딩
+from common.query_logger import QueryLogger                                                                             # 비밀번호·키 바인드 마스킹 기본 목록
 from ..model.evidence_model import CaseDocument, NumberedGood, SourceInfo, TariffDocument, TariffRateLine                                  # 결정 사례·관세율 문서와 출처 자료형
 from ..model.search_model import ChunkRow, HsHeadingRow                                                                                    # 청크·HS 품명 SQL 행 자료형
 from ..model.tariff_model import RateSqlRow, TariffRateRow                                                                                 # 관세율 SQL 행과 항목별 묶음 자료형
 
+from ..performance import add_sql                                                                                                          # 요청별 Oracle 호출 횟수·시간 누적
 from ..config import (CASE_TEXT_LIMIT, DB_SCHEMA, DENIED_DB_USERS, MAX_RATE_ROWS, MAX_TARIFF_LINES,
-                     SQL_LOG_PATH)                                                                                                         # 스키마·허용되지 않는 계정·근거 발췌 및 관세 행 수 제한
+                     sql_log_path)                                                                                                         # 스키마·허용되지 않는 계정·근거 발췌 및 관세 행 수 제한
 from ..service.data_usage_service import (CLSF_DECISION, EMBEDDING_PATH, HS_CODE, RAG_PATH, RULE_DOC, SQL_PATH,
                                  DataUsagePolicy)                                                                                          # 데이터 사용 정책 판정
 
@@ -281,6 +284,8 @@ class TradeRepository:
     # ==============================================================
     def __init__(self) -> None:
         self._session: OracleDbSession | None = None                                                                                       # 첫 조회 전에는 열린 세션이 없음
+        self._session_lock = RLock()                                                                                                       # 첫 연결 생성만 직렬화(조회는 잠그지 않음)
+        self._reference_key: tuple | None = None                                                                                           # 기준정보를 마지막으로 확인한 (정책 서명, 날짜). 처음에는 없음
 
     # ==============================================================
     # 처음 접근하면 세션을 만들고 업무 테이블 조회 가능 여부를 확인
@@ -290,15 +295,16 @@ class TradeRepository:
     @property
     def session(self) -> OracleDbSession:
 
-        if self._session is None:                                                                                                          # 처음 접근하거나 세션을 닫은 경우만 생성
-            attach_query_log_handlers(terminal=False, file_path=SQL_LOG_PATH)                                                              # 쿼리 로그 파일 처리기 연결
-            session = create_session(Path(__file__).resolve().parent)                                                                      # 현재 Repository 옆의 SQL Mapper 사용
+        with self._session_lock:
+            if self._session is None:                                                                                                      # 처음 접근하거나 세션을 닫은 경우만 생성
+                attach_query_log_handlers(terminal=False, file_path=sql_log_path())                                                        # 쿼리 로그 파일 처리기 연결
+                session = create_session(Path(__file__).resolve().parent)                                                                  # 현재 Repository 옆의 SQL Mapper 사용
 
-            if session.select_one("trade_repository.select_schema_check", {})["TABLE_COUNT"] < 2:                                          # TCA 조회에 필요한 테이블이 보이는지 스키마 확인
-                session.close()                                                                                                            # 업무 테이블 확인에 실패한 세션은 인스턴스에 저장하기 전에 닫음
-                raise PermissionError(f"접속한 DB 에 {DB_SCHEMA} 스키마의 TCA_ 테이블이 없거나 조회 권한이 없습니다.")                                             # 필수 업무 테이블에 접근할 수 없으면 조회를 중단
-            self._session = session                                                                                                        # 이후 호출도 같은 세션을 사용
-        return self._session                                                                                                               # 확인과 연결 준비가 끝난 요청별 읽기 전용 세션 반환
+                if session.select_one("trade_repository.select_schema_check", {})["TABLE_COUNT"] < 2:                                      # TCA 조회에 필요한 테이블이 보이는지 스키마 확인
+                    session.close()                                                                                                        # 업무 테이블 확인에 실패한 세션은 인스턴스에 저장하기 전에 닫음
+                    raise PermissionError(f"접속한 DB 에 {DB_SCHEMA} 스키마의 TCA_ 테이블이 없거나 조회 권한이 없습니다.")                                         # 필수 업무 테이블에 접근할 수 없으면 조회를 중단
+                self._session = session                                                                                                    # 이후 호출도 같은 세션을 사용
+            return self._session                                                                                                           # 확인과 연결 준비가 끝난 요청별 읽기 전용 세션 반환
 
     # ==============================================================
     # 열려 있는 세션을 닫고 다음 조회가 다시 초기화하도록 상태를 비움
@@ -306,14 +312,19 @@ class TradeRepository:
     def close(self) -> None:
 
         if self._session is not None:                                                                                                      # 조회에 사용한 세션이 열린 경우에만 종료 처리
-            self._session.close()                                                                                                          # Oracle 연결과 세션 자원을 닫음
-            self._session = None                                                                                                           # 닫힌 연결을 다음 조회에서 재사용하지 않게 함
+            session = self._session                                                                                                        # 닫기 전에 참조를 지역 변수로 옮김
+            self._session = None                                                                                                           # 닫기가 실패해도 닫힌 연결을 다음 조회에서 재사용하지 않도록 먼저 비움
+            session.close()                                                                                                                # Oracle 연결과 세션 자원을 닫음(예외는 호출자에게 전달)
 
     # ==============================================================
     # Mapper 이름과 바인드로 조회하고 행 키와 값을 Python에서 쓰는 형식으로 변환
     # ==============================================================
     def select(self, name: str, parameters: dict | None = None) -> list[dict]:
-        rows = self.session.select_list(f"trade_repository.{name}", parameters or {})                                                      # Mapper namespace와 문장 ID를 연결하고 이름 있는 바인드를 전달
+        started = perf_counter()                                                                                                           # 세션 준비와 SQL 실행 시간을 함께 재기 시작
+        try:
+            rows = self.session.select_list(f"trade_repository.{name}", parameters or {})                                                  # Mapper namespace와 문장 ID를 연결하고 이름 있는 바인드를 전달
+        finally:
+            add_sql(perf_counter() - started)                                                                                              # 성공·실패와 관계없이 요청 성능 기록에 호출 시간 누적
         return [{key.lower(): python_value(value) for key, value in row.items()} for row in rows]                                          # 행마다 컬럼 키를 소문자로 바꾸고 드라이버 값을 정규화
 
     # ---------------------------------------------------------------- 기준 정보
@@ -347,7 +358,14 @@ class TradeRepository:
     # 조회 실패는 호출부로 전달해 이전 정책으로 진행하지 않게 함
     # ==============================================================
     def load_policy(self) -> DataUsagePolicy:
-        return DataUsagePolicy(self.select("select_usage_policy"))                                                                         # 정책 조회 행으로 요청 시점 판정 객체 구성
+        policy = DataUsagePolicy(self.select("select_usage_policy"))                                                                       # 정책 조회 행으로 요청 시점 판정 객체 생성
+        key = (policy.signature, today_text())                                                                                             # 검색 색인과 같은 기준: 정책이 바뀌거나 날짜가 바뀌면 기준정보도 다시 읽는다
+
+        if self._reference_key is not None and key != self._reference_key:                                                                 # 공유 Repository 는 프로세스 동안 살아 있으므로 오래된 기준정보를 버린다
+            self.__dict__.pop("territories", None)                                                                                         # cached_property 값을 지워 다음 접근에서 다시 조회(없어도 오류 없음)
+            self.__dict__.pop("sources", None)                                                                                             # 출처 이용 안내도 같은 시점에 다시 조회
+        self._reference_key = key                                                                                                          # 다음 요청과 비교할 현재 기준
+        return policy                                                                                                                      # 요청마다 최신 정책 판정 객체 반환(조회 실패는 호출부로 전달)
 
     # ==============================================================
     # 관세 영역별 관세율 원천 ID를 모으고 미적재 영역은 빈 목록 유지

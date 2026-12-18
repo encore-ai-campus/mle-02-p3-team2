@@ -11,15 +11,15 @@ from pathlib import Path                                                        
 
 import pytest                                                                                                                                # 입력별 반복 시험과 원문 파일 조건부 skip에 사용
 
-from trade_compliance_assistant.tools.data_pipeline import source_catalog as catalog                                                         # 실제 원천 파일 위치를 확인하는 경로 카탈로그
+from trade_compliance_assistant.tools.data_pipeline import source_catalog as catalog                                      # 실제 원천 파일 위치를 확인하는 경로 카탈로그
 from trade_compliance_assistant.tools.data_pipeline.tariff_rate_parser import (parse_korean_rate,
                                                                                             parse_rate)                                      # 원문 세율을 보수적으로 구조화하는 파서 함수
-from trade_compliance_assistant.simple.service.question_analysis_service import codes_in_question                                            # 질문에서 HS 코드를 추출하는 규칙 함수
+from trade_compliance_assistant.simple.service.question_analysis_service import codes_in_question                         # 질문에서 HS 코드를 추출하는 규칙 함수
 from trade_compliance_assistant.simple.view.result_view import (EXAMPLE_GROUPS, PRESENTATION_QUESTIONS, rate_comparison,
                                                                            rate_summary, short_rate)                                         # Streamlit 예시·화면 표시 세율 요약 함수
 from trade_compliance_assistant.simple.service.trade_answer_service import (TradeAnswerService, build_notices,
                                                                                      check_answer, readable_answer)                          # 프롬프트·답변 검사·출처 이름 변환 대상
-from trade_compliance_assistant.simple.repository.trade_repository import rate_value                                                         # 구성 요소가 있는 관세율을 표시하는 Repository 함수
+from trade_compliance_assistant.simple.repository.trade_repository import rate_value                                      # 구성 요소가 있는 관세율을 표시하는 Repository 함수
 from trade_compliance_assistant.simple.service.trade_search_service import (cited_rules, heading_label,
                                                                                      rrf_fusion)                                             # 법령 인용 추출·품명 보충·검색 순위 결합 함수
 
@@ -123,8 +123,8 @@ def test_codes_in_question_and_rrf():
 # ==============================================================
 @needs_documents
 def test_notice_parser_keeps_multiple_headings_and_deletion_marks():
-    from trade_compliance_assistant.tools.data_pipeline.document_parsers import parse_notice                                                 # 원천 고시 파일을 실제 규칙 데이터로 파싱하는 함수
-    from trade_compliance_assistant.tools.data_pipeline.load_documents import build_decisions                                                # 파싱된 고시 행을 결정 단위 데이터로 구성하는 함수
+    from trade_compliance_assistant.tools.data_pipeline.document_parsers import parse_notice                              # 원천 고시 파일을 실제 규칙 데이터로 파싱하는 함수
+    from trade_compliance_assistant.tools.data_pipeline.load_documents import build_decisions                             # 파싱된 고시 행을 결정 단위 데이터로 구성하는 함수
 
     notice = parse_notice(catalog.NOTICE_FILE)                                                                                               # 승인된 원천 고시 파일을 실제 parser에 전달
     assert len(notice["index"]) == 685 and len(notice["entries"]) == 680                                                                     # 색인과 결정 행 개수가 기준 데이터와 일치하는지 확인
@@ -141,8 +141,8 @@ def test_notice_parser_keeps_multiple_headings_and_deletion_marks():
 # ==============================================================
 @needs_documents
 def test_chunks_cover_every_unit_without_gaps():
-    from trade_compliance_assistant.tools.data_pipeline.build_chunks import schedule_chunks                                                  # 실행 시 토크나이저를 초기화하는 청크 생성 모듈의 일정 청크 함수
-    from trade_compliance_assistant.tools.data_pipeline.document_parsers import parse_schedule                                               # 원천 일정 파일을 행 데이터로 파싱하는 함수
+    from trade_compliance_assistant.tools.data_pipeline.build_chunks import schedule_chunks                               # 실행 시 토크나이저를 초기화하는 청크 생성 모듈의 일정 청크 함수
+    from trade_compliance_assistant.tools.data_pipeline.document_parsers import parse_schedule                            # 원천 일정 파일을 행 데이터로 파싱하는 함수
 
     parsed = parse_schedule(catalog.SCHEDULE_FILE)                                                                                           # 원천 일정 파일을 행·위치 구조로 파싱
     chunks = schedule_chunks(parsed)                                                                                                         # 각 원문 단위의 청크 구간 산출
@@ -281,7 +281,7 @@ def test_prompt_gives_item_names_for_decided_codes():
 
 
 # ---------------------------------------------------------------- 평가용 질문 세트
-QUESTION_SET = Path(__file__).resolve().parents[2] / "src/trade_compliance_assistant/docs/QUESTION_SET.json"                                 # 업무 문서에 저장된 Golden Set의 경로
+QUESTION_SET = Path(__file__).resolve().parents[2] / "src/trade_compliance_assistant/docs/QUESTION_SET.json"              # 업무 문서에 저장된 Golden Set의 경로
 
 
 # ==============================================================
@@ -330,7 +330,7 @@ def test_screen_examples_are_the_verified_ones():
 # 질문 실행기(Controller)를 호출하지 않고 소개 화면만 렌더링할 수 있도록 AppTest 대상 함수를 제공
 # ==============================================================
 def intro_only_app():
-    from trade_compliance_assistant.simple.view.result_view import render_question_form                                                      # 실제 View 렌더링 함수만 가져오며 Controller 는 호출하지 않음
+    from trade_compliance_assistant.simple.view.result_view import render_question_form                                   # 실제 View 렌더링 함수만 가져오며 Controller 는 호출하지 않음
 
     render_question_form("소개 확인", territories=set())                                                                                         # 화면 초기화만 검증하도록 지원 영역을 빈 집합으로 전달
 

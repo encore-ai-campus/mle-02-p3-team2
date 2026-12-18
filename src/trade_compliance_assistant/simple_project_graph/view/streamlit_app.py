@@ -9,15 +9,17 @@
 # 실행 명령: uv run streamlit run src/trade_compliance_assistant/simple_project_graph/view/streamlit_app.py
 # ==============================================================
 
-import logging                                                                                                                               # Streamlit 프로세스의 Agent·검색 진단 로그 활성화
 
 import streamlit as st                                                                                                                       # 실행 중 대기 표시(spinner)
+from common.query_log_config import configure_terminal_logging
 
-from trade_compliance_assistant.simple_project_graph.controller.trade_graph_controller import answer_trade_graph_question                                      # Controller: 질문 한 건 실행 (Ctrl+클릭으로 이동)
+from trade_compliance_assistant.simple_project_graph.controller.trade_graph_controller import answer_trade_graph_question, warm_up  # Controller: 질문 한 건 실행 (Ctrl+클릭으로 이동)
 from trade_compliance_assistant.simple_project_graph.view.result_view import (RUNNING_MESSAGE, render_question_form,
                                                                                 save_error, save_result, show_saved_result)                  # 입력 폼·결과 저장·결과 표시 함수
 
-logging.basicConfig(level=logging.INFO)                                                                                                      # 단계·조회 정보가 로거 기준에 따라 보이도록 기본 수준을 지정
+APP_LOGGERS = ("trade_compliance_assistant",)
+configure_terminal_logging(APP_LOGGERS)                                                                                                      # 단계·조회 정보가 로거 기준에 따라 보이도록 기본 수준을 지정
+warm_up()                                                                                                                                    # Streamlit 은 재실행마다 이 줄을 지나지만 준비는 프로세스에서 한 번만 시작
 
 # ==============================================================
 # 질문 입력 → Controller 호출 → 결과 저장·표시

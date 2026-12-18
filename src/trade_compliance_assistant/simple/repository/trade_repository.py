@@ -9,18 +9,20 @@ import json                                                                     
 from array import array                                                                                                                   # Oracle VECTOR 바인드
 from datetime import datetime, time, timedelta, timezone                                                                                  # Oracle DATE 를 날짜로 변환, 한국 시간 기준 당일
 from decimal import Decimal                                                                                                               # 세율 숫자의 정확한 표기
-from functools import cached_property                                                                                                     # 인스턴스에서 처음 읽은 기준 정보를 캐시
+from functools import cached_property
+from time import perf_counter                                                                                                             # 인스턴스에서 처음 읽은 기준 정보를 캐시
 from pathlib import Path                                                                                                                  # SQL Mapper 폴더 위치
 
-from common.oracle_db_session import OracleDbSession                                                                                      # SQL 실행·SQL 로그를 맡는 Common 세션
-from common.query_log_config import attach_query_log_handlers, load_project_environment                                                   # 환경 설정 로드와 파일 SQL 로그 처리기 연결
-from common.query_logger import QueryLogger                                                                                               # 비밀번호·키 바인드 마스킹 기본 목록
+from common.oracle_db_session import OracleDbSession                                                                   # SQL 실행·SQL 로그를 맡는 Common 세션
+from common.query_log_config import attach_query_log_handlers, load_project_environment                                # 환경 설정 로드와 파일 SQL 로그 처리기 연결
+from common.query_logger import QueryLogger                                                                            # 비밀번호·키 바인드 마스킹 기본 목록
 from ..model.evidence_model import CaseDocument, SourceInfo, TariffDocument, TariffRateLine                                               # 결정 사례·관세율 문서와 출처 자료형
 from ..model.search_model import ChunkRow, HsHeadingRow                                                                                   # 청크·HS 품명 SQL 행 자료형
 from ..model.tariff_model import RateSqlRow, TariffRateRow                                                                                # 관세율 SQL 행과 항목별 묶음 자료형
 
+from ..performance import add_sql                                                                                                         # 요청별 Oracle 호출 횟수·시간 누적
 from ..config import (CASE_TEXT_LIMIT, DB_SCHEMA, DENIED_DB_USERS, MAX_RATE_ROWS, MAX_TARIFF_LINES,                                       # Repository 조회 제한·보안 설정을 모듈 상수로 사용
-                     SQL_LOG_PATH)                                                                                                        # 읽기 정책과 화면에 표시할 원문·세율 행 한도
+                     sql_log_path)                                                                                                        # 읽기 정책과 화면에 표시할 원문·세율 행 한도
 from ..service.data_usage_service import (CLSF_DECISION, EMBEDDING_PATH, HS_CODE, RAG_PATH, RULE_DOC, SQL_PATH,                           # 원천 자료별 검색·조회 허용 ID를 판정하는 정책 상수와 객체
                                  DataUsagePolicy)                                                                                         # 데이터 사용 정책 판정
 
@@ -212,7 +214,7 @@ class TradeRepository:
     def session(self) -> OracleDbSession:
 
         if self._session is None:                                                                                                         # 처음 접근하거나 세션을 닫은 경우만 생성
-            attach_query_log_handlers(terminal=False, file_path=SQL_LOG_PATH)                                                             # 쿼리 로그 파일 처리기 연결
+            attach_query_log_handlers(terminal=False, file_path=sql_log_path())                                                           # 쿼리 로그 파일 처리기 연결
             session = create_session(Path(__file__).resolve().parent)                                                                     # 현재 Repository 옆의 SQL Mapper 사용
 
             if session.select_one("trade_repository.select_schema_check", {})["TABLE_COUNT"] < 2:                                         # TCA 조회에 필요한 테이블이 보이는지 스키마 확인
@@ -234,7 +236,11 @@ class TradeRepository:
                                                                                                                                           # Mapper 이름과 바인드로 조회하고 행 키와 값을 Python에서 쓰는 형식으로 변환
                                                                                                                                           # ==============================================================
     def select(self, name: str, parameters: dict | None = None) -> list[dict]:
-        rows = self.session.select_list(f"trade_repository.{name}", parameters or {})                                                     # Mapper namespace와 문장 ID를 연결하고 이름 있는 바인드를 전달
+        started = perf_counter()                                                                                                          # 세션 준비와 SQL 실행 시간을 함께 재기 시작
+        try:
+            rows = self.session.select_list(f"trade_repository.{name}", parameters or {})                                                 # Mapper namespace와 문장 ID를 연결하고 이름 있는 바인드를 전달
+        finally:
+            add_sql(perf_counter() - started)                                                                                             # 성공·실패와 관계없이 요청 성능 기록에 호출 시간 누적
         return [{key.lower(): python_value(value) for key, value in row.items()} for row in rows]                                         # 행마다 컬럼 키를 소문자로 바꾸고 드라이버 값을 정규화
 
                                                                                                                                           # ---------------------------------------------------------------- 기준 정보

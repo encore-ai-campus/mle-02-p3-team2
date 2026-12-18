@@ -11,16 +11,16 @@ from pathlib import Path                                                        
 import pytest                                                                                                                  # 입력별 실행 경로와 예외를 검증하는 테스트 도구
 from simple_project_mocks import DOC_ID                                                                                        # 기존 모의 응답에 원천 ID를 넣는 정규 표현식
 
-from trade_compliance_assistant.simple_project.service import trade_supervisor_service as supervisor                           # 규칙 기반 배정·복구 판단을 직접 검증
-from trade_compliance_assistant.simple_project.controller import trade_controller                                              # 실제 업무 진입점과 자원 조립 함수를 검증
-from trade_compliance_assistant.simple_project.service import trade_search_service, trade_workflow_service                     # Controller·검색·Workflow의 검증 대상과 추적 연결점
-from trade_compliance_assistant.simple_project.controller.trade_controller import answer_trade_question                        # 질문을 실행하는 공개 진입점
-from trade_compliance_assistant.simple_project.service.trade_planner_service import make_plan                                  # 질문 분석을 실행 계획으로 바꾸는 함수
-from trade_compliance_assistant.simple_project.service.question_analysis_service import QuestionAnalysis                       # 품목·관세·비교 질문의 분석 입력 자료형
+from trade_compliance_assistant.simple_project.service import trade_supervisor_service as supervisor        # 규칙 기반 배정·복구 판단을 직접 검증
+from trade_compliance_assistant.simple_project.controller import trade_controller                           # 실제 업무 진입점과 자원 조립 함수를 검증
+from trade_compliance_assistant.simple_project.service import trade_search_service, trade_workflow_service  # Controller·검색·Workflow의 검증 대상과 추적 연결점
+from trade_compliance_assistant.simple_project.controller.trade_controller import answer_trade_question     # 질문을 실행하는 공개 진입점
+from trade_compliance_assistant.simple_project.service.trade_planner_service import make_plan               # 질문 분석을 실행 계획으로 바꾸는 함수
+from trade_compliance_assistant.simple_project.service.question_analysis_service import QuestionAnalysis    # 품목·관세·비교 질문의 분석 입력 자료형
 from trade_compliance_assistant.simple_project.repository.trade_repository import (TradeRepository,
                                                                                           numbered_goods)                      # 고시를 조회하는 Repository와 품명·세번 쌍 파서
-from trade_compliance_assistant.simple_project.service.trade_search_service import mentions                                    # 결정 원문이 비교 대상 품명을 포함하는지 검사
-from trade_compliance_assistant.simple_project.service.trade_workflow_service import confirm_targets                           # 후보와 결정 사례가 맞는지 검사
+from trade_compliance_assistant.simple_project.service.trade_search_service import mentions                 # 결정 원문이 비교 대상 품명을 포함하는지 검사
+from trade_compliance_assistant.simple_project.service.trade_workflow_service import confirm_targets        # 후보와 결정 사례가 맞는지 검사
 from trade_compliance_assistant.simple_project.service.trade_verification_service import (
     check_compared_codes, check_dates, check_required, check_tariff_documents, check_written_codes, policy_violations)         # 정책·날짜·세율 행·세번의 코드 검증 규칙
 
@@ -32,7 +32,9 @@ needs_oracle = pytest.mark.skipif(os.environ.get("TRADE_TCA_INTEGRATION") != "1"
 GOODS = {"goods": "립스틱", "components": ["립스틱"], "search_query": "입술 화장용 제품 립스틱",                                               # 립스틱 분류 질문에 대한 기존 분석 응답
          "topics": ["classification"]}
 KOREA = {"goods": "", "components": [], "hs_codes": ["330499"], "importers": ["KOR"], "topics": ["tariff"]}                    # 한국 관세율 단독 조회용 HS 번호 입력
-VIETNAM = {"goods": "화장품", "components": ["화장품"], "hs_codes": ["330499"], "importers": ["VNM"],                                # 분류는 가능하나 세율이 제한된 영역의 분석 입력
+VIETNAM = {"goods": "화장품", "components": ["화장품"], "hs_codes": ["330499"], "importers": ["VNM"],                                # 정비로 자료를 삭제한 영역(정책 제한이 아닌 자료 없음)의 분석 입력
+           "search_query": "기초 화장품", "topics": ["tariff"]}
+TAIWAN = {"goods": "화장품", "components": ["화장품"], "hs_codes": ["330499"], "importers": ["TWN"],                                 # 분류는 가능하나 관세율 사용 판정이 NOT_USE 인 영역의 분석 입력
            "search_query": "기초 화장품", "topics": ["tariff"]}
 CONCEPT = {"goods": "여러 물건", "components": ["한 상자에 담은 여러 물건"], "search_query": "소매용 세트 본질적 특성 통칙",                             # HS 후보가 필요 없는 분류 원칙 질문
            "topics": ["classification", "rule"], "question_kind": "concept"}
@@ -193,9 +195,9 @@ def test_numbered_goods_pairs_only_an_unambiguous_notice():
 # ==============================================================
 # Oracle 고시 연번 549의 두 품목별 세번과 출처가 근거 문서에 포함되는지 확인
 # ==============================================================
+@needs_oracle
 def test_structured_pairs_reach_answer_and_verification_together_with_the_source():
-    # 이 테스트에는 needs_oracle/skipif가 없다. 수집 후 실행되면 이 줄에서 실제 Oracle 연결을 시도한다.
-    # 이 함수는 별도 표식 없이 Oracle에 직접 접속한다.
+    # 실제 Oracle 을 읽기 전용으로 조회하는 외부 접속 시험이다. TRADE_TCA_INTEGRATION=1 일 때만 실행한다.
     repository = TradeRepository()                                                                                             # 표식과 관계없이 실제 Oracle 세션을 쓰는 테스트
     policy = repository.load_policy()                                                                                          # 원천 사용 정책을 DB에서 읽어 허용 범위를 확인
     document = repository.decision_documents(policy, repository.decision_ids_by_entry(policy, [549]))[0]                       # 연번 549에 해당하는 원문 근거 문서 한 건 조회
@@ -243,7 +245,7 @@ def test_no_other_trade_package_is_imported():
     ("330499 를 한국으로 수입하면 관세율은?", KOREA, ["planner", "data_agent", "answer_agent", "verification_agent"]),                      # 한국 세율 질문은 사례 검색 없이 SQL 데이터 단계로 진입
     ("여러 물건을 한 상자에 담으면 하나로 신고하나요?", CONCEPT,
      ["planner", "retrieval_agent", "answer_agent", "verification_agent"]),                                                    # 분류 원칙은 문서 검색만 하고 세율 Agent는 생략
-    ("330499 화장품을 베트남에 수출할 때 관세율과 분류는?", VIETNAM,
+    ("330499 화장품을 대만에 수출할 때 관세율과 분류는?", TAIWAN,
      ["planner", "retrieval_agent", "data_agent", "answer_agent", "verification_agent"]),                                      # 제한 국가도 허용된 분류 검색 경로를 수행
     ("화장품의 HS 코드와 한국 수입 관세율은?", MIXED,
      ["planner", "retrieval_agent", "data_agent", "answer_agent", "verification_agent"]),                                      # 혼합 질문은 검색 근거와 세율 데이터를 모두 모음
@@ -273,9 +275,9 @@ def test_verification_uses_the_same_evidence_as_the_answer(mock_llm):
 # ==============================================================
 @needs_oracle
 def test_restricted_foreign_tariff_still_gets_classification_guidance(mock_llm):
-    result = ask(mock_llm, "330499 화장품을 베트남에 수출할 때 관세율은?", VIETNAM)                                                            # 외국 관세는 제한하되 분류 가이드는 생성하는 질문
+    result = ask(mock_llm, "330499 화장품을 대만에 수출할 때 관세율은?", TAIWAN)                                                              # 외국 관세는 제한하되 분류 가이드는 생성하는 질문
     assert result["status"] == "ANSWERED"                                                                                      # 정책이 허용한 분류 안내는 답변 완료
-    assert [item["territory"] for item in result["restrictions"]] == ["VNM"]                                                   # 제한 사유가 베트남 관세 요청과 연결
+    assert [item["territory"] for item in result["restrictions"]] == ["TWN"]                                                   # 제한 사유가 대만 관세 요청과 연결
     assert all(doc["kind"] in ("case", "rule") for doc in result["documents"]) and result["documents"]                         # 근거 문서에는 사례·규칙만 있고 실제 결과가 있음
     assert "330499" in result["code_names"]                                                                                    # HS 후보의 품명 표시가 결과에 포함
     assert "TARIFF:" not in mock_llm.prompts["answer"][0]                                                                      # 제한된 관세율 문서가 모델 입력에 섞이지 않아야 함
@@ -406,12 +408,24 @@ def test_withhold_mark_and_code_checks_trigger_recovery(mock_llm):
 
 
 # ==============================================================
+# 정비로 자료를 삭제한 국가(베트남)는 정책 제한이 아닌 자료 없음으로 처리되고 세율이 근거·답변에 들어가지 않는지 확인
+# ==============================================================
+@needs_oracle
+def test_country_outside_the_four_has_no_rate_evidence_and_no_rate_in_answer(mock_llm):
+    result = ask(mock_llm, "330499 화장품을 베트남에 수출할 때 관세율은?", VIETNAM)                                                            # 4개국 밖 영역은 세율 근거가 없는 상태로 질문 처리
+    assert result["restrictions"] == []                                                                                        # 정책 제한(NOT_USE)이 아니라 자료 없음으로 구분되는지 확인
+    assert not any(doc["kind"] == "tariff" for doc in result["documents"])                                                     # 미지원 국가의 관세율 문서가 근거에 들어가지 않는지 확인
+    assert "TARIFF:" not in mock_llm.prompts["answer"][0]                                                                      # 관세율 문서가 모델 입력에 섞이지 않아야 함
+
+
+
+# ==============================================================
 # 정책 제한 세율을 생성하면 재시도 없이 차단하고 근거를 비우는지 확인
 # ==============================================================
 @needs_oracle
 def test_restricted_rate_written_by_the_model_is_blocked_without_retry(mock_llm):
-    mock_llm.answers = [lambda content: "베트남 관세율은 20% 입니다."]                                                                   # 제한 대상 세율을 답변하는 모의 생성 결과
-    result = ask(mock_llm, "330499 화장품을 베트남에 수출할 때 관세율은?", VIETNAM)                                                            # 정책상 외국 관세 제한이 적용되는 질문 실행
+    mock_llm.answers = [lambda content: "대만 관세율은 20% 입니다."]                                                                    # 제한 대상 세율을 답변하는 모의 생성 결과
+    result = ask(mock_llm, "330499 화장품을 대만에 수출할 때 관세율은?", TAIWAN)                                                              # 정책상 외국 관세 제한이 적용되는 질문 실행
     assert (result["status"], result["blocked_reason"]) == ("BLOCKED", "policy_violation")                                     # 제한 세율이 출력에 나타나면 즉시 차단 처리
     assert mock_llm.calls.count("answer") == 1 and result["documents"] == [] and "20%" not in result["answer"]                 # 재시도·근거 노출 없이 수치도 최종 답변에서 제거
 
@@ -521,7 +535,7 @@ def test_nothing_is_returned_when_oracle_is_unreachable(mock_llm, monkeypatch):
 # 시험용 질문과 시간을 결과에 덧붙여 Streamlit 렌더러에 전달
 # ==============================================================
 def render_page(result: dict) -> None:
-    from trade_compliance_assistant.simple_project.view.result_view import render_result                                       # 시험 화면을 렌더링할 때만 뷰를 불러옴
+    from trade_compliance_assistant.simple_project.view.result_view import render_result                    # 시험 화면을 렌더링할 때만 뷰를 불러옴
   # dict 합집합으로 원래 결과를 복사하고 화면 입력 키를 추가
     render_result(result | {"question": "시험 질문", "seconds": 1.0})                                                              # 테스트 화면에 필요한 질문과 실행 시간을 합쳐 전달
 
@@ -544,7 +558,7 @@ def screen(result: dict) -> tuple[list[str], str]:
 # ==============================================================
 @needs_oracle
 def test_screen_shows_the_new_result_structure(mock_llm):
-    headers, text = screen(ask(mock_llm, "330499 화장품을 베트남에 수출할 때 관세율은?", VIETNAM))                                             # 제한된 해외 관세와 허용 분류 안내의 화면 결과
+    headers, text = screen(ask(mock_llm, "330499 화장품을 대만에 수출할 때 관세율은?", TAIWAN))                                               # 제한된 해외 관세와 허용 분류 안내의 화면 결과
     assert {"답변", "Verification Agent 검증", "번호의 품목명", "품목분류·관세 근거 출처"} <= set(headers)                                         # 번호의 품명과 출처 등 결과 화면의 기존 필수 제목 확인
     assert "사용 제한:" in text and "근거와 일치" in text and "[CASE:" not in text.split("검증")[0]                                       # 제한 고지 및 검증 표시는 보이고 원문 ID는 사용자 본문에서 숨김
     assert "관세율 조회 결과" not in headers                                                                                          # 제한된 외국 세율 표는 화면에서 제공하지 않음

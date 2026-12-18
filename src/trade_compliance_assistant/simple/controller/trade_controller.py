@@ -11,9 +11,9 @@ from time import perf_counter                                                   
 
 from openai import OpenAI                                                                                               # 질문 분석·검색·답변에 쓰는 공식 OpenAI Client
 
-from common.query_log_config import load_project_environment, logged_request                                            # 환경변수와 요청 단위 SQL 로그 설정
+from common.query_log_config import load_project_environment, log_request, logged_request            # 환경변수와 요청 단위 SQL 로그 설정
 
-from ..config import LOG_MODULE, LOG_PROJECT, SQL_LOG_PATH                                                              # 로그 식별자와 SQL 로그 파일 경로
+from ..config import LOG_MODULE, LOG_PROJECT                                                                            # 로그 식별자(날짜별 로그 파일 경로는 performance.py 가 준비)
 from ..service.trade_answer_service import POLICY_CHANGED_ANSWER, TradeAnswerService                                    # 답변 Service와 정책 변경 시 보류 문구
 from ..service.trade_planner_service import TradePlannerService                                                         # 질문 분석·실행 계획 Service
 from ..repository.trade_repository import TradeRepository                                                               # Oracle 읽기 전용 데이터 Repository
@@ -21,6 +21,7 @@ from ..service.trade_search_service import TradeSearchService                   
 from ..service.trade_workflow_service import TradeWorkflowService, ignore_progress                                      # Supervisor와 Agent의 LangGraph 실행 Service
 from ..model.agent_state_model import ProgressCallback, TradeState                                                      # Workflow 최종 State 와 진행 콜백 자료형
 from ..model.trade_result_model import TradeResult                                                                      # 화면·CLI 에 돌려주는 결과 자료형
+from ..performance import add_stage, finish_performance, log_request_start, new_work_id, prepare_log_files, start_performance  # 날짜별 로그 파일 준비와 요청 성능 기록
 
 logger = logging.getLogger(__name__)                                                                                    # 요청 단계와 실패 사유를 기록하는 모듈 Logger
 
@@ -68,11 +69,16 @@ def warm_up() -> None:
                                                                                                                         # 준비 실패는 기록만 하고 실제 질문 요청에서 다시 시도
                                                                                                                         # ==============================================================
     def prepare() -> None:
+        record = start_performance(new_work_id("warm_up"), "warm_up")                                                   # 요청과 구분되는 준비 작업 성능 기록 시작
+        failure: BaseException | None = None                                                                            # 준비 실패 시 기록할 예외
 
         try:                                                                                                            # 백그라운드 준비 실패를 사용자 질문 실행 실패로 전파하지 않음
             shared_resources()                                                                                          # 동일한 초기화 경로로 자원·검색 색인을 준비
-        except Exception as error:                                                                                      # 시작 시 미리 준비에 실패해도 다음 요청에서 다시 접근 가능
-            logger.warning("미리 준비 실패: %s", type(error).__name__)                                                        # 자격 증명 등 민감한 예외 메시지는 남기지 않음
+        except Exception as error:                                                                                      # 시작 시 미리 준비에 실패해도 첫 질문에서 다시 시도
+            failure = error                                                                                             # 성능·오류 기록에 남길 실패 예외
+            logger.warning("미리 준비 실패: %s", type(error).__name__)                                                  # 자격 증명 등 민감 정보가 섞일 수 있어 종류만 남김
+        finally:
+            finish_performance(record, None, failure)                                                                   # 준비 시간과 SQL 호출 수를 warm_up 으로 기록
 
                                                                                                                         # target에 prepare()가 아닌 함수 자체를 전달하므로 새 스레드가 호출한다.
     threading.Thread(target=prepare, daemon=True).start()                                                               # 프로세스 종료를 막지 않는 백그라운드 작업 시작
@@ -129,13 +135,16 @@ class TradeController:
             raise ValueError("질문을 입력하세요.")                                                                              # 빈 질문은 DB·API를 호출하기 전에 거부
         started = perf_counter()                                                                                        # finally 에서 성공·실패 모두의 실행 시간을 계산
         repository, client = shared_resources()                                                                         # 프로세스 공유 Oracle Repository와 OpenAI Client
+        add_stage("resources", perf_counter() - started)                                                                # 공유 자원 확보(첫 요청이면 준비 포함) 시간
 
         try:                                                                                                            # 검색·답변 중 예외가 나도 요청 시간 로깅은 finally에서 수행
             search: TradeSearchService = TradeSearchService(client, repository)                                         # 요청 정책과 검색 문서 색인을 가진 검색 Service
 
+            respond_started = perf_counter()                                                                            # Agent 실행·결과 조립 시간 측정 시작
             result = self.respond(search, client, question, search_only, progress)                                      # Agent 실행 후 화면 결과 구조로 변환
 
                                                                                                                         # 답변과 근거를 내보내기 직전 정책을 다시 읽는다. 읽기 실패는 예외로 전달한다.
+            add_stage("respond", perf_counter() - respond_started)                                                      # Agent 실행과 결과 조립 시간
             if repository.load_policy().signature != search.policy.signature:                                           # 처리 도중 정책 버전이 바뀌었는지 결과 공개 직전에 재확인
                 return policy_changed(result)                                                                           # 정책 버전이 다르면 이전 근거·답변을 모두 비움
             return result                                                                                               # 실행 시점과 반환 시점의 정책이 같을 때만 결과 전달
@@ -179,6 +188,24 @@ class TradeController:
 #   입력: 질문, 검색 전용 여부, Agent 진행 콜백
 #   반환: TradeController가 만든 검색·답변 결과
 # ==============================================================
-@logged_request(LOG_PROJECT, LOG_MODULE, "RAG", sql_file=SQL_LOG_PATH)
+@logged_request(LOG_PROJECT, LOG_MODULE, "RAG")
 def answer_trade_question(question: str, *, search_only: bool = False, progress: ProgressCallback = ignore_progress) -> TradeResult:
-    return TradeController().run(question, search_only, progress)                                                       # Common decorator가 요청 SQL 로그를 묶고 Controller에 위임
+    with log_request(LOG_PROJECT, LOG_MODULE, "RAG") as request:                                                        # 이미 시작한 요청 로그를 이어받아 요청 ID를 읽는다
+        prepare_log_files(request)                                                                                      # 날짜가 바뀌었으면 오늘 폴더의 로그 파일로 옮김
+        performance = start_performance(request.request_id)                                                             # 이 요청의 SQL·LLM 호출 시간을 모을 성능 기록 시작
+        log_request_start(request.request_id, "RAG", question)                                                          # 요청 시작을 터미널에 한 줄로 알림
+        result_status: str | None = None                                                                                # 성능 기록에 남길 응답 상태(실패 시 None)
+        failure: BaseException | None = None                                                                            # 성능 기록에 남길 실패 예외(성공 시 None)
+
+        try:
+            result: TradeResult = TradeController().run(question, search_only, progress)                                # Controller 가 자원 확보부터 정책 재확인까지 수행
+            performance.agents = [{"agent": entry["agent"], "seconds": entry["seconds"]} for entry in result.get("agent_log", [])]  # Agent별 실행 시간
+            result_status = result["status"]                                                                            # 성능 기록에 남길 응답 상태
+            performance.verification = result.get("verification_history", [])                                           # 터미널 요약에 쓸 검증 이력
+            performance.recovery = result.get("recovery")                                                               # 터미널 요약에 쓸 복구 방식
+            return result
+        except Exception as error:
+            failure = error                                                                                             # 성능 기록에 남길 실패 예외
+            raise
+        finally:
+            finish_performance(performance, result_status, failure)                                                     # 성공·실패와 관계없이 요청 성능 한 줄 기록

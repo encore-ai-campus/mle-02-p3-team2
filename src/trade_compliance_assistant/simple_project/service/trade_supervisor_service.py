@@ -78,6 +78,9 @@ def after_verification(state: TradeState) -> SupervisorUpdate:
         return finish("데이터 사용 정책 위반", "BLOCKED", blocked_reason="policy_violation")                                                                            # 정책 위반은 BLOCKED로 끝냄
     if verdict == "supported":                                                                                                                                 # 동일 근거와 코드 검사를 통과하면 출력 안전 검사 경로로 이동
         return finish("검증 통과", "ANSWERED")                                                                                                                     # 근거가 답을 지지하면 정상 종료
+    if state.get("answer_mode") == "template" and verdict == "unsupported":                                                                                    # 정형 답변이 검사에 실패하면 모델 답변으로 한 번만 전환
+        return send("answer_agent", "정형 답변 검증 실패: 모델 답변으로 전환", recovery="template_fallback", answer_mode="llm",
+                    previous_problems=report["problems"], **dict.fromkeys(ANSWER_KEYS))                                                                        # 복구 횟수는 쓰지 않고, 정책 위반·데이터 오류는 이 분기에 오지 않는다
     recovery: int = state.get("recovery_count", 0)                                                                                                             # State에 횟수가 없으면 첫 복구로 취급
     if verdict in ("unavailable", "invalid_data") or recovery >= MAX_RECOVERY:                                                                                 # 조회 결과 오류는 다시 만들지 않는다
         return finish("검증을 통과하지 못해 보류", "WITHHELD", withheld_reason=WITHHELD_REASONS[verdict])                                                                 # 재시도 불가 사유 또는 상한 초과

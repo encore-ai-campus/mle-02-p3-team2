@@ -38,6 +38,30 @@ CYPHER_FILE_LOGGER_NAME = f"{COMMON_LOGGER_ROOT}.cypher_file"
 _CYPHER_FILE_HANDLER_MARK = "common_cypher_file_log"
 
 
+REPLAY_EXTENSIONS = frozenset({".sql", ".cypher"})                                                                                                                  # 회전 뒤에도 확장자를 유지할 재실행 파일 확장자
+
+
+def keep_extension_namer(default_name: str) -> str:
+    """회전 파일 이름을 ``replay.sql.1`` 대신 ``replay.1.sql`` 로 만든다(SQL Developer·Neo4j Browser 에서 바로 열기 위함).
+
+    ``RotatingFileHandler`` 가 만든 기본 이름의 마지막 ``.<번호>`` 를 확장자 앞으로 옮긴다. 번호 꼬리가 없으면 그대로 둔다.
+    """
+    path = Path(default_name)
+    number = path.suffix[1:]
+    inner = Path(path.stem)
+    if number.isdigit() and inner.suffix.lower() in REPLAY_EXTENSIONS:
+        return str(path.with_name(f"{inner.stem}.{number}{inner.suffix}"))
+    return default_name
+
+
+def make_rotating_handler(path: Path, max_bytes: int, backup_count: int) -> RotatingFileHandler:
+    """UTF-8 회전 파일 handler. ``.sql``·``.cypher`` 파일만 회전 후에도 확장자를 유지하고 그 밖의 이름(``.log`` 등)은 기존 방식 그대로다."""
+    handler = RotatingFileHandler(path, maxBytes=max_bytes, backupCount=backup_count, encoding="utf-8")
+    if path.suffix.lower() in REPLAY_EXTENSIONS:
+        handler.namer = keep_extension_namer
+    return handler
+
+
 def attach_cypher_file_handler(file_path: str | Path, *, max_bytes: int = 10 * 1024 * 1024,
                                backup_count: int = 5) -> None:
     """Cypher 재실행 파일을 터미널 로그와 독립적으로 설정한다."""
@@ -48,7 +72,7 @@ def attach_cypher_file_handler(file_path: str | Path, *, max_bytes: int = 10 * 1
         return
     path = Path(file_path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    handler = RotatingFileHandler(path, maxBytes=max_bytes, backupCount=backup_count, encoding="utf-8")
+    handler = make_rotating_handler(path, max_bytes, backup_count)
     handler.setFormatter(CypherFileFormatter("// %(asctime)s %(message)s", datefmt="%Y-%m-%d %H:%M:%S"))
     setattr(handler, _CYPHER_FILE_HANDLER_MARK, True)
     target.addHandler(handler)
@@ -157,7 +181,7 @@ def attach_query_log_handlers(*, terminal: bool = True, file: bool = True,
     elif not file_handlers:
         path = Path(file_path) if file_path is not None else project_root() / "logs" / "sql.log"
         path.parent.mkdir(parents=True, exist_ok=True)
-        handler = RotatingFileHandler(path, maxBytes=max_bytes, backupCount=backup_count, encoding="utf-8")
+        handler = make_rotating_handler(path, max_bytes, backup_count)
         handler.setFormatter(SqlFileFormatter())
         handler.addFilter(lambda record: getattr(record, "sql_file_replay", False) or not record.getMessage().startswith("QUERY ["))
         setattr(handler, _FILE_HANDLER_MARK, True)
@@ -181,6 +205,91 @@ def detach_query_log_handlers() -> None:
             handler.close()
         logger.setLevel(logging.NOTSET)
         logger.propagate = True
+
+# endregion
+# region 2-1. 터미널 로그 설정 (CLI·Streamlit 공통, 업무 패키지가 명시적으로 호출)
+TERMINAL_LOG_FORMAT = "%(asctime)s %(levelname)-7s %(message)s"
+TERMINAL_LOG_DATE_FORMAT = "%H:%M:%S"
+_TERMINAL_HANDLER_MARK = "common_terminal_log"
+NOISY_LIBRARY_LOGGERS = ("httpx", "httpcore", "openai", "nemoguardrails", "langfuse", "neo4j", "langchain", "langchain_core",
+                         "langchain_openai", "langgraph", "urllib3", "asyncio", "opentelemetry", "fastembed", "hpack")        # 기본에서 WARNING 이상만 보일 외부 라이브러리 logger
+
+
+def terminal_log_level(env_name: str = "LOG_LEVEL", default: str = "INFO") -> int:
+    """환경변수의 로그 수준 이름(DEBUG·INFO·WARNING·ERROR)을 숫자로 바꾼다. 비었거나 알 수 없는 값은 ``default`` 를 쓴다."""
+    for text in (os.getenv(env_name, "").strip().upper(), default.upper()):
+        level = logging.getLevelName(text)
+        if isinstance(level, int):
+            return level
+    return logging.INFO
+
+
+def configure_terminal_logging(app_logger_names: tuple[str, ...], *, env_name: str = "LOG_LEVEL", default: str = "INFO") -> int:
+    """업무 패키지의 진행 로그만 터미널에 읽기 쉽게 보이도록 logging 을 설정하고 적용한 수준을 반환한다.
+
+    - ``app_logger_names`` 의 logger 는 설정한 수준(기본 INFO)으로 출력한다.
+    - 환경변수 ``env_name``(기본 ``LOG_LEVEL``)이 ``DEBUG`` 이면 외부 라이브러리 INFO·DEBUG 로그도 모두 출력한다.
+    - 그 밖의 수준에서는 ``NOISY_LIBRARY_LOGGERS`` 를 WARNING 으로 올려 HTTP 요청·NeMo 내부 이벤트를 숨긴다. 경고와 오류는 숨기지 않는다.
+    - 같은 프로세스에서 여러 번 불러도(Streamlit 재실행) handler 는 하나만 둔다. 명시적으로 호출한 곳에서만 적용되고
+      Common 의 다른 사용처(Steam·카드·PostgreSQL)에는 영향이 없다.
+    """
+    level = terminal_log_level(env_name, default)
+    debug = level <= logging.DEBUG
+    root = logging.getLogger()
+    handler = next((item for item in root.handlers if getattr(item, _TERMINAL_HANDLER_MARK, False)), None)
+    if handler is None:
+        handler = logging.StreamHandler(sys.stderr)
+        setattr(handler, _TERMINAL_HANDLER_MARK, True)
+        root.addHandler(handler)
+    handler.setFormatter(logging.Formatter(TERMINAL_LOG_FORMAT, datefmt=TERMINAL_LOG_DATE_FORMAT))
+    handler.setLevel(logging.DEBUG if debug else logging.INFO)
+    root.setLevel(level if debug else logging.WARNING)                                                                         # 앱 밖 logger 는 WARNING 이상만(DEBUG 설정 때는 모두)
+    for name in app_logger_names:
+        logging.getLogger(name).setLevel(level)
+    for name in NOISY_LIBRARY_LOGGERS:
+        logging.getLogger(name).setLevel(logging.NOTSET if debug else logging.WARNING)
+    return level
+
+
+def format_request_start(request_id: str, mode: str, question: str | None = None) -> str:
+    """터미널에 보여 줄 요청 시작 한 줄. 질문은 ``safe_question_text`` 규칙으로 40자까지만 보인다."""
+    text = _safe_question(question)
+    if text and len(text) > 40:
+        text = text[:40] + "…"
+    return f"요청 시작 REQUEST_ID={request_id} 모드={mode}" + (f" 질문: {text}" if text else "")
+
+
+def format_request_summary(*, request_id: str, status: str, total_seconds: float, agents: list[dict] | tuple = (),
+                           guard_checks: list[dict] | tuple = (), verification: list[dict] | tuple = (),
+                           recovery: str | None = None, query_kind: str = "", query_calls: int = 0,
+                           query_seconds: float = 0.0, log_dir: str | Path | None = None, log_files: tuple[str, ...] = (),
+                           trace_id: str | None = None) -> str:
+    """터미널에 보여 줄 요청 종료 요약(여러 줄). 값이 없는 항목은 줄을 만들지 않는다.
+
+    Supervisor 의 Agent 배정 순서와 Agent별 시간, Guardrails·Verification 결과와 복구, SQL·Cypher 실행 건수와 시간,
+    전체 응답 시간, 상세 로그 파일 위치를 한 번에 보여 준다. 질문·답변·근거 원문은 넣지 않는다.
+    """
+    lines = [f"요청 종료 REQUEST_ID={request_id} 상태={status} 전체 {total_seconds:.1f}s"]
+    if agents:
+        lines.append("  Agent 배정·시간: " + " → ".join(f"{item['agent']} {float(item['seconds']):.1f}s" for item in agents))
+    if guard_checks:
+        lines.append("  Guardrails: " + " · ".join(f"{item['check']} {item['status']} {float(item['seconds']):.1f}s" for item in guard_checks))
+    if verification:
+        lines.append("  Verification: " + " → ".join(str(item.get("verdict")) for item in verification)
+                     + (f" (복구: {recovery})" if recovery else " (복구 없음)"))
+    if query_kind:
+        lines.append(f"  {query_kind}: {query_calls}건 {query_seconds:.1f}s")
+    if log_dir:
+        lines.append(f"  상세 로그: {log_dir}" + (f" ({', '.join(log_files)})" if log_files else ""))
+    if trace_id:
+        lines.append(f"  Langfuse Trace: {trace_id}")
+    return "\n".join(lines)
+
+
+def safe_question_text(question: str | None) -> str | None:
+    """터미널·파일 로그에 한 줄로 보여 줄 질문(민감 정보 가능성이 있으면 생략 문구). ``log_request`` 의 QUESTION 과 같은 규칙이다."""
+    return _safe_question(question)
+
 
 # endregion
 

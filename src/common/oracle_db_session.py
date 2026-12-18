@@ -886,8 +886,9 @@ class OracleDbSession(QuerySession):
     def _log_error(self, event: str, statement_id: str, exc: BaseException) -> None:
         """실패를 ERROR로 남긴다. 파라미터·접속 정보는 넣지 않고 예외 타입과 ORA/DPY 코드만 기록한다."""
         try:
-            logger.error("ORACLE %s FAILED [%s]: %s %s", event, statement_id,
-                         type(exc).__name__, oracle_error_code(exc) or "")
+            from .query_log_config import request_query_suffix                                                                          # 요청 안이면 SEQ·REQUEST_ID 를 붙여 sql 파일 로그와 이어 본다
+            logger.error("ORACLE %s FAILED [%s]: %s %s%s", event, statement_id,
+                         type(exc).__name__, oracle_error_code(exc) or "", request_query_suffix("sql", advance=False))
         except Exception:
             pass
 

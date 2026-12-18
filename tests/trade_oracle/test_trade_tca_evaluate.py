@@ -41,8 +41,8 @@ def test_plan_counts_calls_without_running():
 @pytest.mark.skipif(os.environ.get("TRADE_TCA_INTEGRATION") != "1",
                     reason="TRADE_TCA_INTEGRATION=1 일 때만 실제 Oracle 을 조회")
 def test_record_is_built_from_real_search_results():
-    from trade_compliance_assistant.simple.controller.trade_controller import create_resources                               # 평가용 Repository와 검색 객체를 조립하는 실제 Controller
-    from trade_compliance_assistant.simple.service.trade_search_service import TradeSearchService                            # 평가 데이터에 따라 검색 호출을 수행할 업무 Service
+    from trade_compliance_assistant.simple.controller.trade_controller import create_resources            # 평가용 Repository와 검색 객체를 조립하는 실제 Controller
+    from trade_compliance_assistant.simple.service.trade_search_service import TradeSearchService         # 평가 데이터에 따라 검색 호출을 수행할 업무 Service
 
     repository = create_resources()[0]                                                                                       # 실제 Controller의 조립 경로에서 Oracle Repository 생성
     search = TradeSearchService(None, repository)                                                                            # 검색 입력과 결과를 평가 레코드 형식으로 변환할 Service

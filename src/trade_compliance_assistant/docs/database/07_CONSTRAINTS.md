@@ -1,6 +1,6 @@
 # 무역규제 Oracle 제약조건 정의서
 
-> 컬럼 순서 표준화 후 PK의 POSITION, UNIQUE, NOT NULL, 업무 인덱스 정의를 대조했다. 실물 검증 결과(이 저장소에는 없음)
+> 컬럼 순서 표준화 후 PK의 POSITION, UNIQUE, NOT NULL, 업무 인덱스 정의를 대조했다. [실물 검증 결과](BACKUP/20261214_161921_TCA_COLUMN_ORDER_REPORT.md)
 
 > A-2 전환 후 [현행 제약 및 인덱스](08_ORACLE_A2_LIVE_SCHEMA.md#constraints-and-indexes)는 PK 31개, UNIQUE 15개, NOT NULL 320개, 업무 인덱스 85개다. 물리 FK와 업무용 CHECK는 각각 0개다.
 

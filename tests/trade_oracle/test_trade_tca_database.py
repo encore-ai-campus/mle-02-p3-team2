@@ -8,7 +8,7 @@ import os                                                                       
 
 import pytest                                                                                                                 # 환경변수 Marker와 Repository Fixture 정의
 
-from trade_compliance_assistant.simple.repository.trade_repository import TradeRepository                                     # 실제 TCA_ 행을 읽는 Oracle Repository
+from trade_compliance_assistant.simple.repository.trade_repository import TradeRepository                  # 실제 TCA_ 행을 읽는 Oracle Repository
 from trade_compliance_assistant.simple.service.trade_search_service import (CASE_KIND, RULE_KIND, Corpus,
                                                                                        TradeSearchService)                    # 코퍼스 검색 종류와 검색 Service
 
@@ -96,8 +96,11 @@ def test_cited_note_is_followed(repository, corpus):
 # 외국 관세율은 정책으로 차단해도 원천 파일 존재 사실과 구분해 유지하는지 확인
 # ==============================================================
 def test_foreign_rates_are_blocked_by_policy_but_data_is_kept(repository, policy):
-    assert repository.rates(policy, "VNM", "330499") == []                                                                    # 정책 제한으로 외국 세율 행은 검색되지 않음
-    assert repository.tariff_artifacts(["VNM"])["VNM"]                                                                        # 자료는 있고 정책이 막는다
+    assert repository.rates(policy, "TWN", "330499") == []                                                                    # NOT_USE 정책 제한으로 미국·대만 세율 행은 검색되지 않음
+    assert repository.rates(policy, "USA", "330499") == []                                                                    # 미국도 같은 정책 제한이 유지되는지 확인
+    assert repository.tariff_artifacts(["TWN", "USA"]).keys() == {"TWN", "USA"}                                               # 자료는 있고 정책이 막는다
+    assert not repository.tariff_artifacts(["VNM"]).get("VNM")                                                                # 4개국 밖 영역은 정비로 자료가 삭제돼 원천 파일 연결도 없다(정책 제한과 구분)
+    assert repository.rates(policy, "VNM", "330499") == []                                                                    # 삭제된 영역의 세율 행은 반환되지 않는다
 
 
 # ==============================================================
@@ -117,10 +120,10 @@ def test_unknown_code_returns_no_tariff(repository, policy):
 
 
 # ==============================================================
-# 여러 구성품일 때만 해석 통칙 제3호 규칙 문서를 검색에 추가하는지 확인
+# 판단 유형이 요구한 통칙 규정 단위만 규정 근거에 추가하고, 요구가 없으면(구성품 개수가 여럿이어도) 추가하지 않는지 확인
 # ==============================================================
-def test_set_rule_is_added_only_when_there_are_several_components(repository, corpus):
-    service = TradeSearchService(client=None, repository=repository)                                                          # 구성품 수에 따른 규칙 검색을 호출하는 Service
-    titles = [doc["title"] for doc in service.rule_documents("한 상자에 담아 팔면?", [], [], components=2)]                           # 복수 구성품일 때 추가 규칙 문서 제목 수집
-    assert titles == ["관세율표 해석에 관한 통칙 제3호"]                                                                                   # 복수 구성품 판정에 제3호 통칙만 포함
-    assert service.rule_documents("한 상자에 담아 팔면?", [], [], components=1) == []                                                 # 단일 구성품이면 해당 규칙을 추가하지 않음
+def test_rule_units_requested_by_the_judgment_are_added_only(repository, corpus):
+    service = TradeSearchService(client=None, repository=repository)
+    titles = [doc["title"] for doc in service.rule_documents("한 상자에 담아 팔면?", [], [], rule_units=["해석에 관한 통칙 제3호"])]
+    assert titles == ["관세율표 해석에 관한 통칙 제3호"]
+    assert service.rule_documents("한 상자에 담아 팔면?", [], []) == []
