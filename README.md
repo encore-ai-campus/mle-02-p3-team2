@@ -19,6 +19,38 @@ uv run python -m trade_compliance_assistant.simple.main "유모차용 햇빛가�
 네 패키지(`simple`, `simple_graph`, `simple_project`, `simple_project_graph`)는 서로 import 하지 않는 독립 구현이다. `_graph` 두 패키지는 Neo4j `TCA_` 그래프를 함께 쓰며 `.env` 의 `NEO4J_*` 가 필요하다.
 문서: [패키지 문서](src/trade_compliance_assistant/docs/README.md), [실행 가이드](src/trade_compliance_assistant/docs/ORACLE_GUIDE.md).
 
+### 시스템 아키텍처
+
+Oracle 기반 실전판 GraphRAG(`simple_project_graph`)의 전체 구성이다.
+
+```mermaid
+flowchart LR
+    A[Streamlit] --> B[LangGraph Multi-Agent]
+    B <--> C[(Oracle)]
+    B <--> D[(Neo4j)]
+    B <--> E[OpenAI LLM]
+    B <--> F[NeMo Guardrails]
+    B -.-> G[Langfuse]
+```
+
+### 처리 흐름
+
+```mermaid
+flowchart LR
+    A[사용자 질문] --> B[입력 검사]
+    B --> C[질문 분석]
+    C --> D[Hybrid Search]
+    D --> E[Graph Search]
+    E --> F[HS 후보 및 관세율 조회]
+    F --> G[답변 생성]
+    G --> H{답변 검증}
+    H -->|통과| I[출력 검사]
+    H -->|재작성| G
+    I --> J[최종 답변]
+```
+
+대표 실행 경로를 단순화한 흐름이다. 질문에 따라 문서 검색, 그래프 탐색, 관세율 조회를 생략할 수 있으며 검증 실패 시 최대 한 번 복구(재검색 또는 재작성)를 시도하고 복구할 수 없으면 답변을 보류한다. 최종 답변은 품목분류 및 근거 설명과 SQL 조회 결과 기반 관세율 표로 제공한다.
+
 ## 프로젝트 목적
 
 위 소개와 같이, 무역 업무 담당자가 관련 정보와 판단 근거를 자연어로 확인할 수 있도록 지원한다.
