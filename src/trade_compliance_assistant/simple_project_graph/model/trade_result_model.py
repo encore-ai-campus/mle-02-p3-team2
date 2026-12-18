@@ -48,7 +48,7 @@ class TradeResult(TypedDict, total=False):
     trace_id: str | None                                                                                                    # Langfuse Trace ID
     trace_url: str | None                                                                                                   # Langfuse Trace 주소
     graph: GraphTrace | None                                                                                                # 그래프 탐색 결과. 차단·범위 밖이면 None
-    graph_documents: list[CaseDocument]                                                                                     # 그래프로 찾아 Oracle 에서 다시 읽은 결정 원문
+    graph_documents: list[CaseDocument]                                                                                     # 그래프로 찾아 Neo4j 에서 다시 읽은 결정 원문
     verification_history: list[VerificationReport]                                                                          # 검증 판정 이력
     cited_ids: list[str]                                                                                                    # 답변이 인용한 근거 ID(ANSWERED 일 때만)
 

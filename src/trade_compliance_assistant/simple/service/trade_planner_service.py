@@ -8,7 +8,7 @@ from datetime import datetime                                                   
 from openai import OpenAI                                                                                           # 질문 분석 Service에 전달할 OpenAI Client 타입
 
 from ..config import MAX_COUNTRIES                                                                                  # 한 요청에서 고려할 최대 수입 영역 수
-from .question_analysis_service import QuestionAnalysis, QuestionAnalysisService, reference_in_question             # 질문 분석 스키마·실행 객체와 기준일 추출
+from .question_analysis_service import QuestionAnalysis, QuestionAnalysisService, direct_tariff_analysis, direct_tariff_query, reference_in_question  # 질문 분석 스키마·실행 객체와 기준일 추출
 from ..model.agent_state_model import DataRestriction, SearchPlan, TradeState                                       # 계획·State·제한 자료형
 from ..repository.trade_repository import today_text                                                                # 한국 시간 기준 오늘 날짜 조회
 from .trade_search_service import TradeSearchService                                                                # Planner 가 정책·제한 조회에 쓰는 검색 서비스
@@ -53,12 +53,34 @@ class TradePlannerService:
         self.search = search                                                                                        # 지원 관세 영역과 데이터 사용 정책 확인
 
                                                                                                                     # ==============================================================
+    # L1 경량 경로: 코드로 한국 수입 관세율만 묻는 질문이면 분석 LLM 없이 규칙으로 분석 결과를 만든다
+    # 코드 바로 뒤 괄호 설명이 있으면 Oracle 의 공식 품명과 같을 때만 쓰고, 그 밖의 불명확한 경우는 None 이다.
+    # 이후의 기준일·데이터 사용 정책·계획·검증은 기존 경로와 같다.
+    # ==============================================================
+    def direct_analysis(self, question: str) -> QuestionAnalysis | None:
+        query = direct_tariff_query(question)                                                                       # 규칙으로 읽은 코드와 괄호 설명(L1 조건에 안 맞으면 None)
+
+        if query is None:                                                                                           # 조건이 불명확하면 기존 질문 분석 LLM 경로
+            return None                                                                                             # 호출한 쪽이 LLM 분석을 한다
+
+        if query["description"]:                                                                                    # 괄호 설명이 있으면 공식 품명과 같은지 확인
+            reference = reference_in_question(question, datetime.strptime(today_text(), "%Y%m%d").date())           # 질문의 기준일(없으면 조회 당일)
+
+            if not self.search.is_official_name(query["code"], query["description"], reference["requested_date"] or today_text()):
+                return None                                                                                         # 공식 품명이 아니면 새 분류 조건이나 다른 요청일 수 있어 기존 경로
+
+        return direct_tariff_analysis(query)                                                                        # 기존 QuestionAnalysis 구조로 만든 L1 분석 결과
+
+    # ==============================================================
                                                                                                                     # 질문 분석과 평가 기준일을 확정하고 제한 사항과 실행 계획을 반환
                                                                                                                     # 질문 분석만 모델에 요청하고, 대상 영역 제한과 Agent 선택 플래그는 코드로 계산한다.
                                                                                                                     # 범위 밖에서는 분석·기준일·사유를 반환해 Supervisor가 종료할 수 있게 한다.
                                                                                                                     # ==============================================================
     def plan(self, question: str) -> TradeState:
-        analysis = QuestionAnalysisService(self.client, self.search.repository.territories).analyze(question)       # Oracle 기준 정보에 있는 관세 영역만 분석에 제공
+        analysis = self.direct_analysis(question)                                                                   # L1 경량 경로(코드로 한국 수입 관세율만 묻는 질문): 분석 LLM 없이 규칙으로 분석
+
+        if analysis is None:                                                                                        # L1 조건이 아니거나 불명확하면 기존 질문 분석 LLM 경로
+            analysis = QuestionAnalysisService(self.client, self.search.repository.territories).analyze(question)   # Oracle 기준 정보에 있는 관세 영역만 분석에 제공
                                                                                                                     # 평가 기준일: 사용자가 날짜를 말했으면 그 날짜, 아니면 조회 당일. 원천 자료 기준일(SOURCE_AS_OF)과는 다른 의미다.
         reference = reference_in_question(question, datetime.strptime(today_text(), "%Y%m%d").date())               # 질문의 기준일 표현을 조회 당일 날짜와 함께 정형화
         reference["evaluated_date"] = reference["requested_date"] or today_text()                                   # 명시한 기준일이 없으면 한국 시간의 오늘로 평가

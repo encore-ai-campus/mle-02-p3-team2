@@ -12,19 +12,19 @@ from pathlib import Path                                                        
 
 import pytest                                                                                                                     # skip Marker, Fixture, 예외 검사
 
-from trade_compliance_assistant.simple.service import data_usage_service as simple_usage                                          # Simple과 Project 정책 코드 값 비교 기준
-from trade_compliance_assistant.simple.service import trade_search_service as simple_search                                       # Simple 검색 결과 비교 기준
-from trade_compliance_assistant.simple.controller.trade_controller import TradeController as SimpleController                     # 함수형 Simple의 실제 검색 처리 Controller
+from trade_compliance_assistant.simple.service import data_usage_service as simple_usage                       # Simple과 Project 정책 코드 값 비교 기준
+from trade_compliance_assistant.simple.service import trade_search_service as simple_search                    # Simple 검색 결과 비교 기준
+from trade_compliance_assistant.simple.controller.trade_controller import TradeController as SimpleController  # 함수형 Simple의 실제 검색 처리 Controller
 from trade_compliance_assistant.simple.service.question_analysis_service import (
     QuestionAnalysis as SimpleAnalysis)                                                                                           # 비교 입력의 Simple 전용 분석 자료형
-from trade_compliance_assistant.simple.repository.trade_repository import TradeRepository as SimpleRepository                     # 기준 Simple Oracle 접근 객체
-from trade_compliance_assistant.simple_project.service import trade_search_service as project_search                              # 객체지향 Project 검색 로직
+from trade_compliance_assistant.simple.repository.trade_repository import TradeRepository as SimpleRepository  # 기준 Simple Oracle 접근 객체
+from trade_compliance_assistant.simple_project.service import trade_search_service as project_search           # 객체지향 Project 검색 로직
 from trade_compliance_assistant.simple_project.service.data_usage_service import (
     CLSF_DECISION, HS_CODE, RAG_PATH, RULE_DOC, SQL_PATH, TARIFF_RATE, DataUsagePolicy)                                           # 정책 종류·경로와 Project 정책 객체
-from trade_compliance_assistant.simple_project.service.question_analysis_service import QuestionAnalysis                          # Project 검색 입력의 분석 자료형
+from trade_compliance_assistant.simple_project.service.question_analysis_service import QuestionAnalysis       # Project 검색 입력의 분석 자료형
 from trade_compliance_assistant.simple_project.controller.trade_controller import (TradeController,
                                                                                           answer_trade_question)                  # 객체형 Controller와 공개 질문 실행 진입점
-from trade_compliance_assistant.simple_project.repository.trade_repository import TradeRepository                                 # Project Oracle Repository
+from trade_compliance_assistant.simple_project.repository.trade_repository import TradeRepository              # Project Oracle Repository
 
 PACKAGE = (Path(__file__).resolve().parents[2] / "src" / "trade_compliance_assistant"
            / "simple_project")                                                                                                    # 정적 구조·SQL 검사 대상 Project 패키지
@@ -205,8 +205,8 @@ def test_search_and_evidence_match_simple(repositories):
     assert [without_goods(case) for case in cases] == theirs.case_documents(SimpleAnalysis(entry_numbers=[193, 57]), hits)        # Project 전용 구성품 영역을 빼면 Simple 문서와 본문 동일
     assert {"CASE:193", "CASE:57"} <= {case["id"] for case in cases}                                                              # 요청한 두 연번이 문서 ID로 모두 구성됐는지 확인
     question = "통칙 제3호와 제16부 주 제2호를 알려줘"                                                                                          # 두 종류의 규칙 근거가 필요한 동일 질의
-    rules = mine.rule_documents(question, cases, [], 2)                                                                           # 복수 구성품 질문의 규칙 근거 문서 조립
-    assert rules and rules == theirs.rule_documents(question, cases, [], 2)                                                       # 문서가 존재하고 두 구현 결과가 같은지 확인
+    rules = mine.rule_documents(question, cases, [])                                                                              # 복수 구성품 질문의 규칙 근거 문서 조립
+    assert rules and rules == theirs.rule_documents(question, cases, [])                                                          # 문서가 존재하고 두 구현 결과가 같은지 확인
 
 
 # ==============================================================

@@ -7,14 +7,15 @@
 """
 
 import argparse                                                                                            # 질문과 검색 전용·자세한 로그 옵션 해석
-import logging                                                                                             # 인자에 따라 로그 수준과 형식을 설정
 import sys                                                                                                 # 터미널 출력 인코딩을 UTF-8로 설정
 
-from common.query_log_config import QUERY_LOG_FORMAT, load_project_environment                             # 프로젝트 환경 로드와 공통 로그 포맷
+from common.query_log_config import configure_terminal_logging, load_project_environment          # 프로젝트 환경 로드와 공통 로그 포맷
 
 from .service.trade_answer_service import readable_answer, source_label                                    # 근거 인용과 출처 ID를 읽기 쉬운 이름으로 표시
 from .controller.trade_controller import answer_trade_question                                             # Streamlit과 CLI가 함께 호출하는 실행 진입점
 from .model.trade_result_model import TradeResult                                                          # Controller 가 돌려주는 결과 자료형
+
+APP_LOGGERS = ("trade_compliance_assistant",)
 
 
 # ==============================================================
@@ -83,10 +84,10 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="품목분류·관세 RAG")                                            # CLI가 제공하는 인자 규칙과 도움말 생성
     parser.add_argument("question", help="질문")                                                             # 실행 시 반드시 입력할 단일 질문을 위치 인자로 등록
     parser.add_argument("--search-only", action="store_true", help="답변 생성 없이 검색 결과만")                      # 플래그가 있으면 답변 생성 단계를 생략하는 불리언 옵션
-    parser.add_argument("--verbose", action="store_true", help="SQL·실행 로그 출력")                             # 상세 단계 로그를 켜는 불리언 옵션
+    parser.add_argument("--verbose", action="store_true", help="외부 라이브러리 포함 DEBUG 로그 출력")                  # 상세 단계 로그를 켜는 불리언 옵션
     args = parser.parse_args()                                                                             # 위치 인자와 플래그를 실행 옵션으로 확정
     load_project_environment()                                                                             # 저장소 루트와 사용자 환경에서 프로젝트 설정을 읽음
-    logging.basicConfig(level=logging.INFO if args.verbose else logging.WARNING, format=QUERY_LOG_FORMAT)  # 옵션에 따라 출력 수준을 바꾸고 공통 로그 형식을 적용
+    configure_terminal_logging(APP_LOGGERS, default="DEBUG" if args.verbose else "INFO")                   # 옵션에 따라 출력 수준을 바꾸고 공통 로그 형식을 적용
     print_result(answer_trade_question(args.question, search_only=args.search_only))                       # 키워드 인자로 검색 전용 여부를 넘기고 반환 결과를 포맷
 
 

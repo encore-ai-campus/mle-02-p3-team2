@@ -1,7 +1,7 @@
 # PK·공통 채번 함수 표준화 조사 결과와 실행 계획
 
 작성일 2026-12-15. 1~8절은 승인 전 조사·설계 기록이고, 승인 후 실행 결과는 9절, 동결은 10절이다. (1~8절의 '미실행' 표기는 조사 시점 기준)
-실행 SQL 은 `database/oracle/trade_compliance_assistant/124~133_*.sql`.
+표준 본문은 `local_docs/guides/DATABASE_DESIGN_GUIDE.md` 3.3~3.9절, 실행 SQL 은 `database/oracle/trade_compliance_assistant/124~133_*.sql`.
 
 ## 1. 권한 확인 (ACADEMY_USER, 실제 조회)
 

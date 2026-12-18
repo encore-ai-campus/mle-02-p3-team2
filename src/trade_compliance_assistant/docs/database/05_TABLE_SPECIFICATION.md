@@ -6,7 +6,7 @@
 
 > 2026-12-15 공통코드 그룹 31개·상세 312건을 등록했다. 컬럼 정의는 그대로이고 업무 테이블 전체는 1,727,890행이다. [공통코드 등록 결과](../ORACLE_COMMON_CODE_LOAD_RESULT.md)
 
-> [현행 474개 컬럼](08_ORACLE_A2_LIVE_SCHEMA.md#columns) · 테이블별 변경 전후 컬럼 순서(이 저장소에는 없음)
+> [현행 474개 컬럼](08_ORACLE_A2_LIVE_SCHEMA.md#columns) · [테이블별 변경 전후 컬럼 순서](BACKUP/20261214_161921_TCA_COLUMN_ORDER_PLAN.md)
 
 > 2026-12-14 A-2 전환 후 당시 469개 컬럼과 이후 추가분을 합한 현행 정의는 [실물 스키마](08_ORACLE_A2_LIVE_SCHEMA.md#columns)에 있다. 아래의 영역 및 판본 정의는 전환 전 이력이다.
 

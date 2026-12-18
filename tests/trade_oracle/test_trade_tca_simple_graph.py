@@ -1,4 +1,4 @@
-"""simple_graph의 Graph Agent 배정·고정 탐색·정책 차단·장애 처리와 simple 동등 경로를 확인한다.
+"""simple_graph의 Graph Agent 배정·고정 탐색·정책 차단·장애 처리와 simple 동등 경로를 확인한다. 실행 경로는 Neo4j 만 쓴다(Oracle 은 기준값 비교용).
 
 두 환경변수가 모두 켜진 시험은 Oracle·Neo4j를 실제 읽기 전용으로 조회한다. 승인된 MockLLM은
 OpenAI 응답만 대체하므로 실제 모델 답변 품질을 검증하지 않는다. 계획·Cypher·독립성의 일부는 정적 검사다.
@@ -14,12 +14,13 @@ import pytest                                                                   
 from openai import OpenAI                                                                                                       # 모의 전송 계층을 쓰는 SDK Client 객체
 from simple_project_mocks import MockLLM                                                                                        # 승인된 응답·프롬프트·호출 이력 관리 도구
 
-from trade_compliance_assistant.simple.controller import trade_controller as simple_controller                                  # 비교 기준인 비그래프 업무 Controller
-from trade_compliance_assistant.simple_graph.controller import trade_graph_controller as controller                             # Graph Agent 실행 진입점과 자원 조립
-from trade_compliance_assistant.simple_graph.service import trade_planner_service as planner                                    # 질문별 그래프 탐색을 고르는 Planner
-from trade_compliance_assistant.simple_graph.service.data_usage_service import DataUsagePolicy                                  # 실제 정책 행을 해석하는 정책 객체
-from trade_compliance_assistant.simple_graph.service.question_analysis_service import QuestionAnalysis                          # 테스트가 지정하는 Planner 분석 입력 자료형
-from trade_compliance_assistant.simple_graph.repository.trade_graph_repository import TradeGraphRepository                      # 정책 차단 시 호출 금지를 검사할 Neo4j Repository
+from trade_compliance_assistant.simple.controller import trade_controller as simple_controller               # 비교 기준인 비그래프 업무 Controller
+from trade_compliance_assistant.simple_graph.controller import trade_graph_controller as controller          # Graph Agent 실행 진입점과 자원 조립
+from trade_compliance_assistant.simple_graph.service import trade_planner_service as planner                 # 질문별 그래프 탐색을 고르는 Planner
+from trade_compliance_assistant.simple_graph.service.data_usage_service import DataUsagePolicy               # 실제 정책 행을 해석하는 정책 객체
+from trade_compliance_assistant.simple_graph.service.question_analysis_service import QuestionAnalysis       # 테스트가 지정하는 Planner 분석 입력 자료형
+from trade_compliance_assistant.simple_graph.repository.trade_repository import TradeRepository                # 정책 차단·장애 때 호출 금지를 검사할 Neo4j Repository
+from common.oracle_db_session import OracleDbSession                                                          # 실행 중 Oracle 세션이 만들어지지 않는지 감시할 Common 세션
 
 PACKAGE = (Path(__file__).resolve().parents[2] / "src" / "trade_compliance_assistant"
            / "simple_graph")                                                                                                    # 정적 소스·Mapper 검사 대상
@@ -68,6 +69,26 @@ def ask(mock, analysis: dict, question: str) -> tuple[dict, list[str]]:
     mock.analysis = analysis                                                                                                    # Planner 입력을 문항별로 고정
     result = controller.answer_trade_graph_question(question)                                                                   # 실제 Graph Controller와 Agent 실행 흐름 수행
     return result, [entry["agent"] for entry in result["agent_log"]]                                                            # 응답과 실제 Agent 배정 순서를 함께 반환
+
+
+TRAVERSAL_NAMES = ("reclassification", "same_hs6", "same_rule", "hs_hierarchy")                                              # 고정 관계 탐색 Cypher 이름
+
+
+# ==============================================================
+# 관계 탐색 Cypher 만 호출되면 즉시 실패하게 하고 나머지 조회는 실제로 실행
+# ==============================================================
+def forbid_traversals(monkeypatch) -> None:
+    original = TradeRepository.select
+
+    # ==============================================================
+    # 탐색 이름이면 실패, 그 외는 실제 Neo4j 조회
+    # ==============================================================
+    def guarded(self, name, parameters=None):
+        if name in TRAVERSAL_NAMES:
+            pytest.fail("그래프를 조회했습니다")
+        return original(self, name, parameters)
+
+    monkeypatch.setattr(TradeRepository, "select", guarded)
 
 
 # ==============================================================
@@ -123,7 +144,7 @@ def test_reclassification_is_reported_as_a_candidate_not_a_confirmed_change(mock
 # ==============================================================
 @needs_db
 def test_tariff_question_does_not_touch_the_graph(mock, monkeypatch):
-    monkeypatch.setattr(TradeGraphRepository, "select", lambda *args: pytest.fail("그래프를 조회했습니다"))                               # 관세 질문에서 Neo4j 조회가 호출되면 즉시 실패
+    forbid_traversals(monkeypatch)                                                                                              # 관세 질문에서 관계 탐색이 호출되면 즉시 실패
     result, agents = ask(mock, TARIFF, "330499 를 한국으로 수입하면 관세율은?")                                                              # 관계 탐색이 불필요한 관세 질문 처리
     assert agents == ["planner", "data_agent", "answer_agent", "code_check"] and result["graph"] is None                        # 그래프 저장소는 조회하지 않고 기존 Agent 흐름만 사용
 
@@ -174,7 +195,7 @@ def test_policy_failure_blocks_graph_search(mock, monkeypatch):
         raise RuntimeError("정책 조회 실패")                                                                                          # 정책을 확인할 수 없으면 그래프 검색 전 실패해야 함
 
     monkeypatch.setattr(repository, "load_policy", broken)                                                                      # 정책 조회를 실패 콜백으로 바꿈
-    monkeypatch.setattr(TradeGraphRepository, "select", lambda *args: pytest.fail("그래프를 조회했습니다"))                               # 정책 확인 실패 시 Cypher가 실행되지 않도록 감시
+    forbid_traversals(monkeypatch)                                                                                              # 정책 확인 실패 시 관계 탐색 Cypher가 실행되지 않도록 감시
     mock.analysis = GOODS                                                                                                       # 외부 모델 대신 고정 분석 결과를 사용
 
     with pytest.raises(RuntimeError):                                                                                           # 정책 조회 장애는 묵살하거나 허용으로 바꾸지 않고 전파
@@ -182,17 +203,66 @@ def test_policy_failure_blocks_graph_search(mock, monkeypatch):
 
 
 # ==============================================================
-# Neo4j 연결 장애 시 Oracle 근거로 답변을 계속하고 그래프 실패를 사용자 안내에 남기는지 확인
+# Oracle 세션이 하나라도 만들어지면 즉시 실패하게 해 GraphRAG 실행 중 Oracle 접속이 0건임을 보장하는 감시
+# (Common 세션 생성자를 막을 뿐 응답을 가짜로 만들지 않는다)
+# ==============================================================
+def forbid_oracle(monkeypatch) -> None:
+    monkeypatch.setattr(OracleDbSession, "__init__", lambda *args, **kwargs: pytest.fail("GraphRAG 실행 중 Oracle 에 접속했습니다"))
+
+
+# ==============================================================
+# 관계 탐색만 실패해도 Oracle 로 전환하지 않고 같은 Neo4j 근거로 답하며 그래프 실패를 사용자 안내에 남기는지 확인
 # ==============================================================
 @needs_db
-def test_neo4j_failure_answers_from_oracle_and_says_so(mock, monkeypatch):
+def test_traversal_failure_does_not_fall_back_to_oracle(mock, monkeypatch):
+    forbid_oracle(monkeypatch)                                                                                                  # Oracle 전환·접속이 생기면 실패
+    original = TradeRepository.select
+
+    # ==============================================================
+    # 관계 탐색 Cypher 만 연결 장애로 실패시키고 검색·정책 조회는 실제 Neo4j 로 실행
+    # ==============================================================
+    def broken(self, name, parameters=None):
+        if name in TRAVERSAL_NAMES:
+            raise ConnectionError("연결 장애 재현")
+        return original(self, name, parameters)
+
+    monkeypatch.setattr(TradeRepository, "select", broken)
+    result, agents = ask(mock, GOODS, "연번 473 결정이 나중에 재변경 됐는지 알려줘")                                                             # 탐색 실패 상황의 질문 처리
+    assert result["graph"]["status"] == "FAILED" and result["graph_documents"] == []                                            # 그래프 실패 상태와 빈 그래프 자료 반환
+    assert result["status"] == "ANSWERED" and "graph_agent" in agents                                                           # Graph Agent가 실패를 기록해도 Neo4j 근거 답변은 남음
+    assert any("그래프 탐색에 실패" in gap for gap in result["gaps"])                                                                   # 그래프 실패를 결과 공백 안내에 명시
+
+
+# ==============================================================
+# Neo4j 에 접속할 수 없으면 Oracle 로 전환하지 않고 예외로 끝나는지 확인
+# ==============================================================
+@needs_db
+def test_unreachable_neo4j_raises_without_oracle_fallback(mock, monkeypatch):
     for key, value in (("URI", "bolt://127.0.0.1:1"), ("USERNAME", "neo4j"), ("PASSWORD", "unreachable"),
                        ("DATABASE", "neo4j")):
         monkeypatch.setenv(f"TRADE_NEO4J_{key}", value)                                                                         # 실제 접속 실패를 만든다
-    result, agents = ask(mock, GOODS, "연번 473 결정이 나중에 재변경 됐는지 알려줘")                                                             # Neo4j 접속 장애에도 Oracle 기반 답변 경로 처리
-    assert result["graph"]["status"] == "FAILED" and result["graph_documents"] == []                                            # 그래프 실패 상태와 빈 그래프 자료 반환
-    assert result["status"] == "ANSWERED" and "graph_agent" in agents                                                           # Graph Agent가 실패를 기록해도 답변은 남는지 확인
-    assert any("그래프 탐색에 실패" in gap for gap in result["gaps"])                                                                   # 그래프 실패를 결과 공백 안내에 명시
+    unreachable = TradeRepository()                                                                                             # 접속할 수 없는 설정의 실제 Repository
+    client = controller.shared_resources()[1]                                                                                   # 같은 OpenAI Client 를 재사용
+    monkeypatch.setattr(controller, "shared_resources", lambda: (unreachable, client))
+    forbid_oracle(monkeypatch)                                                                                                  # 대체 경로로 Oracle 이 열리면 실패
+    mock.analysis = GOODS
+
+    with pytest.raises(Exception) as raised:                                                                                    # 조용히 다른 DB 로 답하지 않고 장애를 알린다
+        controller.answer_trade_graph_question("연번 473 결정이 나중에 재변경 됐는지 알려줘")
+    assert "Oracle" not in str(raised.value)
+    unreachable.close()
+
+
+# ==============================================================
+# 정상 실행에서도 관계 질문·관세 질문 모두 Oracle 세션이 한 번도 만들어지지 않고 Cypher 가 실행되는지 확인
+# ==============================================================
+@needs_db
+def test_runtime_never_opens_an_oracle_session(mock, monkeypatch):
+    forbid_oracle(monkeypatch)
+    graph_result, _ = ask(mock, GOODS, "연번 473 결정이 나중에 재변경 됐는지 알려줘")                                                       # 관계 탐색 질문
+    tariff_result, _ = ask(mock, TARIFF, "330499 를 한국으로 수입하면 관세율은?")                                                         # 관세율 질문
+    assert graph_result["status"] == "ANSWERED" and tariff_result["status"] == "ANSWERED"
+    assert any(doc["id"].startswith("TARIFF:KOR:") for doc in tariff_result["documents"])                                       # 세율은 Neo4j 세번 노드에서 읽었다
 
 
 # ==============================================================
@@ -221,7 +291,7 @@ def test_questions_without_relationships_behave_like_simple(mock, monkeypatch, a
 # Cypher Mapper의 쓰기 명령 부재와 패키지 간 import 독립성을 정적으로 검사
 # ==============================================================
 def test_package_uses_only_read_cypher_and_no_other_project():
-    cypher = (PACKAGE / "repository" / "trade_graph_repository.cypher").read_text(encoding="utf-8")                             # Graph Repository가 쓰는 Mapper 파일을 정적으로 읽음
+    cypher = (PACKAGE / "repository" / "trade_repository.cypher").read_text(encoding="utf-8")                             # Neo4j Repository가 쓰는 Mapper 파일을 정적으로 읽음
     code = "\n".join(line for line in cypher.splitlines() if not line.startswith("//"))                                         # 설명 주석 행을 제외한 실행 Cypher만 결합
     assert not re.search(r"\b(CREATE|MERGE|DELETE|SET|REMOVE|DROP)\b", code, re.I)                                              # 검사 대상 Mapper에 그래프 변경 명령이 없는지 확인
 
@@ -229,3 +299,4 @@ def test_package_uses_only_read_cypher_and_no_other_project():
         text = path.read_text(encoding="utf-8")                                                                                 # import 문자열 검사에 쓸 파일 본문
         assert not re.search(r"(from|import)\s+\S*(trade_compliance_assistant\.|\.\.)simple(_project\w*)?\b", text), path.name  # 다른 Simple 계열을 직접 참조하는 import를 소스 문자열에서 검사
         assert not any(word in text for word in ("nemoguardrails", "langfuse", "with_structured_output(cypher")), path.name     # Project 전용 기능 및 LLM Cypher 생성을 배제
+        assert not re.search(r"oracle_db_session|oracledb|OracleDbSession|\.sql\b", text), path.name                                  # 실행 코드가 Oracle 세션이나 SQL 파일을 쓰지 않음

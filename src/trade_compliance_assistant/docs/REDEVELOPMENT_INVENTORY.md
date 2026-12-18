@@ -35,7 +35,7 @@
 - 유효기간은 `VALID_START_DATE`·`VALID_END_DATE`(YYYYMMDD, 양끝 포함, 종료일 기본 `99991231`)다.
 - 관세율 구분은 `RATE_KIND_CD` 하나다 (`RATE_KIND_RAW` 없음). 공통코드는 `TCA_CMN_CD_GRP`·`TCA_CMN_CD` 그룹 31개 상세 312건이며 코드 컬럼은 해당 그룹을 논리 참조한다.
 - 원천 위치는 `SOURCE_ARTIFACT_ID`, `SHEET_NO`, `ROW_NO`, `RATE_COL_NO` 이고 같은 셀을 두 번 적재하지 못한다.
-- 업무 ID 는 `TRADE_COMPLIANCE_ASSISTANT.FN_GET_BIZ_ID('<TABLE>')` 로 INSERT 전에 받아 넣는다. 9개 대리키 컬럼에 DEFAULT 채번이 없다.
+- 업무 ID 는 `TRADE_COMPLIANCE_ASSISTANT.FN_GET_BIZ_ID('<TABLE>')` 로 INSERT 전에 받아 넣는다. 9개 대리키 컬럼에 DEFAULT 채번이 없다. 사용법과 예제는 `local_docs/guides/DEVELOPMENT_GUIDE.md` 13.1절, 표준은 `DATABASE_DESIGN_GUIDE.md` 3.3~3.9절.
 
 ## 채번 방식 변경으로 추가된 재개발 항목 (2026-12-15)
 

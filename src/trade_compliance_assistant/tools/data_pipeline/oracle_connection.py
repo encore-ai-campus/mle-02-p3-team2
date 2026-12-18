@@ -7,8 +7,8 @@ import os                                                                       
 
 import oracledb                                                                  # 설정된 Oracle 접속 인자로 연결 생성
 
-from common.oracle_db_session import oracle_connect_params                       # 공통 Wallet·DSN 설정으로 접속 인자 구성
-from common.query_log_config import load_project_environment                     # 저장소 환경 설정을 접속 전에 읽음
+from common.oracle_db_session import oracle_connect_params    # 공통 Wallet·DSN 설정으로 접속 인자 구성
+from common.query_log_config import load_project_environment  # 저장소 환경 설정을 접속 전에 읽음
 
 from ...simple.config import DENIED_DB_USERS                                     # 금지 사용자 목록의 단일 기준 사용
 

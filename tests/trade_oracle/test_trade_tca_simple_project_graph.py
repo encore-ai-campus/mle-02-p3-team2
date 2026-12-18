@@ -1,12 +1,12 @@
 """simple_project_graph의 Agent·GraphRAG·검증·복구·Guardrails 흐름을 확인한다.
 
-DB가 필요한 시험은 두 환경변수가 모두 켜진 경우 Oracle·Neo4j를 실제 읽기 전용으로 조회한다.
+DB가 필요한 시험은 두 환경변수가 모두 켜진 경우 Neo4j를 실제 읽기 전용으로 조회한다. 실행 경로는 Oracle 에 접속하지 않는다(Oracle 은 기준값 비교 시험에서만 쓴다).
 승인된 MockLLM은 OpenAI 응답과 Guardrails 판정만 대체하므로 모델 품질·실제 Guardrails 엔진을 검증하지 않는다.
 Langfuse Client는 각 시험에서 monkeypatch하며 실행 흔적 파일은 tmp_path 아래에만 쓴다.
 """
 
 import json                                                                                                                           # 추적 메타데이터를 직렬화해 민감한 원문 포함 여부를 검사
-import os                                                                                                                             # Oracle·Neo4j 통합 시험 활성 여부 확인
+import os                                                                                                                             # Neo4j 통합 시험 활성 여부 확인
 import re                                                                                                                             # 모의 응답에 인용할 후보 ID를 프롬프트에서 추출
 from pathlib import Path                                                                                                              # 패키지 경로와 임시 추적 파일 타입에 사용
 
@@ -14,17 +14,18 @@ import pytest                                                                   
 
 from simple_project_mocks import MockLLM                                                                                              # 승인된 모의 OpenAI/Guardrails 응답과 호출 기록
 
-from trade_compliance_assistant.simple_project_graph.controller import trade_graph_controller                     # 요청 입력 가드와 Graph 실행 Controller의 패치 지점
-from trade_compliance_assistant.simple_project_graph.repository import trade_graph_repository                                         # Neo4j select 호출을 검사할 모듈
-from trade_compliance_assistant.simple_project_graph.service import trade_workflow_service                                            # State·Agent 실행과 추적 메타데이터 경로
-from trade_compliance_assistant.simple_project_graph.service import trade_supervisor_service as supervisor                            # Verification 후 다음 Agent와 복구 경로 결정
-from trade_compliance_assistant.simple_project_graph.service.data_usage_service import CLSF_DECISION, GRAPH_PATH                      # 그래프 접근을 제한하는 자료 종류와 정책 경로
-from trade_compliance_assistant.simple_project_graph.service.question_analysis_service import QuestionAnalysis                        # Planner가 받을 질문 분석 자료형
+from trade_compliance_assistant.simple_project_graph.controller import trade_graph_controller  # 요청 입력 가드와 Graph 실행 Controller의 패치 지점
+from trade_compliance_assistant.simple_project_graph.repository import trade_repository                            # Langfuse 탐색 메타데이터를 남기는 Repository 모듈
+from trade_compliance_assistant.simple_project_graph.service import trade_workflow_service                         # State·Agent 실행과 추적 메타데이터 경로
+from trade_compliance_assistant.simple_project_graph.service import trade_supervisor_service as supervisor         # Verification 후 다음 Agent와 복구 경로 결정
+from trade_compliance_assistant.simple_project_graph.service.data_usage_service import CLSF_DECISION, GRAPH_PATH   # 그래프 접근을 제한하는 자료 종류와 정책 경로
+from trade_compliance_assistant.simple_project_graph.service.question_analysis_service import QuestionAnalysis     # Planner가 받을 질문 분석 자료형
 from trade_compliance_assistant.simple_project_graph.controller.trade_graph_controller import \
     answer_trade_graph_question                                                                                                       # 외부에서 Graph 질의를 실행하는 공개 진입점
-from trade_compliance_assistant.simple_project_graph.service.trade_guard_service import TradeGuardService                             # 모의 Guardrails 판정 대상 클래스
-from trade_compliance_assistant.simple_project_graph.service.trade_planner_service import make_plan                                   # 질문의 관계 탐색 계획 함수
-from trade_compliance_assistant.simple_project_graph.repository.trade_repository import TradeRepository                               # 실제 Oracle 근거를 조회하는 저장소
+from trade_compliance_assistant.simple_project_graph.service.trade_guard_service import TradeGuardService          # 모의 Guardrails 판정 대상 클래스
+from trade_compliance_assistant.simple_project_graph.service.trade_planner_service import make_plan                # 질문의 관계 탐색 계획 함수
+from trade_compliance_assistant.simple_project_graph.repository.trade_repository import TradeRepository            # 실제 Neo4j 근거를 조회하는 저장소
+from common.oracle_db_session import OracleDbSession                                                            # 실행 중 Oracle 세션이 만들어지지 않는지 감시할 Common 세션
 from trade_compliance_assistant.simple_project_graph.service.trade_verification_service import (
     check_candidate_history)                                                                                                          # 후보 그래프 경로를 확정 이력처럼 쓰지 않았는지 보는 검증 규칙
 
@@ -60,18 +61,15 @@ class GraphMock(MockLLM):
     trace_file: Path                                                                                                                  # Fixture가 할당하며 파일 내용 검증에만 사용
 
     # ==============================================================
-    # 그래프 Controller와 Guardrails 서비스의 외부 호출 지점을 모의 구현으로 연결
+    # 그래프 Controller의 공유 자원과 Guardrails 서비스의 외부 호출 지점을 모의 구현으로 연결
     # ==============================================================
-    def install(self, monkeypatch) -> None:
+    def install(self, monkeypatch, repository: TradeRepository) -> None:
         from openai import OpenAI                                                                                                     # 모의 HTTP 전송기를 붙일 실제 OpenAI SDK Client 클래스
         import httpx2                                                                                                                 # 메모리에서 응답하는 MockTransport 구성
 
-        # ==============================================================
         # 실제 OpenAI SDK를 유지하고 HTTP 전송만 메모리 모의 응답으로 대체
-        # ==============================================================
-        def client(**options):
-            return OpenAI(api_key="mock-key", http_client=httpx2.Client(transport=httpx2.MockTransport(self.handle)),
-                          **options)                                                                                                  # SDK 동작은 유지하고 네트워크 응답만 MockLLM에 연결
+        client = OpenAI(api_key="mock-key", max_retries=0,
+                        http_client=httpx2.Client(transport=httpx2.MockTransport(self.handle)))                                       # SDK 동작은 유지하고 네트워크 응답만 MockLLM에 연결
 
         # ==============================================================
         # 테스트가 고른 설정·단계별 Guardrails 판정을 호출 이력에 기록
@@ -80,20 +78,22 @@ class GraphMock(MockLLM):
             self.calls.append(f"guard:{config_name}:{rail_type.value}")                                                               # 입력·문서·출력 가드 실행 순서를 호출 기록에 남김
             return self.rails.get((config_name, rail_type.value))                                                                     # 해당 단계에 미리 정한 허용 또는 차단 응답 반환
 
-        monkeypatch.setattr(trade_graph_controller, "OpenAI", client)                                                                     # 요청 Controller의 Client 생성 함수만 대체
+        monkeypatch.setattr(trade_graph_controller, "shared_resources", lambda: (repository, client))                                     # 공유 자원 조립만 대체: 실제 Neo4j Repository 와 모의 전송 Client
         monkeypatch.setattr(TradeGuardService, "run_rails", run_rails)                                                                # Guardrails 실행 메서드를 테스트 응답 함수로 대체
 
 
 # ==============================================================
-# 기존 Oracle 임베딩 Fixture와 MockLLM을 만들고 그래프 실행 로그를 임시 폴더로 분리
+# 고정 임베딩 응답의 MockLLM을 만들고 그래프 실행 로그를 임시 폴더로 분리 (Oracle 에서 벡터를 읽지 않는다)
 # ==============================================================
 @pytest.fixture
-def llm(stored_vector, monkeypatch, tmp_path):
-    mock = GraphMock(stored_vector)                                                                                                   # 공통 벡터 Fixture와 그래프 전용 모의 응답기를 결합
-    mock.install(monkeypatch)                                                                                                         # Client 전송과 Guardrails 경계를 테스트 대역으로 교체
+def llm(monkeypatch, tmp_path):
+    repository = TradeRepository()                                                                                                    # 시험이 쓰는 실제 Neo4j Repository (첫 조회 때 연결)
+    mock = GraphMock([0.01] * 1536)                                                                                                   # 고정 임베딩 응답과 그래프 전용 모의 응답기를 결합
+    mock.install(monkeypatch, repository)                                                                                             # Client 전송과 Guardrails 경계를 테스트 대역으로 교체
     monkeypatch.setattr(trade_graph_controller, "LOG_DIR", tmp_path)                                                                  # JSONL 실행 흔적을 테스트 임시 폴더에 격리
     mock.trace_file = tmp_path / "trace.jsonl"                                                                                        # 이후 파일 검증에서 재사용할 추적 파일 경로
-    return mock                                                                                                                       # 각 테스트가 공유하는 격리된 MockLLM Fixture
+    yield mock                                                                                                                        # 각 테스트가 공유하는 격리된 MockLLM Fixture
+    repository.close()                                                                                                                # 시험이 만든 Neo4j 연결 풀 정리
 
 
 # ==============================================================
@@ -165,19 +165,22 @@ def test_every_declared_agent_state_exists_in_the_graph_state():
 # Cypher가 읽기 전용이고 업무 패키지 간 import 독립성이 유지되는지 정적으로 검사
 # ==============================================================
 def test_cypher_is_read_only_and_no_other_trade_package_is_imported():
-    cypher = (PACKAGE / "repository" / "trade_graph_repository.cypher").read_text(encoding="utf-8")                                   # 저장소 Cypher 텍스트만 읽어 쓰기 키워드를 정적으로 확인
-    assert not re.search(r"\b(CREATE|MERGE|DELETE|DETACH|SET|REMOVE|DROP)\b", cypher)                                                 # 그래프 변경 명령이 Mapper에 없는지 검사
+    cypher = (PACKAGE / "repository" / "trade_repository.cypher").read_text(encoding="utf-8")                                         # 저장소 Cypher 텍스트만 읽어 쓰기 키워드를 정적으로 확인
+    code = "\n".join(line for line in cypher.splitlines() if not line.startswith("//"))                                                # 설명 주석 행을 제외한 실행 Cypher만 결합
+    assert not re.search(r"\b(CREATE|MERGE|DELETE|DETACH|SET|REMOVE|DROP)\b", code, re.I)                                             # 그래프 변경 명령이 Mapper에 없는지 검사
+    assert not list((PACKAGE / "repository").glob("*.sql")) and not (PACKAGE / "repository" / "trade_graph_repository.py").exists()   # Oracle SQL Mapper 와 옛 그래프 Repository 는 없다
 
     for path in PACKAGE.rglob("*.py"):
         text = path.read_text(encoding="utf-8")                                                                                       # 패키지 내 소스 본문을 하나씩 정적으로 검사
         assert not re.search(r"trade_compliance_assistant\.(simple\.|simple_graph|simple_project\.)", text), path.name                # 다른 세 업무 프로젝트를 직접 import하지 않는지 확인
+        assert not re.search(r"oracle_db_session|oracledb|OracleDbSession|\.sql\b", text), path.name                                  # 실행 코드가 Oracle 세션이나 SQL 파일을 쓰지 않음
 
 
 # ==============================================================
-# 실제 Oracle·Neo4j
+# 실제 Neo4j (Oracle 접속 0건)
 # ==============================================================
 # ==============================================================
-# 네 종류 Multi-hop 경로가 Oracle 근거·최종 인용·Verification·추적 기록까지 도달하는지 확인
+# 네 종류 Multi-hop 경로가 Neo4j 근거·최종 인용·Verification·추적 기록까지 도달하는지 확인
 # ==============================================================
 @needs_db
 @pytest.mark.parametrize(("name", "question", "analysis"), [
@@ -186,7 +189,7 @@ def test_cypher_is_read_only_and_no_other_trade_package_is_imported():
     ("same_rule", "통칙 제3호 나목을 적용한 다른 결정 사례가 있나요?", RULE),                                                                             # 같은 통칙 적용 관계
     ("hs_hierarchy", "8414 호에 속하는 하위 번호로 결정한 사례는?", HIERARCHY),                                                                       # 호에서 하위 호로 이어지는 계층 관계
 ])                                                                                                                                    # 네 실제 탐색 유형을 같은 검증 함수와 동일한 조건으로 반복
-def test_multi_hop_traversal_reaches_oracle_evidence_and_verification(llm, name, question, analysis):
+def test_multi_hop_traversal_reaches_neo4j_evidence_and_verification(llm, name, question, analysis):
     # 입력은 parameterize된 관계 질문과 분석 결과이며 ask()가 그래프 탐색부터 답변까지 수행한다.
     # 검증 대상은 탐색 경로가 Oracle 원문 근거 ID로 연결되는지 여부다.
     # 같은 근거가 답변·검증 프롬프트와 실행 추적에 전달되는지도 확인한다.
@@ -200,7 +203,7 @@ def test_multi_hop_traversal_reaches_oracle_evidence_and_verification(llm, name,
     assert "graph_agent" in agents(result) and result["graph"]["status"] == "DONE"                                                    # Graph Agent가 실행되고 탐색을 완료했는지 확인
     assert name in [step["name"] for step in result["graph"]["traversals"]]                                                           # 해당 매개변수의 탐색 유형이 State에 기록됨
     used = {path["evidence_id"] for path in paths(result) if path["evidence_id"]}                                                     # 빈 ID는 제외하고 경로가 참조한 CASE 근거 집합 구성
-    assert used and used <= {doc["id"] for doc in result["documents"]}                                                                # 그래프 근거 ID가 Oracle 원문 문서에 실제 포함됨
+    assert used and used <= {doc["id"] for doc in result["documents"]}                                                                # 그래프 근거 ID가 Neo4j 원문 문서에 실제 포함됨
     answered, verified = llm.prompts["answer"][0], llm.prompts["Verdict"][0]                                                          # 생성 답변과 Verification에 전달한 각각의 프롬프트
     assert "[결정 사이의 관계]" in answered and "(경로:" in answered and verified.startswith(answered)                                         # 관계 설명이 답변에 있고 검증 입력에도 같은 답변이 포함됨
     record = json.loads(llm.trace_file.read_text(encoding="utf-8").splitlines()[-1])                                                  # 해당 요청이 남긴 마지막 JSONL 추적 행을 객체로 복원
@@ -281,7 +284,7 @@ def test_graph_disallowed_by_policy_is_not_queried_or_retried(llm, monkeypatch, 
         raise AssertionError("정책이 막은 그래프를 조회했습니다.")                                                                                   # 차단 정책을 무시하고 Cypher 조회를 요청하면 즉시 실패
 
     monkeypatch.setattr(TradeRepository, "load_policy", load_policy)                                                                  # 이 테스트 요청 안에서만 정책 판정을 감싼 로더 사용
-    monkeypatch.setattr(trade_graph_repository.TradeGraphRepository, "select", no_query)                                              # 그래프 조회가 발생하면 실패하는 감시 함수 설치
+    monkeypatch.setattr(TradeRepository, "traverse", no_query)                                                                        # 그래프 탐색이 발생하면 실패하는 감시 함수 설치
     llm.verdicts = ["insufficient"]                                                                                                   # Oracle 근거가 부족해도 정책 제한이 재시도보다 우선하도록 설정
     result = ask(llm, RECLASS_Q, RECLASS)                                                                                             # 관계 질문을 요청해 정책 제한 분기 통과 여부 확인
     assert result["graph"]["status"] == "RESTRICTED" and result["recovery"] is None                                                   # 제한 상태에서는 검색 복구를 시작하지 않아야 함
@@ -290,17 +293,64 @@ def test_graph_disallowed_by_policy_is_not_queried_or_retried(llm, monkeypatch, 
 
 
 # ==============================================================
-# Neo4j 접속 불가를 재현했을 때 Oracle 답변은 유지되고 그래프 실패 사유가 표시되는지 확인
+# Oracle 세션이 하나라도 만들어지면 즉시 실패하게 해 GraphRAG 실행 중 Oracle 접속이 0건임을 보장하는 감시
+# (Common 세션 생성자를 막을 뿐 응답을 가짜로 만들지 않는다)
+# ==============================================================
+def forbid_oracle(monkeypatch) -> None:
+    monkeypatch.setattr(OracleDbSession, "__init__", lambda *args, **kwargs: pytest.fail("GraphRAG 실행 중 Oracle 에 접속했습니다"))
+
+
+# ==============================================================
+# 관계 탐색만 실패해도 Oracle 로 전환하지 않고 같은 Neo4j 근거로 답하며 그래프 실패를 사용자 안내에 남기는지 확인
 # ==============================================================
 @needs_db
-def test_unreachable_neo4j_answers_from_oracle_and_says_so(llm, monkeypatch):
-    monkeypatch.setenv("TRADE_NEO4J_URI", "bolt://127.0.0.1:1")                                                                       # 연결 실패를 재현하는 loopback 주소로 테스트 환경 격리
-    monkeypatch.setenv("TRADE_NEO4J_USERNAME", "none")                                                                                # 유효한 인증 계정이 없는 값으로 연결 조건 설정
-    monkeypatch.setenv("TRADE_NEO4J_PASSWORD", "none")                                                                                # 테스트 전용 임의 비밀번호 사용
-    monkeypatch.setenv("TRADE_NEO4J_DATABASE", "neo4j")                                                                               # 대상 논리 DB 이름은 기본값 형태로 고정
-    result = ask(llm, RECLASS_Q, RECLASS)                                                                                             # 그래프 연결 실패 상황에서 Oracle 기반 흐름 실행
-    assert result["graph"]["status"] == "FAILED" and result["status"] == "ANSWERED"                                                   # 그래프 실패가 Oracle 답변 자체를 실패로 바꾸지 않는지 확인
+def test_traversal_failure_does_not_fall_back_to_oracle(llm, monkeypatch):
+    forbid_oracle(monkeypatch)                                                                                                        # Oracle 전환·접속이 생기면 실패
+    original = TradeRepository.select
+
+    # ==============================================================
+    # 관계 탐색 Cypher 만 연결 장애로 실패시키고 검색·정책 조회는 실제 Neo4j 로 실행
+    # ==============================================================
+    def broken(self, name, parameters=None):
+        if name in ("reclassification", "same_hs6", "same_rule", "hs_hierarchy"):
+            raise ConnectionError("연결 장애 재현")
+        return original(self, name, parameters)
+
+    monkeypatch.setattr(TradeRepository, "select", broken)
+    result = ask(llm, RECLASS_Q, RECLASS)                                                                                             # 탐색 실패 상황의 질문 처리
+    assert result["graph"]["status"] == "FAILED" and result["status"] == "ANSWERED"                                                   # 그래프 실패가 Neo4j 검색 근거 답변 자체를 실패로 바꾸지 않음
     assert any("그래프 탐색에 실패" in gap for gap in result["gaps"])                                                                         # 그래프 누락이 사용자에게 전달할 gaps에 기록됨
+
+
+# ==============================================================
+# Neo4j 에 접속할 수 없으면 Oracle 로 전환하지 않고 예외로 끝나는지 확인
+# ==============================================================
+@needs_db
+def test_unreachable_neo4j_raises_without_oracle_fallback(llm, monkeypatch):
+    for key, value in (("URI", "bolt://127.0.0.1:1"), ("USERNAME", "neo4j"), ("PASSWORD", "unreachable"), ("DATABASE", "neo4j")):
+        monkeypatch.setenv(f"TRADE_NEO4J_{key}", value)                                                                               # 실제 접속 실패를 만든다
+    unreachable = TradeRepository()                                                                                                   # 접속할 수 없는 설정의 실제 Repository
+    client = trade_graph_controller.shared_resources()[1]                                                                             # 같은 모의 전송 Client 를 재사용
+    monkeypatch.setattr(trade_graph_controller, "shared_resources", lambda: (unreachable, client))
+    forbid_oracle(monkeypatch)                                                                                                        # 대체 경로로 Oracle 이 열리면 실패
+    llm.analysis = RECLASS
+
+    with pytest.raises(Exception) as raised:                                                                                          # 조용히 다른 DB 로 답하지 않고 장애를 알린다
+        answer_trade_graph_question(RECLASS_Q)
+    assert "Oracle" not in str(raised.value)
+    unreachable.close()
+
+
+# ==============================================================
+# 정상 실행에서도 관계 질문·관세 질문 모두 Oracle 세션이 한 번도 만들어지지 않는지 확인
+# ==============================================================
+@needs_db
+def test_runtime_never_opens_an_oracle_session(llm, monkeypatch):
+    forbid_oracle(monkeypatch)
+    graph_result = ask(llm, RECLASS_Q, RECLASS)                                                                                       # 관계 탐색 질문
+    tariff_result = ask(llm, "330499 를 한국으로 수입하면 관세율은?", TARIFF)                                                                    # 관세율 질문
+    assert graph_result["status"] == "ANSWERED" and tariff_result["status"] == "ANSWERED"
+    assert any(doc["id"].startswith("TARIFF:KOR:") for doc in tariff_result["documents"])                                             # 세율은 Neo4j 세번 노드에서 읽었다
 
 
 # ==============================================================
@@ -337,7 +387,7 @@ def test_langfuse_metadata_has_graph_steps_without_source_text(llm, monkeypatch)
         def update_current_span(self, **info):
             recorded.append(info.get("metadata", {}))                                                                                 # 키워드 인자에서 metadata를 꺼내 원문 대신 요약 정보 보관
 
-    for module in (trade_workflow_service, trade_graph_controller, trade_graph_repository):
+    for module in (trade_workflow_service, trade_graph_controller, trade_repository):
         monkeypatch.setattr(module, "get_client", Recorder)                                                                           # 관련 세 모듈이 추적 Client를 얻는 시점을 테스트 기록기로 교체
     result = ask(llm, RECLASS_Q, RECLASS)                                                                                             # 메타데이터가 생성되는 Agent 실행까지 요청 수행
     graph = next(item for item in recorded if item.get("agent") == "graph_agent")                                                     # Agent 식별자로 그래프 실행 기록을 선택
@@ -352,7 +402,7 @@ def test_langfuse_metadata_has_graph_steps_without_source_text(llm, monkeypatch)
 # 테스트 결과 딕셔너리에 화면 필수 필드를 더해 결과 View를 렌더링
 # ==============================================================
 def render_page(result: dict) -> None:
-    from trade_compliance_assistant.simple_project_graph.view.result_view import render_result                                        # GraphRAG 화면에 전달할 실제 결과 렌더링 함수
+    from trade_compliance_assistant.simple_project_graph.view.result_view import render_result                     # GraphRAG 화면에 전달할 실제 결과 렌더링 함수
 
     render_result(result | {"question": "시험 질문", "seconds": 1.0})                                                                     # 딕셔너리 병합으로 화면이 요구하는 최소 질의·시간 값을 추가
 

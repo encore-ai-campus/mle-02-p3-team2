@@ -1,5 +1,7 @@
 """품목분류·관세 RAG(Simple)의 모델·검색 상수와 파일 경로입니다."""
 
+import os                                                   # 로그 폴더 분리 설정 환경변수 읽기
+from datetime import date                                   # 날짜별 로그 폴더 이름 계산
 from pathlib import Path                                    # 저장소 기준 파일 경로 계산
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]          # pyproject.toml 이 있는 저장소 루트
@@ -31,4 +33,33 @@ RULE_TEXT_LIMIT = 3000                                      # 답변 근거에 �
 LOG_PROJECT = "trade_compliance_assistant"                  # 공용 로그에서 저장소의 다른 업무 모듈과 구분할 프로젝트 이름
 LOG_MODULE = __name__.split(".")[-2]                        # 패키지 이름이 곧 모듈 구분
 LOG_DIR = PROJECT_ROOT / "logs" / LOG_PROJECT / LOG_MODULE  # 저장소 루트 기준 프로젝트·모듈별 로그 디렉터리
-SQL_LOG_PATH = LOG_DIR / "sql.log"                          # Repository가 요청별 Mapper 실행 정보를 기록할 파일
+
+
+# ==============================================================
+# 날짜별 로그 폴더: logs/trade_compliance_assistant/<패키지>/<YYYY-MM-DD>/
+#   day 를 생략하면 오늘. 쓰는 파일만 만들며 폴더는 처음 쓸 때 생성한다. 기존 폴더 바로 아래의 이전 로그는 그대로 둔다.
+# ==============================================================
+def log_base_dir() -> Path:
+    scope = os.getenv("TRADE_LOG_SUBDIR", "").strip()       # 임시 검증 실행이 운영 로그와 섞이지 않게 하위 폴더를 지정
+    scope = scope or ("pytest" if "PYTEST_CURRENT_TEST" in os.environ else "")  # pytest 실행은 기본으로 pytest 하위 폴더에 쓴다
+    return LOG_DIR / scope if scope else LOG_DIR
+
+
+def log_day_dir(day: date | None = None) -> Path:
+    return log_base_dir() / f"{day or date.today():%Y-%m-%d}"
+
+
+def trace_log_path() -> Path:
+    return log_base_dir() / "trace.jsonl"                   # 요청 추적 기록(JSON 한 줄, 날짜 폴더 밖)
+
+
+def sql_log_path(day: date | None = None) -> Path:
+    return log_day_dir(day) / "replay.sql"                  # Oracle SQL 실행 기록(쿼리·바인드·결과가 한 블록, SQL Developer 에서 복사 실행)
+
+
+def performance_log_path(day: date | None = None) -> Path:
+    return log_day_dir(day) / "performance.log"             # 요청 단위 성능 기록(JSON 한 줄)
+
+
+def error_log_path(day: date | None = None) -> Path:
+    return log_day_dir(day) / "error.log"                   # 실패한 요청의 오류 종류 기록

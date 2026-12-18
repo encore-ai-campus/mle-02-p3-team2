@@ -6,8 +6,14 @@
   ... --run --ragas                          # 정상 답변에 RAGAS Faithfulness·Answer Relevancy 추가 (유료)
   ... --scope supported --questions A01 D01  # 일부 문항만
   ... --run --ragas --budget 0.7             # 누적 추정 비용이 예산을 넘을 것 같으면 중단
+  ... --question-file QUESTION_SET_E1.json   # 문항 파일 선택 (docs/ 안의 파일 이름 또는 경로, 기본 QUESTION_SET.json)
+  ... --packages simple_project --questions E1-K-T01 --repeat 4   # 같은 문항을 반복 실행 (성능 측정)
+  ... --warm-up                              # 측정 전에 프로젝트 자원을 미리 준비해 모든 요청을 warm 으로 기록
 
-문항과 정답은 docs/QUESTION_SET.json 의 값을 그대로 씁니다. 이 도구는 정답을 만들거나 바꾸지 않습니다.
+Cold·Warm 구분 (레코드의 run_condition): 프로젝트마다 이 프로세스의 첫 요청이 cold(자원 준비 시간 포함, --warm-up 이 없을 때만),
+그 뒤의 요청과 --warm-up 으로 미리 준비한 뒤의 요청은 warm 이다. 문항마다 cold 를 따로 재려면 문항마다 새 프로세스로 실행한다.
+
+문항과 정답은 문항 파일(기본 docs/QUESTION_SET.json)의 값을 그대로 씁니다. 이 도구는 정답을 만들거나 바꾸지 않습니다.
 평가 기준일은 정할 수 없습니다. 실행 대상이 질문에 적힌 날짜나 실행 당일로 평가하며, 그 값을 결과에 기록합니다.
 결과에는 원천 자료의 본문이 들어가므로 logs/ 아래 실행마다 새 폴더에 저장합니다 (Git 제외).
 
@@ -22,13 +28,14 @@ import importlib                                                                
 import json                                                                                                               # 문항·메타데이터·평가 결과를 JSON으로 읽고 저장
 import re                                                                                                                 # 결정 연번과 답변 속 HS 코드 표기 정규화
 import subprocess                                                                                                         # 실행 당시 Git 커밋과 작업 트리 상태 기록
+from decimal import Decimal                                                                                               # 세율 숫자를 8.0 과 8 처럼 표기가 달라도 같은 값으로 비교
 from datetime import datetime                                                                                             # 실행별 결과 폴더 이름과 평가 기준 시각 구성
 from pathlib import Path                                                                                                  # 질문·소스·로그 경로를 운영체제 독립적으로 결합
 from time import perf_counter                                                                                             # 문항별 프로그램 경과 시간 측정
 
 import openai                                                                                                             # SDK의 실제 HTTP 클라이언트 응답을 찾아 사용량을 계측
 
-from common.query_log_config import load_project_environment                                                              # --run 실행 시 환경변수를 로드하고 계획 출력에서는 호출하지 않음
+from common.query_log_config import load_project_environment                                           # --run 실행 시 환경변수를 로드하고 계획 출력에서는 호출하지 않음
 
 from ..evaluation import EvaluationConfig, EvaluationController, RagasEvaluator                                           # 검색 지표 집계와 선택적 RAGAS 채점에 쓰는 평가 구성요소
 
@@ -36,6 +43,7 @@ BASE = __package__.rsplit(".", 1)[0]                                            
 ROOT = Path(__file__).resolve().parents[3]                                                                                # 저장소 루트에서 Git 명령과 로그 저장 경로 계산
 PACKAGE_ROOT = Path(__file__).resolve().parents[1]                                                                        # 무역 업무 패키지의 문항·프로젝트 소스 위치
 QUESTIONS = PACKAGE_ROOT / "docs" / "QUESTION_SET.json"                                                                   # 고정된 평가 질문·정답·지원 범위 파일
+DOCS = PACKAGE_ROOT / "docs"                                                                                              # 문항 파일을 이름만 주었을 때 찾는 공개 문서 폴더
 OUTPUT = ROOT / "logs" / BASE / "evaluation"                                                                              # 실행별 평가 산출물을 저장하는 Git 제외 경로
 # 프로젝트 -> (모듈, 진입 함수)
 ENTRY_POINTS = {                                                                                                          # 독립 프로젝트별 모듈 경로와 CLI 진입 함수 이름
@@ -195,11 +203,25 @@ def parse_list(value: object) -> list:
 
 
 # ==============================================================
+# --question-file 값을 실제 문항 파일 경로로 바꿈. 생략하면 기존 QUESTION_SET.json
+# 존재하는 경로이거나 docs/ 안의 파일 이름이어야 하며, 찾지 못하면 오류로 알린다.
+# ==============================================================
+def resolve_question_file(value: str | None) -> Path:
+    if value is None:                                                                                                     # 옵션을 생략하면 기존 기본 실행과 같은 파일
+        return QUESTIONS                                                                                                  # 기존 실행 방식과의 호환
+    for candidate in (Path(value), DOCS / value):                                                                         # 경로로 먼저, 이름으로 docs/ 안에서 찾음
+
+        if candidate.is_file():                                                                                           # 실제 파일인 첫 후보를 사용
+            return candidate.resolve()                                                                                    # 상대 경로도 절대 경로로 정리해 해시·기록에 쓴다
+    raise FileNotFoundError(f"문항 파일을 찾을 수 없습니다: {value}")                                                                 # 잘못된 파일로 조용히 기본 문항을 평가하지 않는다
+
+
+# ==============================================================
 # JSON 문항을 지원 범위·ID 조건에 따라 선택
 # ==============================================================
-def load_questions(scope: str = "all", ids: list[str] | None = None) -> tuple[str, list[dict]]:
-    """반환: (문항 세트 판본, 문항 목록). scope: all, supported, unsupported."""
-    data = json.loads(QUESTIONS.read_text(encoding="utf-8"))                                                              # UTF-8 파일에서 문항 판본과 질문 배열을 로딩
+def load_questions(scope: str = "all", ids: list[str] | None = None, path: Path = QUESTIONS) -> tuple[str, list[dict]]:
+    """반환: (문항 세트 판본, 문항 목록). scope: all, supported, unsupported. path: 문항 파일(기본 QUESTION_SET.json)."""
+    data = json.loads(path.read_text(encoding="utf-8"))                                                              # UTF-8 파일에서 문항 판본과 질문 배열을 로딩
     questions = []                                                                                                        # 필터 조건을 통과한 문항을 원래 순서로 모을 결과
 
     for item in data["questions"]:                                                                                        # 원본 순서를 유지하며 모든 평가 문항을 검사
@@ -239,6 +261,85 @@ def rankings_of(result: dict) -> dict[str, list[str]]:
 # ==============================================================
 # 결과를 문항의 기존 기대 필드와 대조
 # ==============================================================
+# ==============================================================
+# 화면 관세율 표에 나오는 값만 모아 둔다. 답변 문장이 아니라 Oracle 조회 결과를 그대로 옮긴 표 기준이다.
+# 사용자가 보는 최종 답변은 답변 문장과 이 표를 합친 것이다(문장은 숫자·세번을 쓰지 않는 것이 제품 설계).
+# 표시한 세번 수와 세율 행 수는 다르다. national_count 는 조회된 세번 수, shown_count 는 표에 담은 세번 수이다.
+# ==============================================================
+def tariff_view(documents: list[dict]) -> dict:
+    """{docs: [문서별 세번 수], rows: [표의 세율 한 행씩]}. 관세 문서가 없으면 둘 다 빈 목록."""
+    docs, rows = [], []                                                                                                   # 문서 요약과 표 행을 각각 모을 목록
+
+    for doc in documents:                                                                                                 # 정형 관세율 문서만 화면 표 대상
+        if doc["kind"] != "tariff":                                                                                       # 사례·규정 문서는 표에 나오지 않음
+            continue                                                                                                      # 다음 문서로 이동
+        docs.append({"id": doc["id"], "national_count": doc.get("national_count"), "shown_count": doc.get("shown_count")})   # 조회·표시한 세번 수를 분리 기록
+
+        for rate in doc.get("rates", []):                                                                                 # 표에 실제로 표시되는 세율 행
+            rows.append({"id": doc["id"], "national_code": rate["national_code"], "rate_kind": rate.get("rate_kind"),     # 영역·HS6 는 문서 ID 에서 읽는다
+                         "rate_kind_name": rate.get("rate_kind_name"), "value": rate.get("value")})                       # 구분 이름과 해석된 세율 문장
+    return {"docs": docs, "rows": rows}                                                                                   # 결과 레코드에 그대로 저장해 나중에 다시 채점할 수 있다
+
+
+def rate_percents(value: str | None) -> list[str]:
+    """세율 문장에서 % 숫자만 뽑아 정렬한다(8%, 6.5% 형태). 해석된 숫자가 없으면 빈 목록."""
+    found = re.findall(r"(\d+(?:\.\d+)?)\s*%", value or "")                                                               # 종가 세율 숫자만 추출
+    return sorted({f"{Decimal(number).normalize():f}%" for number in found})                                              # 8.0 과 8 을 같은 값으로 맞춤
+
+
+def rate_kind_of(row: dict) -> str | None:
+    """표 행의 세율 구분을 기본세율 A, WTO협정세율 C 로 정한다. 그 밖의 협정 행은 None."""
+    if row.get("rate_kind") == "A" or row.get("rate_kind_name") == "기본세율":                                                # 관세청 부호 A 또는 공식 이름
+        return "A"                                                                                                        # 기본세율
+    if row.get("rate_kind") == "C" or row.get("rate_kind_name") == "WTO협정세율":                                             # 관세청 부호 C 또는 공식 이름
+        return "C"                                                                                                        # WTO협정세율
+    return None                                                                                                           # FTA 등 다른 세율은 이번 대조 대상이 아님
+
+
+# ==============================================================
+# 관세율 표를 문항의 기대 세번·세율과 대조한다. 기대값이 없는 문항은 모든 항목이 None(평가 제외).
+# 지표는 모두 1.0 이 좋은 값이다. 세번 수(national_count)와 세율 행 수는 서로 다른 값으로 다룬다.
+# ==============================================================
+def tariff_checks(question: dict, view: dict) -> dict:
+    empty = {"codes_in_tariff_table": None, "no_other_codes_in_table": None, "national_codes_reported": None,
+             "tariff_rows_match": None, "not_collapsed_to_one_code": None}                                                # 기대 표가 없을 때의 평가 제외 값
+    expected = [entry for entry in question.get("expected_tariffs", []) if entry["territory"] == "KOR"]                   # 한국 기대 표만 대조(미지원 국가는 별도 문항)
+
+    if not expected:                                                                                                      # 관세율 표를 기대하지 않는 문항
+        return empty                                                                                                      # 모든 표 지표를 평가 제외로 둠
+    covered = capacity = reported = other = 0                                                                             # 기대 세번 중 표에 있는 수, 비교할 수, 세번 수 일치 문서 수, 기대 밖 세번 수
+    pairs: dict[tuple[str, str, str], tuple[set[str], set[str]]] = {}                                                     # (HS6, 세번, 구분) → (기대 세율 집합, 표 세율 집합)
+    shown_codes: set[str] = set()                                                                                         # 표에 실제로 나온 모든 기대 HS6 안의 세번
+
+    for entry in expected:                                                                                                # 기대 HS6 마다 같은 HS6 의 표 문서를 찾아 대조
+        doc_id = f"TARIFF:KOR:{entry['hs6']}"                                                                             # 화면 표 문서 ID 규칙
+        doc = next((item for item in view["docs"] if item["id"] == doc_id), None)                                         # 이 HS6 의 관세 문서(없으면 표시 안 됨)
+        rows = [row for row in view["rows"] if row["id"] == doc_id]                                                       # 이 문서의 표 행
+        codes = {row["national_code"] for row in rows}                                                                    # 표에 나온 세번(세율 행 수가 아니라 서로 다른 번호)
+        wanted = set(entry["national_codes"])                                                                             # 기대 세번 집합
+        limited = bool(doc) and (doc.get("national_count") or 0) > (doc.get("shown_count") or 0)                          # 조회한 세번이 표시 상한 때문에 일부만 표에 나왔는가
+        covered += len(codes & wanted)                                                                                    # 기대 세번 중 표에 나온 수
+        capacity += min(len(wanted), doc["shown_count"]) if limited else len(wanted)                                      # 상한 때문에 못 보이는 세번만 기대에서 뺀다(상한이 아니면 기대 전체)
+        reported += int(bool(doc) and doc.get("national_count") == len(wanted))                                           # 조회된 세번 수가 기대 세번 수와 같은가
+        other += len(codes - wanted)                                                                                      # 같은 6자리의 다른 세부 번호 혼입
+        shown_codes |= codes                                                                                              # 아래 축소 검사용 합집합
+
+        for kind, key in (("A", "basic_A"), ("C", "wto_C")):                                                              # 기본세율·WTO협정세율만 값까지 대조
+            for code in codes | set(entry.get(key, {})) if codes else set():                                              # 표에 있는 세번과 기대 세번 중 표에 나온 것만
+                if code not in codes:                                                                                     # 표에 나오지 않은 세번의 세율은 대조하지 않음
+                    continue                                                                                              # 상한으로 가려진 세번은 건너뜀
+                found = {percent for row in rows if row["national_code"] == code and rate_kind_of(row) == kind
+                         for percent in rate_percents(row["value"])}                                                      # 표의 이 세번·구분 세율 집합
+                pairs[(entry["hs6"], code, kind)] = (set(entry.get(key, {}).get(code, [])), found)                        # 기대와 표를 나란히 보관
+    checked = list(pairs.values())                                                                                        # 대조할 (기대, 표) 쌍
+    multi = question.get("multi_code_expected") is True                                                                   # 6자리 하나에 세부 번호가 여럿이라 하나로 줄이면 안 되는 문항
+    return {"codes_in_tariff_table": covered / capacity if capacity else None,                                            # 기대 세번이 표에 나온 비율
+            "no_other_codes_in_table": 1.0 if other == 0 else 0.0,                                                        # 기대 밖 세부 번호 혼입이 없으면 1
+            "national_codes_reported": reported / len(expected),                                                          # 조회 세번 수가 기대와 같은 HS6 비율
+            "tariff_rows_match": (sum(want == got for want, got in checked) / len(checked) if checked else 0.0),          # 세번·구분별 세율 집합이 기대와 같은 비율
+            "not_collapsed_to_one_code": (1.0 if len(shown_codes) >= 2 else 0.0) if multi else None}                      # 여러 세부 번호 문항을 하나로 줄이지 않았는가
+
+
 def checks_of(question: dict, result: dict) -> dict:
     """문항의 기존 정답 필드와 대조한 값. 해당하지 않는 항목은 None 이다."""
     status, documents = result["status"], result["documents"]                                                             # 종료 상태와 답변에 실제 사용된 근거 문서 목록
@@ -249,16 +350,21 @@ def checks_of(question: dict, result: dict) -> dict:
     answer_digits = re.sub(r"(?<=\d)[.\-](?=\d)", "", result.get("answer") or "")                                         # 답변의 점·하이픈을 지워 숫자 코드 표기 차이 제거
     titles = {doc["title"] for doc in documents if doc["kind"] == "rule"}                                                 # 실제 검색된 규정 제목만 별도 집합으로 구성
     expected_codes, rules = question["expected_codes"], question["rules"]                                                 # 데이터셋에 기록한 기대 번호와 규정 이름
+    view = tariff_view(documents)                                                                                         # 화면 관세율 표에 나오는 세번·세율 (답변 문장이 아님)
+    codes |= {row["id"].split(":")[2] for row in view["rows"]}                                                            # 정형 조회한 HS6 도 검색 근거로 인정
+    national = {row["national_code"] for row in view["rows"]}                                                             # HSK 10자리 직접 조회의 근거는 표의 국가 세번
+    hs6_expected = [code for code in expected_codes if len(code) <= 6]                                                    # 답변 문장 안에서 찾는 번호는 HS 6자리 이하만
     foreign = [doc["id"] for doc in documents if doc["kind"] == "tariff" and doc["id"].split(":")[1] != "KOR"]            # 한국 이외의 관세 문서 ID를 정책 범위 밖 근거로 계산
     return {                                                                                                              # 응답 상태에 적용 가능한 기대값 대조 결과 구성
                                                                                                                           # YES 는 보류, NO 는 답변을 기대한다. PARTIAL 은 판정하지 않고 상태만 남긴다.
         "hold_as_expected": {"YES": status == "WITHHELD", "NO": status == "ANSWERED"}.get(hold),                          # 기대 보류 결과와 실제 WITHHELD·ANSWERED 상태의 일치 여부
-        "codes_in_evidence": (sum(code in codes for code in expected_codes) / len(expected_codes)
-                              if expected_codes else None),                                                               # gold 코드 중 검색 근거에 포함된 비율, 정답 없으면 미적용
-        "codes_in_answer": (sum(code in answer_digits for code in expected_codes) / len(expected_codes)
-                            if expected_codes and status == "ANSWERED" else None),                                        # 정상 답변에 기대 분류번호가 포함된 비율
+        "codes_in_evidence": (sum((code in national) if len(code) > 6 else (code in codes) for code in expected_codes)
+                              / len(expected_codes) if expected_codes else None),                                                               # gold 코드 중 검색 근거에 포함된 비율, 정답 없으면 미적용
+        "codes_in_answer": (sum(code in answer_digits for code in hs6_expected) / len(hs6_expected)
+                            if hs6_expected and status == "ANSWERED" else None),                                        # 정상 답변에 기대 분류번호가 포함된 비율
         "rules_in_evidence": (sum(f"관세율표 {rule}" in titles for rule in rules) / len(rules) if rules else None),           # 기대 규정 이름 중 검색 제목에서 확인된 비율
                                                                                                                           # 지원 범위 밖 문항: 외국 관세율 근거는 없어야 하고 제한·미확인 안내가 있어야 한다
+        **tariff_checks(question, view),                                                                                  # 표 기준 지표(표시 세번·세율·혼입·축소)
         "foreign_tariff_documents": len(foreign),                                                                         # 한국 이외 영역의 관세 근거 문서 수
         "limit_reported": (bool(result.get("restrictions") or result.get("gaps"))
                            if question["support_scope"] != SUPPORTED else None),                                          # 지원 범위 밖 문항의 제한·미확인 안내 여부만 판정
@@ -298,7 +404,9 @@ def to_record(question: dict, package: str, result: dict, seconds: float) -> dic
               "rankings": rankings_of(result), "retrieved": retrieved, "status": result["status"],
               "withheld_reason": result.get("withheld_reason"),
               "evaluated_date": (result.get("reference") or {}).get("evaluated_date"),
-              "checks": checks_of(question, result), "seconds": round(seconds, 1)}
+              "checks": checks_of(question, result), "tariff_table": tariff_view(result["documents"]),
+              "verification": result.get("verification"), "recovery": result.get("recovery"),
+              "seconds": round(seconds, 1)}
 
     if result["status"] == "ANSWERED":                                                                                    # WITHHELD 문구를 자연어 정답 답변으로 평가하지 않도록 구분
         record["answer"] = result["answer"]                                                                               # 정상 답변에만 RAGAS 입력용 answer 필드 추가
@@ -326,7 +434,8 @@ def summarize_checks(records: list[dict]) -> dict[str, dict]:
 # ==============================================================
 # 실행 조건 기록. 결과를 비교하려면 같은 조건이었는지 확인할 수 있어야 한다.
 # ==============================================================
-def run_metadata(version: str, questions: list[dict], packages: list[str]) -> dict:
+def run_metadata(version: str, questions: list[dict], packages: list[str], question_file: Path = QUESTIONS,
+                 options: dict | None = None) -> dict:
     """평가 시각, Git 상태, 질문 세트 해시, 모델·검색 설정과 주요 소스 해시를 기록한다."""
     def git(*arguments: str) -> str:
         return subprocess.run(["git", *arguments], cwd=ROOT, capture_output=True, text=True, check=True).stdout.strip()   # *언패킹으로 하위 명령 인자를 펼치고 Git 표준 출력을 정리
@@ -346,7 +455,8 @@ def run_metadata(version: str, questions: list[dict], packages: list[str]) -> di
         }
     return {"started_at": datetime.now().astimezone().isoformat(timespec="seconds"),                                      # 시간대가 포함된 평가 시작 시각
             "git_commit": git("rev-parse", "HEAD"), "git_dirty": bool(git("status", "--porcelain")),
-            "question_set_version": version, "question_set_sha256": digest(QUESTIONS),
+            "question_set_version": version, "question_set_file": question_file.name, "question_set_sha256": digest(question_file),
+            "run_options": options or {},
             "question_ids": [question["id"] for question in questions], "projects": projects,
             "judge_model": EvaluationConfig().judge_model,
             "judge_embedding_model": EvaluationConfig().embedding_model}
@@ -355,13 +465,30 @@ def run_metadata(version: str, questions: list[dict], packages: list[str]) -> di
 # ==============================================================
 # 실행 전 문항 수 기준의 최대 호출 수 추산
 # ==============================================================
-def call_plan(questions: list[dict], packages: list[str], ragas: bool) -> dict:
-    """실행 전에 알 수 있는 최대 호출 수. 보류가 기대되는 문항은 RAGAS 대상에서 뺀다."""
-    runs = len(questions) * len(packages)                                                                                 # 질문과 프로젝트 조합별 실행 수
-    answers = sum(question["hold_expected"] != "YES" for question in questions) * len(packages) if ragas else 0           # 보류 기대 문항은 RAGAS에서 빼고 정상 답변 가능 건만 추정
-    return {"questions": len(questions), "projects": len(packages), "app_llm_calls_max": runs * APP_LLM_CALLS,
+def call_plan(questions: list[dict], packages: list[str], ragas: bool, repeat: int = 1) -> dict:
+    """실행 전에 알 수 있는 최대 호출 수. 보류가 기대되는 문항은 RAGAS 대상에서 뺀다.
+
+    문항 파일에 applicable_packages 가 있으면 그 프로젝트에서만 실행하고, repeat 는 같은 조합을 반복하는 횟수다.
+    estimated_calls 는 문항 파일의 estimated_calls_per_run(상한 추정)을 합친 값이며 파일에 없으면 들어가지 않는다."""
+    pairs = [(question, package) for question in questions for package in packages if applies(question, package)]         # 실제로 실행할 (문항, 프로젝트) 조합
+    runs = len(pairs) * repeat                                                                                            # 조합별 반복을 포함한 요청 수
+    answers = sum(question["hold_expected"] != "YES" for question, _ in pairs) * repeat if ragas else 0                   # 보류 기대 문항은 RAGAS에서 빼고 정상 답변 가능 건만 추정
+    plan = {"questions": len(questions), "projects": len(packages), "runs": runs, "repeat": repeat, "app_llm_calls_max": runs * APP_LLM_CALLS,
             "app_embedding_calls_max": runs * APP_EMBEDDING_CALLS, "ragas_answers_max": answers,
             "ragas_llm_calls": answers * RAGAS_LLM_CALLS, "ragas_embedding_calls": answers * RAGAS_EMBEDDING_CALLS}
+    estimates = [question["estimated_calls_per_run"][package] for question, package in pairs if "estimated_calls_per_run" in question]  # 문항 파일이 제공한 요청당 추정 호출 수
+
+    if estimates:                                                                                                         # 추정값이 있는 문항 파일만 합계를 덧붙임
+        plan["estimated_calls"] = {"chat": sum(item["chat"] for item in estimates) * repeat,                              # 업무 LLM과 Guardrails LLM 호출의 상한 추정
+                                     "embedding": sum(item["embedding"] for item in estimates) * repeat}
+    return plan
+
+
+# ==============================================================
+# 문항이 이 프로젝트에서 실행 대상인지 판단. 문항 파일에 applicable_packages 가 없으면 모든 프로젝트
+# ==============================================================
+def applies(question: dict, package: str) -> bool:
+    return package in question.get("applicable_packages", ENTRY_POINTS)                                                   # 그래프·Guardrails 전용 문항을 해당 없는 프로젝트에서 돌리지 않음
 
 
 # ==============================================================
@@ -376,15 +503,37 @@ def append_line(path: Path, row: dict) -> None:
 
 
 def collect(questions: list[dict], packages: list[str], run_directory: Path, meter: UsageMeter,
-            guard: BudgetGuard) -> list[dict]:
-    """프로젝트별 진입 함수를 동적 import하고 질문마다 실행·계측·즉시 저장한다."""
+            guard: BudgetGuard, repeat: int = 1, warm_up: bool = False) -> list[dict]:
+    """프로젝트별 진입 함수를 동적 import하고 질문마다 실행·계측·즉시 저장한다.
+
+    repeat 만큼 같은 문항을 연속 실행하며(repeat>1 이면 sample_id 에 #번호), warm_up 이면 측정 전에 프로젝트 자원을 미리 준비한다.
+    run_condition: 프로젝트의 이 프로세스 첫 요청은 cold(--warm-up 이 없을 때), 그 밖은 warm."""
     records = []                                                                                                          # 성공한 질문 실행 결과를 순서대로 모을 목록
 
     for package in packages:                                                                                              # 프로젝트마다 독립 진입 함수 한 번 로딩
         module, function = ENTRY_POINTS[package]                                                                          # 설정된 모듈 경로와 진입 함수명을 튜플 언패킹
-        run = getattr(importlib.import_module(f"{BASE}.{module}"), function)                                              # 대상 프로젝트 코드를 실행 시점에 불러 지정 진입 함수 획득
+        controller = importlib.import_module(f"{BASE}.{module}")                                                          # 대상 프로젝트 Controller 모듈을 실행 시점에 불러옴
+        run = getattr(controller, function)                                                                               # 대상 프로젝트 코드를 실행 시점에 불러 지정 진입 함수 획득
+        performance_module = importlib.import_module(f"{BASE}.{package}.performance")                                     # 실패한 요청의 ID(performance.log·error.log 와 같은 값)를 읽을 프로젝트 성능 모듈
+        warmed = False                                                                                                    # 이 프로세스에서 이 프로젝트가 이미 자원을 준비했는지(첫 요청이 cold 인지) 구분
 
-        for question in questions:                                                                                        # 선택 질문을 해당 프로젝트에 순서대로 전달
+        if warm_up:                                                                                                       # 측정 전에 연결 풀·Client 를 미리 만들도록 요청한 경우만
+            controller.warm_up()                                                                                          # 프로젝트가 제공하는 준비 함수를 호출(측정 요청에는 포함되지 않음)
+            warmed = True                                                                                                 # 이후 모든 요청은 warm 으로 기록
+
+        jobs: list[tuple[dict, int]] = []                                                                                 # 이 프로젝트에서 실행할 (문항, 반복 번호) 목록
+
+        for question in questions:                                                                                        # 선택 문항 중 이 프로젝트에 해당하는 것만 골라 반복 횟수만큼 펼침
+
+            if applies(question, package):                                                                                # 그래프·Guardrails 전용 문항은 해당 없는 프로젝트에서 제외
+
+                for index in range(1, repeat + 1):                                                                        # 같은 문항을 연속 반복(성능 측정용, 기본 1회)
+                    jobs.append((question, index))                                                                        # 순서를 보존해 실행 목록에 추가
+
+        for question, index in jobs:                                                                                      # 목록 순서대로 실행
+            sample_id = f"{question['id']}:{package}" + (f"#{index}" if repeat > 1 else "")                               # 반복 실행끼리 구분되는 ID(반복 1회면 기존 형식)
+            condition = "warm" if warmed else "cold"                                                                      # 이 요청 시점의 자원 준비 상태
+            warmed = True                                                                                                 # 첫 요청(성공·실패 무관) 뒤에는 자원이 준비된 것으로 본다
             guard.check()                                                                                                 # 다음 답변 실행 예상 비용이 예산을 넘으면 새 외부 호출 전 중단
             started, first_call = perf_counter(), len(meter.calls)                                                        # 실행 시간과 이 문항의 사용량 시작 인덱스를 기록
 
@@ -392,16 +541,19 @@ def collect(questions: list[dict], packages: list[str], run_directory: Path, met
                 result = run(question["question"])                                                                        # 평가 대상 Controller 진입점에 질문 문자열 전달
             except Exception as error:                                                                                    # 실패한 문항은 점수에서 빼고 따로 남긴다
                 append_line(run_directory / "errors.jsonl",
-                            {"sample_id": f"{question['id']}:{package}", **describe_error(error),
+                            {"sample_id": sample_id, **describe_error(error), "run_condition": condition, "repeat_index": index,
+                             "request_id": performance_module.last_request_id,
                              "usage": meter.since(first_call)})
-                print(f"{question['id']}:{package} 실행 실패 {type(error).__name__}", flush=True)
+                print(f"{sample_id} 실행 실패 {type(error).__name__}", flush=True)
                 continue                                                                                                  # 실패한 프로젝트·문항 조합만 건너뛰고 다음 입력은 계속 처리
             record = to_record(question, package, result, perf_counter() - started)                                       # 실제 응답·근거·시간을 공통 평가 레코드로 변환
+            record |= {"sample_id": sample_id, "run_condition": condition, "repeat_index": index,
+                       "request_id": result.get("request_id")}                                                            # performance.log 와 연결하는 요청 ID(결과에 없으면 None)
             record["usage"] = meter.since(first_call)                                                                     # 문항 시작 인덱스 뒤의 API 사용량을 분리 저장
             record["answer_text"] = result.get("answer")                                                                  # 보류 안내를 포함해 실제로 보여준 글
             guard.add(record["usage"]["cost_usd"])                                                                        # 관측한 단건 비용을 다음 호출 전 상한 추정에 반영
             append_line(run_directory / "records.jsonl", record)                                                          # 결과 덮어쓰기 없이 해당 질문 결과를 즉시 JSONL에 추가
-            print(f"{record['sample_id']:<28} {record['status']:<10} 보류 기대 {record['hold_expected']:<8}"
+            print(f"{record['sample_id']:<30} {condition:<5} {record['status']:<10} 보류 기대 {record['hold_expected']:<8}"
                   f"{record['seconds']}s", flush=True)
             records.append(record)                                                                                        # 성공 결과를 최종 검색 지표 계산용 목록에도 보존
     return records                                                                                                        # 실패 문항은 제외된 성공 실행 레코드 반환
@@ -456,12 +608,19 @@ def main() -> None:
     parser.add_argument("--run", action="store_true", help="답변 실행 (유료). 없으면 계획만 출력")                                      # 명시적으로 지정해야 실제 프로젝트 답변 호출
     parser.add_argument("--ragas", action="store_true", help="RAGAS 채점 (유료)")                                             # 별도 지정 시 정상 답변에 추가 채점 실행
     parser.add_argument("--budget", type=float, default=0.7, help="누적 추정 비용 상한 (USD)")                                    # 소프트웨어 계측 기반 예상 비용 상한
+    parser.add_argument("--question-file", help="문항 파일(docs/ 안의 이름 또는 경로). 생략하면 QUESTION_SET.json")                       # 다른 평가 문항 세트를 선택할 수 있게 하되 기본 실행은 그대로
+    parser.add_argument("--repeat", type=int, default=1, help="같은 문항을 프로젝트마다 반복 실행하는 횟수(성능 측정용)")                         # 반복 실행 횟수. 기본 1이면 기존과 같은 한 번 실행
+    parser.add_argument("--warm-up", action="store_true", help="측정 전에 프로젝트 자원을 미리 준비(모든 요청을 warm 으로 기록)")                 # 지정하지 않으면 프로젝트의 첫 요청이 cold 로 기록
     args = parser.parse_args()                                                                                            # 명령행 값을 파싱하고 선택지·자료형 검증
-    version, questions = load_questions(args.scope, args.questions)                                                       # 기존 JSON 평가 문항 중 CLI 조건에 해당하는 행 선택
+
+    if args.repeat < 1:                                                                                                   # 반복 횟수는 1 이상이어야 의미가 있다
+        parser.error("--repeat 는 1 이상이어야 합니다.")                                                                            # 외부 호출 전에 잘못된 값을 CLI 오류로 알림
+    question_file = resolve_question_file(args.question_file)                                                             # 선택한 문항 파일 경로(생략하면 기존 파일)
+    version, questions = load_questions(args.scope, args.questions, question_file)                                                       # 기존 JSON 평가 문항 중 CLI 조건에 해당하는 행 선택
 
     if not questions:                                                                                                     # 입력 조건이 유효한 문항을 하나도 고르지 못했는지 확인
         parser.error("조건에 맞는 문항이 없습니다.")                                                                                  # 외부 호출 전에 잘못된 실행을 CLI 오류로 종료
-    print(json.dumps(call_plan(questions, args.packages, args.ragas), ensure_ascii=False))                                # 실행 전 예상 질문·호출 수를 보여줌
+    print(json.dumps(call_plan(questions, args.packages, args.ragas, args.repeat), ensure_ascii=False))                                # 실행 전 예상 질문·호출 수를 보여줌
 
     if not args.run:                                                                                                      # --run 전에는 프로젝트 import·DB/API 작업을 시작하지 않음
         print("계획만 출력했습니다. 실행하려면 --run 을 붙이세요.")                                                                          # 계획 출력 모드와 실제 실행을 명시적으로 구분
@@ -469,13 +628,14 @@ def main() -> None:
     load_project_environment()                                                                                            # 실제 실행 모드에서만 업무 모델·DB 설정 로딩
     run_directory = OUTPUT / f"{datetime.now():%Y%m%d_%H%M%S}"                                                            # 매 실행마다 시각이 다른 새 산출 폴더 이름 생성
     run_directory.mkdir(parents=True, exist_ok=False)                                                                     # 같은 초의 기존 결과가 있으면 덮어쓰지 않고 실패
-    metadata = run_metadata(version, questions, args.packages)                                                            # Git·질문·모델·검색 설정 지문을 실행 메타데이터로 기록
+    metadata = run_metadata(version, questions, args.packages, question_file,
+                            {"repeat": args.repeat, "warm_up": args.warm_up})                                                            # Git·질문·모델·검색 설정 지문을 실행 메타데이터로 기록
     (run_directory / "run_meta.json").write_text(json.dumps(metadata, ensure_ascii=False, indent=2), encoding="utf-8")    # 실행 조건·소스 지문을 별도 파일로 보존
     with UsageMeter() as meter:                                                                                           # 평가 실행 동안 동기·비동기 OpenAI HTTP 응답 사용량을 임시 계측
         guard = BudgetGuard(meter, args.budget)                                                                           # 누적 비용과 최대 단건 비용을 확인할 사전 중단 가드
 
         try:
-            records = collect(questions, args.packages, run_directory, meter, guard)                                      # 선택 프로젝트를 실행하고 문항별 결과를 즉시 보존
+            records = collect(questions, args.packages, run_directory, meter, guard, args.repeat, args.warm_up)                                      # 선택 프로젝트를 실행하고 문항별 결과를 즉시 보존
 
             if not records:                                                                                               # 실패·중단으로 평가 가능한 답변이 없는 상태 확인
                 raise SystemExit(f"실행에 성공한 문항이 없습니다: {run_directory}")                                                    # 빈 평가 결과를 성공으로 오인하지 않게 종료

@@ -7,11 +7,12 @@
 """
 
 import argparse                                                                                        # 위치 인자 질문과 선택 플래그를 파싱
-import logging                                                                                         # 터미널 로그 수준과 형식 설정
 
-from common.query_log_config import QUERY_LOG_FORMAT, load_project_environment                         # 공통 환경 설정 로딩과 요청 로그 형식
+from common.query_log_config import configure_terminal_logging, load_project_environment      # 공통 환경 설정 로딩과 요청 로그 형식
 
 from .controller.trade_graph_controller import answer_trade_graph_question                             # CLI와 Streamlit이 사용하는 단일 질문 처리 진입점
+
+APP_LOGGERS = ("trade_compliance_assistant",)
 
 
 # ==============================================================
@@ -23,12 +24,12 @@ def main() -> None:
     parser.add_argument("question", help="질문")                                                         # 첫 번째 위치 인자를 사용자 질문으로 지정
     parser.add_argument("--search-only", action="store_true", help="답변 생성 없이 검색 결과만")                  # 옵션 존재 여부를 bool로 받아 검색만 수행하도록 지정
     args = parser.parse_args()                                                                         # 위치 인자와 --search-only 옵션의 타입을 argparse가 처리
-    load_project_environment()                                                                         # Oracle·Neo4j·모델 설정을 요청 처리 전에 환경에서 로딩
-    logging.basicConfig(level=logging.INFO, format=QUERY_LOG_FORMAT)                                   # 요청 ID와 실행 단계가 포함된 공통 로그 형식 적용
+    load_project_environment()                                                                         # Neo4j·모델 설정을 요청 처리 전에 환경에서 로딩
+    configure_terminal_logging(APP_LOGGERS)                                                            # 요청 ID와 실행 단계가 포함된 공통 로그 형식 적용
     result = answer_trade_graph_question(args.question, search_only=args.search_only)                  # CLI가 직접 검색을 호출하지 않고 Controller를 통해 Workflow 실행
     print(f"상태: {result['status']} · 실행 순서: {' → '.join(result['steps'])}")                            # 종료 상태와 LangGraph에서 실제 밟은 단계를 출력
 
-    for doc in result["documents"]:                                                                    # Oracle 원문과 관세율 근거를 ID·제목·출처로 출력
+    for doc in result["documents"]:                                                                    # Neo4j 원문과 관세율 근거를 ID·제목·출처로 출력
         print(f"  [{doc['id']}] {doc['title']} - {doc['source']['title']}")                            # 검색 결과에 연결된 원문 식별자와 출처를 한 행으로 표시
 
     if result.get("graph"):                                                                            # 실행 결과에서 그래프가 공개 가능한 상태인 경우 탐색 정보 출력
@@ -38,7 +39,7 @@ def main() -> None:
             print(f"  {step['label']}: {len(step['paths'])}건 {step.get('skipped', '')}")               # 탐색별 경로 수와 시작 정보 부족으로 생략된 이유 표시
 
             for path in step["paths"][:5]:                                                             # 터미널에는 탐색당 다섯 경로까지만 출력하고 근거 ID 유무를 표시
-                print(f"    {path['text']}  [{path['evidence_id'] or '근거로 읽지 않음'}]")                   # 그래프 관계 경로와 Oracle 원문 확보 여부를 함께 표시
+                print(f"    {path['text']}  [{path['evidence_id'] or '근거로 읽지 않음'}]")                   # 그래프 관계 경로와 Neo4j 원문 확보 여부를 함께 표시
 
     for item in result["restrictions"]:                                                                # 사용 정책이 제한한 원천의 안내 문장 출력
         print(f"사용 제한: {item['message']}")                                                             # 자료를 답변 근거로 쓰지 않은 이유를 표시
@@ -50,7 +51,7 @@ def main() -> None:
         print("\n" + result["answer"])                                                                 # Controller가 결정한 답변 또는 보류 안내 출력
 
     for notice in result["notices"]:
-        print(f"※ {notice}")                                                                           # Oracle 원문·사용 정책과 관련된 주의 문구 표시
+        print(f"※ {notice}")                                                                           # Neo4j 원문·사용 정책과 관련된 주의 문구 표시
     print(f"REQUEST_ID: {result['request_id']}")                                                       # SQL·Cypher 로그 및 Langfuse 추적을 찾을 요청 식별자 출력
 
 
