@@ -23,7 +23,7 @@ uv run python -m trade_compliance_assistant.simple.main "유모차용 햇빛가�
 
 아래 독립 실행 구조는 소스에 반영되어 있다. `simple_graph`·`simple_project_graph` 는 실행 중 Oracle 에 접속하지 않고 Neo4j 만 사용한다. 구현은 개인 아카이브(`darkping1980/my-project-archive`)에서 개발한 것을 옮겼고, 아래 평가·측정 결과는 그 저장소에서 측정한 것이며 이 저장소에서 다시 검증한 값이 아니다.
 
-상세 설계는 패키지 문서를 본다: [프로젝트 개요](src/trade_compliance_assistant/docs/project_overview.md) · [아키텍처](src/trade_compliance_assistant/docs/architecture.md) · [Multi-Agent 설계](src/trade_compliance_assistant/docs/multi_agent_design.md) · [RAG 설계](src/trade_compliance_assistant/docs/rag_design.md) · [GraphRAG 설계](src/trade_compliance_assistant/docs/graphrag_design.md) · [Guardrails·Verification](src/trade_compliance_assistant/docs/guardrails_design.md) · [평가](src/trade_compliance_assistant/docs/evaluation.md) · [개발 이력](src/trade_compliance_assistant/docs/development_history.md)
+상세 설계는 패키지 문서를 본다: [프로젝트 개요](src/trade_compliance_assistant/docs/project_overview.md) · [아키텍처](src/trade_compliance_assistant/docs/architecture.md) · [Multi-Agent 설계](src/trade_compliance_assistant/docs/multi_agent_design.md) ([LangGraph 실행 그래프](src/trade_compliance_assistant/docs/multi_agent_design.md#a-실제-구현-그래프-langgraph에서-추출)) · [RAG 설계](src/trade_compliance_assistant/docs/rag_design.md) · [GraphRAG 설계](src/trade_compliance_assistant/docs/graphrag_design.md) · [Guardrails·Verification](src/trade_compliance_assistant/docs/guardrails_design.md) · [평가](src/trade_compliance_assistant/docs/evaluation.md) · [개발 이력](src/trade_compliance_assistant/docs/development_history.md)
 
 실행 로그는 `logs/trade_compliance_assistant/<패키지>/<날짜>/` 의 `replay.sql`(Oracle 패키지)·`replay.cypher`(Neo4j 패키지)·`performance.log` 와 `trace.jsonl` 에 `REQUEST_ID` 로 남고(Git 제외), 터미널에는 요청 요약만 출력된다(`LOG_LEVEL=DEBUG` 로 라이브러리 로그 표시).
 
