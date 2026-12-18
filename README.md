@@ -36,7 +36,7 @@ flowchart LR
 ### 처리 흐름
 
 ```mermaid
-flowchart LR
+flowchart TD
     A[사용자 질문] --> B[입력 검사]
     B --> C[질문 분석]
     C --> D[Hybrid Search]
