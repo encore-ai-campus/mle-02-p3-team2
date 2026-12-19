@@ -3,13 +3,16 @@
 실행 위치: 프로젝트 루트
   uv run python -m trade_compliance_assistant.simple_project.main "질문"
   uv run python -m trade_compliance_assistant.simple_project.main "질문" --search-only
+  uv run python -m trade_compliance_assistant.simple_project.main --sources    # 데이터 출처·이용 조건 (API·DB 호출 없음)
 검색 전용에서도 안전성 검사·질문 분석·임베딩은 OpenAI API 로 실행합니다.
 """
 
 import argparse                                                                                     # 위치 인자 질문과 선택 플래그를 파싱
+import sys                                                                                          # 터미널 출력 인코딩을 UTF-8로 설정
 
 from common.query_log_config import configure_terminal_logging, load_project_environment   # 공통 환경 설정 로딩과 요청 로그 형식
 
+from .config import DATA_SOURCE_FOOTER, DATA_SOURCE_NOTICE                                          # 데이터 출처·이용 조건 안내
 from .controller.trade_controller import answer_trade_question                                      # CLI와 Streamlit이 공유하는 단일 질문 진입점
 
 APP_LOGGERS = ("trade_compliance_assistant",)
@@ -21,9 +24,19 @@ APP_LOGGERS = ("trade_compliance_assistant",)
 # ==============================================================
 def main() -> None:
     parser = argparse.ArgumentParser(description="품목분류·관세 Multi-Agent RAG")                         # CLI 질문 위치 인자와 실행 모드를 등록할 파서 생성
-    parser.add_argument("question", help="질문")                                                      # 실행 시 반드시 입력할 단일 질문을 위치 인자로 등록
+    parser.add_argument("question", nargs="?", help="질문")                                           # 출처만 볼 때는 질문을 생략할 수 있음
+    parser.add_argument("--sources", action="store_true", help="데이터 출처·이용 조건·지원 범위 출력")             # API·DB 호출 없이 안내만 출력
     parser.add_argument("--search-only", action="store_true", help="답변 생성 없이 검색 결과만")               # 플래그가 있으면 답변 생성 단계를 생략하는 불리언 옵션
     args = parser.parse_args()                                                                      # 질문 문자열과 검색 전용 플래그를 속성으로 받음
+    sys.stdout.reconfigure(encoding="utf-8")                                                        # 한글 출력 인코딩 지정
+
+    if args.sources:                                                                                # 출처 확인 요청
+        print(DATA_SOURCE_NOTICE.replace("**", "").strip())                                         # Markdown 강조 표시를 빼고 출력
+        return                                                                                      # 질문 실행 없이 종료
+
+    if not args.question:                                                                           # 출처 확인이 아니면 질문이 필요
+        parser.error("질문을 입력하세요")                                                                   # 사용법과 함께 종료
+
     load_project_environment()                                                                      # 저장소 루트와 사용자 환경에서 프로젝트 설정을 읽음
     configure_terminal_logging(APP_LOGGERS)                                                         # 요청·Agent 로그를 공통 형식으로 터미널에 출력
     result = answer_trade_question(args.question, search_only=args.search_only)                     # CLI가 Oracle이나 Agent를 직접 호출하지 않고 Controller에 위임
@@ -43,6 +56,7 @@ def main() -> None:
 
     for notice in result["notices"]:                                                                # 자료 이용 조건과 기준 판본 안내 표시
         print(f"※ {notice}")                                                                        # 본문 답변과 구분되는 안내 표시로 출력
+    print(f"\n{DATA_SOURCE_FOOTER}")                                                                # 결과 뒤에 출처 표시
 
 
 if __name__ == "__main__":                                                                          # python -m으로 시작할 때만 인자 파싱 실행

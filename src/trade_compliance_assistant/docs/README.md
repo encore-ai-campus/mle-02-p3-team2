@@ -17,7 +17,7 @@
 | 결정 사이의 관계(그래프 패키지) | 재변경 후보, 같은 HS 번호·같은 통칙 결정, HS 계층을 고정 Cypher로 탐색 |
 | 안전·검증(실전판) | 입력·문서·출력 안전 검사, 답변과 근거 대조, 보류·복구 |
 
-기술 스택: Python 3.12+, LangGraph/LangChain, OpenAI API(`gpt-6-luna`, `text-embedding-3-small`), Oracle(SQL·Vector Search), Neo4j(Cypher·벡터 인덱스), Kiwi + `rank_bm25`, NeMo Guardrails, Langfuse, Streamlit, RAGAS. 자세한 내용은 [프로젝트 개요](project_overview.md)에 있다.
+기술 스택: Python 3.12+, LangGraph/LangChain, OpenAI API(`gpt-6-luna`, `text-embedding-3-small`), Oracle(SQL·Vector Search), Neo4j(Cypher·벡터 인덱스), Kiwi + `rank_bm25`, NeMo Guardrails, Langfuse, Streamlit, RAGAS. 자세한 내용은 [프로젝트 개요](01_프로젝트/프로젝트_개요.md)에 있다.
 
 ## 네 패키지 비교
 
@@ -32,7 +32,7 @@
 
 ## 핵심 구성도
 
-간략한 전체 구성도다. 세부 구성도는 [아키텍처](architecture.md), Multi-Agent 흐름은 [Multi-Agent 설계](multi_agent_design.md), 검색 흐름은 [RAG 설계](rag_design.md)·[GraphRAG 설계](graphrag_design.md)에 있다.
+간략한 전체 구성도다. 세부 구성도는 [아키텍처](02_아키텍처/시스템_아키텍처.md), Multi-Agent 흐름은 [Multi-Agent 설계](02_아키텍처/Multi-Agent_설계.md), 검색 흐름은 [RAG 설계](02_아키텍처/Oracle_RAG_설계.md)·[GraphRAG 설계](02_아키텍처/Neo4j_GraphRAG_설계.md), 실제 조회 SQL·Cypher는 [데이터 조회 상세 설계](02_아키텍처/데이터_조회_상세설계.md)에 있다.
 
 **범례** (모든 문서의 색상 의미는 같다): 보라 Controller·Workflow·화면 / 노랑 Supervisor·Planner / 파랑 업무 Agent / 초록 검색 기술·GraphRAG·Repository / 빨강 Guardrails·Verification / 남색 데이터베이스 / 회색 외부 서비스·관측·도구. 실선은 호출·데이터 흐름, 점선은 조건부·선택·미구현, 마름모는 분기, 원통은 DB, 둥근 양끝은 START/END다.
 
@@ -111,37 +111,181 @@ src/trade_compliance_assistant/
 │    └─ view/               streamlit_app.py, result_view.py
 ├─ evaluation/              검색·답변 평가 모듈 (구현과 독립)
 ├─ tools/                   evaluate.py, data_pipeline/ (적재·그래프 구축·대조)
-└─ docs/                    이 문서들
+└─ docs/                    01_프로젝트 ~ 06_작업이력 문서, 평가·화면 입력 JSON
 ```
 
-패키지별 파일 목록의 차이는 [아키텍처 2절](architecture.md#2-네-패키지-비교)을 본다. `simple`·`simple_graph`에는 `client/`(외부 관세 조회 클라이언트)가 있고 `simple_project*`에는 `tracing.py`와 `guardrails_config/`가 있다.
+패키지별 파일 목록의 차이는 [아키텍처 2절](02_아키텍처/시스템_아키텍처.md#2-네-패키지-비교)을 본다. `simple`·`simple_graph`에는 `client/`(외부 관세 조회 클라이언트)가 있고 `simple_project*`에는 `tracing.py`와 `guardrails_config/`가 있다.
 
-## 상세 문서
+## 문서 목차
+
+문서는 분류별 폴더에 있다. 01~05는 현재 시스템을 설명하고, 06은 과거 이력을 보관하며, 07은 발표 자료(현재는 구성안)다. 발표 바로가기: [07. 발표자료](07_발표자료/README.md) · [발표 구성안](07_발표자료/발표_구성안.md)
+
+### 01. 프로젝트
+
+현재 프로젝트의 목적·범위·데이터 출처.
 
 | 문서 | 내용 |
 |---|---|
-| [프로젝트 개요](project_overview.md) | 목적, 지원 범위, 구현 버전별 특징, 기술 스택, 한계 |
-| [시스템 아키텍처](architecture.md) | 네 패키지의 역할과 실행 DB, Controller·Service·Repository·DB·외부 서비스 연결, 현재 구현과 목표 설계 |
-| [Multi-Agent 설계](multi_agent_design.md) | LangGraph `StateGraph`·공유 State, 규칙 기반 Supervisor의 배정·종료·복구, 각 Agent의 실제 구현 |
-| [Oracle RDB RAG 설계](rag_design.md) | SQL JOIN·정형 조회, 벡터·키워드(BM25)·RRF, 검색 결과와 관세율 조회의 연결 |
-| [Neo4j GraphRAG 설계](graphrag_design.md) | 독립 Neo4j 검색, 고정 Cypher, 관계 탐색(Multi-hop), M3 `rates_json` 관세율 검증, Oracle 대조 경로 |
-| [Guardrails·Verification 설계](guardrails_design.md) | 입력·문서·출력 안전 검사, 답변 근거 검증, 보류·차단·복구 정책 |
-| [평가와 검증 결과](evaluation.md) | 실측·계산값·추정·미검증 구분, Oracle 대조 결과, 실제 API 검증 기록 |
-| [개발 이력](development_history.md) | 주요 기술 변화와 이전·현재 구조의 차이 |
-| [Oracle Simple RAG 가이드](ORACLE_GUIDE.md) | 적재·실행·정책·한계 등 기존 상세 안내(일부는 아래 안내 참고) |
-| [Simple 기준 모델](SIMPLE_BASELINE.md) | 기본판 `simple`의 기능·검색·검증·제한 |
-| [평가용 질문 세트](QUESTION_SET.md) | 질문 40개와 예상 탐색 경로 |
-| [데이터 출처와 수집 방법](DATA_SOURCES.md) | 원천 파일의 제공 기관·이용 조건·가공 |
-| [DB 설계 문서](database/) | 원천 분석, 엔티티·테이블 설계, ERD, 테이블 명세, 논리 관계, 제약, Neo4j 설계(이전 시점) |
+| [프로젝트 개발 가이드](01_프로젝트/프로젝트_개발_가이드.md) | **개발 정본.** 패키지별 변경 원칙, DB 중심 개발, SQL·Cypher 작성 표준, 검색·AI 판단 분리, 성능 평가 기준, AI 도구 작업 수칙 |
+| [데이터 출처 수집방법](01_프로젝트/데이터_출처_수집방법.md) | 원천 파일의 제공 기관·이용 조건·가공 |
+| [품목분류 개발범위](01_프로젝트/품목분류_개발범위.md) | 개발 방향과 업무 범위의 기준 |
+| [프로젝트 개요](01_프로젝트/프로젝트_개요.md) | 목적, 지원 범위, 구현 버전별 특징, 기술 스택, 한계 |
+
+### 02. 아키텍처
+
+현재 시스템의 구조와 처리 흐름.
+
+| 문서 | 내용 |
+|---|---|
+| [Guardrails Verification 설계](02_아키텍처/Guardrails_Verification_설계.md) | 입력·문서·출력 안전 검사, 답변 근거 검증, 보류·차단·복구 정책 |
+| [품목분류 판별 설계](02_아키텍처/품목분류_판별_설계.md) | 단품·세트·복합 판별 규칙, LLM 사실 추출, HS 후보 선정, 통칙 검색, 조건부 답변, 한계 |
+| [Multi-Agent 설계](02_아키텍처/Multi-Agent_설계.md) | LangGraph `StateGraph`·공유 State, 규칙 기반 Supervisor의 배정·종료·복구, 각 Agent의 실제 구현 |
+| [데이터 조회 상세 설계](02_아키텍처/데이터_조회_상세설계.md) | Oracle 테이블·JOIN과 Neo4j 노드·관계별 실제 SQL·Cypher, BM25·RRF 실행 위치, hop 구분, 대표 질문의 조회 결과(근거별 표시) |
+| [통합 쿼리 최적화 사전 분석](02_아키텍처/통합_쿼리_최적화_사전분석.md) | `simple_project`·`simple_project_graph`의 키워드·벡터·RRF·상세 조회를 SQL·Cypher 한 문장으로 통합하는 설계 방향, 환경·권한 조사, 실측 결과, 시험 계획(구현 전) |
+| [전문 검색 시험 실행 계획](02_아키텍처/전문검색_시험_실행계획.md) | 시험 인덱스 권한 확인 결과, 권한·DDL·삭제 SQL 위치, Neo4j `cjk` 설계, 비교 변형·지표·판정 기준, 평가 도구 변경 이력, 승인 요청 형식 (작성만, 미실행) |
+| [전문 검색 인덱스 준비 계획](02_아키텍처/전문검색_인덱스_준비계획.md) | Oracle Text·Neo4j Full-text 인덱스의 최소 권한, DDL 초안, 한국어 분석 방식 비교, 예상 용량, 삭제·복구 (계획만, 미실행) |
+| [Neo4j GraphRAG 설계](02_아키텍처/Neo4j_GraphRAG_설계.md) | 독립 Neo4j 검색, 고정 Cypher, 관계 탐색(Multi-hop), M3 `rates_json` 관세율 검증, Oracle 대조 경로 |
+| [Oracle RAG 설계](02_아키텍처/Oracle_RAG_설계.md) | SQL JOIN·정형 조회, 벡터·키워드(BM25)·RRF, 검색 결과와 관세율 조회의 연결 |
+| [시스템 아키텍처](02_아키텍처/시스템_아키텍처.md) | 네 패키지의 역할과 실행 DB, Controller·Service·Repository·DB·외부 서비스 연결, 현재 구현과 목표 설계 |
+
+### 03. 데이터베이스
+
+현행 Oracle 물리 구조. 전환 전 설명이 함께 있는 문서는 본문의 기준 시점 안내를 따른다.
+
+| 문서 | 내용 |
+|---|---|
+| [Oracle ERD 물리구조](03_데이터베이스/Oracle_ERD_물리구조.md) | 업무 테이블 31개, 문서·공통코드·코드 참조 논리 ERD, 물리 FK 0개 |
+| [Oracle 논리관계 정의서](03_데이터베이스/Oracle_논리관계_정의서.md) | 물리 FK 제거 이력과 현행 논리 관계 88개(테이블 간 57 + 공통코드 참조 31), 고아 검사 및 PK 승계 |
+| [Oracle 제약조건 정의서](03_데이터베이스/Oracle_제약조건_정의서.md) | 현행 PK·UNIQUE·NOT NULL과 제거된 업무용 CHECK 58개의 기존 조건식 |
+| [Oracle 테이블 정의서](03_데이터베이스/Oracle_테이블_정의서.md) | 컬럼·타입·PK·UNIQUE·CHECK·인덱스·시퀀스 |
+| [Oracle 현행 스키마](03_데이터베이스/Oracle_현행_스키마.md) | A-2 전환 이후의 현행 컬럼·제약·인덱스·논리 관계 |
+
+### 04. 실행가이드
+
+실행과 신규 환경 구축 방법.
+
+| 문서 | 내용 |
+|---|---|
+| [Oracle RAG 가이드](04_실행가이드/Oracle_RAG_가이드.md) | 적재·실행·정책·한계 등 기존 상세 안내(일부는 아래 안내 참고) |
+| [Oracle 신규환경 구축절차](04_실행가이드/Oracle_신규환경_구축절차.md) | 현행 SQL 로 실행할 수 있는 단계와 이전 SQL 의 대체 |
+
+### 05. 평가
+
+평가 방법, 질문 세트, 실행 검증 결과(실행 시점의 기록).
+
+| 문서 | 내용 |
+|---|---|
+| [Simple 기준모델](05_평가/Simple_기준모델.md) | 기본판 `simple`의 기능·검색·검증·제한 |
+| [개선전 실행결과](05_평가/개선전_실행결과.md) | 질문·답변 개선 전 코드의 실제 답변 |
+| [발표 대표답변 검증](05_평가/발표_대표답변_검증.md) | 대표 11개의 답변 전문과 질문별 판정 |
+| [발표 대표질문](05_평가/발표_대표질문.md) | 대표 질문 11개, 기대 답변·원문 위치·관세율 |
+| [발표 최종질문 실행검증](05_평가/발표_최종질문_실행검증.md) | 답변, 검색 근거, 관세율 SQL 결과 |
+| [검색 성능 비교](05_평가/검색_성능_비교/README.md) | 최적화 전 기준성능(BM25·프록시 벡터·RRF·DB 호출·시간), 통합 쿼리 전후 비교 |
+| [평가 검증결과](05_평가/평가_검증결과.md) | 실측·계산값·추정·미검증 구분, Oracle 대조 결과, 실제 API 검증 기록 |
+| [평가 질문세트](05_평가/평가_질문세트.md) | 질문 40개와 예상 탐색 경로 |
+| [화면예시 질문 검증](05_평가/화면예시_질문_검증.md) | 질문·답변 전문, 기대 답변, 근거, 제외 사유 |
+
+### 06. 작업이력
+
+**과거 기록.** 당시 시점의 설계·작업·검증이며 현재 시스템 설명이 아니다.
+
+| 문서 | 내용 |
+|---|---|
+| [개발 이력](06_작업이력/개발_이력.md) | 주요 기술 변화와 이전·현재 구조의 차이 |
+
+#### DB 백업 검증
+
+| 문서 | 내용 |
+|---|---|
+| [20261213 Oracle DDL 스냅샷](06_작업이력/DB_백업_검증/20261213_Oracle_DDL_스냅샷.md) | Oracle DDL·카탈로그 스냅샷 (2026-12-13) |
+| [20261214 Oracle A2 전환결과](06_작업이력/DB_백업_검증/20261214_Oracle_A2_전환결과.md) | A-2 영역 구조 전환 결과 |
+| [20261214 Oracle DDL 스냅샷](06_작업이력/DB_백업_검증/20261214_Oracle_DDL_스냅샷.md) | Oracle DDL 스냅샷 (2026-12-14, 원문 한글이 깨진 상태로 보존) |
+| [20261214 Oracle 컬럼순서 계획](06_작업이력/DB_백업_검증/20261214_Oracle_컬럼순서_계획.md) | 업무 테이블 컬럼 배치 변경 계획 |
+| [20261214 Oracle 컬럼순서 표준화 결과](06_작업이력/DB_백업_검증/20261214_Oracle_컬럼순서_표준화_결과.md) | 컬럼 배치 표준화 결과와 검증 |
+
+#### DB표준화
+
+| 문서 | 내용 |
+|---|---|
+| [Oracle DB표준 적용결과](06_작업이력/DB표준화/Oracle_DB표준_적용결과.md) | 업무 테이블·컬럼·제약 이름과 문자열 타입 표준 적용 |
+| [Oracle 공통코드 명명정비 결과](06_작업이력/DB표준화/Oracle_공통코드_명명정비_결과.md) | 그룹·상세 PK 승계, 코멘트 및 업무 테이블 31개 현황 |
+| [Oracle 물리FK 제거 결과](06_작업이력/DB표준화/Oracle_물리FK_제거_결과.md) | 운영 DB 변경 범위와 전체 업무 테이블 검증 |
+| [Oracle 업무일자 표준 적용결과](06_작업이력/DB표준화/Oracle_업무일자_표준_적용결과.md) | 업무 일자와 기간 변경 및 검증 |
+| [Oracle 유효시간 컬럼표준 결과](06_작업이력/DB표준화/Oracle_유효시간_컬럼표준_결과.md) | 26개 컬럼 이름 변경, 공통코드 시작일, 검증·원복 |
+| [Oracle 제약조건 단순화 결과](06_작업이력/DB표준화/Oracle_제약조건_단순화_결과.md) | 운영 변경, 데이터 보존 및 논리 관계 검증 |
+| [Oracle 채번표준화 조사 실행](06_작업이력/DB표준화/Oracle_채번표준화_조사_실행.md) | PK·공통 채번 함수 표준화 조사, 실행 결과, DB 구조 동결 |
+
+#### 검증
+
+| 문서 | 내용 |
+|---|---|
+| [Simple 변경범위 회귀테스트](06_작업이력/검증/Simple_변경범위_회귀테스트.md) | `simple` 변경 범위, 회귀 테스트, 커밋 구분 |
+| [Simple 유효기간 고지 개선결과](06_작업이력/검증/Simple_유효기간_고지_개선결과.md) | 관세율 기준일·유효기간 고지 개선 |
+| [Simple 현행DB 복구결과](06_작업이력/검증/Simple_현행DB_복구결과.md) | 현행 Oracle 구조에 맞춘 `simple` 복구 |
+| [재개발 대상 목록](06_작업이력/검증/재개발_대상_목록.md) | 현행 DB 와 이름이 다른 코드, 재사용 후보 |
+
+#### 구조개선
+
+| 문서 | 내용 |
+|---|---|
+| [Oracle RAW컬럼 정리결과](06_작업이력/구조개선/Oracle_RAW컬럼_정리결과.md) | `RATE_KIND_RAW` 제거 (컬럼 475→474), 검증과 생략 항목 |
+| [Oracle 공통코드 정렬순번 유효기간 결과](06_작업이력/구조개선/Oracle_공통코드_정렬순번_유효기간_결과.md) | 그룹·상세 구조 변경, 검증 결과, 보존 테이블 |
+| [Oracle 관세영역 이력키 기간분리 결과](06_작업이력/구조개선/Oracle_관세영역_이력키_기간분리_결과.md) | 관세 영역 관계의 기간과 이력 키 분리 |
+| [Oracle 문서위치 단순화 검토](06_작업이력/구조개선/Oracle_문서위치_단순화_검토.md) | 문서 위치 테이블의 유지 근거와 중복 제거 후보 |
+| [Oracle 문서위치 컬럼경량화 결과](06_작업이력/구조개선/Oracle_문서위치_컬럼경량화_결과.md) | 문서 위치 카탈로그의 적용 구조와 검증 |
+| [Oracle 보존테이블 정리결과 20261214](06_작업이력/구조개선/Oracle_보존테이블_정리결과_20261214.md) | 지정한 TEMP 테이블 검증 후 정리 |
+| [Oracle 청크PK 단순화 결과](06_작업이력/구조개선/Oracle_청크PK_단순화_결과.md) | 정책 키 제거, 기존 임베딩 생성 정책 및 데이터 보존 검증 |
+
+#### 데이터적재
+
+| 문서 | 내용 |
+|---|---|
+| [Oracle 고전청크 임베딩 적재결과](06_작업이력/데이터적재/Oracle_고전청크_임베딩_적재결과.md) | 고전 청크 853건·임베딩 적재와 원문 검증 |
+| [Oracle 공통코드 등록결과](06_작업이력/데이터적재/Oracle_공통코드_등록결과.md) | 그룹 31·상세 312, 논리 관계 88개, 검증·원복 |
+| [Oracle 국가 관세영역 관계 반영결과](06_작업이력/데이터적재/Oracle_국가_관세영역_관계_반영결과.md) | 관세 영역 구성 관계의 공식 근거와 적재 |
+| [Oracle 전략물자 무역규제 적재결과](06_작업이력/데이터적재/Oracle_전략물자_무역규제_적재결과.md) | 전략물자 연계·무역규제 공식 자료 적재 |
+| [Oracle 표준품명 적재결과](06_작업이력/데이터적재/Oracle_표준품명_적재결과.md) | 관세청 표준품명·규격 수집과 적재 |
+
+#### 마이그레이션
+
+| 문서 | 내용 |
+|---|---|
+| [Oracle 이중청킹 이관결과](06_작업이력/마이그레이션/Oracle_이중청킹_이관결과.md) | 이중 청킹 구조 이관과 기존 청크 보존 |
+| [문서판본 제거 실행결과](06_작업이력/마이그레이션/문서판본_제거_실행결과.md) | Oracle 문서 버전 관리 제거 실행 결과 |
+| [문서판본 제거 영향분석](06_작업이력/마이그레이션/문서판본_제거_영향분석.md) | Oracle 실측 데이터·기간 품질·기존 소스 영향 조사 |
+| [문서판본 제거 이관계획](06_작업이력/마이그레이션/문서판본_제거_이관계획.md) | 실DB 구조 재확인, TO-BE 물리 모델, 승인 대기 SQL·백업·검증·복구 절차 |
+
+#### 설계
+
+| 문서 | 내용 |
+|---|---|
+| [Neo4j 초기 그래프 설계](06_작업이력/설계/Neo4j_초기_그래프_설계.md) | 노드·관계·키, Oracle 추출 SQL, 적재 Cypher, Multi-hop 예시, 검증 쿼리 (설계안, 적재 전) |
+| [RAG GraphRAG 검색근거 설계](06_작업이력/설계/RAG_GraphRAG_검색근거_설계.md) | 원문 저장 구조, SQL·RAG·GraphRAG 처리 경로, 근거 추적 |
+| [TC모델 구현기록](06_작업이력/설계/TC모델_구현기록.md) | 2026-12-10 구현 기록. 그 DB 모델은 제거돼 지금은 실행할 수 없음 |
+| [업무개체 테이블 설계](06_작업이력/설계/업무개체_테이블_설계.md) | 27개 테이블 구성, 품목분류 결정·관세율 모델 |
+| [원천데이터 분석](06_작업이력/설계/원천데이터_분석.md) | 보유 자료, 품목분류 결정 원천의 이용 조건·추출 가능성·세율 연결, 통칙·주 확보 |
+
+Oracle 표준 적용 매핑과 실행 지시문은 내부 작업 계획 문서이며 이 폴더에 포함되지 않는다.
+
+평가·화면이 직접 읽는 파일은 `docs/` 바로 아래에 둔다: [QUESTION_SET.json](QUESTION_SET.json), [QUESTION_SET_E1.json](QUESTION_SET_E1.json), [MODEL_ANSWERS.json](MODEL_ANSWERS.json), [SCREEN_EXAMPLES.json](SCREEN_EXAMPLES.json). `QUESTION_SET.json` 의 `actual_answer` 에 적힌 `FINAL_QUESTIONS_RUN.md`·`PRESENTATION_ANSWERS.md` 는 각각 [발표 최종질문 실행검증](05_평가/발표_최종질문_실행검증.md)·[발표 대표답변 검증](05_평가/발표_대표답변_검증.md)이다(평가 데이터는 바꾸지 않았다).
+
+### 07. 발표자료
+
+발표 구성안. PPT는 구성안 검토 후 만든다.
+
+| 문서 | 내용 |
+|---|---|
+| [07. 발표자료 README](07_발표자료/README.md) | 폴더 안내와 작성 원칙 |
+| [발표 구성안](07_발표자료/발표_구성안.md) | 발표 목차, 항목별 연결 문서, 검증된 구현과 진행 예정 작업의 구분 |
 
 ## 권장 읽기와 소스 분석 순서
 
 문서는 위에서 아래로 읽으면 전체에서 세부로 내려가도록 이어져 있다.
 
-1. [프로젝트 개요](project_overview.md) → [아키텍처](architecture.md): 무엇을 하는지, 어떤 계층으로 이어지는지.
-2. [Multi-Agent 설계](multi_agent_design.md): 질문 한 건이 Agent를 거쳐 가는 과정.
-3. [RAG 설계](rag_design.md) → [GraphRAG 설계](graphrag_design.md): 검색 알고리즘과 데이터 조회의 차이.
-4. [Guardrails 설계](guardrails_design.md) → [평가](evaluation.md) → [개발 이력](development_history.md): 안전·검증, 측정 결과와 한계, 변천.
+1. [프로젝트 개요](01_프로젝트/프로젝트_개요.md) → [아키텍처](02_아키텍처/시스템_아키텍처.md): 무엇을 하는지, 어떤 계층으로 이어지는지.
+2. [Multi-Agent 설계](02_아키텍처/Multi-Agent_설계.md): 질문 한 건이 Agent를 거쳐 가는 과정.
+3. [RAG 설계](02_아키텍처/Oracle_RAG_설계.md) → [GraphRAG 설계](02_아키텍처/Neo4j_GraphRAG_설계.md): 검색 알고리즘과 데이터 조회의 차이.
+4. [Guardrails 설계](02_아키텍처/Guardrails_Verification_설계.md) → [평가](05_평가/평가_검증결과.md) → [개발 이력](06_작업이력/개발_이력.md): 안전·검증, 측정 결과와 한계, 변천.
 
 소스는 기능이 가장 많은 `simple_project_graph`부터 같은 순서로 읽는 것을 권한다(대응하는 `simple_project`와 비교하면 Oracle 쪽 차이를 알 수 있다).
 
@@ -156,7 +300,7 @@ src/trade_compliance_assistant/
 | 7 | [`trade_repository.py`](../simple_project_graph/repository/trade_repository.py), [`trade_repository.cypher`](../simple_project_graph/repository/trade_repository.cypher) | 고정 Cypher, 관세율 `rates_for` |
 | 8 | [`trade_answer_service.py`](../simple_project_graph/service/trade_answer_service.py), [`trade_verification_service.py`](../simple_project_graph/service/trade_verification_service.py), [`trade_guard_service.py`](../simple_project_graph/service/trade_guard_service.py) | 답변 생성, 근거 검증, 안전 검사 |
 
-> **기존 문서와 현재 구조가 다른 곳.** [ORACLE_GUIDE.md](ORACLE_GUIDE.md) 1.2·1.3절 일부와 7.2·7.5절의 `trade_graph_repository.*` 경로, 그리고 [database/09_NEO4J_GRAPH_DESIGN.md](database/09_NEO4J_GRAPH_DESIGN.md)(세율·원문·벡터를 싣지 않던 2026-12-16 설계)는 그래프 패키지를 Neo4j 단독으로 전환하기 전(2026-12-18 이전)의 설명이다. 현재 구조는 위 [GraphRAG 설계](graphrag_design.md)와 소스(`repository/trade_repository.py`·`trade_repository.cypher`)를 따른다. 기존 문서는 바꾸지 않았다.
+> **기존 문서와 현재 구조가 다른 곳.** [Oracle_RAG_가이드.md](04_실행가이드/Oracle_RAG_가이드.md) 1.2·1.3절 일부와 7.2·7.5절의 `trade_graph_repository.*` 경로, 그리고 [Neo4j_초기_그래프_설계.md](06_작업이력/설계/Neo4j_초기_그래프_설계.md)(세율·원문·벡터를 싣지 않던 2026-12-16 설계)는 그래프 패키지를 Neo4j 단독으로 전환하기 전(2026-12-18 이전)의 설명이다. 현재 구조는 위 [GraphRAG 설계](02_아키텍처/Neo4j_GraphRAG_설계.md)와 소스(`repository/trade_repository.py`·`trade_repository.cypher`)를 따른다. 기존 문서는 바꾸지 않았다.
 
 ## 실행
 
@@ -177,78 +321,39 @@ uv run python -m trade_compliance_assistant.<패키지>.main "질문" --search-o
 uv run streamlit run src/trade_compliance_assistant/<패키지>/view/streamlit_app.py
 ```
 
-- 질문 한 건마다 OpenAI API 호출 비용이 든다(검색 전용에서도 질문 분석·안전 검사·임베딩은 호출한다). 평가·검증의 유료 호출 규모는 [평가](evaluation.md)를 본다.
+- 질문 한 건마다 OpenAI API 호출 비용이 든다(검색 전용에서도 질문 분석·안전 검사·임베딩은 호출한다). 평가·검증의 유료 호출 규모는 [평가](05_평가/평가_검증결과.md)를 본다.
 - `--verbose`(SQL 로그 출력)는 `simple`·`simple_graph`에 있다. 요청 로그는 `logs/trade_compliance_assistant/<패키지>/<날짜>/`에 `REQUEST_ID`로 연결되어 쌓이며 Git에서 제외된다.
-- 위 실행 명령과 필요 설정은 각 패키지 `main.py`·`config.py`와 [ORACLE_GUIDE 7.1절](ORACLE_GUIDE.md)의 안내를 확인한 것이며, 이 문서를 쓰면서 실행하지는 않았다.
+- 위 실행 명령과 필요 설정은 각 패키지 `main.py`·`config.py`와 [Oracle_RAG_가이드 7.1절](04_실행가이드/Oracle_RAG_가이드.md)의 안내를 확인한 것이며, 이 문서를 쓰면서 실행하지는 않았다.
 
 문서 기준: 소스는 `main` 커밋 `960ada7`이다. 작업 트리에서 진행 중인 로그·접속 설정 개선(`common/`, 각 `config.py`)은 커밋·확인 전이라 반영하지 않았고, 완료 후 반영한다.
 
 ## 현재 상태 요약
 
 - 구현됨: 네 패키지의 Multi-Agent 실행, Oracle RAG, 독립 Neo4j GraphRAG(`simple_graph`, `simple_project_graph`), 한국 관세율 정형 조회, Guardrails·Verification(실전판).
-- 실제 확인: Oracle와 Neo4j의 읽기 전용 일치 대조, 그래프 두 패키지의 실제 API 실행 기록([평가](evaluation.md)).
+- 실제 확인: Oracle와 Neo4j의 읽기 전용 일치 대조, 그래프 두 패키지의 실제 API 실행 기록([평가](05_평가/평가_검증결과.md)).
 - 미구현 또는 미검증: Oracle 보조 조회와 고급 RAG 기법(`advanced_search_service.py`)은 미구현·미연결, 외국 관세율 미지원, 같은 조건의 RAG 대 GraphRAG 비교 평가·응답 시간 반복 측정·Guardrails 정확도는 미검증이다.
 - 관세 직접 질의 정형 답변(L2)은 `960ada7`에서 실전판 두 패키지에 반영되었다. 이 커밋 기준의 실제 API 재검증은 하지 않았다.
 
-## 기존 상세 자료와 기록
+## 적용 이력 참고
 
-현재 물리 구조는 [Oracle 표준 적용 결과](ORACLE_DB_STANDARD_REFACTORING_RESULT.md), [ERD](database/03_ERD_PHYSICAL_DESIGN.md), [테이블 정의서](database/05_TABLE_SPECIFICATION.md)를 참조한다. 신규 환경은 저장소의 `database/oracle/trade_compliance_assistant/90_oracle_standard_current_schema_create.sql`을 사용한다. 앞 번호 SQL은 이전 모델 및 마이그레이션 이력이다.
+Oracle 설계 문서의 내용은 2026-12-11 에 Oracle 에 적용했습니다 (`database/oracle/trade_compliance_assistant/10 → 11 → 09`).
+설계 문서의 "설계안", "아직 실행하지 않았다"는 표현은 적용 전 시점의 것입니다. 적용 결과는 [가이드 4절](04_실행가이드/Oracle_RAG_가이드.md)에 있습니다.
+그래프 전용 Oracle 테이블 5개는 2026-12-11 에 삭제했습니다. 그래프(GraphRAG)는 Neo4j 적재 때 Oracle 업무 테이블에서 만들며 아직 구현하지 않았습니다. **(2026-12-18 갱신: 이후 Neo4j M3 그래프로 구현·적재했다. 현재 구조는 [GraphRAG 설계](02_아키텍처/Neo4j_GraphRAG_설계.md)를 따른다.)**
 
-| 문서 | 내용 |
-|---|---|
-| [Oracle 유효시간 컬럼 표준 전환 결과](ORACLE_VALID_TIME_STANDARD_RESULT.md) | 26개 컬럼 이름 변경, 공통코드 시작일, 검증·원복 |
-| [RAW 컬럼 정리 결과](ORACLE_RAW_COLUMN_CLEANUP_RESULT.md) | `RATE_KIND_RAW` 제거 (컬럼 475→474), 검증과 생략 항목 |
-| [재개발 대상 목록](REDEVELOPMENT_INVENTORY.md) | 현행 DB 와 이름이 다른 코드, 재사용 후보 |
-| [Oracle 신규 환경 구축 절차](ORACLE_BUILD_PROCEDURE.md) | 현행 SQL 로 실행할 수 있는 단계와 이전 SQL 의 대체 |
-| [Oracle 공통코드 등록 결과](ORACLE_COMMON_CODE_LOAD_RESULT.md) | 그룹 31·상세 312, 논리 관계 88개, 검증·원복 |
-| [Oracle 공통코드 정렬 순번·유효기간 추가 결과](ORACLE_COMMON_CODE_PERIOD_RESULT.md) | 그룹·상세 구조 변경, 검증 결과, 보존 테이블 |
-| [Oracle 공통코드 명명 정비 결과](ORACLE_COMMON_CODE_STANDARDIZATION_RESULT.md) | 그룹·상세 PK 승계, 코멘트 및 업무 테이블 31개 현황 |
-| [Oracle 청크 PK 단순화 결과](ORACLE_DOC_CHUNK_PK_SIMPLIFICATION_RESULT.md) | 정책 키 제거, 기존 임베딩 생성 정책 및 데이터 보존 검증 |
-| [Oracle 업무 일자 표준 적용 결과](ORACLE_DATE_STANDARD_REFACTORING_RESULT.md) | 업무 일자와 기간 변경 및 검증 |
-| [Oracle Simple RAG 가이드](ORACLE_GUIDE.md) | **현재 구현**: 처리 흐름, 실행, 원천 자료, 적재 방법, 검증 결과, 한계 |
-| [Simple 기준 모델](SIMPLE_BASELINE.md) | RAG 비교 평가의 Baseline: 기능, 검색 방식, 지원 데이터, 검증 결과, 제한 |
-| [데이터 출처와 수집 방법](DATA_SOURCES.md) | 원천 7개 파일의 제공 기관·이용 조건·받은 방법·가공 |
-| [발표용 대표 질문](PRESENTATION_QUESTIONS.md) | 대표 질문 11개, 기대 답변·원문 위치·관세율 |
-| [최종 발표 질문 5개의 실행 검증](FINAL_QUESTIONS_RUN.md) | 답변, 검색 근거, 관세율 SQL 결과 |
-| [화면 예시 19문항의 실행 검증](SCREEN_EXAMPLES_RUN.md) ([JSON](SCREEN_EXAMPLES.json)) | 질문·답변 전문, 기대 답변, 근거, 제외 사유 |
-| [대표 질문의 실제 답변](PRESENTATION_ANSWERS.md) | 대표 11개의 답변 전문과 질문별 판정 |
-| [평가용 질문 세트](QUESTION_SET.md) ([JSON](QUESTION_SET.json)) | 질문 40개, 예상 탐색 경로, 검증 상태 |
-| [이전 실행 결과](PRESENTATION_RESULTS_BEFORE.md) | 질문·답변 개선 전 코드의 실제 답변 |
-| [복합상품·세트상품 품목분류 및 관세율 판단 지원 — 개발 범위](trade_classification_development_scope.md) | 개발 방향과 업무 범위의 기준 |
-| [원천 데이터 분석](database/01_SOURCE_DATA_ANALYSIS.md) | 보유 자료, 품목분류 결정 원천의 이용 조건·추출 가능성·세율 연결, 통칙·주 확보 |
-| [업무 개체 및 테이블 설계](database/02_ENTITY_TABLE_DESIGN.md) | 27개 테이블 구성, 품목분류 결정·관세율 모델 |
-| [논리 ERD 및 물리 구조](database/03_ERD_PHYSICAL_DESIGN.md) | 업무 테이블 31개, 문서·공통코드·코드 참조 논리 ERD, 물리 FK 0개 |
-| [RAG·GraphRAG 검색 및 근거 설계](database/04_RAG_GRAPHRAG_DESIGN.md) | 원문 저장 구조, SQL·RAG·GraphRAG 처리 경로, 근거 추적 |
-| [Neo4j 그래프 설계](database/09_NEO4J_GRAPH_DESIGN.md) | 노드·관계·키, Oracle 추출 SQL, 적재 Cypher, Multi-hop 예시, 검증 쿼리 (설계안, 적재 전) |
-| [Oracle 논리 관계 정의서](database/06_LOGICAL_RELATIONSHIPS.md) | 물리 FK 제거 이력과 현행 논리 관계 88개(테이블 간 57 + 공통코드 참조 31), 고아 검사 및 PK 승계 |
-| [물리 FK 제거 및 DB 표준 준수 결과](ORACLE_PHYSICAL_FK_REMOVAL_RESULT.md) | 운영 DB 변경 범위와 전체 업무 테이블 검증 |
-| [제약조건 정의서](database/07_CONSTRAINTS.md) | 현행 PK·UNIQUE·NOT NULL과 제거된 업무용 CHECK 58개의 기존 조건식 |
-| [Oracle 제약조건 단순화 결과](ORACLE_CONSTRAINT_SIMPLIFICATION_RESULT.md) | 운영 변경, 데이터 보존 및 논리 관계 검증 |
-| [전체 테이블 명세](database/05_TABLE_SPECIFICATION.md) | 컬럼·타입·PK·UNIQUE·CHECK·인덱스·시퀀스 |
-| [문서 판본 제거 및 유효기간 이력 마이그레이션 계획](DOCUMENT_VERSION_REMOVAL_MIGRATION_PLAN.md) | 실DB 구조 재확인, TO-BE 물리 모델, 승인 대기 SQL·백업·검증·복구 절차 |
-| [문서 버전 관리 제거 사전 조사](DOCUMENT_VERSION_REMOVAL_IMPACT_ANALYSIS.md) | Oracle 실측 데이터·기간 품질·기존 소스 영향 조사 |
-| [과거 기록: TC_ 모델 구현](ORACLE_TC_RECORD.md) | 2026-12-10 구현 기록. 그 DB 모델은 제거돼 지금은 실행할 수 없음 |
-| Oracle 표준 적용 매핑(내부 작업 계획 문서, 이 폴더에 포함되지 않음) | 업무 테이블 26개와 전체 컬럼·제약·인덱스의 변경 계획 |
-| Oracle 표준 적용 실행 지시문(내부 작업 계획 문서, 이 폴더에 포함되지 않음) | 후속 사용자 승인 후 수행할 이관 및 검증 절차 |
+이중 청킹 적용 결과는 [Oracle 이관 결과](06_작업이력/마이그레이션/Oracle_이중청킹_이관결과.md)를 참조한다.
 
-`database/` 의 설계는 2026-12-11 에 Oracle 에 적용했습니다 (`database/oracle/trade_compliance_assistant/10 → 11 → 09`).
-설계 문서의 "설계안", "아직 실행하지 않았다"는 표현은 적용 전 시점의 것입니다. 적용 결과는 [가이드 4절](ORACLE_GUIDE.md)에 있습니다.
-그래프 전용 Oracle 테이블 5개는 2026-12-11 에 삭제했습니다. 그래프(GraphRAG)는 Neo4j 적재 때 Oracle 업무 테이블에서 만들며 아직 구현하지 않았습니다. **(2026-12-18 갱신: 이후 Neo4j M3 그래프로 구현·적재했다. 현재 구조는 [GraphRAG 설계](graphrag_design.md)를 따른다.)**
+문서 위치 테이블의 유지 근거와 중복 제거 후보는 [Oracle 문서 위치 단순화 검토](06_작업이력/구조개선/Oracle_문서위치_단순화_검토.md)에 기록했다.
 
-이중 청킹 적용 결과는 [Oracle 이관 결과](ORACLE_DOC_DUAL_CHUNK_MIGRATION_RESULT.md)를 참조한다.
+문서 위치 카탈로그의 적용 구조와 검증은 [Oracle 경량화 결과](06_작업이력/구조개선/Oracle_문서위치_컬럼경량화_결과.md)를 참조한다.
 
-문서 위치 테이블의 유지 근거와 중복 제거 후보는 [Oracle 문서 위치 단순화 검토](ORACLE_DOC_LOC_SIMPLIFICATION_RESULT.md)에 기록했다.
+관세 영역 구성 관계의 공식 근거와 적재는 [Oracle 적용 결과](06_작업이력/데이터적재/Oracle_국가_관세영역_관계_반영결과.md)를 참조한다.
 
-문서 위치 카탈로그의 적용 구조와 검증은 [Oracle 경량화 결과](ORACLE_DOC_LOC_COLUMN_SIMPLIFICATION_RESULT.md)를 참조한다.
-
-관세 영역 구성 관계의 공식 근거와 적재는 [Oracle 적용 결과](ORACLE_CUSTOMS_TERRITORY_COUNTRY_MAPPING_RESULT.md)를 참조한다.
-
-관세 영역 관계의 기간과 이력 키 분리는 [Oracle 적용 결과](ORACLE_CUSTOMS_TERRITORY_RELATION_PERIOD_RESULT.md)를 참조한다.
+관세 영역 관계의 기간과 이력 키 분리는 [Oracle 적용 결과](06_작업이력/구조개선/Oracle_관세영역_이력키_기간분리_결과.md)를 참조한다.
 
 ## 미해결 과제 (2026-12-15)
 
-- **신규 환경 시드 91·99·100번 (대체 SQL 작성, 미실행):** 현행 절차는 [구축 절차](ORACLE_BUILD_PROCEDURE.md) 에 정리했고 99번의 대체인 117번과 60번의 대체인 123번을 만들었다. 데이터 적재 프로그램이 현행 스키마와 맞지 않는 문제는 남아 있다.
+- **신규 환경 시드 91·99·100번 (대체 SQL 작성, 미실행):** 현행 절차는 [구축 절차](04_실행가이드/Oracle_신규환경_구축절차.md) 에 정리했고 99번의 대체인 117번과 60번의 대체인 123번을 만들었다. 데이터 적재 프로그램이 현행 스키마와 맞지 않는 문제는 남아 있다.
 - (원래 기록) `database/oracle/trade_compliance_assistant/` 의 91·99·100번 SQL 은 이전 테이블 이름(`TCA_CUSTOMS_TERRITORY_COUNTRY` 등)을 참조해 현행 스키마에서 실행되지 않는다(ORA-00942). 같은 폴더 README 는 신규 환경에서 99번을 쓰라고 안내하지만 지금은 맞지 않는다. 현행 이름의 시드와 안내 정정이 필요하다. [과제 Q5](../../../research/trade_compliance_assistant/VALID_TIME_DATA_QUALITY_TASKS.md)
 - 그 밖의 유효기간 데이터 품질 과제 Q1~Q4 도 같은 문서에 있다.
 
-- [ORACLE_ID_STANDARDIZATION_PLAN.md](ORACLE_ID_STANDARDIZATION_PLAN.md): PK·공통 채번 함수 표준화 조사, 실행 결과, DB 구조 동결 (2026-12-15)
+- [Oracle_채번표준화_조사_실행.md](06_작업이력/DB표준화/Oracle_채번표준화_조사_실행.md): PK·공통 채번 함수 표준화 조사, 실행 결과, DB 구조 동결 (2026-12-15)

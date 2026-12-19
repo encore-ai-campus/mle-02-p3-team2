@@ -15,6 +15,7 @@ from ..repository.trade_repository import date_text                             
 from ..model.evidence_model import EvidenceDocument                                                                         # 근거 문서 자료형
 from ..model.graph_model import GraphTrace                                                                                  # 그래프 탐색 결과 자료형
 from ..model.trade_result_model import ScreenResult, TradeResult                                                            # Controller 결과와 화면 저장 결과 자료형
+from ..config import DATA_SOURCE_NOTICE, DATA_SOURCE_TITLE                                                                  # 화면에 표시할 데이터 출처·이용 조건
 
 EXAMPLE_QUESTIONS = [
     "립스틱은 어떤 HS 코드로 분류하나요?",
@@ -68,7 +69,11 @@ class QuestionRequest:
 def render_question_form(title: str) -> QuestionRequest | None:
     st.set_page_config(page_title=title, layout="wide")                                                                     # 페이지 요소를 만들기 전에 제목과 넓은 레이아웃 설정
     st.title(title)                                                                                                         # 전달받은 프로젝트 이름을 화면 제목으로 표시
-    st.caption("참고용 정보이며 법적 효력이 없습니다. 품목분류와 적용 세율을 확정하지 않습니다.")                                                             # 결과의 참고 성격과 법적 판단 한계를 입력 단계에서 안내
+    st.caption("참고용 정보이며 법적 효력이 없습니다. 품목분류와 적용 세율을 확정하지 않습니다. 관세율은 한국 수입 관세율만 지원합니다.")                                                             # 결과의 참고 성격과 법적 판단 한계를 입력 단계에서 안내
+
+    with st.expander(DATA_SOURCE_TITLE, expanded=False):                                                                    # 접힌 상태의 출처 안내 영역
+        st.markdown(DATA_SOURCE_NOTICE)                                                                                     # 실제 사용 자료·이용 조건·지원 범위를 표시
+
     selected = st.selectbox("예시 질문", ["직접 입력", *EXAMPLE_QUESTIONS])                                                         # 직접 입력과 예시 목록을 구성할 때 *로 예시 리스트의 요소를 펼침
 
     if selected != st.session_state.get("previous_example"):                                                                # 선택이 바뀐 경우에만 입력 칸을 덮어쓴다
