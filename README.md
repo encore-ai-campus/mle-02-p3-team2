@@ -1,6 +1,17 @@
 # mle-02-p3-team2
 중소 수출입 기업이 상품별 관세율, FTA 적용 조건 및 품목분류 사례를 자연어로 검색하고, 관련 규정과 판단 근거를 확인할 수 있는 GraphRAG 기반 무역 업무 지원 AI 서비스.
 
+## 무역규제 프로젝트 빠르게 찾기
+
+| 찾는 것 | 한 줄 설명 |
+|---|---|
+| [실제 SQL·Cypher](src/trade_compliance_assistant/docs/02_아키텍처/데이터_조회_상세설계.md#쿼리-색인) | 쿼리 색인과 통합 쿼리 원문: 패키지별 실제 SQL·Cypher를 ①~⑧ 순서로 설명(통합 쿼리는 6.2절, 이전 방식은 3·4절) |
+| [통합 쿼리 전후 비교](src/trade_compliance_assistant/docs/05_평가/검색_성능_비교/통합쿼리_전후_비교.md) | 통합 전후 결과 동등성과 DB 호출 수·시간(질문당 DB 호출 중앙값 4 → 2), `matching_hits` 측정 |
+| [최종 보고](src/trade_compliance_assistant/docs/05_평가/검색_성능_비교/최종_보고.md) | 통합 쿼리 최적화와 키워드 DB 이관 시험의 결과·결정(Kiwi+BM25 유지)·미측정 항목 요약 |
+| [실행 가이드](src/trade_compliance_assistant/docs/04_실행가이드/Oracle_RAG_가이드.md) | Oracle RAG 처리 흐름, 실행 명령, 데이터, 검증, 한계 |
+| [발표 대표 질문](src/trade_compliance_assistant/docs/05_평가/발표_대표질문.md) | 발표용 대표 질문 11개와 기대 답변·원문 위치·관세율 |
+| [발표 구성안](src/trade_compliance_assistant/docs/07_발표자료/발표_구성안.md) | 발표 목차와 항목별 연결 문서, 검증된 구현과 진행 예정 작업의 구분 |
+
 ## 프로젝트명
 
 Trade Compliance Assistant (패키지명: `trade_compliance_assistant`)
