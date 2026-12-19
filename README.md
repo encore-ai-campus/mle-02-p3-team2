@@ -3,7 +3,7 @@
 
 ## 프로젝트명
 
-Trade Compliance Assistant (패키지명: PostgreSQL 판 `trade_compliance_assistant_postgresql`, Oracle 판 `trade_compliance_assistant`)
+Trade Compliance Assistant (패키지명: `trade_compliance_assistant`)
 
 ## Oracle 판 (품목분류·관세, RAG·GraphRAG)
 
@@ -106,28 +106,18 @@ flowchart TD
 mle-02-p3-team2/
 ├── src/
 │   ├── common/                                  # 공통 기능
-│   ├── trade_compliance_assistant/              # Oracle RAG·GraphRAG
-│   │   ├── simple/
-│   │   ├── simple_graph/
-│   │   ├── simple_project/
-│   │   ├── simple_project_graph/
-│   │   ├── evaluation/
-│   │   └── tools/data_pipeline/
-│   └── trade_compliance_assistant_postgresql/   # PostgreSQL RAG·GraphRAG
-│       ├── data_pipeline/
+│   └── trade_compliance_assistant/              # Oracle RAG·GraphRAG
 │       ├── simple/
 │       ├── simple_graph/
 │       ├── simple_project/
 │       ├── simple_project_graph/
 │       ├── evaluation/
-│       └── tools/
+│       └── tools/data_pipeline/
 ├── tests/
-│   ├── trade/
 │   ├── trade_oracle/
 │   ├── test_common_background_loop.py
-│   └── test_trade_evaluation.py
+│   └── test_common_replay_terminal_logs.py
 ├── database/oracle/                             # Oracle DDL·운영 도구
-├── sql/postgresql/                              # PostgreSQL SQL
 ├── docs/
 │   ├── database/
 │   ├── guides/
@@ -145,23 +135,6 @@ mle-02-p3-team2/
 └── README.md
 ```
 
-## 무역 업무 서비스 (PostgreSQL 판)
-
-| 패키지 | 내용 |
-|---|---|
-| `simple` | 관세율·원산지기준·분류 사례·수입규제·전략물자를 PostgreSQL 에서 조회·검색해 근거와 함께 답한다 |
-| `simple_graph` | `simple` 에 Neo4j 관계 탐색을 더한다 |
-| `simple_project` | LangGraph 워크플로, Verification Agent, NeMo Guardrails, 고급 RAG, Langfuse |
-| `simple_project_graph` | `simple_project` 에 Supervisor 와 Multi-hop 관계 추론을 더한다 |
-
-객체지향으로 Controller·Service·Repository 를 나누고 SQL·Cypher 는 코드와 분리한다.
-
-```bash
-uv run streamlit run src/trade_compliance_assistant_postgresql/simple_project/streamlit_app.py
-```
-
-설치·설정과 전체 명령은 [구조와 실행 가이드](docs/guides/trade/TRADE_GUIDE.md), 검증 결과는 [검증 보고서](docs/reports/trade/VERIFICATION_REPORT.md)를 본다.
-
 ## 문서
 
 팀 문서 목록은 [docs/INDEX.md](docs/INDEX.md) 에 있다. 데이터 출처와 이용 조건은 [DATA_LICENSE.md](research/trade_compliance_assistant/DATA_LICENSE.md) 를 본다.
@@ -175,11 +148,10 @@ uv run streamlit run src/trade_compliance_assistant_postgresql/simple_project/st
 
 ## 현재 상태
 
-무역 업무의 네 패키지를 구현했다. RAG 두 패키지는 실제 DB·API 로 확인했다.
-PostgreSQL 판 그래프 두 패키지는 `TC_` 그래프를 읽는데, 2026-12-16 공유 Neo4j 에서 그 데이터를 삭제해 **지금은 관계 탐색이 동작하지 않는다.** Oracle 판은 `TCA_` 그래프를 쓴다.
+무역 업무의 네 패키지를 구현했다. 그래프 두 패키지는 Neo4j `TCA_` 그래프를 쓴다.
 
 ## 평가 모듈
 
-`src/trade_compliance_assistant_postgresql/evaluation/` 은 검색·답변 구현과 독립적인 평가 전용 패키지다.
+`src/trade_compliance_assistant/evaluation/` 은 검색·답변 구현과 독립적인 평가 전용 패키지다.
 네 업무 패키지의 실행 결과는 `tools/evaluate.py` 가 평가 입력으로 연결한다. 사용 방법은
-[평가 모듈 README](src/trade_compliance_assistant_postgresql/evaluation/README.md) 를 따른다.
+[평가 모듈 README](src/trade_compliance_assistant/evaluation/README.md) 를 따른다.
