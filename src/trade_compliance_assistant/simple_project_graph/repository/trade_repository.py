@@ -27,7 +27,7 @@ from ..model.search_model import ChunkRow, HsHeadingRow                         
 from ..model.tariff_model import RateSqlRow, TariffRateRow                                                                                                  # 관세율 행 자료형
 from ..tracing import get_client, traced                                                                                                                    # 그래프 탐색 조회를 Langfuse 관측에 연결
 from ..performance import add_cypher                                                                                                                        # 요청별 Cypher 호출 횟수·시간 누적
-from ..config import (CASE_TEXT_LIMIT, MAX_RATE_ROWS, MAX_TARIFF_LINES, NEO4J_KEYS, NEO4J_TIMEOUT, cypher_log_path)                                         # 표시 상한과 Neo4j 접속 설정 이름·대기 제한
+from ..config import (CASE_TEXT_LIMIT, MAX_RATE_ROWS, MAX_TARIFF_LINES, NEO4J_KEYS, RRF_C, NEO4J_TIMEOUT, cypher_log_path)                                         # 표시 상한과 Neo4j 접속 설정 이름·대기 제한
 from ..service.data_usage_service import (CLSF_DECISION, EMBEDDING_PATH, HS_CODE, RAG_PATH, RULE_DOC, SQL_PATH,
                                           DataUsagePolicy)                                                                                                  # 데이터 종류·이용 경로 이름과 정책 판정
 
@@ -390,6 +390,22 @@ class TradeRepository:
         return self.select("select_hs_headings", {"artifact_ids": policy.allowed(HS_CODE, SQL_PATH, RAG_PATH),                                              # 정책 허용 품명 파일
                                                   "as_of_date": as_of or today_text()})
 
+    def fused_chunks(self, policy: DataUsagePolicy, vector: list[float], keyword_ids: dict[str, list[str]], search_count: int,
+                     limit: int) -> dict[str, list[dict]]:
+        """종류별 통합 검색 결과 {문서 종류: [{chunk_id, vector_rank, keyword_rank, similarity, rrf_score, final_rank}]}.
+
+        BM25 순위(청크 ID 목록)는 Python(Kiwi+BM25)이 만들어 바인드로 전달하고, 코사인 검색·RRF·상위 후보 선정은 한 Cypher 에서 처리한다.
+        """
+        rows = self.select("select_fused_chunks",
+                           {"vector": vector, "candidate_count": 1000, "search_count": search_count, "fused_count": limit, "rrf_c": RRF_C,
+                            "case_keyword_ids": keyword_ids["CLASSIFICATION_DECISION"], "rule_keyword_ids": keyword_ids["CLASSIFICATION_RULE"],
+                            "case_artifact_ids": policy.allowed(CLSF_DECISION, RAG_PATH, EMBEDDING_PATH),
+                            "rule_artifact_ids": policy.allowed(RULE_DOC, RAG_PATH, EMBEDDING_PATH)})                                           # 사례·규정의 허용 원천을 각각 바인드
+        result: dict[str, list[dict]] = {"CLASSIFICATION_DECISION": [], "CLASSIFICATION_RULE": []}                                               # 종류별 최종 순위 목록
+        for row in rows:                                                                                                                        # Cypher 가 종류·최종 순위 순으로 정렬해 돌려줌
+            result[row["document_kind"]].append({key: row[key] for key in ("chunk_id", "vector_rank", "keyword_rank", "similarity", "rrf_score", "final_rank")})
+        return result
+
     def search_chunks_by_vector(self, policy: DataUsagePolicy, vector: list[float], document_kind: str,
                                 limit: int) -> list[tuple[str, float]]:
         """[(청크 ID, 코사인 유사도)]. Neo4j 점수 (1 + 코사인) / 2 를 코사인 유사도로 되돌린다. 허용 파일만 대상이다."""
@@ -411,10 +427,18 @@ class TradeRepository:
     # 허용된 결정과 품목번호를 결합해 입력 ID 순서로 근거 문서 반환
     # ==============================================================
     def decision_documents(self, policy: DataUsagePolicy, ids: list[str]) -> list[CaseDocument]:
-        """결정 ID 순서대로의 근거 문서. 번호는 자동 추출 값이라 그렇게 표시한다."""
+        """결정 ID 순서대로의 근거 문서 목록 (허용되지 않았거나 없는 결정은 빠진다)."""
+
+        return list(self.decision_document_map(policy, ids).values())
+
+    # ==============================================================
+    # 같은 조립을 결정 ID 를 키로 돌려준다. 여러 결정을 한 번에 조회해 ID 로 바로 찾을 때 쓴다.
+    # ==============================================================
+    def decision_document_map(self, policy: DataUsagePolicy, ids: list[str]) -> dict[str, CaseDocument]:
+        """결정 ID → 근거 문서. 번호는 자동 추출 값이라 그렇게 표시한다."""
 
         if not ids:                                                                                                                                         # 실제 조회할 ID가 없으면 SQL을 호출하지 않음
-            return []                                                                                                                                       # 근거 문서가 없음을 빈 목록으로 호출자에게 반환
+            return {}                                                                                                                                       # 근거 문서가 없음을 빈 목록으로 호출자에게 반환
 
         # --------------------------------------------------------------
         # 1단계: 허용된 출처의 결정 원문 행 조회
@@ -423,18 +447,14 @@ class TradeRepository:
             "select_decisions", {"ids": ids, "artifact_ids": policy.allowed(CLSF_DECISION, RAG_PATH)})}
 
         # --------------------------------------------------------------
-        # 2단계: 결정별 번호 항목 조회
+        # 2단계: 같은 행에 묶여 온 번호 항목을 결정 ID별로 정리
         # --------------------------------------------------------------
-        parameters = {"ids": list(rows)}                                                                                                                    # 허용된 결정의 번호만 읽는다
-        items: dict[str, list[dict]] = {}                                                                                                                   # 결정 ID별 품목번호 행을 모을 인덱스
-
-        for item in self.select("select_decision_items", parameters):                                                                                       # 허용된 결정 ID에 연결된 추출 HS 코드 행을 조회
-            items.setdefault(item["classification_decision_id"], []).append(item)                                                                           # 결정 하나에 여러 품목번호가 올 수 있으므로 목록에 누적
+        items: dict[str, list[dict]] = {decision_id: row["items"] for decision_id, row in rows.items()}                                     # 결정 하나에 여러 품목번호가 이미 순서대로 묶여 있음
 
         # --------------------------------------------------------------
         # 3단계: 결정 ID 순서대로 근거 문서 조립
         # --------------------------------------------------------------
-        documents: list[CaseDocument] = []                                                                                                                  # 모델과 화면에 전달할 결정 근거 문서 목록
+        documents: dict[str, CaseDocument] = {}                                                                                                                  # 모델과 화면에 전달할 결정 근거 문서 목록
 
         for decision_id in ids:                                                                                                                             # SQL 결과 순서와 관계없이 요청받은 ID 순서를 사용
             row = rows.get(decision_id)                                                                                                                     # 정책이나 조회 조건 통과 후 실제 조회된 행만 검색
@@ -464,7 +484,7 @@ class TradeRepository:
                 lines.append("[품목별 변경 후 번호 (아래 원문의 품명 번호와 ①·② 를 짝지음)]\n"
                              + "\n".join(f"{g['mark']} {g['item']} → {g['hs_code']}" for g in goods))                                                       # 표식을 유지한 매핑을 문장형 근거에 덧붙임
             lines.append(f"[고시 원문]\n{body}")                                                                                                                # 추출·해석과 대조할 수 있도록 원문 발췌를 마지막에 보존
-            documents.append({                                                                                                                              # 반환 행 하나를 추적 ID·표시 제목·근거 원문을 가진 문서로 정규화
+            documents[decision_id] = {                                                                                                                              # 반환 행 하나를 추적 ID·표시 제목·근거 원문을 가진 문서로 정규화
                 "id": f"CASE:{row['notice_entry_no']}", "kind": "case",                                                                                     # 고시 연번으로 추적 가능한 CASE 문서 ID 구성
                 "title": f"연번 {row['notice_entry_no']} {one_line(row['item_name'])[:60]}", "text": "\n".join(lines),                                        # 제목을 제한 길이로 만들고 설명 줄과 고시 원문을 합침
                 "locator": row["source_locator"], "source": self.source(row["source_key"], row["canonical_url"]),                                           # 원천 문서 위치와 고유 URL 우선 출처 정보를 연결
@@ -473,7 +493,7 @@ class TradeRepository:
                              "decided_codes": decided, "goods": goods,
                              "decided_hs6": [c["hs6_code"] for c in codes if c["code_role_code"] == "DECIDED"],
                              "review_state": row["review_state"]},
-            })
+            }
         return documents                                                                                                                                    # 요청 순서를 지킨 사례 근거 문서 목록 반환
 
     # ==============================================================

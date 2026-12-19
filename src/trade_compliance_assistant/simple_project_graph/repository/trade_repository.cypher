@@ -68,6 +68,46 @@ RETURN node.chunk_id AS chunk_id, score
 ORDER BY score DESC, chunk_id
 LIMIT $limit_count
 
+// name: select_fused_chunks
+// 통합 검색: 키워드(BM25 순위, Python 전달) + 벡터(코사인) 순위를 RRF 로 합쳐 종류별 상위 후보를 한 번에 낸다.
+// 단계: VECTOR_SEARCH -> KEYWORD_SEARCH -> RRF_RANKING -> TOP_CANDIDATES. 결정 사례와 해석 규정을 한 문장으로 처리한다.
+// RRF 점수 = 1 / ($rrf_c + 순위) 의 합이며 동점은 청크 ID 순서다. 벡터 점수는 (1 + 코사인) / 2 라서 2 * 점수 - 1 로 코사인 유사도를 되돌린다.
+// 허용 원천은 벡터 후보에서 거른다. 키워드 순위는 Python 이 이미 허용 코퍼스에서 만든 목록이다.
+CALL () {
+    // VECTOR_SEARCH: 인덱스 후보를 받아 허용 원천만 남기고 종류별 점수 순위를 매긴다
+    CALL db.index.vector.queryNodes('TCA_CHUNK_EMBEDDING', $candidate_count, $vector) YIELD node, score
+    MATCH (node)-[:TCA_OF_DOC]->(d:TCA_DOC)
+    MATCH (node)-[:TCA_CHUNK_STARTS_AT]->(f:TCA_LOC)
+    WHERE (d.doc_kind = 'CLASSIFICATION_DECISION' AND f.source_artifact_id IN $case_artifact_ids)
+       OR (d.doc_kind = 'CLASSIFICATION_RULE' AND f.source_artifact_id IN $rule_artifact_ids)
+    WITH d.doc_kind AS document_kind, node.chunk_id AS chunk_id, score
+    ORDER BY document_kind, score DESC, chunk_id
+    WITH document_kind, collect({chunk_id: chunk_id, score: score})[0..$search_count] AS ranked
+    UNWIND range(0, size(ranked) - 1) AS i
+    RETURN document_kind, ranked[i].chunk_id AS chunk_id, i + 1 AS vector_rank, 2.0 * ranked[i].score - 1.0 AS similarity, null AS keyword_rank
+    UNION ALL
+    // KEYWORD_SEARCH: 결정 사례의 BM25 순위 (목록의 순서가 순위, 1부터)
+    UNWIND range(0, size($case_keyword_ids) - 1) AS i
+    RETURN 'CLASSIFICATION_DECISION' AS document_kind, $case_keyword_ids[i] AS chunk_id, null AS vector_rank, null AS similarity, i + 1 AS keyword_rank
+    UNION ALL
+    // KEYWORD_SEARCH: 해석 규정의 BM25 순위
+    UNWIND range(0, size($rule_keyword_ids) - 1) AS i
+    RETURN 'CLASSIFICATION_RULE' AS document_kind, $rule_keyword_ids[i] AS chunk_id, null AS vector_rank, null AS similarity, i + 1 AS keyword_rank
+}
+// RRF_RANKING: 같은 청크의 벡터·키워드 순위를 합치고 순위 역수를 더한다
+WITH document_kind, chunk_id, max(vector_rank) AS vector_rank, max(keyword_rank) AS keyword_rank, max(similarity) AS similarity
+WITH document_kind, chunk_id, vector_rank, keyword_rank, similarity,
+     CASE WHEN vector_rank IS NULL THEN 0.0 ELSE 1.0 / (toFloat($rrf_c) + vector_rank) END
+   + CASE WHEN keyword_rank IS NULL THEN 0.0 ELSE 1.0 / (toFloat($rrf_c) + keyword_rank) END AS rrf_score
+ORDER BY document_kind, rrf_score DESC, chunk_id
+// TOP_CANDIDATES: 종류별 상위 $fused_count 건과 최종 순위
+WITH document_kind, collect({chunk_id: chunk_id, vector_rank: vector_rank, keyword_rank: keyword_rank,
+                             similarity: similarity, rrf_score: rrf_score})[0..$fused_count] AS top
+UNWIND range(0, size(top) - 1) AS i
+RETURN document_kind, top[i].chunk_id AS chunk_id, top[i].vector_rank AS vector_rank, top[i].keyword_rank AS keyword_rank,
+       top[i].similarity AS similarity, top[i].rrf_score AS rrf_score, i + 1 AS final_rank
+ORDER BY document_kind, final_rank
+
 // name: select_decision_ids_by_entry
 // 질문이 지정한 연번의 결정 ID
 MATCH (d:TCA_DECISION)-[:TCA_EVIDENCED_BY]->(l:TCA_LOC)
@@ -81,13 +121,19 @@ MATCH (d:TCA_DECISION)-[:TCA_EVIDENCED_BY]->(l:TCA_LOC)
 WHERE d.decision_id IN $ids AND l.source_artifact_id IN $artifact_ids
 MATCH (d)-[:TCA_FROM_SOURCE]->(s:TCA_SOURCE)
 MATCH (doc:TCA_DOC {doc_id: l.doc_id})
+// 결정에 딸린 추출 번호 항목을 같은 행의 목록으로 묶는다 (별도 항목 조회 없음, 항목 순서 유지)
+CALL (d) {
+    MATCH (d)-[:TCA_HAS_ITEM]->(i:TCA_DECISION_ITEM)
+    WITH i ORDER BY i.item_no
+    RETURN collect({code_role_code: i.cd_role_cd, hs_code_raw: i.hs_cd_raw, hs6_code: i.hs6_cd, current_match_code: i.current_match_cd}) AS items
+}
 RETURN d.decision_id AS classification_decision_id, d.notice_entry_no AS notice_entry_no, d.item_nm AS item_name,
        d.dcsn_ref_no AS decision_ref_no, d.published_on AS published_on, d.meeting_label AS meeting_label,
        d.agency_nm AS agency_name, d.dcsn_status_cd AS decision_status_code, d.status_changed_on AS status_changed_on,
        d.successor_entry_raw AS successor_entry_raw, d.heading_result_cd AS heading_result_code,
        d.review_state AS review_state, d.goods_desc AS goods_description, d.dcsn_reason AS decision_reason,
        l.source_locator AS source_locator, substring(l.body, 0, 32000) AS location_body,
-       s.source_key AS source_key, doc.canonical_url AS canonical_url
+       s.source_key AS source_key, doc.canonical_url AS canonical_url, items
 
 // name: select_decision_items
 MATCH (d:TCA_DECISION)-[:TCA_HAS_ITEM]->(i:TCA_DECISION_ITEM)

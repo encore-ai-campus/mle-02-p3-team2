@@ -3,13 +3,16 @@
 실행 위치: 프로젝트 루트
   uv run python -m trade_compliance_assistant.simple_project_graph.main "질문"
   uv run python -m trade_compliance_assistant.simple_project_graph.main "질문" --search-only
+  uv run python -m trade_compliance_assistant.simple_project_graph.main --sources    # 데이터 출처·이용 조건 (API·DB 호출 없음)
 검색 전용에서도 안전성 검사·질문 분석·임베딩은 OpenAI API 로 실행합니다.
 """
 
 import argparse                                                                                        # 위치 인자 질문과 선택 플래그를 파싱
+import sys                                                                                             # 터미널 출력 인코딩을 UTF-8로 설정
 
 from common.query_log_config import configure_terminal_logging, load_project_environment      # 공통 환경 설정 로딩과 요청 로그 형식
 
+from .config import DATA_SOURCE_FOOTER, DATA_SOURCE_NOTICE                                             # 데이터 출처·이용 조건 안내
 from .controller.trade_graph_controller import answer_trade_graph_question                             # CLI와 Streamlit이 사용하는 단일 질문 처리 진입점
 
 APP_LOGGERS = ("trade_compliance_assistant",)
@@ -21,9 +24,19 @@ APP_LOGGERS = ("trade_compliance_assistant",)
 # ==============================================================
 def main() -> None:
     parser = argparse.ArgumentParser(description="품목분류·관세 Multi-Agent GraphRAG")                       # 터미널 인자 정의를 모을 argparse 파서 생성
-    parser.add_argument("question", help="질문")                                                         # 첫 번째 위치 인자를 사용자 질문으로 지정
+    parser.add_argument("question", nargs="?", help="질문")                                              # 출처만 볼 때는 질문을 생략할 수 있음
+    parser.add_argument("--sources", action="store_true", help="데이터 출처·이용 조건·지원 범위 출력")                # API·DB 호출 없이 안내만 출력
     parser.add_argument("--search-only", action="store_true", help="답변 생성 없이 검색 결과만")                  # 옵션 존재 여부를 bool로 받아 검색만 수행하도록 지정
     args = parser.parse_args()                                                                         # 위치 인자와 --search-only 옵션의 타입을 argparse가 처리
+    sys.stdout.reconfigure(encoding="utf-8")                                                           # 한글 출력 인코딩 지정
+
+    if args.sources:                                                                                   # 출처 확인 요청
+        print(DATA_SOURCE_NOTICE.replace("**", "").strip())                                            # Markdown 강조 표시를 빼고 출력
+        return                                                                                         # 질문 실행 없이 종료
+
+    if not args.question:                                                                              # 출처 확인이 아니면 질문이 필요
+        parser.error("질문을 입력하세요")                                                                      # 사용법과 함께 종료
+
     load_project_environment()                                                                         # Neo4j·모델 설정을 요청 처리 전에 환경에서 로딩
     configure_terminal_logging(APP_LOGGERS)                                                            # 요청 ID와 실행 단계가 포함된 공통 로그 형식 적용
     result = answer_trade_graph_question(args.question, search_only=args.search_only)                  # CLI가 직접 검색을 호출하지 않고 Controller를 통해 Workflow 실행
@@ -53,6 +66,7 @@ def main() -> None:
     for notice in result["notices"]:
         print(f"※ {notice}")                                                                           # Neo4j 원문·사용 정책과 관련된 주의 문구 표시
     print(f"REQUEST_ID: {result['request_id']}")                                                       # SQL·Cypher 로그 및 Langfuse 추적을 찾을 요청 식별자 출력
+    print(f"\n{DATA_SOURCE_FOOTER}")                                                                   # 결과 뒤에 출처 표시
 
 
 if __name__ == "__main__":                                                                             # python -m으로 실행할 때만 터미널 인자 파싱
