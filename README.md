@@ -17,13 +17,15 @@ uv run python -m trade_compliance_assistant.simple.main "유모차용 햇빛가�
 ```
 
 네 패키지(`simple`, `simple_graph`, `simple_project`, `simple_project_graph`)는 서로 import 하지 않는 독립 구현이다. `_graph` 두 패키지는 Neo4j `TCA_` 그래프를 함께 쓰며 `.env` 의 `NEO4J_*` 가 필요하다.
-문서: [패키지 문서](src/trade_compliance_assistant/docs/README.md), [실행 가이드](src/trade_compliance_assistant/docs/ORACLE_GUIDE.md).
+문서: [패키지 문서](src/trade_compliance_assistant/docs/README.md), [실행 가이드](src/trade_compliance_assistant/docs/04_실행가이드/Oracle_RAG_가이드.md).
 
-### 시스템 아키텍처 (2026-12-18, 개인 아카이브 `35669fc` 기준 반영)
+### 시스템 아키텍처 (2026-12-19, 개인 아카이브 `fb72c74` 기준 반영)
 
 아래 독립 실행 구조는 소스에 반영되어 있다. `simple_graph`·`simple_project_graph` 는 실행 중 Oracle 에 접속하지 않고 Neo4j 만 사용한다. 구현은 개인 아카이브(`darkping1980/my-project-archive`)에서 개발한 것을 옮겼고, 아래 평가·측정 결과는 그 저장소에서 측정한 것이며 이 저장소에서 다시 검증한 값이 아니다.
 
-상세 설계는 패키지 문서를 본다: [프로젝트 개요](src/trade_compliance_assistant/docs/project_overview.md) · [아키텍처](src/trade_compliance_assistant/docs/architecture.md) · [Multi-Agent 설계](src/trade_compliance_assistant/docs/multi_agent_design.md) ([LangGraph 실행 그래프](src/trade_compliance_assistant/docs/multi_agent_design.md#a-실제-구현-그래프-langgraph에서-추출)) · [RAG 설계](src/trade_compliance_assistant/docs/rag_design.md) · [GraphRAG 설계](src/trade_compliance_assistant/docs/graphrag_design.md) · [Guardrails·Verification](src/trade_compliance_assistant/docs/guardrails_design.md) · [평가](src/trade_compliance_assistant/docs/evaluation.md) · [개발 이력](src/trade_compliance_assistant/docs/development_history.md)
+상세 설계는 패키지 문서를 본다: [프로젝트 개요](src/trade_compliance_assistant/docs/01_프로젝트/프로젝트_개요.md) · [아키텍처](src/trade_compliance_assistant/docs/02_아키텍처/시스템_아키텍처.md) · [Multi-Agent 설계](src/trade_compliance_assistant/docs/02_아키텍처/Multi-Agent_설계.md) ([LangGraph 실행 그래프](src/trade_compliance_assistant/docs/02_아키텍처/Multi-Agent_설계.md#a-실제-구현-그래프-langgraph에서-추출)) · [RAG 설계](src/trade_compliance_assistant/docs/02_아키텍처/Oracle_RAG_설계.md) · [GraphRAG 설계](src/trade_compliance_assistant/docs/02_아키텍처/Neo4j_GraphRAG_설계.md) · [Guardrails·Verification](src/trade_compliance_assistant/docs/02_아키텍처/Guardrails_Verification_설계.md) · [평가](src/trade_compliance_assistant/docs/05_평가/평가_검증결과.md) · [개발 이력](src/trade_compliance_assistant/docs/06_작업이력/개발_이력.md)
+
+통합 쿼리 최적화(`simple_project`·`simple_project_graph`의 벡터·RRF·상위 후보·상세 조회 통합, 질문당 DB 호출 중앙값 4 → 2)와 키워드 DB 이관(Oracle Text·Neo4j `cjk`) 시험 결과는 [최종 보고](src/trade_compliance_assistant/docs/05_평가/검색_성능_비교/최종_보고.md)에 있다. 수치는 개인 아카이브 환경에서 측정한 값이며 이 저장소에서 다시 검증한 값이 아니다.
 
 실행 로그는 `logs/trade_compliance_assistant/<패키지>/<날짜>/` 의 `replay.sql`(Oracle 패키지)·`replay.cypher`(Neo4j 패키지)·`performance.log` 와 `trace.jsonl` 에 `REQUEST_ID` 로 남고(Git 제외), 터미널에는 요청 요약만 출력된다(`LOG_LEVEL=DEBUG` 로 라이브러리 로그 표시).
 

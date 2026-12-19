@@ -24,6 +24,7 @@ from ..model.agent_state_model import DataRestriction                           
 from ..model.evidence_model import EvidenceDocument, TariffDocument, TariffRateLine                                      # 근거 문서·관세율 한 줄 자료형
 from ..model.search_model import HsCandidate                                                                             # 구성품별 HS 후보 자료형
 from ..model.trade_result_model import ScreenResult, TradeResult                                                         # Controller 결과와 화면 저장 결과 자료형
+from ..config import DATA_SOURCE_NOTICE, DATA_SOURCE_TITLE                                                               # 화면에 표시할 데이터 출처·이용 조건
 
 # 예시 질문. 고른 뒤 입력 칸에서 자유롭게 고쳐 쓸 수 있다.
 EXAMPLE_GROUPS = {                                                                                                       # 질문 유형별로 사용자가 고를 수 있는 검증된 예시 문장
@@ -71,7 +72,7 @@ PRESENTATION_QUESTIONS = [                                                      
     ("③ 관세율 비교 (2홉)", "상품끼리 관세율 비교",
      "소파에 까는 면 매트와 합성섬유 매트를 미국에 수출하면 관세율이 서로 다른가요?"),
 ]
-# 소개 영역의 글. 건수와 나라는 DB 적재 결과(docs/DATA_SOURCES.md)이므로 데이터를 다시 적재하면 함께 고친다.
+# 소개 영역의 글. 출처·이용 조건·건수는 config.py 의 DATA_SOURCE_NOTICE 에서 관리한다.
 INTRO_TITLE = "이 프로그램은 왜 필요한가요?"                                                                                         # 소개 영역을 접고 펼치는 Streamlit expander 제목
 NOTICE_URL = "https://www.law.go.kr/LSW/flDownload.do?flSeq=169130593"                                                   # 품목분류 변경고시 별표 (연번 전체가 담긴 파일)
 INTRO_BACKGROUND = """
@@ -79,22 +80,7 @@ INTRO_BACKGROUND = """
 여러 상품을 한 상자에 담아도 어떤 것은 하나로, 어떤 것은 각각 따로 분류합니다.
 분류 방법에 따라 관세도 달라질 수 있습니다.
 """
-INTRO_DATA = """
-**2026-12-11 수집·적재 기준** · 실시간 조회 건수가 아닙니다.
-
-- 공식 품목분류 결정 연번 **685개** · 적재한 국내외 관세율 **674,545건** (국가 및 관세 영역 **12곳**)
-- 지금 관세율 조회에 쓰는 것은 **한국 2026년 적용분 380,216건**입니다 (2026-12-16 데이터 사용 정책). 나머지 11곳의 관세율은 보존만 하고 조회·답변에 쓰지 않습니다.
-- 상품을 분류할 때 적용하는 공식 규칙을 함께 사용합니다.
-
-| 공식 자료 | 담긴 것 | 쓰는 곳 |
-|---|---|---|
-| [관세청 품목분류 변경고시](https://www.law.go.kr/LSW/flDownload.do?flSeq=169130593) (제2026-55호 별표) | 실제 품목분류 결정 685건 | 비슷한 사례 찾기 |
-| 관세법 별표 [관세율표](http://www.law.go.kr/BYL/grtFile/law0015562022123119186KC_000000E.hwp) (2022년 말 개정) | 해석에 관한 통칙, 부·류의 주 (분류 규칙) | 판단 이유 설명 |
-| 관세청 [HS 부호](https://www.data.go.kr/data/15049722/fileData.do) (2026년) | 번호와 품목 이름 | 번호 후보의 이름 |
-| 관세청 [국가별 관세율표](https://www.data.go.kr/data/15051176/fileData.do) (2025년 말) · [한국 관세율표](https://www.data.go.kr/data/15051179/fileData.do) (2026년) | 12곳의 HS 코드와 세율 적재 (세율 조회는 한국만. 외국 국가 세번·품명은 참고 자료로 보존) | 관세율 조회 |
-
-공공데이터는 출처 표시가 필요하며, 관세율표는 법적 효력이 없는 참고자료입니다. 고시와 법령의 이용 근거, 자료별 상세 기준일·수집 범위와 한계는 프로젝트의 `docs/DATA_SOURCES.md`를 확인하세요.
-
+INTRO_CASE_DETAILS = """
 **사례의 세부 내용**
 
 - 연번 57: CPU와 냉각팬 세트는 CPU의 역할을 기준으로 하나로 분류한 사례입니다. 사례의 품목번호는 8542.31입니다.
@@ -168,8 +154,9 @@ def render_intro() -> None:
         st.caption("상품 질문 → 분류 사례 찾기 → 관세율 확인 → 쉬운 답변")                                                                  # 화면의 대표적인 처리 순서를 간단히 표시
         st.caption("이 프로그램은 공식 품목분류나 통관 신고를 대신하지 않는 참고용 서비스입니다.")                                                        # AI 응답이 법적 결정을 대신하지 않음을 안내
 
-    with st.expander("사용 데이터 및 공식 출처", expanded=False):                                                                  # 사용자가 필요할 때 출처와 데이터 한계를 확인하도록 별도 영역 제공
-        st.markdown(INTRO_DATA)                                                                                          # 적재일·자료 범위·출처를 정적 안내로 렌더링
+    with st.expander(DATA_SOURCE_TITLE, expanded=False):                                                                  # 사용자가 필요할 때 출처와 데이터 한계를 확인하도록 별도 영역 제공
+        st.markdown(DATA_SOURCE_NOTICE)                                                                                  # 실제 사용 자료·이용 조건·지원 범위를 표시
+        st.markdown(INTRO_CASE_DETAILS)                                                                                  # 소개 카드의 결정 사례 설명
         st.warning(INTRO_LIMITS)                                                                                         # 자료 및 서비스의 이용 한계를 별도 경고로 표시
 
 

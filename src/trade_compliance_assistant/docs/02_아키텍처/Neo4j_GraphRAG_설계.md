@@ -1,0 +1,313 @@
+# Neo4j 독립 GraphRAG 설계
+
+Neo4j 그래프 DB를 쓰는 두 패키지 `simple_graph`(기본)와 `simple_project_graph`(실전)의 검색, 고정 Cypher, 관계 탐색, 관세율 JSON(M3) 조회를 설명한다. 기준은 `main` 커밋 `960ada7`의 소스다. Oracle RDB 기반 RAG는 [RAG 설계](Oracle_RAG_설계.md)에 있다.
+
+문서 목차: [README](../README.md) · [아키텍처](시스템_아키텍처.md) · [Multi-Agent 설계](Multi-Agent_설계.md) · [RAG 설계](Oracle_RAG_설계.md) · [Guardrails 설계](Guardrails_Verification_설계.md) · [평가](../05_평가/평가_검증결과.md)
+
+**범례** (모든 문서의 색상 의미는 같다): 보라 Controller·Workflow·화면 / 노랑 Supervisor·Planner / 파랑 업무 Agent / 초록 검색 기술·GraphRAG·Repository / 빨강 Guardrails·Verification / 남색 데이터베이스 / 회색 외부 서비스·관측·도구. 실선은 호출·데이터 흐름, 점선은 조건부·선택·미구현, 마름모는 분기, 원통은 DB, 둥근 양끝은 START/END다.
+
+```mermaid
+flowchart LR
+    L1["Controller·Workflow·화면"]:::ctrl ~~~ L2["Supervisor·Planner"]:::sup ~~~ L3["업무 Agent"]:::agent
+    L4["검색 기술·GraphRAG·Repository"]:::search ~~~ L5["Guardrails·Verification"]:::guard
+    L6[("데이터베이스")]:::db ~~~ L7["외부 서비스·관측·도구"]:::ext
+    L1 ~~~ L4 ~~~ L6
+    L2 ~~~ L5 ~~~ L7
+    classDef ctrl fill:#e8dcff,stroke:#8b6fd0,color:#231a3d
+    classDef sup fill:#fff1b8,stroke:#d4a72c,color:#3a2e00
+    classDef agent fill:#d2e6ff,stroke:#4a90d9,color:#0e2a47
+    classDef search fill:#d3f0da,stroke:#4aa56a,color:#0f3320
+    classDef guard fill:#ffd6d6,stroke:#d86a6a,color:#4a1212
+    classDef db fill:#cbd5f3,stroke:#3f51a8,color:#121a45
+    classDef ext fill:#e4e6ea,stroke:#7b8391,color:#1f2430
+```
+
+
+## 1. 목적과 용어
+
+- **GraphRAG(그래프 기반 검색 증강 생성):** 문서 조각(청크)을 검색하는 일반 RAG에 더해, 결정 사례·HS 번호·규정 같은 업무 개체를 **노드(점)와 관계(선)로 저장**하고 그 연결을 따라가 질문과 직접 관련은 없지만 연결된 근거까지 찾는다.
+- **Cypher(사이퍼):** Neo4j의 조회 언어다. 이 프로젝트의 Cypher는 [`trade_repository.cypher`](../../simple_project_graph/repository/trade_repository.cypher)에 **고정 문장 15개**로 미리 적혀 있고, 코드는 그 문장에 값만 바인드한다. **LLM은 Cypher를 만들지 않는다.**
+- **Multi-hop(여러 단계 관계 탐색):** 관계를 두 번 이상 연달아 따라가는 탐색이다. 예: 결정 A → 인용한 종전공문 → 같은 종전공문을 인용한 결정 B.
+- **M3 관세율 모델:** 관세율의 상세와 구성 요소를 국가별 세부 품목 코드 노드(`TCA_TARIFF_CODE`)의 `rates_json` 속성(JSON 문자열)으로 저장하는 방식이다. 세율 한 줄마다 노드를 만들지 않아 규모가 작다. 나머지 업무 데이터(결정, HS 계층, 규정, 문서·청크, 이용 정책)는 노드와 관계다.
+- **독립 GraphRAG:** 질문에 답하는 동안 Neo4j만 읽는다. 실행 중 Oracle에 접속하지 않고 Neo4j 장애 때 Oracle로 대체하지도 않는다.
+
+### 1.1 도입한 이유
+
+- 품목분류 결정은 서로 연결된다. 한 결정이 인용한 종전공문을 다른 결정도 인용하거나, 같은 HS 번호·같은 통칙를 쓰는 결정이 있다. 문서 조각 검색만으로는 이런 연결을 따라가기 어려워 노드와 관계로 저장하고 Cypher로 탐색한다.
+- Oracle RAG와 같은 질문을 구조만 바꿔 비교하려고, Neo4j가 청크·벡터·결정 원문·세율·정책까지 모두 갖는 **독립 구조**로 만들었다. 질의 실행에서 Oracle을 쓰지 않아 두 방식을 같은 조건으로 비교할 수 있다.
+- 관세율은 Neo4j에서 읽되 기준일·유효기간·정책 판정은 Python이 한다. 그래프에 넣었다고 값을 LLM이 해석하게 하지 않는다.
+
+## 2. 데이터 모형
+
+M3 그래프의 모델 표지는 `m3_20261218`이다(`build_tca_graph.py`의 `MODEL_VERSION`). 노드 라벨 17개마다 키 제약(`NODE KEY`)이 하나씩 있고, 인덱스는 연번·HS 코드·세번 코드·이용 판정 최신 여부의 일반 인덱스 4개와 청크 벡터 인덱스 `TCA_CHUNK_EMBEDDING`(1536차원, 코사인) 1개다. 라벨·관계 정의는 [`build_tca_graph.py`](../../tools/data_pipeline/build_tca_graph.py)의 `NODE_KEYS`·`RELATIONSHIPS`가 정본이다.
+
+질의가 쓰는 부분만 두 그림으로 나누었다(`RELATIONSHIPS`의 관계 정의는 35개이고 관계 이름은 25종이다).
+
+### 2.1 결정·HS 코드·규정 (관계 탐색의 대상)
+
+```mermaid
+flowchart TD
+    DE["TCA_DECISION<br/>품목분류 결정 사례"]
+    IT["TCA_DECISION_ITEM<br/>결정 품목(DECIDED 역할 등)"]
+    H6["TCA_HS6<br/>HS 6자리"]
+    HC["TCA_HS_CODE<br/>HS 코드(부모·자식 계층)"]
+    PR["TCA_PRIOR_REF<br/>종전공문 번호"]
+    LO["TCA_LOC<br/>문서 위치(결정 원문·규정)"]
+    RU["TCA_RULE<br/>해석 규정(TCA_LOC에 붙은 보조 라벨)"]
+
+    DE -->|"TCA_HAS_ITEM"| IT
+    IT -->|"TCA_IN_HS6"| H6
+    IT -->|"TCA_DECIDED_AS"| HC
+    HC -->|"TCA_PARENT_OF"| HC
+    DE -->|"TCA_CITES_PRIOR"| PR
+    DE -->|"TCA_REPLACED_BY"| DE
+    DE -->|"TCA_EVIDENCED_BY"| LO
+    DE -->|"TCA_CITES_RULE"| RU
+    classDef db fill:#cbd5f3,stroke:#3f51a8,color:#121a45
+    class DE,IT,H6,HC,PR,LO,RU db
+```
+
+### 2.2 세율·청크·이용 정책 (검색과 정형 조회의 대상)
+
+```mermaid
+flowchart TD
+    TC["TCA_TARIFF_CODE<br/>국가 세부 품목 코드 · rates_json"]
+    TS["TCA_TARIFF_SET<br/>영역별 세율 묶음 · 상수 JSON"]
+    TE["TCA_TERRITORY<br/>관세 영역"]
+    H6["TCA_HS6<br/>HS 6자리"]
+    HC["TCA_HS_CODE<br/>HS 품명 노드"]
+    CH["TCA_CHUNK<br/>문서 청크 · embedding"]
+    DO["TCA_DOC<br/>문서"]
+    AR["TCA_ARTIFACT<br/>원천 파일"]
+    US["TCA_USAGE<br/>데이터 이용 판정"]
+    SO["TCA_SOURCE<br/>제공 출처·이용 조건"]
+
+    TC -->|"TCA_IN_HS6"| H6
+    TC -->|"TCA_IN_TARIFF_SET"| TS
+    TC -->|"TCA_RATE_FOR"| HC
+    TS -->|"TCA_IMPORT_INTO"| TE
+    TS -->|"TCA_FROM_ARTIFACT"| AR
+    CH -->|"TCA_OF_DOC"| DO
+    AR -->|"TCA_HAS_USAGE"| US
+    AR -->|"TCA_FROM_SOURCE"| SO
+    classDef db fill:#cbd5f3,stroke:#3f51a8,color:#121a45
+    class TC,TS,TE,H6,HC,CH,DO,AR,US,SO db
+```
+
+- 결정·청크 노드는 근거 문서의 원천 파일(`source_artifact_id`)을 따라가며, 모든 조회는 이용 정책이 허용한 원천 파일 ID 목록으로 거른다.
+- 노드·관계 건수는 2026-12-18 적재 때의 기록값이다(노드 86,064, 관계 258,915, 청크 임베딩 887건). 이 문서를 쓰는 동안 Neo4j에 접속하지 않았으므로 현재 값을 새로 확인한 것은 아니다.
+
+## 3. 검색: Neo4j 벡터 + Python BM25 + RRF
+
+문서 검색은 RAG와 같은 구조이며 벡터 검색만 Neo4j에서 한다. Retrieval Agent의 구현(`TradeSearchService.find_evidence`)과 `Corpus`(BM25), `rrf_fusion`은 RAG 패키지의 코드를 복사한 별도 파일이며([search](../../simple_project_graph/service/trade_search_service.py)), 패키지 간 import는 없다. 개념(임베딩, 코사인, BM25, RRF)은 [RAG 설계 1절](Oracle_RAG_설계.md#1-목적과-용어)을 본다.
+
+```mermaid
+flowchart TD
+    Q["analysis · plan.queries<br/>Planner가 만든 검색문"]
+    subgraph sg1["벡터 의미 검색 (코사인 유사도)"]
+        EM["TradeSearchService.embed<br/>질문 임베딩 1536차원"]
+        VC["TradeRepository.search_chunks_by_vector<br/>Neo4j 벡터 인덱스 TCA_CHUNK_EMBEDDING"]
+    end
+    subgraph sg0["키워드 검색 (BM25)"]
+        KW["Corpus.search_chunks<br/>BM25 키워드·단어 검색(파이썬 메모리)"]
+    end
+    subgraph sg2["순위 결합 (RRF, 하이브리드)"]
+        RR["rrf_fusion<br/>RRF 순위 결합 상위 12"]
+    end
+    DB[("Neo4j<br/>M3 그래프")]
+    EV["evidence<br/>CASE:… · RULE:…"]
+
+    Q --> EM
+    EM --> VC
+    Q --> KW
+    VC -->|"select_chunks_by_vector"| DB
+    VC --> RR
+    KW --> RR
+    RR --> EV
+    classDef sup fill:#fff1b8,stroke:#d4a72c,color:#3a2e00
+    classDef search fill:#d3f0da,stroke:#4aa56a,color:#0f3320
+    classDef db fill:#cbd5f3,stroke:#3f51a8,color:#121a45
+    class Q sup
+    class EM,VC,KW,RR,EV search
+    class DB db
+```
+
+- 벡터 검색: `db.index.vector.queryNodes('TCA_CHUNK_EMBEDDING', $candidate_count, $vector)`로 후보 1000개(`candidate_count`)를 받은 뒤 문서 종류와 허용 원천 파일로 거르고 상위 `SEARCH_TOP_K = 20`을 쓴다. Neo4j의 코사인 점수는 `(1 + 코사인 유사도) / 2`이므로 `Repository`가 `2 × 점수 − 1`로 코사인 유사도로 되돌린다.
+- BM25: `select_chunks`로 읽은 청크를 Kiwi 형태소로 나눠 `BM25Okapi`로 파이썬 메모리에서 계산한다(Neo4j 안에서 키워드 검색을 하지 않는다).
+- 결합: `rrf_fusion`(`RRF_C = 60`, 결과 `FUSED_TOP_K = 12`)이다. 결정 사례 원문은 `select_decisions`로 같은 Neo4j에서 읽는다.
+
+## 4. 고정 Cypher와 관계 탐색
+
+[`trade_repository.cypher`](../../simple_project_graph/repository/trade_repository.cypher)의 15개 문장은 모두 읽기 전용이다(`READ_ACCESS`, `execute_read`).
+
+| 호출 ID (`name:`) | 한글 역할 | 쓰는 곳 |
+|---|---|---|
+| `select_usage_policy` | 원천 파일별 이용 판정·출처 약관 | `DataUsagePolicy` |
+| `select_territories`, `select_sources`, `select_tariff_artifacts` | 관세 영역 이름, 출처 표시, 영역별 세율 원천 파일 | Planner·Search·정책 |
+| `select_chunks` | 검색 대상 청크 전체(BM25 색인 입력) | `Corpus` |
+| `select_chunks_by_vector` | 질문 벡터와 가까운 청크 | `search_chunks_by_vector` |
+| `select_decision_ids_by_entry`, `select_decisions`, `select_decision_items` | 질문의 연번으로 결정 ID, 결정 원문, 결정 품목 | `case_documents`·`decision_documents` |
+| `select_hs_headings` | 기준일에 유효한 한국 HSK 판본의 HS 6자리·호 품명 | 품명 BM25 |
+| `select_rate_codes` | HS6별 세번 노드의 `rates_json`과 묶음 상수 | `rates_for` |
+| `reclassification`, `same_hs6`, `same_rule`, `hs_hierarchy` | 관계 탐색 4종 | `TradeGraphSearchService` |
+
+### 4.1 관계 탐색 4종 (Multi-hop)
+
+| 탐색 | 따라가는 경로 | 단계 수 | 확정 여부 |
+|---|---|---|---|
+| `reclassification` (재변경 후보) | 결정 → `TCA_CITES_PRIOR` → 종전공문 ← `TCA_CITES_PRIOR` ← 결정, 또는 결정 ↔ `TCA_REPLACED_BY` ↔ 결정 | 2단계 또는 1단계 | 같은 종전공문 인용은 **후보**(`confirmed = False`). 원천 기록의 `TCA_REPLACED_BY`만 확정 |
+| `same_hs6` (같은 HS 6자리 결정) | 결정 → `TCA_HAS_ITEM` → 품목(DECIDED) → `TCA_IN_HS6` → HS6 ← `TCA_IN_HS6` ← 품목 ← `TCA_HAS_ITEM` ← 결정 | 4단계 | 확정 |
+| `same_rule` (같은 통칙·주를 인용한 결정) | 규정 ← `TCA_CITES_RULE` ← 결정 (규정은 질문이 적은 것 또는 시작 결정이 인용한 것) | 1~2단계 | 확정 |
+| `hs_hierarchy` (HS 계층) | HS 코드 → `TCA_PARENT_OF*0..6` → 하위 코드 ← `TCA_DECIDED_AS` ← 품목 ← `TCA_HAS_ITEM` ← 결정 | 가변(최대 6) + 2단계 | 확정 |
+
+- **탐색 시작:** Planner가 질문의 표현으로 탐색 이름을 정한다(`GRAPH_WORDS` 정규식: 재변경·바뀐·종전, 같은/동일한 번호, 같은 통칙, 하위·계층 등). 관세율만 묻는 질문은 `hs_hierarchy`만, 그것도 HS 코드가 있을 때만 허용한다. 시작 결정은 질문의 연번이며, 없으면 검색 결과의 앞 결정 `MAX_GRAPH_START = 3`개다.
+- **상한:** 탐색 하나가 가져오는 경로 `GRAPH_PATH_LIMIT = 10`, 그래프로 새로 찾아 근거에 더하는 결정 `MAX_GRAPH_CASES = 4`다. 탐색마다 번갈아 가며 뽑아 한 탐색이 근거를 독점하지 않게 한다.
+- **정책 확인:** 각 경로의 `sources`(경로의 모든 노드가 속한 원천 파일 ID)가 허용 목록의 부분집합일 때만 쓴다. 허용된 결정 원천이 없으면 탐색 상태가 `RESTRICTED`가 되고 Cypher를 실행하지 않는다.
+- **근거 확장:** 경로로 찾은 결정의 원문은 같은 Neo4j에서 정책을 다시 적용해 읽어(`decision_documents`) `graph_documents`에 담는다. 답변은 경로 텍스트와 관계 설명(`relations_of`)을 근거로 받는다.
+- **후보를 확정으로 쓰지 않는다:** 같은 종전공문을 인용했을 뿐인 결정은 "확정된 법적 변경 이력이 아닌 재변경 후보"로 표기한다. 답변이 후보를 확정 이력처럼 쓰면 Verification의 코드 검사(`check_candidate_history`)에서 걸린다.
+- **장애:** 탐색 중 예외가 나면 상태를 `FAILED`로 하고 "그래프 탐색에 실패해 결정 사이의 관계는 확인하지 못했다"는 안내(`gaps`)만 남기며 같은 검색 근거로 계속한다. Neo4j에 접속할 수 없으면 예외로 끝나고 Oracle로 전환하지 않는다.
+
+## 5. 관세율 조회와 검증
+
+관세율은 LLM이 아니라 `TradeRepository.rates_for`가 Neo4j의 `rates_json`을 읽어 **Python으로 검증**한다.
+
+```mermaid
+flowchart TD
+    PL["plan.tariff 와 HS6 · 관세 영역 · 기준일"]
+    PO["DataUsagePolicy.tariff_sources<br/>정책이 허용한 원천 파일·제한 사유"]
+    CY["select_rate_codes (Cypher)<br/>HS6별 rates_json + 묶음 상수 JSON"]
+    JS["rates_for: JSON 해석<br/>묶음 상수와 세율 항목을 합침"]
+    VA["기준일·유효기간 검사<br/>시작일·종료일·99991231·START_UNKNOWN"]
+    AG["협정·원산지 조건 검사<br/>한국 원산지 또는 구분 없음만"]
+    TD["tariff_document<br/>TARIFF:KOR:330499 세율 문서"]
+    VR["Verification: check_tariff_documents<br/>요청 영역·HS·기준일과 다시 대조"]
+
+    PL --> PO
+    PO --> CY
+    CY --> JS
+    JS --> VA
+    VA --> AG
+    AG --> TD
+    TD --> VR
+    classDef sup fill:#fff1b8,stroke:#d4a72c,color:#3a2e00
+    classDef search fill:#d3f0da,stroke:#4aa56a,color:#0f3320
+    classDef guard fill:#ffd6d6,stroke:#d86a6a,color:#4a1212
+    class PL sup
+    class PO,CY,JS,VA,AG,TD search
+    class VR guard
+```
+
+- 조회 단위는 영역별 세율 묶음(`TCA_TARIFF_SET`)의 HS6 세번 노드다. 한 세번 노드의 `rates_json`이 그 세번의 세율 항목 배열이고, 묶음의 `entry_constants_json`·`component_constants_json`은 항목마다 반복되는 값을 한 번만 저장한 것이다. `rates_for`가 `{상수, 항목}`을 합쳐 원래 행과 같은 모양(`TariffRateRow`)으로 복원한다.
+- **기준일·유효기간(Python):** 시작일이 평가 기준일 이후거나 종료일이 기준일 이전이면 제외한다(`99991231`은 종료일 미확정). 시작일이 없으면 `START_UNKNOWN`으로 표시하고 현재 유효하다고 단정하지 않으며, 오늘보다 과거 기준일을 묻는 경우에는 시작일이 확인된 세율만 쓴다. Oracle SQL(`select_rates`)이 하던 같은 판정을 Python이 하는 것이다.
+- **이용 정책:** `tariff_sources`가 영역·기준일에 쓸 수 있는 원천 파일을 고른다. 정책으로 사용하지 않는 영역(예: 미국·대만 `NOT_USE`)은 조회하지 않고 사유를 안내한다. 영국처럼 자료를 확보하지 못한 영역은 "관세가 없다는 뜻이 아니다"라는 문구로 구분한다.
+- **검증 이중화:** 답변 뒤에 `check_tariff_documents`가 조회 결과가 요청한 관세 영역·HS6·기준일과 맞는지 다시 확인하고, 어긋나면 `invalid_data`로 보류한다.
+- 한국 외 국가의 관세율은 현재 지원하지 않는다(데이터 사용 정책, [데이터_출처_수집방법.md](../01_프로젝트/데이터_출처_수집방법.md)).
+
+## 6. Oracle 보조 조회 (미구현 향후 선택 기능)
+
+아래는 **현재 실행 구조가 아니라 향후 선택 기능의 계획**이다. 코드에 없다.
+
+```mermaid
+flowchart TD
+    GQ["Neo4j GraphRAG 기본 경로<br/>구현됨"]
+    NJ[("Neo4j")]
+    OPT["선택 기능: 세율 조건 전체 품목 검색·집계<br/>미구현"]
+    OR[("Oracle SQL 보조 조회<br/>미구현")]
+
+    GQ -->|"구현됨"| NJ
+    GQ -.->|"향후 선택, 기본 비활성"| OPT
+    OPT -.-> OR
+    classDef search fill:#d3f0da,stroke:#4aa56a,color:#0f3320
+    classDef db fill:#cbd5f3,stroke:#3f51a8,color:#121a45
+    classDef ext fill:#e4e6ea,stroke:#7b8391,color:#1f2430
+    class GQ search
+    class NJ,OR db
+    class OPT ext
+```
+
+- 대상은 JSON 속성 조회가 비효율적인 업무(세율 조건으로 전체 품목 검색, 집계·통계)에 한정한다.
+- 기본 실행 경로, Neo4j 장애 때의 대체 경로, RAG 대 GraphRAG 비교 평가의 실행 경로로 쓰지 않는다. 활성화하는 경우에도 별도 승인을 받는다.
+
+## 7. Oracle 원본 대조와 구축 경로
+
+그래프를 **만들고 맞추는 도구**와 질문에 답하는 **실행 경로**는 다르다.
+
+| 구분 | 경로 | Oracle 접속 | 소스 |
+|---|---|---|---|
+| 질의 실행 | Controller → Workflow → `TradeRepository`(Neo4j) | 없음. 시험이 Oracle 세션 생성을 감시하고 즉시 실패하게 한 상태에서 0건을 확인 | [repository](../../simple_project_graph/repository/trade_repository.py) |
+| 그래프 구축 | Oracle(읽기 전용) → `build_tca_graph.py` → Neo4j `MERGE` 적재 | 읽기 전용 | [build_tca_graph.py](../../tools/data_pipeline/build_tca_graph.py) |
+| 정합성 대조 | Oracle 원본과 Neo4j 적재 결과를 집합 단위로 비교(X1~X12) | 읽기 전용 | [verify_tca_graph.py](../../tools/data_pipeline/verify_tca_graph.py), [snapshot_tca_graph.py](../../tools/data_pipeline/snapshot_tca_graph.py) |
+| 질의 대조 시험 | 같은 입력에서 Neo4j Repository와 Oracle Repository의 결과 비교 | 읽기 전용(시험에서만) | [시험](../../../../tests/trade_oracle/test_trade_tca_project_graph_retrieval.py) |
+
+- 대조 결과(실제 시험 통과)는 [평가 3절](../05_평가/평가_검증결과.md#3-oracle과-neo4j-일치-대조-실측)에 있다.
+- 구축 도구는 `build_tca_graph.py`가 기본 dry-run이고 `--execute`와 DB 이름 확인 값이 있어야 쓴다. TCA 외 노드·관계는 읽기만 한다.
+- 이 설계의 이전 단계(2026-12-16, 세율·원문·벡터를 싣지 않고 Oracle을 다시 조회하는 모델)는 [Neo4j_초기_그래프_설계.md](../06_작업이력/설계/Neo4j_초기_그래프_설계.md)에 남아 있으며 **현재 구조와 다르다**. 현재 구조는 이 문서와 소스(`build_tca_graph.py`)를 따른다.
+
+## 8. 구성 요소
+
+| 기술명 / 실제 구현 | 한글 역할 | 주요 입력·출력 | 소스 경로 |
+|---|---|---|---|
+| `TradeRepository` (Neo4j) | 고정 Cypher 실행, 근거 문서·세율 행 구성 | 조건 → 행·문서 | [py](../../simple_project_graph/repository/trade_repository.py), [cypher](../../simple_project_graph/repository/trade_repository.cypher) |
+| `TradeRepository.traverse` | 관계 탐색 Cypher 실행(Langfuse에 탐색 이름만 기록) | 탐색 이름·파라미터 → 경로 행 | 위와 같음 |
+| `TradeRepository.rates_for` | `rates_json` 해석, 기준일·유효기간·협정 조건 검증 | 영역·HS6·기준일 → `TariffRateRow` | 위와 같음 |
+| `TradeGraphSearchService.explore` | 탐색 4종 실행, 경로 정책 확인, 추가 결정 문서 읽기 | 질문·분석·사례 → `GraphSearchResult` | [service](../../simple_project_graph/service/trade_graph_search_service.py) |
+| `make_plan` / `graph_traversals` | 질문 표현으로 탐색 이름을 정하는 코드 규칙 | 질문·분석 → `plan.graph` | [planner](../../simple_project_graph/service/trade_planner_service.py) |
+| `DataUsagePolicy` | 어떤 원천 파일을 쓸 수 있는지, 영역·기간 제한 판정 | 정책 행 → 허용 원천 파일 ID | [policy](../../simple_project_graph/service/data_usage_service.py) |
+| `check_candidate_history` | 후보를 확정 이력처럼 쓴 문장 검출 | 답변·그래프 → 문제 목록 | [verification](../../simple_project_graph/service/trade_verification_service.py) |
+| `build_tca_graph.py`, `verify_tca_graph.py` | 그래프 구축, 정합성 대조 | Oracle → Neo4j, 대조 결과 | [tools/data_pipeline](../../tools/data_pipeline/) |
+
+기본판 `simple_graph`는 같은 Repository·Cypher·`TradeGraphSearchService` 구조를 독립 파일로 가지며([repository](../../simple_graph/repository/trade_repository.py)), Verification·Guardrails 대신 `code_check`를 쓴다.
+
+## 9. 제한과 미확인
+
+- 실행 중 Neo4j(Aura)와의 왕복 지연이 응답 시간의 큰 부분이다(Cypher 호출 수회, 실측은 [평가](../05_평가/평가_검증결과.md)). 최적화는 하지 않았다.
+- Aura Free(1 GB)의 실제 저장 사용량은 **확인하지 않았다.** 약 480 MB라는 기록은 계산에 의한 **추정치(오차 약 ±30%)**다.
+- 규정과 결정 사례를 잇는 관계(`TCA_CITES_RULE`)는 29건으로 제한적이다(기록값).
+- 평가 기대에 있던 "변경고시를 인용한 연번" 같은 관계는 그래프에 노드·관계로 적재되어 있지 않아 찾지 못한다([평가 4절](../05_평가/평가_검증결과.md#4-실제-api-검증-기록)의 `G-01`).
+- Oracle 보조 조회는 미구현이다.
+
+## 10. 대표 질문과 실행 예시
+
+**질문: "연번 473 결정이 나중에 재변경됐나요?"** (`simple_project_graph`). 소스 규칙에서 도출한 예시 흐름이며 실제 실행 기록이 아니다. Agent 사이의 전체 순서는 [Multi-Agent 설계 7.2절](Multi-Agent_설계.md#72-연번-473-결정이-나중에-재변경됐나요-관계-질문-첫-답이-검증에서-걸리는-가정-simple_project_graph)에 있고, 여기서는 Neo4j 쪽 처리만 본다.
+
+```mermaid
+sequenceDiagram
+    box rgba(212,167,44,0.20) Supervisor·Planner
+    participant PL as TradePlannerService
+    end
+    box rgba(74,165,106,0.20) 검색 기술
+    participant RE as TradeSearchService.find_evidence
+    participant GR as TradeGraphSearchService.explore
+    participant RP as TradeRepository
+    end
+    box rgba(63,81,168,0.20) 데이터베이스
+    participant NE as Neo4j
+    end
+    PL-->>RE: plan.search, plan.graph = reclassification
+    RE->>RP: select_decision_ids_by_entry (연번 473)
+    RP->>NE: 고정 Cypher (읽기 전용)
+    RE->>RP: 벡터 검색 select_chunks_by_vector, 결정 원문 select_decisions
+    RE-->>GR: evidence (시작 결정)
+    GR->>RP: reclassification (시작 결정 최대 3개, 경로 최대 10개)
+    RP->>NE: TCA_CITES_PRIOR 또는 TCA_REPLACED_BY 경로
+    GR->>RP: decision_documents (경로의 결정 원문, 정책 재적용)
+    GR-->>GR: 같은 종전공문 인용은 후보로 표기
+    Note over GR: 경로가 없으면 gaps에 한계를 남기고 계속
+```
+
+- 선택·생략 조건: 질문에 "재변경·바뀐·종전" 같은 표현이 있을 때만 `reclassification`이 계획에 들어간다. 허용된 결정 원천이 없으면 `RESTRICTED`라 Cypher를 실행하지 않는다.
+- 2026-12-18 실제 API 검증에서 연번 617의 종전 고시 질문(`E1-G-01`)은 탐색 결과가 0건이라 보류됐다. 원천에 연결이 적재되지 않은 관계였고 평가 기대와 모델이 맞지 않았다([평가 4.2절](../05_평가/평가_검증결과.md#42-simple_project_graph--2026-12-18-전환-후-종단-간-검증-질문-10개)). 이 한계는 숨기지 않고 평가에 그대로 적었다.
+- 관세율 질문(`330499`)의 처리는 5절의 흐름이며 같은 질문의 Oracle 처리와 비교하려면 [RAG 설계 6절](Oracle_RAG_설계.md#6-대표-질문과-실행-예시)을 본다.
+
+## 11. 장단점
+
+| 장점 | 단점·현재 한계 |
+|---|---|
+| 결정 사이의 관계를 고정 Cypher로 탐색한다(LLM이 쿼리를 만들지 않음) | 그래프에 적재되지 않은 관계는 찾을 수 없다(G-01) |
+| 실행 중 Oracle이 필요 없고 Oracle과 일치 대조가 전수로 되어 있다 | Neo4j Aura 원격 왕복 지연이 응답 시간의 큰 부분이다 |
+| 세율을 JSON으로 저장해 노드 수가 작고 Python으로 기준일·정책을 검증한다 | 세율 집계·통계 같은 조건 검색에는 SQL이 유리하다(Oracle 보조 조회는 미구현) |
+| 후보와 확정을 구분해 표기한다 | 같은 질문 세트로 RAG와 비교한 평가는 하지 않았다 |
+
+## 12. 관련 문서
+
+[README](../README.md) · [아키텍처](시스템_아키텍처.md) · [Multi-Agent 설계](Multi-Agent_설계.md) · [RAG 설계](Oracle_RAG_설계.md) · [Guardrails 설계](Guardrails_Verification_설계.md) · [평가](../05_평가/평가_검증결과.md) · [Neo4j_초기_그래프_설계.md](../06_작업이력/설계/Neo4j_초기_그래프_설계.md)(이전 시점 설계)

@@ -16,7 +16,7 @@ from common.query_log_config import (NOISY_LIBRARY_LOGGERS, REPLAY_EXTENSIONS, a
                                                         make_rotating_handler, terminal_log_level)
 from common.query_log_config import CYPHER_FILE_LOGGER_NAME, SQL_LOGGER_NAME
 
-APP = "my_project_archive.test_terminal_app"
+APP = "trade_compliance_assistant.test_terminal_app"
 
 
 @pytest.fixture

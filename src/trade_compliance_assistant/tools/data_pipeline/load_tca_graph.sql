@@ -1,6 +1,6 @@
 -- Oracle -> Neo4j TCA_ 그래프 원천 조회 SQL Mapper (호출 ID: load_tca_graph.<name>)
 -- 조회(SELECT)만 있고 바인드 변수는 없다. 적재 대상은 최신 TCA_DATA_USAGE 판정과 GRAPH_ALLOWED=1 로 SQL 안에서 거른다.
--- 설계: ../docs/database/09_NEO4J_GRAPH_DESIGN.md 7절 (같은 문장)
+-- 설계: ../docs/06_작업이력/설계/Neo4j_초기_그래프_설계.md 7절 (같은 문장)
 
 -- 결정 (TCA_CLSF_DCSN · TCA_CLSF_DCSN_EVD · TCA_DOC_LOC)
 -- name: decision

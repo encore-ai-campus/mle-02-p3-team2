@@ -355,9 +355,9 @@ def test_intro_is_collapsed_static_and_matches_the_example_cases():
         assert expected in text                                                                                                              # 소개 영역에 필요한 사용자 안내 문구가 빠지지 않음
     assert "8542.31" not in text and "6109.10" not in text                                                                                   # 과거에 제외한 오답 코드 예시가 다시 노출되지 않음
     sources = app.expander[1]                                                                                                                # 다음 확장 영역의 출처 정보 위젯 참조
-    assert sources.label == "사용 데이터 및 공식 출처" and not sources.proto.expanded                                                                  # 출처 영역 제목과 기본 접힘 상태를 확인
+    assert sources.label == "데이터 출처 및 이용 조건" and not sources.proto.expanded                                                                  # 출처 영역 제목과 기본 접힘 상태를 확인
     source_text = " ".join([*(element.value for element in sources.markdown), *(element.value for element in sources.warning)])              # 출처·경고 영역에서 실제로 렌더링된 텍스트만 합침
-    for expected in ("685개", "674,545건", "12곳", "8542.31", "6109.10", "2025년", "2026년", "원산지", "기준일"):                                       # 데이터 범위·출처·기간 안내 필수 값 순회
+    for expected in ("685건", "380,216건", "한국 수입 관세율만", "8542.31", "6109.10", "2026년", "원산지", "기준"):                                       # 데이터 범위·출처·기간 안내 필수 값 순회
         assert expected in source_text                                                                                                       # 각 안내 항목이 실제 화면의 출처 영역에 표시되는지 확인
     assert len(app.selectbox) == 2 and len(app.text_area) == 1                                                                               # 예시 선택 두 개와 질문 입력 위젯 하나의 구조 확인
     app.selectbox[1].select(EXAMPLE_GROUPS["일상적인 세트상품 분류"][0]).run()                                                                         # 선택한 예시가 질문 입력란에 반영되는 상호작용
