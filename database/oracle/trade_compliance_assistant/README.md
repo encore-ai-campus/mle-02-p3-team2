@@ -4,7 +4,7 @@
 
 ## 현행 구조 (빈 DB 를 만들 때)
 
-순서와 한계는 [구축 절차](../../../src/trade_compliance_assistant/docs/ORACLE_BUILD_PROCEDURE.md) 를 본다.
+순서와 한계는 [구축 절차](../../../src/trade_compliance_assistant/docs/04_실행가이드/Oracle_신규환경_구축절차.md) 를 본다.
 **지금은 전체 DB 를 재구축할 수 없다** (데이터 적재 프로그램이 현행 스키마와 맞지 않는다).
 
 | 파일 | 내용 | 실행 계정 |

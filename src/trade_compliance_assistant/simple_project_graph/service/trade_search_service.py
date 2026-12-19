@@ -338,6 +338,19 @@ class TradeSearchService:
                  "final_rank": rank} for rank, chunk_id in enumerate(ranked, start=1)]                                     # enumerate의 1 기반 결합 순위를 최종 결과에 기록
 
     # ==============================================================
+    # 통합 청크 검색: Python 은 Kiwi+BM25 순위만 만들고, 벡터 검색·RRF 결합·상위 후보 선정은 DB 한 번의 조회(Neo4j)로 처리
+    # 사례와 규정을 한 번에 조회한다. 결과는 search() 와 같은 ChunkHit 목록이며 종류별로 반환한다.
+    # ==============================================================
+    def search_fused(self, query: str, vector: list[float], limit: int = FUSED_TOP_K) -> dict[str, list[ChunkHit]]:
+        corpus = self.corpus                                                                                               # 정책상 허용된 청크와 BM25 색인
+
+        keyword_ids: dict[str, list[str]] = {kind: corpus.search_chunks(query, kind, SEARCH_TOP_K) for kind in (CASE_KIND, RULE_KIND)}# Python 은 사례·규정의 Kiwi+BM25 순위(청크 ID)만 계산해 DB 로 전달
+        fused: dict[str, list[dict]] = self.repository.fused_chunks(self.policy, vector, keyword_ids, SEARCH_TOP_K, limit) # 코사인 검색·RRF·상위 후보 선정을 DB 한 번의 조회로 처리
+        return {kind: [{**corpus.by_id[row["chunk_id"]], "similarity": row["similarity"], "vector_rank": row["vector_rank"],
+                        "keyword_rank": row["keyword_rank"], "final_rank": row["final_rank"]} for row in rows if row["chunk_id"] in corpus.by_id]
+                for kind, rows in fused.items()}
+
+    # ==============================================================
     # 결정 사례: 질문에 적힌 연번을 먼저, 그다음 검색 순위. 같은 연번의 청크는 하나로 센다.
     # ==============================================================
     def case_documents(self, analysis: QuestionAnalysis, hits: list[ChunkHit], limit: int = MAX_CASES) -> list[CaseDocument]:
@@ -563,8 +576,9 @@ class TradeSearchService:
         found: dict[str, list[list[ChunkHit]]] = {CASE_KIND: [], RULE_KIND: []}                                            # 검색어별로 사례·규정 순위 결과를 각각 모을 빈 목록
         for query in queries:                                                                                              # 검색어 한 건마다 하나의 임베딩을 사례·규정 두 검색에 재사용
             vector: list[float] = self.embed(query)                                                                        # 동일 질의의 Neo4j Vector·BM25 검색에 사용할 임베딩 생성
-            for kind, rankings in found.items():
-                rankings.append(self.search(query, vector, kind, top))                                                     # 자료 종류별 벡터·BM25 결과 순위를 해당 검색어 위치에 추가
+            by_kind: dict[str, list[ChunkHit]] = self.search_fused(query, vector, top)                                     # 사례·규정의 벡터 검색·RRF·상위 후보 선정을 DB 한 번의 조회로 수행
+            for kind, rankings in found.items():                                                                           # 자료 종류별 결과를 해당 검색어 위치에 추가
+                rankings.append(by_kind[kind])                                                                             # 검색어마다 종류별 순위 목록을 이어 붙임
 
         # --------------------------------------------------------------
         # 2단계: 일반 검색어 순위를 RRF로 합침 (대상 전용 검색어는 제외)
@@ -622,15 +636,19 @@ class TradeSearchService:
         noun = head_noun(self.corpus.kiwi, target)                                                                         # 복합 품명에서 원문과 대조할 마지막 핵심 명사를 추출
         matched: dict[str, ChunkHit] = {}                                                                                  # 품명이 실제 확인된 결정 ID와 검색 결과를 순서대로 저장
 
-        for hit in hits:                                                                                                   # 기존 검색 순위가 높은 후보부터 Neo4j 원문과 대조
-            decision = hit["classification_decision_id"]                                                                   # 검색 청크가 가리키는 원천 결정 ID를 확인
-            if not decision or decision in matched:                                                                        # 연결 결정이 없거나 이미 확인한 ID이면 중복 조회 방지
-                continue                                                                                                   # 원문을 조회할 수 없는 후보는 다음 검색 결과로 이동
-            documents = self.repository.decision_documents(self.policy, [decision])                                        # 정책 허용 여부를 적용해 Neo4j 원문을 재조회
-            if documents and mentions(documents[0], noun):                                                                 # 벡터 유사도만 사용하지 않고 Neo4j 결정 원문에서 품명 확인
-                matched[decision] = hit                                                                                    # 실제 품명이 등장한 결정만 검색 순위와 함께 후보로 기록
-            if len(matched) == TARGET_TOP_K:                                                                               # 비교 대상별 후보 개수를 설정 상한까지 확보했는지 판정
-                break                                                                                                      # 추가 원문 조회를 중단해 대상별 결과 수를 제한
+        decisions: list[str] = list(dict.fromkeys(                                                                         # 후보 결정 ID 를 검색 순위대로 중복 없이 모음
+            hit["classification_decision_id"] for hit in hits if hit["classification_decision_id"]))
+        documents = self.repository.decision_document_map(self.policy, decisions)                                          # 후보 전체의 Neo4j 원문을 DB 한 번의 조회로 가져옴(후보마다 따로 조회하지 않음)
+
+        for hit in hits:                                                                                                   # 검색 순위가 높은 후보부터 조회해 둔 원문과 대조
+            decision = hit["classification_decision_id"]                                                                   # 검색 청크가 가리키는 원천 결정 ID
+            if not decision or decision in matched or decision not in documents:                                           # 연결 결정이 없거나 이미 확인했거나 정책상 조회되지 않은 후보는 건너뜀
+                continue                                                                                                   # 다음 검색 결과로 이동
+            if mentions(documents[decision], noun):                                                                        # 벡터 유사도만 쓰지 않고 결정 원문에서 품명 확인
+                matched[decision] = hit                                                                                    # 품명이 실제 확인된 결정만 검색 순위와 함께 후보로 보관
+            if len(matched) == TARGET_TOP_K:                                                                               # 비교 대상별 후보 개수를 설정 상한까지 확보했는지 확인
+                break                                                                                                      # 상한에 도달하면 대조를 중단
+
         return list(matched.values())                                                                                      # 원문 품명이 확인된 결정만 검색 순서를 유지해 반환
 
     # ==============================================================
