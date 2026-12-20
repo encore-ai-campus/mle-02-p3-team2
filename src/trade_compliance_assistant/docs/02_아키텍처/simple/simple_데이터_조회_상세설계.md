@@ -1,15 +1,15 @@
 # simple 데이터 조회 상세설계 (Oracle 기본형 RAG)
 
-`simple` 패키지가 질문 하나를 처리할 때 **어떤 SQL을, 어떤 순서로, 어떤 조건과 값으로 실행하는지**를 실제 소스 기준으로 설명한다. 이 문서만 읽어도 `simple`의 데이터 조회 과정 전체를 이해할 수 있게 썼다. 네 패키지의 간략한 비교는 [데이터 조회 상세설계 종합 안내](데이터_조회_상세설계.md)에 있다.
+`simple` 패키지가 질문 하나를 처리할 때 **어떤 SQL을, 어떤 순서로, 어떤 조건과 값으로 실행하는지**를 실제 소스 기준으로 설명한다. 이 문서만 읽어도 `simple`의 데이터 조회 과정 전체를 이해할 수 있게 썼다. 네 패키지의 간략한 비교는 [데이터 조회 상세설계 종합 안내](../데이터_조회_상세설계.md)에 있다.
 
-문서 목차: [종합 안내](데이터_조회_상세설계.md) · [실제 값 실행 쿼리 파일](실행쿼리/simple/) · [README](../README.md) · [Oracle RAG 설계](Oracle_RAG_설계.md) · [Multi-Agent 설계](Multi-Agent_설계.md) · [Oracle 테이블 정의서](../03_데이터베이스/Oracle_테이블_정의서.md) · [평가 검증결과](../05_평가/평가_검증결과.md)
+문서 목차: [한눈에 보기 (데이터 조회 설계)](simple_데이터_조회_설계.md) · [종합 안내](../데이터_조회_상세설계.md) · [simple LangGraph 요약 흐름도](simple_LangGraph_요약흐름도.md) · [LangGraph 상세 흐름도](simple_LangGraph_상세흐름도.md) · [실제 값 실행 쿼리 파일](실행쿼리/) · [README](../../README.md) · [Oracle RAG 설계](../Oracle_RAG_설계.md) · [Multi-Agent 설계](../Multi-Agent_설계.md) · [Oracle 테이블 정의서](../../03_데이터베이스/Oracle_테이블_정의서.md) · [평가 검증결과](../../05_평가/평가_검증결과.md)
 
-> 쿼리마다 **언제·목적·입력 값·원문**만 남겼다. 실제 값을 넣은 쿼리는 [실행쿼리/simple](실행쿼리/simple/) 파일로 연결했고, 조회 결과와 실행 기록·실측 수치는 이 문서에 싣지 않는다(실측은 [종합 안내 5절](데이터_조회_상세설계.md#5-읽기-전용-실측-비교-실측-12-19)).
+> 쿼리마다 **언제·목적·입력 값·원문**만 남겼다. 실제 값을 넣은 쿼리는 [실행쿼리](실행쿼리/) 파일로 연결했고, 조회 결과와 실행 기록·실측 수치는 이 문서에 싣지 않는다(실측은 [종합 안내 5절](../데이터_조회_상세설계.md#5-읽기-전용-실측-비교-실측-12-19)).
 
 ## 목차
 
-- [1. 한눈에 보기](#1-한눈에-보기)
-- [2. 패키지 개요와 사용 테이블](#2-패키지-개요와-사용-테이블)
+- [1. 한눈에 보기](simple_데이터_조회_설계.md#1-한눈에-보기) (데이터 조회 설계 문서)
+- [2. 패키지 개요와 사용 테이블](simple_데이터_조회_설계.md#2-패키지-개요와-사용-테이블) (데이터 조회 설계 문서)
 - [3. 쿼리 상세 (실행 순서)](#3-쿼리-상세-실행-순서)
 - [4. 실제 값을 넣은 실행 쿼리](#4-실제-값을-넣은-실행-쿼리)
 - [5. Python 처리와 데이터 전달](#5-python-처리와-데이터-전달)
@@ -18,221 +18,7 @@
 - [8. 근거 표기와 미확인](#8-근거-표기와-미확인)
 - [9. 관련 문서](#9-관련-문서)
 
-## 1. 한눈에 보기
-
-### 1.1 호출 구조
-
-```mermaid
-flowchart TD
-    UI["streamlit_app.py · main.py<br/>answer_trade_question()"]:::ctrl
-    CT["TradeController.run<br/>shared_resources() · 정책 재확인"]:::ctrl
-    SV["supervisor.decide<br/>다음 Agent 선택 (규칙)"]:::sup
-    PL["planner<br/>TradePlannerService.plan"]:::sup
-    RA["retrieval_agent<br/>TradeSearchService.find_evidence"]:::agent
-    DA["data_agent<br/>hs_candidates · tariffs"]:::agent
-    AN["answer_agent · code_check<br/>DB 조회 없음"]:::agent
-    RP["TradeRepository<br/>select(name, 바인드)"]:::search
-    DB[("Oracle<br/>TRADE_COMPLIANCE_ASSISTANT")]:::db
-    UI --> CT
-    CT -->|"초기화·요청별"| RP
-    CT --> SV
-    SV --> PL
-    SV --> RA
-    SV --> DA
-    SV --> AN
-    PL -->|"select_usage_policy · select_tariff_artifacts<br/>(조건) select_rates"| RP
-    RA -->|"select_chunks_by_vector ×2<br/>select_decision_ids_by_entry · select_decisions · select_decision_items"| RP
-    DA -->|"select_tariff_artifacts · select_rates"| RP
-    RP --> DB
-    classDef ctrl fill:#e4d7f5,stroke:#7e57c2,color:#2a1052
-    classDef sup fill:#fff1b8,stroke:#d4a72c,color:#3a2e00
-    classDef agent fill:#cfe3f8,stroke:#4a90d9,color:#0e2a47
-    classDef search fill:#d3f0da,stroke:#4aa56a,color:#0f3320
-    classDef db fill:#cbd5f3,stroke:#3f51a8,color:#121a45
-```
-
-### 1.2 실행 순서 전체 표
-
-[소스] 기준의 호출 순서다. **구분**은 초기화(프로세스에서 한 번 또는 캐시가 무효일 때), 화면(Streamlit 화면을 그릴 때), 요청별(질문마다 항상), 조건부(질문 내용에 따라)로 나눴다.
-
-| 순서 | 구분 | 쿼리 | 실행 조건 | 상세 |
-| --- | --- | --- | --- | --- |
-| I-1 | 초기화 | `select_schema_check` | 세션을 처음 열 때 | [3.1](#31-select_schema_check-업무-테이블-접근-확인) |
-| I-2 | 초기화 | `select_territories` | 프로세스 첫 준비 | [3.2](#32-select_territories-관세-영역-이름) |
-| I-3 | 초기화 | `select_sources` | 프로세스 첫 준비 | [3.3](#33-select_sources-출처-표시-정보) |
-| I-4 | 초기화 | `select_usage_policy` | 프로세스 첫 준비 (첫 요청에서는 R-1과 같은 호출) | [3.4](#34-select_usage_policy-원천-파일별-사용-판정) |
-| I-5 | 초기화 | `select_chunks` | 코퍼스 캐시가 없거나 키가 다를 때 | [3.5](#35-select_chunks-bm25-색인용-청크-전체-읽기) |
-| I-6 | 초기화 | `select_hs_headings` | I-5와 같음 | [3.6](#36-select_hs_headings-hs6-품명과-상위-호-품명) |
-| S-1 | 화면 | `select_usage_policy` | Streamlit이 화면을 다시 그릴 때마다 (CLI 없음) | [3.4](#34-select_usage_policy-원천-파일별-사용-판정) |
-| S-2 | 화면 | `select_tariff_artifacts` | S-1과 같음 | [3.7](#37-select_tariff_artifacts-관세-영역별-관세율-원천-파일) |
-| R-1 | 요청별 | `select_usage_policy` | 질문마다. 정책 서명·날짜가 바뀌었으면 I-5·I-6을 다시 실행 | [3.4](#34-select_usage_policy-원천-파일별-사용-판정) |
-| R-2 | 요청별 | `select_usage_policy` | 질문마다 1회 (R-3이 먼저 실행되면 그 안에서) | [3.4](#34-select_usage_policy-원천-파일별-사용-판정) |
-| R-3 | 조건부 | `select_tariff_artifacts` → `select_rates` | 질문이 "HS 번호 + 품명" 직접 관세율 형식이고 품명이 적혀 있을 때 | [3.7](#37-select_tariff_artifacts-관세-영역별-관세율-원천-파일), [3.12](#312-select_rates-관세율) |
-| R-4 | 조건부 | `select_tariff_artifacts` | 분석 주제에 관세가 있고 수입국이 있을 때 | [3.7](#37-select_tariff_artifacts-관세-영역별-관세율-원천-파일) |
-| R-5 | 조건부 | `select_chunks_by_vector` ×2 | 계획 `plan.search`가 참일 때 (코퍼스는 캐시 확인만) | [3.8](#38-select_chunks_by_vector-코사인-벡터-검색) |
-| R-6 | 조건부 | `select_decision_ids_by_entry` | 질문에 고시 연번이 있을 때 | [3.9](#39-select_decision_ids_by_entry-질문-연번--결정-id) |
-| R-7 | 조건부 | `select_decisions` | 결정 ID가 하나 이상일 때(연번 + 검색 청크의 결정, 최대 5) | [3.10](#310-select_decisions-결정-메타데이터와-원문) |
-| R-8 | 조건부 | `select_decision_items` | R-7을 실행했을 때 항상 | [3.11](#311-select_decision_items-결정-품목hs-번호) |
-| R-9 | 조건부 | `select_tariff_artifacts` → `select_rates` | `plan.tariff`이고 수입국·HS 대상이 있으며 제한되지 않은 영역이 있을 때 | [3.7](#37-select_tariff_artifacts-관세-영역별-관세율-원천-파일), [3.12](#312-select_rates-관세율) |
-| R-10 | 요청별 | `select_usage_policy` | 질문마다 (처리 중 정책이 바뀌었는지 서명 비교) | [3.4](#34-select_usage_policy-원천-파일별-사용-판정) |
-
-- **요청당 `select_usage_policy`는 3회**(R-1, R-2, R-10)다 [소스]. 같은 요청을 실행한 `simple`의 기록은 없다(**미확인**). [로그 12-17]은 당시 `simple_project`의 Controller라 2회였다.
-- `answer_agent`·`code_check`는 DB를 조회하지 않는다. 출처 표시(`repository.source()`)와 영역 이름(`repository.territories`)은 I-2·I-3 캐시를 쓴다.
-- 계획에 따라 거치는 Agent가 다르다. 관세율만 묻는 HS 번호 질문은 R-5~R-8이 없고, 분류만 묻는 질문은 R-4·R-9가 없다.
-
-### 1.3 초기화와 캐시
-
-| 캐시 | 위치 | 만드는 쿼리 | 수명·무효화 |
-|---|---|---|---|
-| Repository·OpenAI client | `create_resources()` `@lru_cache(maxsize=1)` | 없음 | 프로세스 수명 |
-| Oracle 세션 | `TradeRepository._session` | `select_schema_check`(확인용) | `close()` 전까지 |
-| 관세 영역 이름 | `TradeRepository.territories` `@cached_property` | `select_territories` | 프로세스 수명(무효화 없음) |
-| 출처 표시 정보 | `TradeRepository.sources` `@cached_property` | `select_sources` | 프로세스 수명(무효화 없음) |
-| 검색 코퍼스(청크·품명·BM25 색인 2개) | 모듈 변수 `CORPUS["oracle"]` | `select_chunks`, `select_hs_headings` | 키 (정책 서명, 조회 당일)가 바뀌면 다시 만든다 |
-| 이용 정책 | `TradeSearchService._policy` | `select_usage_policy` | 요청 하나(서비스 객체 수명) |
-| 관세율 조회 결과 | `TradeSearchService._last_rates` | `select_tariff_artifacts` + `select_rates` | 요청 하나. 정책 서명·영역·HS·기준일이 같을 때만 재사용 |
-
-- 화면 앱은 시작할 때 `warm_up()`이 백그라운드 스레드에서 `shared_resources()`를 실행해 I-1~I-6을 미리 한다. CLI는 첫 질문의 `shared_resources()`에서 한다.
-- `shared_resources()`는 `RESOURCE_LOCK` 안에서 실행되고 질문마다 호출된다. 캐시가 있으면 I-2·I-3·I-5·I-6은 다시 실행되지 않지만, 코퍼스 키를 확인하려고 임시 서비스가 정책을 읽어 R-1이 생긴다.
-
-### 1.4 조회 흐름 그림
-
-```mermaid
-flowchart LR
-    subgraph sgS["Oracle SQL: 읽기 전용 SELECT"]
-        Q0["select_usage_policy<br/>이용 판정·약관"]:::search
-        Q1["select_chunks<br/>검색 대상 청크 887행"]:::search
-        Q2["select_hs_headings<br/>HS6 품명 5,613행"]:::search
-        Q3["select_chunks_by_vector<br/>VECTOR_DISTANCE 코사인"]:::search
-        Q4["select_decisions · select_decision_items<br/>select_decision_ids_by_entry"]:::search
-        Q5["select_rates<br/>관세율 JOIN"]:::search
-    end
-    subgraph sgP["Python 메모리: Oracle이 아님"]
-        P0["DataUsagePolicy<br/>허용 원천 파일 ID 판정"]:::search
-        P1["Corpus.search_chunks<br/>Kiwi + BM25Okapi"]:::search
-        P2["Corpus.search_headings<br/>품명 BM25"]:::search
-        P3["rrf_fusion<br/>RRF 순위 결합"]:::search
-        P4["tariff_document<br/>세번 접두 필터·표 구성"]:::search
-    end
-    DB[("Oracle<br/>TCA_ 테이블")]:::db
-    Q0 --> P0
-    P0 -.->|"허용 원천 ID 바인드"| Q1
-    P0 -.->|"허용 원천 ID 바인드"| Q3
-    P0 -.->|"허용 원천 ID 바인드"| Q5
-    Q1 --> P1
-    Q2 --> P2
-    Q3 --> P3
-    P1 --> P3
-    P3 -->|"결정 ID"| Q4
-    Q5 --> P4
-    Q0 --- DB
-    Q1 --- DB
-    Q3 --- DB
-    Q4 --- DB
-    Q5 --- DB
-    classDef search fill:#d3f0da,stroke:#4aa56a,color:#0f3320
-    classDef db fill:#cbd5f3,stroke:#3f51a8,color:#121a45
-```
-
-#### 그림 색상 범례
-
-그림의 색상 의미는 프로젝트 문서 공통이다([README 범례](../README.md#핵심-구성도)): 보라 Controller·화면 / 노랑 Supervisor·Planner / 파랑 업무 Agent / 초록 검색 기술·Repository / 빨강 Guardrails·Verification / 남색 데이터베이스(테이블) / 회색 외부 서비스·도구. 점선은 조건부·선택이다.
-
-## 2. 패키지 개요와 사용 테이블
-
-| 항목 | 내용 |
-|---|---|
-| 조회 패턴 | Oracle **분리 SQL** 기반 RAG(기준 모델) |
-| 진입점 | 화면 [`view/streamlit_app.py`](../../simple/view/streamlit_app.py), CLI [`main.py`](../../simple/main.py) → `answer_trade_question()` → `TradeController.run` |
-| Agent 순서 | `supervisor` ⇄ `planner` → `retrieval_agent` → `data_agent` → `answer_agent` → `code_check` (질문에 따라 일부만 실행, 각 Agent는 요청당 많아야 1회) |
-| DB 세션 | `TradeRepository` 하나를 프로세스가 공유한다(`create_resources()`의 `lru_cache`). Common `OracleDbSession`, `read_only=True`, `ADMIN` 거부, 접속 계정 확인 |
-| 키워드 검색(BM25) | **Python 메모리**(`Corpus`, Kiwi + `BM25Okapi`). SQL은 색인 재료(`select_chunks`, `select_hs_headings`)만 읽는다 |
-| 벡터 검색 | **Oracle SQL** `VECTOR_DISTANCE(..., COSINE)` (`select_chunks_by_vector`, 문서 종류마다 1회) |
-| 순위 결합(RRF) | **Python 메모리**(`rrf_fusion`) |
-| 결정 원문·품목 | SQL 2회(`select_decisions`, `select_decision_items`) |
-| 관세율 | SQL `select_rates`(JOIN, 날짜·협정 조건은 `WHERE`) |
-| 결정 사이 관계 탐색 | **없음** |
-| LLM 역할 | 질문 분석, HS 후보 선택(후보 풀 안에서만), 답변 작성. **LLM은 SQL을 만들지 않고** 고정 문장에 값만 바인드한다 |
-
-### 2.1 사용 테이블과 역할
-
-조회 SQL 12개가 읽는 업무 테이블 17개와 데이터 사전 1개(`ALL_TABLES`)다. 업무 테이블은 모두 스키마 `TRADE_COMPLIANCE_ASSISTANT` 소유이며 앱은 읽기 전용으로 접근한다. PK는 현행 스키마 기준이다.
-
-| 테이블 | 한글 역할 | PK | 이 조회에서 쓰는 주요 컬럼 |
-|---|---|---|---|
-| `TCA_DOC` | 문서(결정 고시 전문, 관세율표 해석 규정) | `DOC_ID` | `DOC_KIND`(`CLASSIFICATION_DECISION`·`CLASSIFICATION_RULE`), `DATA_SOURCE_ID`, `CANONICAL_URL`, `EXTRACTED_BODY`(CLOB) |
-| `TCA_DOC_LOC` | 문서 안의 위치(연번·조문 단위) | `DOC_ID, LOC_NO` | `LOC_KIND`, `PARENT_LOC_NO`, `START_OFFSET`, `END_OFFSET`, `SOURCE_LOCATOR`, `SOURCE_ARTIFACT_ID` |
-| `TCA_DOC_SEM_CHUNK` | **검색 단위 청크와 임베딩** | `DOC_ID, SEM_CHUNK_NO` | `FIRST_LOC_NO`, `LAST_LOC_NO`, `START_OFFSET`, `CHUNK_BODY`, `EMBEDDING`(VECTOR 1536, FLOAT32) |
-| `TCA_CLSF_DCSN` | 품목분류 결정 사례 | `CLSF_DCSN_ID` | `NOTICE_ENTRY_NO`(고시 연번), `ITEM_NM`, `DCSN_REF_NO`, `PUBLISHED_ON`, `DCSN_STATUS_CD`, `SUCCESSOR_ENTRY_RAW`, `GOODS_DESC`, `DCSN_REASON`, `REVIEW_STATE` |
-| `TCA_CLSF_DCSN_EVD` | 결정과 근거 위치의 연결 | `CLSF_DCSN_ID, EVD_NO` | `DOC_ID`, `LOC_NO`, `EVD_ROLE`(`DECISION_TEXT`) |
-| `TCA_CLSF_DCSN_ITEM` | 결정 품목과 HS 번호 | `CLSF_DCSN_ID, ITEM_NO` | `CD_ROLE_CD`(`PREVIOUS`·`DECIDED`), `HS_CD_RAW`, `HS6_CD`, `CURRENT_MATCH_CD` |
-| `TCA_DATA_SOURCE` | 데이터 제공 출처 | `DATA_SOURCE_ID` | `SOURCE_KEY`, `SOURCE_TITLE`, `PROVIDER_NM`, `SOURCE_URL` |
-| `TCA_SOURCE_TERMS` | 출처의 이용 조건 이력 | `DATA_SOURCE_ID, TERMS_NO` | `SQL_ALLOWED`, `RAG_ALLOWED`, `EMBEDDING_ALLOWED`, `ATTRIBUTION_TEXT`, `DISPLAY_NOTICE` |
-| `TCA_SOURCE_ARTIFACT` | 원천 파일 | `SOURCE_ARTIFACT_ID` | `DATA_SOURCE_ID`, `RELEASE_KEY`, `SOURCE_AS_OF`(원천 기준일), `FILE_NM` |
-| `TCA_DATA_USAGE` | 원천 파일별 사용 판정 이력 | `SOURCE_ARTIFACT_ID, DATA_KIND_CD, USAGE_NO` | `LOAD_STATE_CD`, `DATA_USAGE_CD` |
-| `TCA_TERRITORY` | 관세 영역(수입국) | `TERRITORY_KIND_CD, TERRITORY_ID` | `TERRITORY_CD`(예: `KOR`), `NM_KO`, `NM_EN` |
-| `TCA_HS_EDITION` | HS 판본 | `TERRITORY_KIND_CD, TERRITORY_ID, HS_EDITION_ID` | `SCHEME_CD`(`KOREAN_HSK`), `EDITION_LABEL`, `VALID_START_DATE`, `VALID_END_DATE` |
-| `TCA_HS_CD` | HS·HSK 코드와 품명 | `TERRITORY_KIND_CD, TERRITORY_ID, HS_EDITION_ID, HS_CD` | `NM_KO`, `NM_EN` |
-| `TCA_HS_CD_EVD` | 코드·품명의 원천 파일 위치 | 위 4개 + `SOURCE_ARTIFACT_ID, SHEET_NO, ROW_NO` | `SOURCE_ARTIFACT_ID`(정책 확인용) |
-| `TCA_TARIFF_ENTRY` | **관세율 한 줄**(국가 세번·세율 구분·협정) | `TARIFF_ENTRY_ID` | `IMPORT_CUSTOMS_TERRITORY_KIND_CD/ID`, `HS6_CD`, `NATIONAL_CD_RAW`, `RATE_KIND_CD`, `AGREEMENT_LABEL`, `ORIGIN_COUNTRY_CD`, `RATE_EXPRESSION`, `VALID_START_DATE`, `VALID_END_DATE` |
-| `TCA_TARIFF_COMPONENT` | 세율의 구성 요소(종가·종량 등) | `TARIFF_ENTRY_ID, COMPONENT_NO` | `COMPONENT_KIND`, `RATE_PERCENT`, `UNIT_AMT`, `CURRENCY_CD`, `QTY_UNIT` |
-| `TCA_CMN_CD` | 공통코드 이름(세율 구분·용도 부호) | `CMN_CD_GRP_ID, CMN_CD` | 그룹 `TARIFF_RATE_KIND`, `KR_USAGE_RATE`의 `CMN_CD_NM` |
-
-- `TCA_DATA_USAGE`는 [현행 스키마](../03_데이터베이스/Oracle_현행_스키마.md)의 업무 테이블 31개 표에 없다. DDL(`139_proposed_data_usage_ddl.sql`)로 만든 사용 정책 이력 테이블이며 [로그 12-17]에서 32행을 읽었다.
-- 규모(2026-12-15 현행 스키마 기록): `TCA_DOC_SEM_CHUNK` 887행, `TCA_CLSF_DCSN` 685행, `TCA_TARIFF_ENTRY` 674,545행. 이후 외국 관세율 정리로 `TCA_TARIFF_ENTRY`는 [실측 12-19]에 425,049행이었다(종합 안내 5절).
-- 물리 FK는 **0개**이며 아래 그림의 컬럼 일치로 잇는 논리 관계다([논리관계 정의서](../03_데이터베이스/Oracle_논리관계_정의서.md)).
-
-### 2.2 테이블 연결 조건
-
-**문서·결정 조회(`select_chunks`, `select_chunks_by_vector`, `select_decisions`, `select_decision_items`)**
-
-```mermaid
-flowchart LR
-    CH["TCA_DOC_SEM_CHUNK<br/>의미 청크·임베딩"]:::db
-    DO["TCA_DOC<br/>문서"]:::db
-    LO["TCA_DOC_LOC<br/>문서 위치"]:::db
-    EV["TCA_CLSF_DCSN_EVD<br/>결정 근거 위치"]:::db
-    DC["TCA_CLSF_DCSN<br/>품목분류 결정"]:::db
-    IT["TCA_CLSF_DCSN_ITEM<br/>결정 품목·HS 번호"]:::db
-    DS["TCA_DATA_SOURCE<br/>데이터 출처"]:::db
-    CH -->|"DOC_ID"| DO
-    CH -->|"DOC_ID + FIRST_LOC_NO / LAST_LOC_NO = LOC_NO"| LO
-    CH -.->|"청크 START_OFFSET이 위치의 OFFSET 범위 안<br/>(최상위 연번·조문 위치)"| LO
-    LO -.->|"DOC_ID + LOC_NO"| EV
-    EV -->|"CLSF_DCSN_ID"| DC
-    IT -->|"CLSF_DCSN_ID"| DC
-    DC -->|"DATA_SOURCE_ID"| DS
-    DO -->|"DATA_SOURCE_ID"| DS
-    classDef db fill:#cbd5f3,stroke:#3f51a8,color:#121a45
-```
-
-- `TCA_DOC_LOC`은 같은 SQL에서 세 번 쓰인다. 청크의 **첫 위치**(`FIRST_LOC_NO`), **끝 위치**(`LAST_LOC_NO`), 청크가 속한 **최상위 단위**(`LOC_KIND`가 `SECTION`·`ARTICLE`이고 `PARENT_LOC_NO`가 없으며 청크 `START_OFFSET`을 포함하는 위치)다. 최상위 위치가 결정 연번 단위이면 `TCA_CLSF_DCSN_EVD`(`EVD_ROLE = 'DECISION_TEXT'`)로 결정 ID를 얻는다(점선).
-- 허용 원천 필터는 `TCA_DOC_LOC.SOURCE_ARTIFACT_ID IN (...)` 한 곳이다(5.1절).
-
-**관세율 조회(`select_rates`)**
-
-```mermaid
-flowchart LR
-    TE["TCA_TARIFF_ENTRY<br/>관세율 한 줄"]:::db
-    TT["TCA_TERRITORY<br/>관세 영역"]:::db
-    SA["TCA_SOURCE_ARTIFACT<br/>원천 파일"]:::db
-    DS["TCA_DATA_SOURCE<br/>데이터 출처"]:::db
-    TC["TCA_TARIFF_COMPONENT<br/>세율 구성 요소"]:::db
-    HC["TCA_HS_CD<br/>HS 코드·품명"]:::db
-    HE["TCA_HS_CD_EVD<br/>품명 원천 위치"]:::db
-    CM["TCA_CMN_CD<br/>세율 구분·용도 이름"]:::db
-    TE -->|"IMPORT_CUSTOMS_TERRITORY_KIND_CD + ID<br/>= TERRITORY_KIND_CD + ID"| TT
-    TE -->|"SOURCE_ARTIFACT_ID"| SA
-    SA -->|"DATA_SOURCE_ID"| DS
-    TE -.->|"LEFT: TARIFF_ENTRY_ID"| TC
-    TE -.->|"LEFT: TERRITORY_KIND_CD + TERRITORY_ID<br/>+ HS_EDITION_ID + HS_CD"| HC
-    HC -.->|"EXISTS: 같은 4개 컬럼<br/>+ SOURCE_ARTIFACT_ID IN 허용 목록"| HE
-    TE -.->|"LEFT: RATE_KIND_CD / USAGE_CD<br/>= CMN_CD (그룹 TARIFF_RATE_KIND / KR_USAGE_RATE)"| CM
-    classDef db fill:#cbd5f3,stroke:#3f51a8,color:#121a45
-```
-
-- 실선은 필수 JOIN, 점선은 `LEFT JOIN` 또는 `EXISTS`(없어도 세율 행은 나온다)이다.
-- 품명 조회(`select_hs_headings`)는 `TCA_HS_CD_EVD`(허용 원천) → `TCA_HS_EDITION`(`SCHEME_CD = 'KOREAN_HSK'`, 기준일을 포함하는 판본 하나, 없으면 가장 최근 판본) → `TCA_HS_CD`(6자리)로 이어지고, 같은 테이블의 앞 4자리 코드(`SUBSTR(C.HS_CD, 1, 4)`)를 **상위 호 품명**으로 `LEFT JOIN`한다.
+> 1절 한눈에 보기와 2절 패키지 개요는 [simple 데이터 조회 설계](simple_데이터_조회_설계.md)로 옮겼다(2026-12-20). 이 문서는 3절 쿼리 상세부터다.
 
 ## 3. 쿼리 상세 (실행 순서)
 
@@ -267,7 +53,7 @@ WHERE  OWNER = 'TRADE_COMPLIANCE_ASSISTANT'                                     
 
 처리 순서: 데이터 사전 `ALL_TABLES`에서 소유자와 테이블 이름이 일치하는 행 수를 센다.
 
-**실제 값 넣은 쿼리:** [00 초기화](실행쿼리/simple/00_init_select_schema_check.sql)
+**실제 값 넣은 쿼리:** [00 초기화](실행쿼리/00_init_select_schema_check.sql)
 
 ### 3.2 `select_territories`: 관세 영역 이름
 
@@ -300,7 +86,7 @@ ORDER BY TERRITORY_CD                                                           
 
 처리 순서: `GLOBAL` 종류를 뺀 관세 영역을 영역 코드 순으로 읽는다.
 
-**실제 값 넣은 쿼리:** [01 초기화](실행쿼리/simple/01_init_select_territories.sql)
+**실제 값 넣은 쿼리:** [01 초기화](실행쿼리/01_init_select_territories.sql)
 
 ### 3.3 `select_sources`: 출처 표시 정보
 
@@ -340,7 +126,7 @@ WHERE  T.RAG_ALLOWED = 1 OR T.SQL_ALLOWED = 1                                   
 
 처리 순서: (1) 출처마다 최신 순번의 이용 조건을 `JOIN`한다. (2) RAG 또는 SQL 사용이 허용된 출처만 남긴다.
 
-**실제 값 넣은 쿼리:** [02 초기화](실행쿼리/simple/02_init_select_sources.sql)
+**실제 값 넣은 쿼리:** [02 초기화](실행쿼리/02_init_select_sources.sql)
 
 ### 3.4 `select_usage_policy`: 원천 파일별 사용 판정
 
@@ -383,7 +169,7 @@ LEFT JOIN TRADE_COMPLIANCE_ASSISTANT.TCA_SOURCE_TERMS T                         
 
 처리 순서: (1) 사용 판정 이력에 원천 파일을 `JOIN`한다. (2) 출처별 최신 순번의 이용 조건을 `LEFT JOIN`한다. (3) 이력 전체를 돌려주면 Python이 데이터 종류별 최신 판정을 골라 기준일에 허용되는 원천 파일 ID 목록을 만든다.
 
-**실제 값 넣은 쿼리:** [03 초기화](실행쿼리/simple/03_init_select_usage_policy.sql) · [14 요청 끝](실행쿼리/simple/14_post_select_usage_policy.sql)
+**실제 값 넣은 쿼리:** [03 초기화](실행쿼리/03_init_select_usage_policy.sql) · [14 요청 끝](실행쿼리/14_post_select_usage_policy.sql)
 
 ### 3.5 `select_chunks`: BM25 색인용 청크 전체 읽기
 
@@ -457,7 +243,7 @@ ORDER BY C.DOC_ID, C.SEM_CHUNK_NO                                               
 
 처리 순서: (1) 청크에 문서·출처·첫 위치·끝 위치를 `JOIN`한다. (2) 청크 시작 위치를 포함하는 최상위 단위(`U`)를 `LEFT JOIN`한다(없어도 청크는 나온다). (3) 그 단위가 결정 연번이면 `TCA_CLSF_DCSN_EVD`로 결정 ID를 얻는다. (4) 문서 종류별로 허용된 원천 파일의 청크만 남기고 문서·청크 번호 순으로 정렬한다. 순위·유사도 계산은 없다.
 
-**실제 값 넣은 쿼리:** [04 초기화](실행쿼리/simple/04_init_select_chunks.sql)
+**실제 값 넣은 쿼리:** [04 초기화](실행쿼리/04_init_select_chunks.sql)
 
 ### 3.6 `select_hs_headings`: HS6 품명과 상위 호 품명
 
@@ -546,7 +332,7 @@ ORDER BY C.HS_CD                                                                
 
 처리 순서: (1) `USABLE`: 허용 원천 파일에 근거가 있는 코드 집합. (2) `EDITION`: `KOREAN_HSK` 판본 중 (1)에 걸리는 것을 기준일 포함 우선·최신 순으로 정렬해 **하나**만 고른다. (3) 그 판본의 6자리 코드(`C`)와 앞 4자리 상위 호(`H`)를 이어 반환한다.
 
-**실제 값 넣은 쿼리:** [05 초기화](실행쿼리/simple/05_init_select_hs_headings.sql)
+**실제 값 넣은 쿼리:** [05 초기화](실행쿼리/05_init_select_hs_headings.sql)
 
 ### 3.7 `select_tariff_artifacts`: 관세 영역별 관세율 원천 파일
 
@@ -595,7 +381,7 @@ WHERE  T.TERRITORY_CD IN (                                                      
 
 처리 순서: (1) 요청한 영역과 모든 원천 파일을 `CROSS JOIN`으로 짝짓는다. (2) 그 영역·원천 파일 조합의 관세율 행이 실제로 있는 짝만 `EXISTS`로 남긴다.
 
-**실제 값 넣은 쿼리:** [06 계획](실행쿼리/simple/06_plan_select_tariff_artifacts.sql) · [11 관세율](실행쿼리/simple/11_tariff_select_tariff_artifacts.sql)
+**실제 값 넣은 쿼리:** [06 계획](실행쿼리/06_plan_select_tariff_artifacts.sql) · [11 관세율](실행쿼리/11_tariff_select_tariff_artifacts.sql)
 
 ### 3.8 `select_chunks_by_vector`: 코사인 벡터 검색
 
@@ -649,7 +435,7 @@ FETCH FIRST :LIMIT_COUNT ROWS ONLY                                              
 
 처리 순서: (1) 청크에 문서·첫 위치를 `JOIN`한다. (2) `WHERE`로 문서 종류·임베딩 존재·허용 원천을 **먼저** 거른다. (3) 남은 청크마다 코사인 거리를 계산한다. (4) 거리·청크 ID 순으로 정렬해 상위 N개만 남긴다.
 
-**실제 값 넣은 쿼리:** [07 검색](실행쿼리/simple/07_retrieval_select_chunks_by_vector.sql) · [08 검색](실행쿼리/simple/08_retrieval_select_chunks_by_vector.sql)
+**실제 값 넣은 쿼리:** [07 검색](실행쿼리/07_retrieval_select_chunks_by_vector.sql) · [08 검색](실행쿼리/08_retrieval_select_chunks_by_vector.sql)
 
 ### 3.9 `select_decision_ids_by_entry`: 질문 연번 → 결정 ID
 
@@ -705,7 +491,7 @@ ORDER BY D.NOTICE_ENTRY_NO                                                      
 
 처리 순서: (1) 연번이 일치하는 결정을 찾는다. (2) 결정 본문 근거 위치의 원천 파일이 허용 목록에 있는 결정만 남긴다(`EXISTS`). (3) 연번 순으로 정렬한다.
 
-**실제 값 넣은 쿼리:** [13 연번](실행쿼리/simple/13_entry_select_decision_ids_by_entry.sql)
+**실제 값 넣은 쿼리:** [13 연번](실행쿼리/13_entry_select_decision_ids_by_entry.sql)
 
 ### 3.10 `select_decisions`: 결정 메타데이터와 원문
 
@@ -771,7 +557,7 @@ WHERE  D.CLSF_DCSN_ID IN (                                                      
 
 처리 순서: (1) 요청한 결정 ID로 결정·출처를 읽는다. (2) 결정 본문 근거 위치와 문서 위치를 이어 원문의 시작·끝 오프셋을 얻는다. (3) 허용 원천 파일의 위치만 남긴다. (4) `DBMS_LOB.SUBSTR`로 문서 전문에서 그 범위(최대 32,000자)를 잘라 `LOCATION_BODY`로 돌려준다. 정렬 지정은 없고 Python이 요청한 ID 순서로 다시 놓는다.
 
-**실제 값 넣은 쿼리:** [09 검색](실행쿼리/simple/09_retrieval_select_decisions.sql)
+**실제 값 넣은 쿼리:** [09 검색](실행쿼리/09_retrieval_select_decisions.sql)
 
 ### 3.11 `select_decision_items`: 결정 품목·HS 번호
 
@@ -814,7 +600,7 @@ ORDER BY I.CLSF_DCSN_ID, I.ITEM_NO                                              
 
 처리 순서: 결정 ID로 품목을 읽어 결정·품목 순번 순으로 정렬한다. 원천 파일 필터는 없다(결정 ID가 이미 허용된 결정이다).
 
-**실제 값 넣은 쿼리:** [10 검색](실행쿼리/simple/10_retrieval_select_decision_items.sql)
+**실제 값 넣은 쿼리:** [10 검색](실행쿼리/10_retrieval_select_decision_items.sql)
 
 ### 3.12 `select_rates`: 관세율
 
@@ -927,7 +713,7 @@ ORDER BY E.NATIONAL_CD_RAW, E.AGREEMENT_LABEL NULLS FIRST,                      
 
 처리 순서: (1) 세율 행(`E`)을 수입 관세 영역·원천 파일·출처와 `JOIN`한다. (2) 품명·세율 구분 이름·용도 이름·구성 요소를 `LEFT JOIN`한다(없어도 세율 행은 나온다). (3) `WHERE`로 영역·HS6·허용 원천·유효기간·협정 조건을 적용한다. (4) 세번·협정·세율 구분·세율 행·구성 요소 순으로 정렬한다.
 
-**실제 값 넣은 쿼리:** [12 관세율](실행쿼리/simple/12_tariff_select_rates.sql)
+**실제 값 넣은 쿼리:** [12 관세율](실행쿼리/12_tariff_select_rates.sql)
 
 ## 4. 실제 값을 넣은 실행 쿼리
 
@@ -935,21 +721,21 @@ ORDER BY E.NATIONAL_CD_RAW, E.AGREEMENT_LABEL NULLS FIRST,                      
 
 | 번호 | 단계 | 파일 |
 |---|---|---|
-| 00 | 초기화 | [00_init_select_schema_check.sql](실행쿼리/simple/00_init_select_schema_check.sql) |
-| 01 | 초기화 | [01_init_select_territories.sql](실행쿼리/simple/01_init_select_territories.sql) |
-| 02 | 초기화 | [02_init_select_sources.sql](실행쿼리/simple/02_init_select_sources.sql) |
-| 03 | 초기화 | [03_init_select_usage_policy.sql](실행쿼리/simple/03_init_select_usage_policy.sql) |
-| 04 | 초기화 | [04_init_select_chunks.sql](실행쿼리/simple/04_init_select_chunks.sql) |
-| 05 | 초기화 | [05_init_select_hs_headings.sql](실행쿼리/simple/05_init_select_hs_headings.sql) |
-| 06 | 계획 | [06_plan_select_tariff_artifacts.sql](실행쿼리/simple/06_plan_select_tariff_artifacts.sql) |
-| 07 | 검색 | [07_retrieval_select_chunks_by_vector.sql](실행쿼리/simple/07_retrieval_select_chunks_by_vector.sql) |
-| 08 | 검색 | [08_retrieval_select_chunks_by_vector.sql](실행쿼리/simple/08_retrieval_select_chunks_by_vector.sql) |
-| 09 | 검색 | [09_retrieval_select_decisions.sql](실행쿼리/simple/09_retrieval_select_decisions.sql) |
-| 10 | 검색 | [10_retrieval_select_decision_items.sql](실행쿼리/simple/10_retrieval_select_decision_items.sql) |
-| 11 | 관세율 | [11_tariff_select_tariff_artifacts.sql](실행쿼리/simple/11_tariff_select_tariff_artifacts.sql) |
-| 12 | 관세율 | [12_tariff_select_rates.sql](실행쿼리/simple/12_tariff_select_rates.sql) |
-| 13 | 연번 | [13_entry_select_decision_ids_by_entry.sql](실행쿼리/simple/13_entry_select_decision_ids_by_entry.sql) |
-| 14 | 요청 끝 | [14_post_select_usage_policy.sql](실행쿼리/simple/14_post_select_usage_policy.sql) |
+| 00 | 초기화 | [00_init_select_schema_check.sql](실행쿼리/00_init_select_schema_check.sql) |
+| 01 | 초기화 | [01_init_select_territories.sql](실행쿼리/01_init_select_territories.sql) |
+| 02 | 초기화 | [02_init_select_sources.sql](실행쿼리/02_init_select_sources.sql) |
+| 03 | 초기화 | [03_init_select_usage_policy.sql](실행쿼리/03_init_select_usage_policy.sql) |
+| 04 | 초기화 | [04_init_select_chunks.sql](실행쿼리/04_init_select_chunks.sql) |
+| 05 | 초기화 | [05_init_select_hs_headings.sql](실행쿼리/05_init_select_hs_headings.sql) |
+| 06 | 계획 | [06_plan_select_tariff_artifacts.sql](실행쿼리/06_plan_select_tariff_artifacts.sql) |
+| 07 | 검색 | [07_retrieval_select_chunks_by_vector.sql](실행쿼리/07_retrieval_select_chunks_by_vector.sql) |
+| 08 | 검색 | [08_retrieval_select_chunks_by_vector.sql](실행쿼리/08_retrieval_select_chunks_by_vector.sql) |
+| 09 | 검색 | [09_retrieval_select_decisions.sql](실행쿼리/09_retrieval_select_decisions.sql) |
+| 10 | 검색 | [10_retrieval_select_decision_items.sql](실행쿼리/10_retrieval_select_decision_items.sql) |
+| 11 | 관세율 | [11_tariff_select_tariff_artifacts.sql](실행쿼리/11_tariff_select_tariff_artifacts.sql) |
+| 12 | 관세율 | [12_tariff_select_rates.sql](실행쿼리/12_tariff_select_rates.sql) |
+| 13 | 연번 | [13_entry_select_decision_ids_by_entry.sql](실행쿼리/13_entry_select_decision_ids_by_entry.sql) |
+| 14 | 요청 끝 | [14_post_select_usage_policy.sql](실행쿼리/14_post_select_usage_policy.sql) |
 
 ## 5. Python 처리와 데이터 전달
 
@@ -976,7 +762,7 @@ ORDER BY E.NATIONAL_CD_RAW, E.AGREEMENT_LABEL NULLS FIRST,                      
 
 | 항목 | 내용 |
 |---|---|
-| 실행 위치 | **Python 메모리**(`Corpus`, [소스](../../simple/service/trade_search_service.py)). Oracle은 색인 입력만 준다 |
+| 실행 위치 | **Python 메모리**(`Corpus`, [소스](../../../simple/service/trade_search_service.py)). Oracle은 색인 입력만 준다 |
 | 대상 1: 청크 | `select_chunks`가 읽은 청크 887행. 문서 한 건은 `unit_locator`(예: 연번·통칙 위치) + `chunk_body`를 이어 붙인 문자열이다. 결정 사례와 해석 규정을 `document_kind`로 나눠 검색한다 |
 | 대상 2: 품명 | `select_hs_headings`가 읽은 HS6 5,613행. 한 건은 `heading_name_ko`(상위 호 품명) + `name_ko` + `name_en`이다 |
 | 형태소 | Kiwi. 명사(`N*`)·동사(`V*`)와 외래어·숫자·한자·어근(`SL`,`SN`,`SH`,`XR`) 토큰의 표면형만 남기고, 질문에서는 일반어 불용어(관세, 세율, 수입, 품목, 번호 등)를 뺀다 |
@@ -1115,10 +901,10 @@ ORDER BY D.PUBLISHED_ON DESC, D.NOTICE_ENTRY_NO                                 
 | SQL 문장과 바인드 이름 | 소스에서 확인했다 |
 | Oracle 바인드 값, 호출 순서, 반환 행 수 | [로그 12-17]에서 확인했다(통합 전 `simple_project`, 같은 SQL). 행 내용은 로그에 없다 |
 | `simple`의 요청당 쿼리 수(`select_usage_policy` 3회 등) | 소스 분석 결과이며 실행 기록으로 확인하지 않았다(**미확인**) |
-| Oracle 벡터 SQL 실행 계획 | 확인하지 않음. 이 계정은 `V$SESSION` 조회 권한이 없어 `DBMS_XPLAN.DISPLAY_CURSOR`가 거부되었다([통합 쿼리 최적화 사전 분석](통합_쿼리_최적화_사전분석.md) 참고) |
+| Oracle 벡터 SQL 실행 계획 | 확인하지 않음. 이 계정은 `V$SESSION` 조회 권한이 없어 `DBMS_XPLAN.DISPLAY_CURSOR`가 거부되었다([통합 쿼리 최적화 사전 분석](../통합_쿼리_최적화_사전분석.md) 참고) |
 | 기존 `replay.sql` 기록 | 저장소와 로그 폴더에서 찾지 못했다(기록 기능은 코드에 있으나 파일이 남아 있지 않다) |
 | 같은 질문·같은 날의 Oracle·Neo4j 질문 전체 비교(LLM 호출 포함) | **미실시** |
 
 ## 9. 관련 문서
 
-[종합 안내](데이터_조회_상세설계.md) · [simple_graph 상세설계](simple_graph_데이터_조회_상세설계.md) · [simple_project 상세설계](simple_project_데이터_조회_상세설계.md) · [simple_project_graph 상세설계](simple_project_graph_데이터_조회_상세설계.md) · [README](../README.md) · [프로젝트 개발 가이드](../01_프로젝트/프로젝트_개발_가이드.md) · [Oracle RAG 설계](Oracle_RAG_설계.md) · [시스템 아키텍처](시스템_아키텍처.md) · [Multi-Agent 설계](Multi-Agent_설계.md) · [Oracle 테이블 정의서](../03_데이터베이스/Oracle_테이블_정의서.md) · [Oracle 논리관계 정의서](../03_데이터베이스/Oracle_논리관계_정의서.md) · [평가 검증결과](../05_평가/평가_검증결과.md)
+[종합 안내](../데이터_조회_상세설계.md) · [simple_graph 상세설계](../simple_graph/simple_graph_데이터_조회_상세설계.md) · [simple_project 상세설계](../simple_project/simple_project_데이터_조회_상세설계.md) · [simple_project_graph 상세설계](../simple_project_graph/simple_project_graph_데이터_조회_상세설계.md) · [README](../../README.md) · [프로젝트 개발 가이드](../../01_프로젝트/프로젝트_개발_가이드.md) · [Oracle RAG 설계](../Oracle_RAG_설계.md) · [시스템 아키텍처](../시스템_아키텍처.md) · [Multi-Agent 설계](../Multi-Agent_설계.md) · [Oracle 테이블 정의서](../../03_데이터베이스/Oracle_테이블_정의서.md) · [Oracle 논리관계 정의서](../../03_데이터베이스/Oracle_논리관계_정의서.md) · [평가 검증결과](../../05_평가/평가_검증결과.md)
