@@ -12,6 +12,7 @@
 
 | 찾는 것 | 한 줄 설명 |
 |---|---|
+| [LangGraph 흐름도 종합](02_아키텍처/LangGraph_흐름도.md) | 네 패키지 LangGraph 비교 그림·차이 표와 패키지별 흐름도 문서 4개(요약 흐름도, 노드별 작업·LLM·DB·코드 판단 주체·Supervisor 분기·복구를 그린 상세 흐름도). 패키지별 바로가기는 [아래 표](#패키지별-설계-문서-바로가기) |
 | [데이터 조회 상세설계](02_아키텍처/데이터_조회_상세설계.md) | 종합 안내: 네 패키지 비교, 쿼리 색인, 패키지별 상세설계 4개 문서(`simple`·`simple_graph`·`simple_project`·`simple_project_graph`) 링크. 각 문서는 한눈에 보기(실행 순서·호출 수) 다음에 쿼리마다 언제·목적·입력 값·원문을 실행 순서대로 설명 |
 | [통합 쿼리 전후 비교](05_평가/검색_성능_비교/통합쿼리_전후_비교.md) | 1차 통합(2026-12-19, 질문당 청크 검색+결정 조회 중앙값 4 → 2)과 2차 묶음 쿼리(2026-12-20, 질문당 DB 호출 평균 3.59 → 2.11)의 결과 동등성과 DB 호출 수·시간. 두 단계 수치는 합산하지 않는다, `matching_hits` 측정 |
 | [최종 보고](05_평가/검색_성능_비교/최종_보고.md) | 통합 쿼리 최적화와 키워드 DB 이관 시험의 결과·결정(Kiwi+BM25 유지)·미측정 항목 요약 |
@@ -42,9 +43,65 @@
 
 네 패키지는 서로 import하지 않는다. 두 그래프 패키지는 실행 중 Oracle에 접속하지 않으며, Oracle 보조 조회는 **미구현인 향후 선택 기능**이다.
 
+### 패키지별 설계 문서 바로가기
+
+패키지마다 네 칸이 모두 서로 다른 문서로 열린다.
+
+- **데이터 조회 설계**: 호출 구조, 실행 순서 전체 표, 조회 흐름 그림, 사용 테이블 (`<패키지>_데이터_조회_설계.md`)
+- **데이터 조회 상세설계**: 쿼리마다 언제·목적·입력 값·원문 (`<패키지>_데이터_조회_상세설계.md`)
+- **LangGraph**: 질문 한 건이 지나는 노드를 대표 순서대로 한 화면에 그린 요약 흐름도 (`<패키지>_LangGraph_요약흐름도.md`)
+- **LangGraph 상세**: 노드마다 하는 일, 판단 주체(LLM·DB·코드), Supervisor 조건 분기와 종료·복구를 그린 상세 흐름도 (`<패키지>_LangGraph_상세흐름도.md`)
+
+| 패키지 | 데이터 조회 설계 | 데이터 조회 상세설계 | LangGraph | LangGraph 상세 |
+|---|---|---|---|---|
+| [`simple`](../simple/) | [한눈에 보기](02_아키텍처/simple/simple_데이터_조회_설계.md) | [쿼리 상세](02_아키텍처/simple/simple_데이터_조회_상세설계.md) | [요약 흐름도](02_아키텍처/simple/simple_LangGraph_요약흐름도.md) | [상세 흐름도](02_아키텍처/simple/simple_LangGraph_상세흐름도.md) |
+| [`simple_project`](../simple_project/) | [한눈에 보기](02_아키텍처/simple_project/simple_project_데이터_조회_설계.md) | [쿼리 상세](02_아키텍처/simple_project/simple_project_데이터_조회_상세설계.md) | [요약 흐름도](02_아키텍처/simple_project/simple_project_LangGraph_요약흐름도.md) | [상세 흐름도](02_아키텍처/simple_project/simple_project_LangGraph_상세흐름도.md) |
+| [`simple_graph`](../simple_graph/) | [한눈에 보기](02_아키텍처/simple_graph/simple_graph_데이터_조회_설계.md) | [쿼리 상세](02_아키텍처/simple_graph/simple_graph_데이터_조회_상세설계.md) | [요약 흐름도](02_아키텍처/simple_graph/simple_graph_LangGraph_요약흐름도.md) | [상세 흐름도](02_아키텍처/simple_graph/simple_graph_LangGraph_상세흐름도.md) |
+| [`simple_project_graph`](../simple_project_graph/) | [한눈에 보기](02_아키텍처/simple_project_graph/simple_project_graph_데이터_조회_설계.md) | [쿼리 상세](02_아키텍처/simple_project_graph/simple_project_graph_데이터_조회_상세설계.md) | [요약 흐름도](02_아키텍처/simple_project_graph/simple_project_graph_LangGraph_요약흐름도.md) | [상세 흐름도](02_아키텍처/simple_project_graph/simple_project_graph_LangGraph_상세흐름도.md) |
+| 네 패키지 공통 | [종합 안내](02_아키텍처/데이터_조회_상세설계.md) | [쿼리 색인](02_아키텍처/데이터_조회_상세설계.md#3-쿼리-색인) | [네 패키지 비교](02_아키텍처/LangGraph_흐름도.md#1-네-패키지-한눈에-비교) | [Supervisor 배정 규칙](02_아키텍처/Multi-Agent_설계.md#4-supervisor의-배정-규칙-decide) |
+
+### LangGraph 흐름 한눈에 보기
+
+네 패키지가 질문 하나를 처리할 때 지나는 LangGraph 노드를 대표 순서로 놓았다. 실제 그래프는 노드가 일을 마칠 때마다 `supervisor`로 돌아오고, `supervisor`가 코드 규칙으로 다음에 할 일을 고르는 구조다. 필요 없는 노드는 건너뛴다. 패키지별 요약·상세 흐름도는 [위 표](#패키지별-설계-문서-바로가기)의 패키지 폴더 문서에, 비교 표와 소스에서 뽑은 노드·Edge 수는 [LangGraph 흐름도 종합](02_아키텍처/LangGraph_흐름도.md)에 있다.
+
+```mermaid
+flowchart TB
+    subgraph LA["simple · Oracle 기본판 (노드 8, Edge 12)"]
+        direction LR
+        a0(["시작"]) --> a1["planner"] --> a2["retrieval_agent"] --> a4["data_agent"] --> a5["answer_agent"] --> a6["code_check"] --> a9(["끝"])
+    end
+    subgraph LB["simple_graph · Neo4j 기본판 (노드 9, Edge 14)"]
+        direction LR
+        b0(["시작"]) --> b1["planner"] --> b2["retrieval_agent"] --> b3["graph_agent"] --> b4["data_agent"] --> b5["answer_agent"] --> b6["code_check"] --> b9(["끝"])
+    end
+    subgraph LC["simple_project · Oracle 실전판 (노드 10, Edge 15)"]
+        direction LR
+        c0(["시작"]) --> c7["input_guard"] --> c1["planner"] --> c2["retrieval_agent"] --> c4["data_agent"] --> c5["answer_agent"] --> c6["verification_agent"] --> c8["output_guard"] --> c9(["끝"])
+        c6 -.->|"근거 부족: 한 번 다시 검색"| c1
+        c6 -.->|"근거와 다름: 한 번 다시 쓰기"| c5
+    end
+    subgraph LD["simple_project_graph · Neo4j 실전판 (노드 11, Edge 17)"]
+        direction LR
+        d0(["시작"]) --> d7["input_guard"] --> d1["planner"] --> d2["retrieval_agent"] --> d3["graph_agent"] --> d4["data_agent"] --> d5["answer_agent"] --> d6["verification_agent"] --> d8["output_guard"] --> d9(["끝"])
+        d6 -.->|"근거 부족: 한 번 다시 검색"| d1
+        d6 -.->|"근거와 다름: 한 번 다시 쓰기"| d5
+    end
+    LA ~~~ LB ~~~ LC ~~~ LD
+    classDef ctrl fill:#e8dcff,stroke:#8b6fd0,color:#231a3d
+    classDef sup fill:#fff1b8,stroke:#d4a72c,color:#3a2e00
+    classDef agent fill:#d2e6ff,stroke:#4a90d9,color:#0e2a47
+    classDef search fill:#d3f0da,stroke:#4aa56a,color:#0f3320
+    classDef guard fill:#ffd6d6,stroke:#d86a6a,color:#4a1212
+    class a0,a9,b0,b9,c0,c9,d0,d9 ctrl
+    class a1,b1,c1,d1 sup
+    class a2,a4,a5,b2,b4,b5,c2,c4,c5,d2,d4,d5 agent
+    class b3,d3 search
+    class a6,b6,c6,c7,c8,d6,d7,d8 guard
+```
+
 ## 핵심 구성도
 
-간략한 전체 구성도다. 세부 구성도는 [아키텍처](02_아키텍처/시스템_아키텍처.md), Multi-Agent 흐름은 [Multi-Agent 설계](02_아키텍처/Multi-Agent_설계.md), 검색 흐름은 [RAG 설계](02_아키텍처/Oracle_RAG_설계.md)·[GraphRAG 설계](02_아키텍처/Neo4j_GraphRAG_설계.md), 실제 조회 SQL·Cypher는 [데이터 조회 상세 설계](02_아키텍처/데이터_조회_상세설계.md)(패키지별 4개 문서로 안내)에 있다.
+간략한 전체 구성도다. 세부 구성도는 [아키텍처](02_아키텍처/시스템_아키텍처.md), Multi-Agent 흐름은 [LangGraph 흐름도](02_아키텍처/LangGraph_흐름도.md)·[Multi-Agent 설계](02_아키텍처/Multi-Agent_설계.md), 검색 흐름은 [RAG 설계](02_아키텍처/Oracle_RAG_설계.md)·[GraphRAG 설계](02_아키텍처/Neo4j_GraphRAG_설계.md), 실제 조회 SQL·Cypher는 [데이터 조회 상세 설계](02_아키텍처/데이터_조회_상세설계.md)(패키지별 4개 문서로 안내)에 있다.
 
 **범례** (모든 문서의 색상 의미는 같다): 보라 Controller·Workflow·화면 / 노랑 Supervisor·Planner / 파랑 업무 Agent / 초록 검색 기술·GraphRAG·Repository / 빨강 Guardrails·Verification / 남색 데이터베이스 / 회색 외부 서비스·관측·도구. 실선은 호출·데이터 흐름, 점선은 조건부·선택·미구현, 마름모는 분기, 원통은 DB, 둥근 양끝은 START/END다.
 
@@ -145,24 +202,32 @@ src/trade_compliance_assistant/
 
 ### 02. 아키텍처
 
-현재 시스템의 구조와 처리 흐름.
+현재 시스템의 구조와 처리 흐름. 여러 패키지에 걸친 공통 문서는 `02_아키텍처/` 바로 아래에, 패키지 하나에만 해당하는 문서는 [패키지별 폴더](#패키지별-폴더)에 있다.
 
 | 문서 | 내용 |
 |---|---|
 | [Guardrails Verification 설계](02_아키텍처/Guardrails_Verification_설계.md) | 입력·문서·출력 안전 검사, 답변 근거 검증, 보류·차단·복구 정책 |
 | [품목분류 판별 설계](02_아키텍처/품목분류_판별_설계.md) | 단품·세트·복합 판별 규칙, LLM 사실 추출, HS 후보 선정, 통칙 검색, 조건부 답변, 한계 |
 | [Multi-Agent 설계](02_아키텍처/Multi-Agent_설계.md) | LangGraph `StateGraph`·공유 State, 규칙 기반 Supervisor의 배정·종료·복구, 각 Agent의 실제 구현 |
+| [LangGraph 흐름도 종합](02_아키텍처/LangGraph_흐름도.md) | 네 패키지 LangGraph 비교: 대표 실행 순서 비교 그림, Supervisor 허브 구조, 차이 표, 패키지별 흐름도 문서 목록, 소스에서 뽑은 노드·Edge 수 |
 | [데이터 조회 상세 설계](02_아키텍처/데이터_조회_상세설계.md) | 종합 안내: 네 패키지의 조회 위치 비교, 쿼리 색인, 갱신 절차, 읽기 전용 실측 비교(1차 통합 전 기준값), 문서 분리·초안 통합 검증 |
-| [simple 데이터 조회 상세설계](02_아키텍처/simple_데이터_조회_상세설계.md) | Oracle 기본형 RAG: 실행 순서표, 분리 SQL 12개의 언제·목적·입력 값·원문, BM25·RRF(Python), 대표 질문 흐름, 실제 값 실행 쿼리 링크 |
-| [simple_graph 데이터 조회 상세설계](02_아키텍처/simple_graph_데이터_조회_상세설계.md) | Neo4j 기본형 GraphRAG: 노드·관계 모형, 분리 Cypher 15개(관계 탐색 고정 4종과 hop 포함), 관세율 JSON 판정, 대표 질문 흐름, 실제 값 실행 쿼리 링크 |
-| [simple_project 데이터 조회 상세설계](02_아키텍처/simple_project_데이터_조회_상세설계.md) | Oracle 묶음 SQL 실전형: 대표 실행 흐름과 질문 유형별 분기, 묶음 A(정책·관세율 원천)·묶음 B(검색·근거 결정·원문)·관세율 쿼리의 원문·반환 구조·실제 실행 결과, 비교·재검색용 조건부 쿼리, 최적화 이력과 실측 성능 |
-| [simple_project_graph 데이터 조회 상세설계](02_아키텍처/simple_project_graph_데이터_조회_상세설계.md) | Neo4j 묶음 Cypher 실전형: 대표 실행 흐름과 질문 유형별 분기, 묶음 A·B와 관계 탐색 4종을 묶은 묶음 D의 원문·반환 구조·실제 실행 결과, 관세율 JSON, 최적화 이력과 실측 성능 |
 | [통합 쿼리 최적화 사전 분석](02_아키텍처/통합_쿼리_최적화_사전분석.md) | `simple_project`·`simple_project_graph`의 키워드·벡터·RRF·상세 조회를 SQL·Cypher 한 문장으로 통합하는 설계 방향, 환경·권한 조사, 실측 결과, 시험 계획(설계·사전 조사 기록. 구현 결과는 [통합 쿼리 전후 비교](05_평가/검색_성능_비교/통합쿼리_전후_비교.md)) |
 | [전문 검색 시험 실행 계획](02_아키텍처/전문검색_시험_실행계획.md) | 시험 인덱스 권한 확인 결과, 권한·DDL·삭제 SQL 위치, Neo4j `cjk` 설계, 비교 변형·지표·판정 기준, 평가 도구 변경 이력, 승인 요청 형식 (작성만, 미실행) |
 | [전문 검색 인덱스 준비 계획](02_아키텍처/전문검색_인덱스_준비계획.md) | Oracle Text·Neo4j Full-text 인덱스의 최소 권한, DDL 초안, 한국어 분석 방식 비교, 예상 용량, 삭제·복구 (계획만, 미실행) |
 | [Neo4j GraphRAG 설계](02_아키텍처/Neo4j_GraphRAG_설계.md) | 독립 Neo4j 검색, 고정 Cypher, 관계 탐색(Multi-hop), M3 `rates_json` 관세율 검증, Oracle 대조 경로 |
 | [Oracle RAG 설계](02_아키텍처/Oracle_RAG_설계.md) | SQL JOIN·정형 조회, 벡터·키워드(BM25)·RRF, 검색 결과와 관세율 조회의 연결 |
 | [시스템 아키텍처](02_아키텍처/시스템_아키텍처.md) | 네 패키지의 역할과 실행 DB, Controller·Service·Repository·DB·외부 서비스 연결, 현재 구현과 목표 설계 |
+
+#### 패키지별 폴더
+
+패키지 하나에만 해당하는 설계 문서와 실행 쿼리는 `02_아키텍처/<패키지>/` 폴더에 있다. 문서는 패키지마다 4개다: LangGraph 요약 흐름도(대표 실행 순서), LangGraph 상세 흐름도(노드별 작업·판단 주체·분기·복구), 데이터 조회 설계(호출 구조·실행 순서 표·조회 흐름 그림·테이블), 데이터 조회 상세설계(쿼리마다 언제·목적·입력 값·원문).
+
+| 폴더 | 구분 | LangGraph 흐름도 (요약 · 상세) | 데이터 조회 (설계 · 상세설계) | 실제 값 쿼리·결과 |
+|---|---|---|---|---|
+| [`simple/`](02_아키텍처/simple/) | Oracle 기본판 | [요약 흐름도](02_아키텍처/simple/simple_LangGraph_요약흐름도.md) · [상세 흐름도](02_아키텍처/simple/simple_LangGraph_상세흐름도.md) | [설계 (한눈에 보기)](02_아키텍처/simple/simple_데이터_조회_설계.md) · [상세설계 (쿼리 상세)](02_아키텍처/simple/simple_데이터_조회_상세설계.md) | [실행쿼리](02_아키텍처/simple/실행쿼리/) |
+| [`simple_graph/`](02_아키텍처/simple_graph/) | Neo4j 기본판 | [요약 흐름도](02_아키텍처/simple_graph/simple_graph_LangGraph_요약흐름도.md) · [상세 흐름도](02_아키텍처/simple_graph/simple_graph_LangGraph_상세흐름도.md) | [설계 (한눈에 보기)](02_아키텍처/simple_graph/simple_graph_데이터_조회_설계.md) · [상세설계 (쿼리 상세)](02_아키텍처/simple_graph/simple_graph_데이터_조회_상세설계.md) | [실행쿼리](02_아키텍처/simple_graph/실행쿼리/) |
+| [`simple_project/`](02_아키텍처/simple_project/) | Oracle 실전판 | [요약 흐름도](02_아키텍처/simple_project/simple_project_LangGraph_요약흐름도.md) · [상세 흐름도](02_아키텍처/simple_project/simple_project_LangGraph_상세흐름도.md) | [설계 (한눈에 보기)](02_아키텍처/simple_project/simple_project_데이터_조회_설계.md) · [상세설계 (쿼리 상세)](02_아키텍처/simple_project/simple_project_데이터_조회_상세설계.md) | [실행쿼리](02_아키텍처/simple_project/실행쿼리/) · [실행결과](02_아키텍처/simple_project/실행결과/) |
+| [`simple_project_graph/`](02_아키텍처/simple_project_graph/) | Neo4j 실전판 | [요약 흐름도](02_아키텍처/simple_project_graph/simple_project_graph_LangGraph_요약흐름도.md) · [상세 흐름도](02_아키텍처/simple_project_graph/simple_project_graph_LangGraph_상세흐름도.md) | [설계 (한눈에 보기)](02_아키텍처/simple_project_graph/simple_project_graph_데이터_조회_설계.md) · [상세설계 (쿼리 상세)](02_아키텍처/simple_project_graph/simple_project_graph_데이터_조회_상세설계.md) | [실행쿼리](02_아키텍처/simple_project_graph/실행쿼리/) |
 
 ### 03. 데이터베이스
 
@@ -301,7 +366,7 @@ Oracle 표준 적용 매핑과 실행 지시문은 내부 작업 계획 문서�
 문서는 위에서 아래로 읽으면 전체에서 세부로 내려가도록 이어져 있다.
 
 1. [프로젝트 개요](01_프로젝트/프로젝트_개요.md) → [아키텍처](02_아키텍처/시스템_아키텍처.md): 무엇을 하는지, 어떤 계층으로 이어지는지.
-2. [Multi-Agent 설계](02_아키텍처/Multi-Agent_설계.md): 질문 한 건이 Agent를 거쳐 가는 과정.
+2. [LangGraph 흐름도](02_아키텍처/LangGraph_흐름도.md) → [Multi-Agent 설계](02_아키텍처/Multi-Agent_설계.md): 질문 한 건이 Agent를 거쳐 가는 과정(그림 먼저, 규칙·State는 다음).
 3. [RAG 설계](02_아키텍처/Oracle_RAG_설계.md) → [GraphRAG 설계](02_아키텍처/Neo4j_GraphRAG_설계.md): 검색 알고리즘과 데이터 조회의 차이.
 4. [Guardrails 설계](02_아키텍처/Guardrails_Verification_설계.md) → [평가](05_평가/평가_검증결과.md) → [개발 이력](06_작업이력/개발_이력.md): 안전·검증, 측정 결과와 한계, 변천.
 

@@ -5,6 +5,7 @@
 
 | 찾는 것 | 한 줄 설명 |
 |---|---|
+| [LangGraph 흐름도 종합](src/trade_compliance_assistant/docs/02_아키텍처/LangGraph_흐름도.md) | 네 패키지 LangGraph 비교 그림·차이 표와 패키지별 흐름도 문서 4개(요약 흐름도, 노드별 작업·LLM·DB·코드 판단 주체·분기·복구를 그린 상세 흐름도). 패키지별 링크는 [아래 표](#패키지별-설계-문서-바로가기) |
 | [데이터 조회 상세설계](src/trade_compliance_assistant/docs/02_아키텍처/데이터_조회_상세설계.md) | 종합 안내: 네 패키지 비교, 쿼리 색인, 패키지별 상세설계 4개 문서(`simple`·`simple_graph`·`simple_project`·`simple_project_graph`) 링크. 각 문서는 실제 SQL·Cypher를 실행 순서대로 ①~⑨ 항목으로 설명 |
 | [통합 쿼리 전후 비교](src/trade_compliance_assistant/docs/05_평가/검색_성능_비교/통합쿼리_전후_비교.md) | 통합 전후 결과 동등성과 DB 호출 수·시간(질문당 DB 호출 중앙값 4 → 2), `matching_hits` 측정 |
 | [최종 보고](src/trade_compliance_assistant/docs/05_평가/검색_성능_비교/최종_보고.md) | 통합 쿼리 최적화와 키워드 DB 이관 시험의 결과·결정(Kiwi+BM25 유지)·미측정 항목 요약 |
@@ -35,6 +36,17 @@ uv run python -m trade_compliance_assistant.simple.main "유모차용 햇빛가�
 아래 독립 실행 구조는 소스에 반영되어 있다. `simple_graph`·`simple_project_graph` 는 실행 중 Oracle 에 접속하지 않고 Neo4j 만 사용한다. 구현은 개인 아카이브(`darkping1980/my-project-archive`)에서 개발한 것을 옮겼고, 아래 평가·측정 결과는 그 저장소에서 측정한 것이며 이 저장소에서 다시 검증한 값이 아니다.
 
 상세 설계는 패키지 문서를 본다: [프로젝트 개요](src/trade_compliance_assistant/docs/01_프로젝트/프로젝트_개요.md) · [아키텍처](src/trade_compliance_assistant/docs/02_아키텍처/시스템_아키텍처.md) · [Multi-Agent 설계](src/trade_compliance_assistant/docs/02_아키텍처/Multi-Agent_설계.md) ([LangGraph 실행 그래프](src/trade_compliance_assistant/docs/02_아키텍처/Multi-Agent_설계.md#a-실제-구현-그래프-langgraph에서-추출)) · [RAG 설계](src/trade_compliance_assistant/docs/02_아키텍처/Oracle_RAG_설계.md) · [GraphRAG 설계](src/trade_compliance_assistant/docs/02_아키텍처/Neo4j_GraphRAG_설계.md) · [Guardrails·Verification](src/trade_compliance_assistant/docs/02_아키텍처/Guardrails_Verification_설계.md) · [평가](src/trade_compliance_assistant/docs/05_평가/평가_검증결과.md) · [개발 이력](src/trade_compliance_assistant/docs/06_작업이력/개발_이력.md)
+
+#### 패키지별 설계 문서 바로가기
+
+| 패키지 (소스) | 실행 DB | 역할 | 데이터 조회 설계 | 데이터 조회 상세설계 | LangGraph | LangGraph 상세 | 설계 문서 폴더 |
+|---|---|---|---|---|---|---|---|
+| [`simple`](src/trade_compliance_assistant/simple/) | Oracle | 기본 RDB 기반 RAG | [한눈에 보기](src/trade_compliance_assistant/docs/02_아키텍처/simple/simple_데이터_조회_설계.md) | [쿼리 상세](src/trade_compliance_assistant/docs/02_아키텍처/simple/simple_데이터_조회_상세설계.md) | [요약 흐름도](src/trade_compliance_assistant/docs/02_아키텍처/simple/simple_LangGraph_요약흐름도.md) | [상세 흐름도](src/trade_compliance_assistant/docs/02_아키텍처/simple/simple_LangGraph_상세흐름도.md) | [폴더](src/trade_compliance_assistant/docs/02_아키텍처/simple/) |
+| [`simple_project`](src/trade_compliance_assistant/simple_project/) | Oracle | 실전 RDB 기반 RAG | [한눈에 보기](src/trade_compliance_assistant/docs/02_아키텍처/simple_project/simple_project_데이터_조회_설계.md) | [쿼리 상세](src/trade_compliance_assistant/docs/02_아키텍처/simple_project/simple_project_데이터_조회_상세설계.md) | [요약 흐름도](src/trade_compliance_assistant/docs/02_아키텍처/simple_project/simple_project_LangGraph_요약흐름도.md) | [상세 흐름도](src/trade_compliance_assistant/docs/02_아키텍처/simple_project/simple_project_LangGraph_상세흐름도.md) | [폴더](src/trade_compliance_assistant/docs/02_아키텍처/simple_project/) |
+| [`simple_graph`](src/trade_compliance_assistant/simple_graph/) | Neo4j | 기본 독립 GraphRAG | [한눈에 보기](src/trade_compliance_assistant/docs/02_아키텍처/simple_graph/simple_graph_데이터_조회_설계.md) | [쿼리 상세](src/trade_compliance_assistant/docs/02_아키텍처/simple_graph/simple_graph_데이터_조회_상세설계.md) | [요약 흐름도](src/trade_compliance_assistant/docs/02_아키텍처/simple_graph/simple_graph_LangGraph_요약흐름도.md) | [상세 흐름도](src/trade_compliance_assistant/docs/02_아키텍처/simple_graph/simple_graph_LangGraph_상세흐름도.md) | [폴더](src/trade_compliance_assistant/docs/02_아키텍처/simple_graph/) |
+| [`simple_project_graph`](src/trade_compliance_assistant/simple_project_graph/) | Neo4j | 실전 독립 GraphRAG | [한눈에 보기](src/trade_compliance_assistant/docs/02_아키텍처/simple_project_graph/simple_project_graph_데이터_조회_설계.md) | [쿼리 상세](src/trade_compliance_assistant/docs/02_아키텍처/simple_project_graph/simple_project_graph_데이터_조회_상세설계.md) | [요약 흐름도](src/trade_compliance_assistant/docs/02_아키텍처/simple_project_graph/simple_project_graph_LangGraph_요약흐름도.md) | [상세 흐름도](src/trade_compliance_assistant/docs/02_아키텍처/simple_project_graph/simple_project_graph_LangGraph_상세흐름도.md) | [폴더](src/trade_compliance_assistant/docs/02_아키텍처/simple_project_graph/) |
+
+네 패키지 공통: [데이터 조회 종합 안내](src/trade_compliance_assistant/docs/02_아키텍처/데이터_조회_상세설계.md) · [LangGraph 흐름도 종합(네 패키지 비교)](src/trade_compliance_assistant/docs/02_아키텍처/LangGraph_흐름도.md) · [Multi-Agent 설계](src/trade_compliance_assistant/docs/02_아키텍처/Multi-Agent_설계.md) · [시스템 아키텍처](src/trade_compliance_assistant/docs/02_아키텍처/시스템_아키텍처.md)
 
 통합 쿼리 최적화(`simple_project`·`simple_project_graph`의 벡터·RRF·상위 후보·상세 조회 통합, 질문당 DB 호출 중앙값 4 → 2)와 키워드 DB 이관(Oracle Text·Neo4j `cjk`) 시험 결과는 [최종 보고](src/trade_compliance_assistant/docs/05_평가/검색_성능_비교/최종_보고.md)에 있다. 수치는 개인 아카이브 환경에서 측정한 값이며 이 저장소에서 다시 검증한 값이 아니다.
 

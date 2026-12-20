@@ -2,7 +2,7 @@
 
 Neo4j 그래프 DB를 쓰는 두 패키지 `simple_graph`(기본)와 `simple_project_graph`(실전)의 검색, 고정 Cypher, 관계 탐색, 관세율 JSON(M3) 조회를 설명한다. 기준은 `main` 커밋 `960ada7`의 소스다. Oracle RDB 기반 RAG는 [RAG 설계](Oracle_RAG_설계.md)에 있다.
 
-> **실전형 `simple_project_graph`의 최종 조회 방식 (2026-12-20).** 검색 구조(벡터 + BM25 + RRF)와 관계 탐색 4종의 경로 모양은 두 패키지에 공통이지만, `simple_project_graph`는 정책·관세율 원천을 묶음 A `select_plan_bundle`, 벡터 인덱스 검색·RRF·근거 결정 고르기·결정 원문을 묶음 B `select_search_bundle`, 관계 탐색 4종·새 결정 고르기·결정 원문을 묶음 D `select_graph_bundle` 한 번씩으로 읽는다. 비교 질문과 넓힌 재검색은 1차 통합 Cypher `select_fused_chunks`·`select_decisions`를 쓴다. 쿼리별 실행 순서·반환 구조·실제 결과와 실측 성능은 [simple_project_graph 데이터 조회 상세설계](simple_project_graph_데이터_조회_상세설계.md)에 있다.
+> **실전형 `simple_project_graph`의 최종 조회 방식 (2026-12-20).** 검색 구조(벡터 + BM25 + RRF)와 관계 탐색 4종의 경로 모양은 두 패키지에 공통이지만, `simple_project_graph`는 정책·관세율 원천을 묶음 A `select_plan_bundle`, 벡터 인덱스 검색·RRF·근거 결정 고르기·결정 원문을 묶음 B `select_search_bundle`, 관계 탐색 4종·새 결정 고르기·결정 원문을 묶음 D `select_graph_bundle` 한 번씩으로 읽는다. 비교 질문과 넓힌 재검색은 1차 통합 Cypher `select_fused_chunks`·`select_decisions`를 쓴다. 쿼리별 실행 순서·반환 구조·실제 결과와 실측 성능은 [simple_project_graph 데이터 조회 상세설계](simple_project_graph/simple_project_graph_데이터_조회_상세설계.md)에 있다.
 
 문서 목차: [README](../README.md) · [아키텍처](시스템_아키텍처.md) · [Multi-Agent 설계](Multi-Agent_설계.md) · [RAG 설계](Oracle_RAG_설계.md) · [Guardrails 설계](Guardrails_Verification_설계.md) · [평가](../05_평가/평가_검증결과.md)
 
@@ -313,4 +313,4 @@ sequenceDiagram
 
 ## 12. 관련 문서
 
-[README](../README.md) · [아키텍처](시스템_아키텍처.md) · [Multi-Agent 설계](Multi-Agent_설계.md) · [RAG 설계](Oracle_RAG_설계.md) · [Guardrails 설계](Guardrails_Verification_설계.md) · [평가](../05_평가/평가_검증결과.md) · [Neo4j_초기_그래프_설계.md](../06_작업이력/설계/Neo4j_초기_그래프_설계.md)(이전 시점 설계) · [simple_graph 데이터 조회 상세설계](simple_graph_데이터_조회_상세설계.md) · [simple_project_graph 데이터 조회 상세설계](simple_project_graph_데이터_조회_상세설계.md)
+[README](../README.md) · [아키텍처](시스템_아키텍처.md) · [Multi-Agent 설계](Multi-Agent_설계.md) · [RAG 설계](Oracle_RAG_설계.md) · [Guardrails 설계](Guardrails_Verification_설계.md) · [평가](../05_평가/평가_검증결과.md) · [Neo4j_초기_그래프_설계.md](../06_작업이력/설계/Neo4j_초기_그래프_설계.md)(이전 시점 설계) · [simple_graph 데이터 조회 상세설계](simple_graph/simple_graph_데이터_조회_상세설계.md) · [simple_project_graph 데이터 조회 상세설계](simple_project_graph/simple_project_graph_데이터_조회_상세설계.md)
