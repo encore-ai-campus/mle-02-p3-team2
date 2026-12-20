@@ -61,21 +61,21 @@ flowchart LR
 
 ```mermaid
 flowchart TD
-    Q["사용자 질문"] --> IG{"input_guard<br/>TradeGuardService.check_input"}
+    Q["사용자 질문"] --> IG{"input_guard: 질문 안전 검사<br/>(check_input)"}
     IG -->|"위험 요청"| B1["BLOCKED unsafe_input<br/>고정 안내 · 종료"]
     IG -->|"무역과 무관"| W1["WITHHELD out_of_scope<br/>고정 안내 · 종료"]
     IG -->|"통과"| AG["Planner · Retrieval · Graph · Data<br/>근거 수집"]
-    AG --> DG{"document_guard<br/>check_documents<br/>(재생성·정형 답변 전환 복구에서는 생략)"}
-    DG -->|"조종 지시문 발견"| B2["BLOCKED unsafe_document"]
+    AG --> DG{"document_guard: 검색 자료 안전 검사<br/>(check_documents, 같은 근거로 다시 쓸 때는 생략)"}
+    DG -->|"자료에 AI를 조종하려는 지시문이 있음"| B2["BLOCKED unsafe_document"]
     DG -->|"통과"| GEN["answer_agent<br/>답변 생성"]
-    GEN --> VE{"verification_agent<br/>TradeVerificationService.review"}
-    VE -->|"policy_violation"| B3["BLOCKED policy_violation"]
-    VE -->|"supported"| OG{"output_guard<br/>check_output"}
+    GEN --> VE{"verification_agent: 답변 검증<br/>(review)"}
+    VE -->|"사용 제한 자료를 씀 (policy_violation)"| B3["BLOCKED policy_violation"]
+    VE -->|"근거와 맞음 (supported)"| OG{"output_guard: 최종 답변 안전 검사<br/>(check_output)"}
     OG -->|"위험 답변"| B4["BLOCKED unsafe_output"]
     OG -->|"통과"| OK["ANSWERED<br/>답변 + 안내 문구"]
-    VE -->|"insufficient · unsupported · conflicting<br/>(복구 0회 사용)"| RC["복구 1회<br/>재검색 또는 재생성"]
+    VE -->|"근거 부족·근거와 다름·서로 어긋남<br/>(insufficient · unsupported · conflicting, 아직 다시 하기 전)"| RC["복구 1회<br/>재검색 또는 재생성"]
     RC --> AG
-    VE -->|"unavailable · invalid_data<br/>또는 복구 소진"| W2["WITHHELD<br/>사유 코드 기록"]
+    VE -->|"검증 못 함·조회 결과 이상<br/>또는 이미 한 번 다시 함 (unavailable · invalid_data)"| W2["WITHHELD<br/>사유 코드 기록"]
     classDef ctrl fill:#e8dcff,stroke:#8b6fd0,color:#231a3d
     classDef sup fill:#fff1b8,stroke:#d4a72c,color:#3a2e00
     classDef agent fill:#d2e6ff,stroke:#4a90d9,color:#0e2a47

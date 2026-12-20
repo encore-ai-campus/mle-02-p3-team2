@@ -174,15 +174,15 @@ flowchart TD
     E(["END"])
 
     S --> IG
-    IG -->|"after_input: 차단·보류 상태 있음"| E
-    IG -->|"after_input: 통과"| SU
-    SU -->|"next_agent = planner"| PL
-    SU -->|"next_agent = retrieval_agent"| RE
-    SU -->|"next_agent = graph_agent"| GR
-    SU -->|"next_agent = data_agent"| DA
-    SU -->|"next_agent = answer_agent"| AN
-    SU -->|"next_agent = verification_agent"| VE
-    SU -->|"next_agent = finish"| OG
+    IG -->|"차단·보류로 끝남 (after_input)"| E
+    IG -->|"통과 (after_input)"| SU
+    SU -->|"질문 분석"| PL
+    SU -->|"사례·규정 검색"| RE
+    SU -->|"관계 탐색"| GR
+    SU -->|"HS 후보·관세율"| DA
+    SU -->|"답변 쓰기"| AN
+    SU -->|"답변 검증"| VE
+    SU -->|"끝내기로 결정 (finish)"| OG
     PL --> SU
     RE --> SU
     GR --> SU
@@ -236,34 +236,34 @@ State는 `total=False`라서 처음부터 모든 키가 있지 않다. Superviso
 
 ```mermaid
 flowchart TD
-    A["decide(state)"] --> B{"status가 이미 정해짐?"}
-    B -->|"예"| FIN1["finish: 앞 단계에서 종료"]
-    B -->|"아니오"| C{"supervisor_steps ≥ 12?"}
-    C -->|"예"| FIN2["finish: WITHHELD step_limit"]
-    C -->|"아니오"| D{"analysis 없음?"}
+    A["decide(state)"] --> B{"앞 단계에서 끝내기로<br/>이미 정했나? (status)"}
+    B -->|"예"| FIN1["끝냄: 앞 단계에서 이미 정함"]
+    B -->|"아니오"| C{"배정을 12번 넘게 했나?<br/>(무한 반복 방지)"}
+    C -->|"예"| FIN2["끝냄: 보류<br/>반복 한도 초과 (step_limit)"]
+    C -->|"아니오"| D{"처음 들어온 질문인가?<br/>(질문 분석 전, analysis 없음)"}
     D -->|"예"| PLN["planner"]
-    D -->|"아니오"| E{"analysis.in_scope 거짓?"}
-    E -->|"예"| FIN3["finish: WITHHELD out_of_scope"]
-    E -->|"아니오"| F{"replan 표시?"}
+    D -->|"아니오"| E{"무역·관세 질문이 아닌가?<br/>(in_scope 거짓)"}
+    E -->|"예"| FIN3["끝냄: 보류<br/>업무 범위 밖 (out_of_scope)"]
+    E -->|"아니오"| F{"다시 검색하라는<br/>표시가 있나? (replan)"}
     F -->|"예"| PLN
-    F -->|"아니오"| G{"plan.search 이고 evidence 가 None?"}
+    F -->|"아니오"| G{"사례·규정 검색이 필요한데<br/>아직 안 했나? (plan.search, evidence)"}
     G -->|"예"| RET["retrieval_agent"]
-    G -->|"아니오"| H{"(graph) plan.graph 있고 graph 가 None?"}
+    G -->|"아니오"| H{"(graph) 관계를 묻는데<br/>아직 탐색 안 했나? (plan.graph)"}
     H -->|"예"| GRA["graph_agent"]
-    H -->|"아니오"| I{"plan.data 이고 tariffs 가 None?"}
+    H -->|"아니오"| I{"HS 후보·관세율이 필요한데<br/>아직 조회 안 했나? (plan.data, tariffs)"}
     I -->|"예"| DAT["data_agent"]
-    I -->|"아니오"| J{"search_only?"}
-    J -->|"예"| FIN4["finish: 근거만 조립"]
-    J -->|"아니오"| K{"비교 대상 근거 없음 + 답변 전 + 복구 0회?"}
-    K -->|"예"| PLN2["planner 재검색 (복구 1회 사용)"]
-    K -->|"아니오"| L{"documents 없음?"}
-    L -->|"예, 정책 제한 아님, 복구 0회"| PLN2
-    L -->|"예, 그 밖"| FIN5["finish: WITHHELD policy_restricted 또는 insufficient_evidence"]
-    L -->|"아니오"| M{"answer 가 None?"}
-    M -->|"예"| ANS["answer_agent (근거 조립)"]
-    M -->|"아니오"| N{"verification 이 None?"}
-    N -->|"예"| VER["verification_agent"]
-    N -->|"아니오"| O["after_verification: 판정에 따라 종료·복구"]
+    I -->|"아니오"| J{"근거만 달라는<br/>검색 전용 요청인가?"}
+    J -->|"예"| FIN4["끝냄: 근거만 반환"]
+    J -->|"아니오"| K{"비교 대상 중 근거 못 찾은 것이 있고<br/>아직 다시 검색하기 전인가?"}
+    K -->|"예"| PLN2["planner: 다시 검색<br/>(다시 하기 한 번 사용)"]
+    K -->|"아니오"| L{"찾은 근거가 하나도 없나?<br/>(documents)"}
+    L -->|"예 · 사용 제한 때문은 아님 · 다시 검색하기 전"| PLN2
+    L -->|"예 · 그 밖"| FIN5["끝냄: 보류<br/>사용 제한 또는 근거 부족"]
+    L -->|"아니오"| M{"아직 답변을 안 썼나?"}
+    M -->|"예"| ANS["answer_agent<br/>(근거를 묶고 답변 쓰기)"]
+    M -->|"아니오"| N{"아직 답변 검증을 안 했나?"}
+    N -->|"예"| VER["verification_agent<br/>답변 검증"]
+    N -->|"아니오"| O["검증 판정에 따라 끝내거나 다시 하기<br/>(after_verification, 4.1)"]
     classDef ctrl fill:#e8dcff,stroke:#8b6fd0,color:#231a3d
     classDef sup fill:#fff1b8,stroke:#d4a72c,color:#3a2e00
     classDef agent fill:#d2e6ff,stroke:#4a90d9,color:#0e2a47
@@ -282,17 +282,17 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-    V["Verification 판정 verdict"] --> P{"policy_violation?"}
-    P -->|"예"| BL["finish: BLOCKED<br/>다시 만들지 않음"]
-    P -->|"아니오"| SP{"supported?"}
-    SP -->|"예"| OK["finish: ANSWERED<br/>→ output_guard"]
-    SP -->|"아니오"| UN{"unavailable 또는 invalid_data<br/>또는 복구 이미 1회 사용?"}
-    UN -->|"예"| WH["finish: WITHHELD<br/>사유 코드 기록"]
-    UN -->|"아니오"| GP{"(graph) insufficient 이고<br/>그래프 사용이 정책 제한?"}
-    GP -->|"예"| WH2["finish: WITHHELD policy_restricted"]
-    GP -->|"아니오"| IN{"insufficient?"}
-    IN -->|"예"| RS["planner 재검색<br/>검색 결과·답변 초기화"]
-    IN -->|"아니오: unsupported 또는 conflicting"| RG["answer_agent 재생성<br/>답변·판정만 초기화, 근거 유지"]
+    V["답변 검증 판정 (verdict)"] --> P{"사용 제한 자료를 썼나?<br/>(policy_violation)"}
+    P -->|"예"| BL["끝냄: 차단<br/>다시 만들지 않음"]
+    P -->|"아니오"| SP{"답변이 근거와 맞나?<br/>(supported)"}
+    SP -->|"예"| OK["끝냄: 답변 완료<br/>→ output_guard"]
+    SP -->|"아니오"| UN{"검증을 못 했거나 조회 결과가 이상하거나<br/>이미 한 번 다시 했나?<br/>(unavailable · invalid_data · 복구 1회 사용)"}
+    UN -->|"예"| WH["끝냄: 보류<br/>사유 기록"]
+    UN -->|"아니오"| GP{"(graph) 근거 부족인데<br/>관계 탐색 자료가 사용 제한인가?"}
+    GP -->|"예"| WH2["끝냄: 보류<br/>사용 제한"]
+    GP -->|"아니오"| IN{"근거가 부족한가?<br/>(insufficient)"}
+    IN -->|"예"| RS["planner: 다시 검색<br/>찾은 근거·답변을 지움"]
+    IN -->|"아니오: 근거와 다르거나 서로 어긋남 (unsupported · conflicting)"| RG["answer_agent: 다시 쓰기<br/>답변·판정만 지우고 근거는 유지"]
     classDef ctrl fill:#e8dcff,stroke:#8b6fd0,color:#231a3d
     classDef sup fill:#fff1b8,stroke:#d4a72c,color:#3a2e00
     classDef agent fill:#d2e6ff,stroke:#4a90d9,color:#0e2a47
@@ -444,4 +444,4 @@ sequenceDiagram
 
 ## 11. 관련 문서
 
-[README](../README.md) · [아키텍처](시스템_아키텍처.md) · [RAG 설계](Oracle_RAG_설계.md) · [GraphRAG 설계](Neo4j_GraphRAG_설계.md) · [Guardrails 설계](Guardrails_Verification_설계.md) · [평가](../05_평가/평가_검증결과.md) · [개발 이력](../06_작업이력/개발_이력.md) · [데이터 조회 상세설계](데이터_조회_상세설계.md)(Agent별 실제 SQL·Cypher 호출 순서)
+[README](../README.md) · [LangGraph 흐름도 종합](LangGraph_흐름도.md)(네 패키지 비교, 패키지별 요약·상세 흐름도 문서 목록) · [아키텍처](시스템_아키텍처.md) · [RAG 설계](Oracle_RAG_설계.md) · [GraphRAG 설계](Neo4j_GraphRAG_설계.md) · [Guardrails 설계](Guardrails_Verification_설계.md) · [평가](../05_평가/평가_검증결과.md) · [개발 이력](../06_작업이력/개발_이력.md) · [데이터 조회 상세설계](데이터_조회_상세설계.md)(Agent별 실제 SQL·Cypher 호출 순서)
