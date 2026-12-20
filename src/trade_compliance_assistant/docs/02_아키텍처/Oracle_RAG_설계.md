@@ -252,4 +252,4 @@ sequenceDiagram
 
 ## 9. 관련 문서
 
-[README](../README.md) · [아키텍처](시스템_아키텍처.md) · [Multi-Agent 설계](Multi-Agent_설계.md) · [GraphRAG 설계](Neo4j_GraphRAG_설계.md) · [Guardrails 설계](Guardrails_Verification_설계.md) · [평가](../05_평가/평가_검증결과.md) · [Oracle_RAG_가이드](../04_실행가이드/Oracle_RAG_가이드.md) · [Simple_기준모델](../05_평가/Simple_기준모델.md)
+[README](../README.md) · [아키텍처](시스템_아키텍처.md) · [Multi-Agent 설계](Multi-Agent_설계.md) · [GraphRAG 설계](Neo4j_GraphRAG_설계.md) · [Guardrails 설계](Guardrails_Verification_설계.md) · [평가](../05_평가/평가_검증결과.md) · [Oracle_RAG_가이드](../04_실행가이드/Oracle_RAG_가이드.md) · [Simple_기준모델](../05_평가/Simple_기준모델.md) · [simple 데이터 조회 상세설계](simple_데이터_조회_상세설계.md) · [simple_project 데이터 조회 상세설계](simple_project_데이터_조회_상세설계.md)

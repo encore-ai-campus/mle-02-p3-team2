@@ -4,7 +4,7 @@
 
 | 찾는 것 | 한 줄 설명 |
 |---|---|
-| [데이터 조회 상세설계](../src/trade_compliance_assistant/docs/02_아키텍처/데이터_조회_상세설계.md) | 쿼리 색인과 통합 쿼리 원문: 패키지별 실제 SQL·Cypher를 ①~⑧ 순서로 설명(통합 쿼리는 6.2절, 이전 방식은 3·4절) |
+| [데이터 조회 상세설계](../src/trade_compliance_assistant/docs/02_아키텍처/데이터_조회_상세설계.md) | 종합 안내: 네 패키지 비교, 쿼리 색인, 패키지별 상세설계 4개 문서(`simple`·`simple_graph`·`simple_project`·`simple_project_graph`) 링크. 각 문서는 실제 SQL·Cypher를 실행 순서대로 ①~⑨ 항목으로 설명 |
 | [통합 쿼리 전후 비교](../src/trade_compliance_assistant/docs/05_평가/검색_성능_비교/통합쿼리_전후_비교.md) | 통합 전후 결과 동등성과 DB 호출 수·시간(질문당 DB 호출 중앙값 4 → 2), `matching_hits` 측정 |
 | [최종 보고](../src/trade_compliance_assistant/docs/05_평가/검색_성능_비교/최종_보고.md) | 통합 쿼리 최적화와 키워드 DB 이관 시험의 결과·결정(Kiwi+BM25 유지)·미측정 항목 요약 |
 | [실행 가이드](../src/trade_compliance_assistant/docs/04_실행가이드/Oracle_RAG_가이드.md) | Oracle RAG 처리 흐름, 실행 명령, 데이터, 검증, 한계 |
