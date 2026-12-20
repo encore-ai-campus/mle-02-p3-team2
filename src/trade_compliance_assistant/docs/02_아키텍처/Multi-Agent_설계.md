@@ -444,4 +444,4 @@ sequenceDiagram
 
 ## 11. 관련 문서
 
-[README](../README.md) · [아키텍처](시스템_아키텍처.md) · [RAG 설계](Oracle_RAG_설계.md) · [GraphRAG 설계](Neo4j_GraphRAG_설계.md) · [Guardrails 설계](Guardrails_Verification_설계.md) · [평가](../05_평가/평가_검증결과.md) · [개발 이력](../06_작업이력/개발_이력.md)
+[README](../README.md) · [아키텍처](시스템_아키텍처.md) · [RAG 설계](Oracle_RAG_설계.md) · [GraphRAG 설계](Neo4j_GraphRAG_설계.md) · [Guardrails 설계](Guardrails_Verification_설계.md) · [평가](../05_평가/평가_검증결과.md) · [개발 이력](../06_작업이력/개발_이력.md) · [데이터 조회 상세설계](데이터_조회_상세설계.md)(Agent별 실제 SQL·Cypher 호출 순서)

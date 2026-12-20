@@ -12,7 +12,7 @@
 
 | 찾는 것 | 한 줄 설명 |
 |---|---|
-| [데이터 조회 상세설계](02_아키텍처/데이터_조회_상세설계.md) | 쿼리 색인과 통합 쿼리 원문: 패키지별 실제 SQL·Cypher를 ①~⑧ 순서로 설명(통합 쿼리는 6.2절, 이전 방식은 3·4절) |
+| [데이터 조회 상세설계](02_아키텍처/데이터_조회_상세설계.md) | 종합 안내: 네 패키지 비교, 쿼리 색인, 패키지별 상세설계 4개 문서(`simple`·`simple_graph`·`simple_project`·`simple_project_graph`) 링크. 각 문서는 실제 SQL·Cypher를 실행 순서대로 ①~⑨ 항목으로 설명 |
 | [통합 쿼리 전후 비교](05_평가/검색_성능_비교/통합쿼리_전후_비교.md) | 통합 전후 결과 동등성과 DB 호출 수·시간(질문당 DB 호출 중앙값 4 → 2), `matching_hits` 측정 |
 | [최종 보고](05_평가/검색_성능_비교/최종_보고.md) | 통합 쿼리 최적화와 키워드 DB 이관 시험의 결과·결정(Kiwi+BM25 유지)·미측정 항목 요약 |
 | [실행 가이드](04_실행가이드/Oracle_RAG_가이드.md) | Oracle RAG 처리 흐름, 실행 명령, 데이터, 검증, 한계 |
@@ -43,7 +43,7 @@
 
 ## 핵심 구성도
 
-간략한 전체 구성도다. 세부 구성도는 [아키텍처](02_아키텍처/시스템_아키텍처.md), Multi-Agent 흐름은 [Multi-Agent 설계](02_아키텍처/Multi-Agent_설계.md), 검색 흐름은 [RAG 설계](02_아키텍처/Oracle_RAG_설계.md)·[GraphRAG 설계](02_아키텍처/Neo4j_GraphRAG_설계.md), 실제 조회 SQL·Cypher는 [데이터 조회 상세 설계](02_아키텍처/데이터_조회_상세설계.md)에 있다.
+간략한 전체 구성도다. 세부 구성도는 [아키텍처](02_아키텍처/시스템_아키텍처.md), Multi-Agent 흐름은 [Multi-Agent 설계](02_아키텍처/Multi-Agent_설계.md), 검색 흐름은 [RAG 설계](02_아키텍처/Oracle_RAG_설계.md)·[GraphRAG 설계](02_아키텍처/Neo4j_GraphRAG_설계.md), 실제 조회 SQL·Cypher는 [데이터 조회 상세 설계](02_아키텍처/데이터_조회_상세설계.md)(패키지별 4개 문서로 안내)에 있다.
 
 **범례** (모든 문서의 색상 의미는 같다): 보라 Controller·Workflow·화면 / 노랑 Supervisor·Planner / 파랑 업무 Agent / 초록 검색 기술·GraphRAG·Repository / 빨강 Guardrails·Verification / 남색 데이터베이스 / 회색 외부 서비스·관측·도구. 실선은 호출·데이터 흐름, 점선은 조건부·선택·미구현, 마름모는 분기, 원통은 DB, 둥근 양끝은 START/END다.
 
@@ -151,7 +151,11 @@ src/trade_compliance_assistant/
 | [Guardrails Verification 설계](02_아키텍처/Guardrails_Verification_설계.md) | 입력·문서·출력 안전 검사, 답변 근거 검증, 보류·차단·복구 정책 |
 | [품목분류 판별 설계](02_아키텍처/품목분류_판별_설계.md) | 단품·세트·복합 판별 규칙, LLM 사실 추출, HS 후보 선정, 통칙 검색, 조건부 답변, 한계 |
 | [Multi-Agent 설계](02_아키텍처/Multi-Agent_설계.md) | LangGraph `StateGraph`·공유 State, 규칙 기반 Supervisor의 배정·종료·복구, 각 Agent의 실제 구현 |
-| [데이터 조회 상세 설계](02_아키텍처/데이터_조회_상세설계.md) | 쿼리 색인, Oracle 테이블·JOIN과 Neo4j 노드·관계별 실제 SQL·Cypher, 통합 쿼리 원문(6.2절)과 이전 방식, BM25·RRF 실행 위치, hop 구분, 대표 질문의 조회 결과(근거별 표시) |
+| [데이터 조회 상세 설계](02_아키텍처/데이터_조회_상세설계.md) | 종합 안내: 네 패키지의 조회 위치 비교, 쿼리 색인, 갱신 절차, 읽기 전용 실측 비교, 문서 분리 검증 |
+| [simple 데이터 조회 상세설계](02_아키텍처/simple_데이터_조회_상세설계.md) | Oracle 기본형 RAG: 분리 SQL 12개의 실행 순서·호출 메서드·바인드·원본 SQL·복사 실행용 SQL·반환 컬럼, BM25·RRF(Python), 대표 질문 결과 |
+| [simple_graph 데이터 조회 상세설계](02_아키텍처/simple_graph_데이터_조회_상세설계.md) | Neo4j 기본형 GraphRAG: 노드·관계 모형, 분리 Cypher 15개(관계 탐색 고정 4종과 hop 포함), 관세율 JSON 판정, 연번 617 검증 |
+| [simple_project 데이터 조회 상세설계](02_아키텍처/simple_project_데이터_조회_상세설계.md) | Oracle 통합 SQL 실전형: `select_fused_chunks`·번호 항목을 합친 `select_decisions` 원문, `matching_hits` 일괄 조회, 재검색 경로, 통합 전후 수치 |
+| [simple_project_graph 데이터 조회 상세설계](02_아키텍처/simple_project_graph_데이터_조회_상세설계.md) | Neo4j 통합 Cypher 실전형: 통합 Cypher 원문, 관계 탐색 고정 4종, 관세율 JSON, 통합 전후 수치 |
 | [통합 쿼리 최적화 사전 분석](02_아키텍처/통합_쿼리_최적화_사전분석.md) | `simple_project`·`simple_project_graph`의 키워드·벡터·RRF·상세 조회를 SQL·Cypher 한 문장으로 통합하는 설계 방향, 환경·권한 조사, 실측 결과, 시험 계획(설계·사전 조사 기록. 구현 결과는 [통합 쿼리 전후 비교](05_평가/검색_성능_비교/통합쿼리_전후_비교.md)) |
 | [전문 검색 시험 실행 계획](02_아키텍처/전문검색_시험_실행계획.md) | 시험 인덱스 권한 확인 결과, 권한·DDL·삭제 SQL 위치, Neo4j `cjk` 설계, 비교 변형·지표·판정 기준, 평가 도구 변경 이력, 승인 요청 형식 (작성만, 미실행) |
 | [전문 검색 인덱스 준비 계획](02_아키텍처/전문검색_인덱스_준비계획.md) | Oracle Text·Neo4j Full-text 인덱스의 최소 권한, DDL 초안, 한국어 분석 방식 비교, 예상 용량, 삭제·복구 (계획만, 미실행) |
