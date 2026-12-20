@@ -487,7 +487,7 @@ def test_policy_change_during_the_request_discards_everything(mock_llm, monkeypa
         policy = real(repository)                                                                                              # 운영의 정책 조회는 유지하고 테스트 기록만 추가
         loaded.append(policy)                                                                                                  # 몇 번째 정책 재확인인지 구분할 객체 순서 기록
 
-        if len(loaded) > 1:                                                                                                    # 요청 마지막의 재확인만 다른 판정
+        if loaded:                                                                                                             # 요청 시작 정책은 묶음 조회(plan_bundle)가 읽으므로 load_policy 는 마지막 재확인 한 번뿐
             policy.signature = ("changed",)                                                                                    # 이전 조회와 비교할 정책 서명을 의도적으로 변경
         return policy                                                                                                          # 변경 서명을 가진 테스트 정책 객체 반환
 
@@ -506,10 +506,10 @@ def test_policy_read_failure_returns_no_answer(mock_llm, monkeypatch):
     # ==============================================================
     # 정책 조회 시 지정한 오류를 내는 기존 콜백
     # ==============================================================
-    def load_policy(repository):
+    def plan_bundle(repository, territories):
         raise RuntimeError("policy_unavailable")                                                                               # 정책을 읽을 수 없는 상황을 지정한 예외로 재현
 
-    monkeypatch.setattr(TradeRepository, "load_policy", load_policy)                                                           # Repository 정책 로더를 실패 콜백으로 대체
+    monkeypatch.setattr(TradeRepository, "plan_bundle", plan_bundle)                                                           # 요청 시작 정책 묶음 조회를 실패 콜백으로 대체
 
     with pytest.raises(RuntimeError, match="policy_unavailable"):
         ask(mock_llm, "330499 를 한국으로 수입하면 관세율은?", KOREA)                                                                       # 예외가 Controller 호출자에게 전파되는지 검증

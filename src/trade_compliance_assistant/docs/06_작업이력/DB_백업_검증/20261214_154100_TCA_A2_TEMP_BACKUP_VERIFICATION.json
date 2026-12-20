@@ -1,0 +1,114 @@
+{
+  "TCA_CUSTOMS_TERRITORY": {
+    "backup": "TEMP_A2_20261214_154100_TCA_CUSTOMS_TERRITORY",
+    "source_rows": 12,
+    "backup_rows": 12,
+    "source_minus_backup": 0,
+    "backup_minus_source": 0
+  },
+  "TCA_REL_CUSTOMS_TERRITORY_COUNTRY": {
+    "backup": "TEMP_A2_20261214_154100_TCA_REL_CUSTOMS_TERRITORY_COUNTRY",
+    "source_rows": 39,
+    "backup_rows": 39,
+    "source_minus_backup": 0,
+    "backup_minus_source": 0
+  },
+  "TCA_HS_EDITION": {
+    "backup": "TEMP_A2_20261214_154100_TCA_HS_EDITION",
+    "source_rows": 13,
+    "backup_rows": 13,
+    "source_minus_backup": 0,
+    "backup_minus_source": 0
+  },
+  "TCA_HS_CD": {
+    "backup": "TEMP_A2_20261214_154100_TCA_HS_CD",
+    "source_rows": 168104,
+    "backup_rows": 168104,
+    "source_minus_backup": 0,
+    "backup_minus_source": 0
+  },
+  "TCA_HS_CD_EVD": {
+    "backup": "TEMP_A2_20261214_154100_TCA_HS_CD_EVD",
+    "source_rows": 168104,
+    "backup_rows": 168104,
+    "source_minus_backup": 0,
+    "backup_minus_source": 0
+  },
+  "TCA_STANDARD_ITEM_NM": {
+    "backup": "TEMP_A2_20261214_154100_TCA_STANDARD_ITEM_NM",
+    "source_rows": 3750,
+    "backup_rows": 3750,
+    "source_minus_backup": 0,
+    "backup_minus_source": 0
+  },
+  "TCA_STANDARD_ITEM_SPEC": {
+    "backup": "TEMP_A2_20261214_154100_TCA_STANDARD_ITEM_SPEC",
+    "source_rows": 26873,
+    "backup_rows": 26873,
+    "source_minus_backup": 0,
+    "backup_minus_source": 0
+  },
+  "TCA_STRATEGIC_LINK": {
+    "backup": "TEMP_A2_20261214_154100_TCA_STRATEGIC_LINK",
+    "source_rows": 9530,
+    "backup_rows": 9530,
+    "source_minus_backup": 0,
+    "backup_minus_source": 0
+  },
+  "TCA_STRATEGIC_LINK_EVD": {
+    "backup": "TEMP_A2_20261214_154100_TCA_STRATEGIC_LINK_EVD",
+    "source_rows": 9530,
+    "backup_rows": 9530,
+    "source_minus_backup": 0,
+    "backup_minus_source": 0
+  },
+  "TCA_CLSF_DCSN": {
+    "backup": "TEMP_A2_20261214_154100_TCA_CLSF_DCSN",
+    "source_rows": 685,
+    "backup_rows": 685,
+    "source_minus_backup": 0,
+    "backup_minus_source": 0
+  },
+  "TCA_CLSF_DCSN_ITEM": {
+    "backup": "TEMP_A2_20261214_154100_TCA_CLSF_DCSN_ITEM",
+    "source_rows": 1586,
+    "backup_rows": 1586,
+    "source_minus_backup": 0,
+    "backup_minus_source": 0
+  },
+  "TCA_TARIFF_ENTRY": {
+    "backup": "TEMP_A2_20261214_154100_TCA_TARIFF_ENTRY",
+    "source_rows": 674545,
+    "backup_rows": 674545,
+    "source_minus_backup": 0,
+    "backup_minus_source": 0
+  },
+  "TCA_TRADE_MEASURE": {
+    "backup": "TEMP_A2_20261214_154100_TCA_TRADE_MEASURE",
+    "source_rows": 395,
+    "backup_rows": 395,
+    "source_minus_backup": 0,
+    "backup_minus_source": 0
+  },
+  "TCA_TRADE_MEASURE_TARGET": {
+    "backup": "TEMP_A2_20261214_154100_TCA_TRADE_MEASURE_TARGET",
+    "source_rows": 508,
+    "backup_rows": 508,
+    "source_minus_backup": 0,
+    "backup_minus_source": 0
+  },
+  "TCA_CMN_CD_GRP": {
+    "backup": "TEMP_A2_20261214_154100_TCA_CMN_CD_GRP",
+    "source_rows": 0,
+    "backup_rows": 0,
+    "source_minus_backup": 0,
+    "backup_minus_source": 0
+  },
+  "TCA_CMN_CD": {
+    "backup": "TEMP_A2_20261214_154100_TCA_CMN_CD",
+    "source_rows": 0,
+    "backup_rows": 0,
+    "source_minus_backup": 0,
+    "backup_minus_source": 0
+  }
+}

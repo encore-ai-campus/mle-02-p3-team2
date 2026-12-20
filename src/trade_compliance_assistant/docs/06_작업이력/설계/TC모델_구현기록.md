@@ -28,7 +28,7 @@ Oracle 드라이버가 돌려주는 값(대문자 컬럼 이름, 소수 float, �
 
 ## 2. DB 설계
 
-- DDL: [`database/oracle/trade_compliance_assistant/`](../../../../../database/oracle/trade_compliance_assistant/)
+- DDL: [`database/oracle/trade_compliance_assistant/`](../../../../../../database/oracle/trade_compliance_assistant/)
   - `01_create_schema_admin.sql`: ADMIN 이 한 번 실행. 접속할 수 없는 소유자 스키마를 만들고 `ACADEMY_USER` 에 이 스키마 한정 권한을 준다 (DROP·DELETE 권한 없음).
   - `02_create_tables.sql`: 16개 테이블, 시퀀스 4개, 인덱스, 한글 코멘트. 원본의 PK·UNIQUE·CHECK 를 옮겼고 물리 FK 는 원본처럼 없다.
 - 논리 모델은 PostgreSQL 과 같다. 추가한 것은 사례·원산지기준·규제 테이블의 `EMBEDDING`, `SEARCH_TEXT_HASH`, `EMBEDDING_UPDATED_AT` 뿐이다.

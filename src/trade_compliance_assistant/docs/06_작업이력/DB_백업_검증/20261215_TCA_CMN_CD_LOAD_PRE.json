@@ -1,0 +1,108 @@
+{
+ "TCA_CMN_CD_GRP": [
+  {
+   "CMN_CD_GRP_ID": "HS_SCHEME",
+   "CMN_CD_GRP_NM": "품목분류 체계",
+   "CMN_CD_GRP_DESC": "판본이 속하는 품목분류 체계",
+   "SORT_NO": "20",
+   "VALID_START_DATE": "20261211",
+   "VALID_END_DATE": "99991231",
+   "CREATE_DATE": "2026-12-14 06:46:34.139203",
+   "CREATE_USER_ID": "TCA_A2",
+   "UPDATE_DATE": "2026-12-15 05:30:46.135313",
+   "UPDATE_USER_ID": "TCA_VALID_TIME"
+  },
+  {
+   "CMN_CD_GRP_ID": "TERRITORY_KIND",
+   "CMN_CD_GRP_NM": "영역 유형",
+   "CMN_CD_GRP_DESC": "업무 적용 영역의 식별 유형",
+   "SORT_NO": "10",
+   "VALID_START_DATE": "20261211",
+   "VALID_END_DATE": "99991231",
+   "CREATE_DATE": "2026-12-14 06:46:34.079739",
+   "CREATE_USER_ID": "TCA_A2",
+   "UPDATE_DATE": "2026-12-15 05:30:46.132908",
+   "UPDATE_USER_ID": "TCA_VALID_TIME"
+  }
+ ],
+ "TCA_CMN_CD": [
+  {
+   "CMN_CD_GRP_ID": "HS_SCHEME",
+   "CMN_CD": "INTERNATIONAL_HS",
+   "CMN_CD_NM": "국제 공통 HS",
+   "CMN_CD_DESC": "WCO 국제 공통 품목분류 체계",
+   "SORT_NO": "10",
+   "VALID_START_DATE": "20261211",
+   "VALID_END_DATE": "99991231",
+   "CREATE_DATE": "2026-12-14 06:46:34.153628",
+   "CREATE_USER_ID": "TCA_A2",
+   "UPDATE_DATE": "2026-12-15 05:30:46.153466",
+   "UPDATE_USER_ID": "TCA_VALID_TIME"
+  },
+  {
+   "CMN_CD_GRP_ID": "HS_SCHEME",
+   "CMN_CD": "KOREAN_HSK",
+   "CMN_CD_NM": "한국 관세통계통합품목분류표",
+   "CMN_CD_DESC": "대한민국 품목분류 체계",
+   "SORT_NO": "20",
+   "VALID_START_DATE": "20261211",
+   "VALID_END_DATE": "99991231",
+   "CREATE_DATE": "2026-12-14 06:46:34.165160",
+   "CREATE_USER_ID": "TCA_A2",
+   "UPDATE_DATE": "2026-12-15 05:30:46.155787",
+   "UPDATE_USER_ID": "TCA_VALID_TIME"
+  },
+  {
+   "CMN_CD_GRP_ID": "HS_SCHEME",
+   "CMN_CD": "TERRITORY_TARIFF",
+   "CMN_CD_NM": "관세 영역별 관세율표",
+   "CMN_CD_DESC": "관세 영역별로 수집한 관세율표의 품목분류",
+   "SORT_NO": "30",
+   "VALID_START_DATE": "20261211",
+   "VALID_END_DATE": "99991231",
+   "CREATE_DATE": "2026-12-14 06:46:34.181323",
+   "CREATE_USER_ID": "TCA_A2",
+   "UPDATE_DATE": "2026-12-15 05:30:46.158044",
+   "UPDATE_USER_ID": "TCA_VALID_TIME"
+  },
+  {
+   "CMN_CD_GRP_ID": "TERRITORY_KIND",
+   "CMN_CD": "COUNTRY",
+   "CMN_CD_NM": "국가별 관세 영역",
+   "CMN_CD_DESC": "개별 국가의 관세 적용 영역",
+   "SORT_NO": "10",
+   "VALID_START_DATE": "20261211",
+   "VALID_END_DATE": "99991231",
+   "CREATE_DATE": "2026-12-14 06:46:34.100132",
+   "CREATE_USER_ID": "TCA_A2",
+   "UPDATE_DATE": "2026-12-15 05:30:46.146612",
+   "UPDATE_USER_ID": "TCA_VALID_TIME"
+  },
+  {
+   "CMN_CD_GRP_ID": "TERRITORY_KIND",
+   "CMN_CD": "CUSTOMS_UNION",
+   "CMN_CD_NM": "관세동맹 영역",
+   "CMN_CD_DESC": "공동 관세 체계 적용 영역",
+   "SORT_NO": "20",
+   "VALID_START_DATE": "20261211",
+   "VALID_END_DATE": "99991231",
+   "CREATE_DATE": "2026-12-14 06:46:34.112965",
+   "CREATE_USER_ID": "TCA_A2",
+   "UPDATE_DATE": "2026-12-15 05:30:46.148978",
+   "UPDATE_USER_ID": "TCA_VALID_TIME"
+  },
+  {
+   "CMN_CD_GRP_ID": "TERRITORY_KIND",
+   "CMN_CD": "GLOBAL",
+   "CMN_CD_NM": "국제 공통 품목분류 영역",
+   "CMN_CD_DESC": "국제 공통 품목분류의 적용 범위",
+   "SORT_NO": "30",
+   "VALID_START_DATE": "20261214",
+   "VALID_END_DATE": "99991231",
+   "CREATE_DATE": "2026-12-14 06:46:34.123859",
+   "CREATE_USER_ID": "TCA_A2",
+   "UPDATE_DATE": "2026-12-15 05:30:46.151243",
+   "UPDATE_USER_ID": "TCA_VALID_TIME"
+  }
+ ]
+}
