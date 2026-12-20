@@ -310,4 +310,4 @@ sequenceDiagram
 
 ## 12. 관련 문서
 
-[README](../README.md) · [아키텍처](시스템_아키텍처.md) · [Multi-Agent 설계](Multi-Agent_설계.md) · [RAG 설계](Oracle_RAG_설계.md) · [Guardrails 설계](Guardrails_Verification_설계.md) · [평가](../05_평가/평가_검증결과.md) · [Neo4j_초기_그래프_설계.md](../06_작업이력/설계/Neo4j_초기_그래프_설계.md)(이전 시점 설계)
+[README](../README.md) · [아키텍처](시스템_아키텍처.md) · [Multi-Agent 설계](Multi-Agent_설계.md) · [RAG 설계](Oracle_RAG_설계.md) · [Guardrails 설계](Guardrails_Verification_설계.md) · [평가](../05_평가/평가_검증결과.md) · [Neo4j_초기_그래프_설계.md](../06_작업이력/설계/Neo4j_초기_그래프_설계.md)(이전 시점 설계) · [simple_graph 데이터 조회 상세설계](simple_graph_데이터_조회_상세설계.md) · [simple_project_graph 데이터 조회 상세설계](simple_project_graph_데이터_조회_상세설계.md)
