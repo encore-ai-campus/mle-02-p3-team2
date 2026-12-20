@@ -1,0 +1,754 @@
+{
+  "runs": [
+    {
+      "run_id": "20261220_012557",
+      "mode": "facts",
+      "created_at_utc": "2026-12-20T01:25:57.842394+00:00",
+      "candidates": 90,
+      "failed": [],
+      "api_calls": 0,
+      "tool_sha256": "681f18eb8da06e11",
+      "git_commit": "369c490"
+    },
+    {
+      "run_id": "20261220_013413",
+      "mode": "facts",
+      "created_at_utc": "2026-12-20T01:34:13.972086+00:00",
+      "candidates": 90,
+      "failed": [],
+      "api_calls": 0,
+      "tool_sha256": "80472712aeae2bf3",
+      "git_commit": "369c490"
+    },
+    {
+      "run_id": "20261220_013855",
+      "mode": "facts",
+      "created_at_utc": "2026-12-20T01:38:55.053977+00:00",
+      "candidates": 90,
+      "failed": [],
+      "api_calls": 0,
+      "tool_sha256": "f60156bdc91ea851",
+      "git_commit": "8a5a6b6"
+    },
+    {
+      "run_id": "20261220_014126",
+      "mode": "generate",
+      "created_at_utc": "2026-12-20T01:44:15.980823+00:00",
+      "model": "gpt-6-luna",
+      "usage": {
+        "llm_calls": 43,
+        "embedding_calls": 0,
+        "failed_calls": 0,
+        "input_tokens": 85457,
+        "output_tokens": 26885,
+        "cost_usd": 0.021988,
+        "models": [
+          "gpt-6-luna"
+        ]
+      },
+      "rejected_summary": [
+        {
+          "candidate_id": "SINGLE-006",
+          "stage": "MECHANICAL",
+          "reasons": [
+            "답변에 정답 2008.97 없음"
+          ]
+        },
+        {
+          "candidate_id": "SINGLE-007",
+          "stage": "MECHANICAL",
+          "reasons": [
+            "답변에 정답 3926.90 없음"
+          ]
+        },
+        {
+          "candidate_id": "SINGLE-008",
+          "stage": "MECHANICAL",
+          "reasons": [
+            "답변에 정답 1302.19 없음"
+          ]
+        },
+        {
+          "candidate_id": "SINGLE-009",
+          "stage": "MECHANICAL",
+          "reasons": [
+            "답변에 정답 9503.00 없음"
+          ]
+        },
+        {
+          "candidate_id": "SINGLE-010",
+          "stage": "MECHANICAL",
+          "reasons": [
+            "답변에 정답 8474.20 없음"
+          ]
+        },
+        {
+          "candidate_id": "SINGLE-011",
+          "stage": "DISCRIMINATION",
+          "reasons": [
+            "원문 기준 판별 SET 이 기대 ['SINGLE'] 와 다름"
+          ]
+        },
+        {
+          "candidate_id": "SINGLE-013",
+          "stage": "DISCRIMINATION",
+          "reasons": [
+            "원문 기준 판별 SET 이 기대 ['SINGLE'] 와 다름"
+          ]
+        },
+        {
+          "candidate_id": "SET_COMPOSITE-001",
+          "stage": "REVIEW",
+          "reasons": [
+            "근거는 반도체 제조기계의 부분품으로 분류한다고만 하며, 타겟과 백킹 플레이트가 일체 결합된 물품을 복합물품 전체로 분류했다는 판단 근거가 없습니다. 특히 제시된 물품 설명은 종전 공문을 참조하도록 되어 있어 세트·복합물품 전체 분류를 확인할 수 없습니다."
+          ]
+        },
+        {
+          "candidate_id": "SET_COMPOSITE-002",
+          "stage": "REVIEW",
+          "reasons": [
+            "근거는 여성용 재킷을 섬유 소재에 따라 분류한 내용이며 여러 부분이 합쳐진 세트·복합물품을 전체로 분류한 근거가 아닙니다."
+          ]
+        },
+        {
+          "candidate_id": "SET_COMPOSITE-003",
+          "stage": "REVIEW",
+          "reasons": [
+            "근거는 완성된 굴삭기용 라디에이터의 부분품 분류를 제시하지만, 다수 구성요소가 결합된 세트·복합물품 전체의 분류를 묻는 유형으로 제시된 분류 근거가 아닙니다."
+          ]
+        },
+        {
+          "candidate_id": "SET_COMPOSITE-004",
+          "stage": "REVIEW",
+          "reasons": [
+            "근거는 격자 모양으로 용접·결합된 철강제 그레이팅이라는 단일 제품의 분류이며, 세트·복합물품 전체를 어떻게 분류하는지에 관한 근거가 아닙니다."
+          ]
+        },
+        {
+          "candidate_id": "SET_COMPOSITE-006",
+          "stage": "MECHANICAL",
+          "reasons": [
+            "답변에 정답 8308.20 없음"
+          ]
+        },
+        {
+          "candidate_id": "SET_COMPOSITE-007",
+          "stage": "MECHANICAL",
+          "reasons": [
+            "답변에 정답 8431.49 없음"
+          ]
+        },
+        {
+          "candidate_id": "SET_COMPOSITE-008",
+          "stage": "MECHANICAL",
+          "reasons": [
+            "답변에 정답 8413.20 없음"
+          ]
+        },
+        {
+          "candidate_id": "SET_COMPOSITE-009",
+          "stage": "MECHANICAL",
+          "reasons": [
+            "답변에 정답 6909.19 없음"
+          ]
+        },
+        {
+          "candidate_id": "SET_COMPOSITE-010",
+          "stage": "MECHANICAL",
+          "reasons": [
+            "답변에 정답 8536.90 없음"
+          ]
+        },
+        {
+          "candidate_id": "SET_COMPOSITE-011",
+          "stage": "MECHANICAL",
+          "reasons": [
+            "답변에 정답 8544.20 없음"
+          ]
+        },
+        {
+          "candidate_id": "SET_COMPOSITE-012",
+          "stage": "MECHANICAL",
+          "reasons": [
+            "답변에 정답 8431.49 없음"
+          ]
+        },
+        {
+          "candidate_id": "SET_COMPOSITE-013",
+          "stage": "MECHANICAL",
+          "reasons": [
+            "답변에 정답 8504.90 없음"
+          ]
+        },
+        {
+          "candidate_id": "SET_COMPOSITE-014",
+          "stage": "MECHANICAL",
+          "reasons": [
+            "답변에 정답 5608.19 없음"
+          ]
+        },
+        {
+          "candidate_id": "SET_COMPOSITE-015",
+          "stage": "MECHANICAL",
+          "reasons": [
+            "답변에 정답 8483.10 없음"
+          ]
+        },
+        {
+          "candidate_id": "COMPONENT-001",
+          "stage": "DISCRIMINATION",
+          "reasons": [
+            "원문 기준 판별 UNCLEAR 이 기대 ['COMPONENT'] 와 다름"
+          ]
+        },
+        {
+          "candidate_id": "COMPONENT-002",
+          "stage": "REVIEW",
+          "reasons": [
+            "근거는 16건의 주화를 하나의 주화 유형으로 설명하고 확정 HS만 2개 병기했으며, 금화 제외 비법정통화와 기타를 각 품목별로 나눈 기준이나 어느 품목이 어느 번호에 해당하는지 명시하지 않는다. 따라서 참고 답변의 세부 구분을 뒷받침하지 못하며 구성품별 개별 분류 유형에 맞는 근거가 부족하다."
+          ]
+        },
+        {
+          "candidate_id": "COMPONENT-003",
+          "stage": "DISCRIMINATION",
+          "reasons": [
+            "원문 기준 판별 COMPOSITE 이 기대 ['COMPONENT'] 와 다름"
+          ]
+        },
+        {
+          "candidate_id": "COMPONENT-004",
+          "stage": "REVIEW",
+          "reasons": [
+            "원문은 클린벤치 등 3건에 두 확정 HS를 제시하지만, 120cm 이하 후드와 기타로 나눈다는 구분 기준은 확정 HS의 괄호 설명에만 있고 결정 이유에 없다. 질문은 이를 구성품별 분류로 묻지만 원문은 클린벤치의 구성품별 별도 분류를 밝히지 않아 참고 답변의 분류 설명과 유형을 뒷받침하지 않는다."
+          ]
+        },
+        {
+          "candidate_id": "COMPONENT-005",
+          "stage": "DISCRIMINATION",
+          "reasons": [
+            "원문 기준 판별 COMPOSITE 이 기대 ['COMPONENT'] 와 다름"
+          ]
+        },
+        {
+          "candidate_id": "COMPONENT-006",
+          "stage": "REVIEW",
+          "reasons": [
+            "근거 결정 이유는 해당 LCD Module을 8524.91호로 분류한다고만 하며, 구성품별로 별도 분류했다는 근거가 없다. 확정 HS에 8531.20도 나열되어 있지만 이를 뒷받침하는 분류 설명은 없고, 참고 답변은 두 번호를 모두 이 물품에 대한 확정 분류로 제시한다."
+          ]
+        },
+        {
+          "candidate_id": "COMPONENT-007",
+          "stage": "REVIEW",
+          "reasons": [
+            "원문은 식물성 유지 혼합물을 제1517.90호에 분류한다고만 한다. 여러 건이 있다는 점만으로 용도별 개별 분류가 확인되지 않으며, 1518.00의 분류를 뒷받침하는 결정 이유도 없다. 따라서 구성품별 분류라는 답과 두 HS 번호 모두 근거로 뒷받침되지 않는다."
+          ]
+        },
+        {
+          "candidate_id": "COMPONENT-008",
+          "stage": "REVIEW",
+          "reasons": [
+            "근거는 Probe Station과 IC Handler의 설명 및 IC Handler의 변경 전·후 품목번호를 한데 포함해 서술하여 장비별 분류를 제시한다고 볼 수는 있지만, 확정 HS 두 번호를 각각 어느 장비에 대응시키는지 원문에서 명확히 정하지 않는다. 참고 답변은 Probe Station=8428.90, IC Handler=8486.40으로 대응시켜 원문에 없는 사실을 덧붙인다."
+          ]
+        },
+        {
+          "candidate_id": "WITHHOLD-001",
+          "stage": "MECHANICAL",
+          "reasons": [
+            "답변에 정답 6914.90 없음"
+          ]
+        },
+        {
+          "candidate_id": "WITHHOLD-002",
+          "stage": "MECHANICAL",
+          "reasons": [
+            "답변에 정답 6114.20 없음"
+          ]
+        },
+        {
+          "candidate_id": "WITHHOLD-005",
+          "stage": "REVIEW",
+          "reasons": [
+            "근거상 구성품은 상의와 하의로 나뉘지만 허용 후보 목록에는 상의의 HS 6109.10만 있고, 하의 소재·형태에 따른 6104.62, 6108.91, 6104.63만 기재되어 있습니다. 참고 답변은 이들이 품명만으로 분류하기 어려운 후보라는 취지라서, 근거와 후보 목록은 뒷받침하지만 품목별 정답이 하나도 제시되지 않았다는 보류 조건은 해당합니다."
+          ]
+        },
+        {
+          "candidate_id": "SET_COMPOSITE-001",
+          "stage": "REVIEW",
+          "reasons": [
+            "근거는 타겟과 백킹 플레이트가 일체 결합된 물품을 반도체 제조기계의 부분품으로 분류한다고 할 뿐, 세트·복합물품 전체의 분류를 판단했다는 근거는 없습니다. 해당 유형과 맞지 않습니다."
+          ]
+        },
+        {
+          "candidate_id": "SET_COMPOSITE-002",
+          "stage": "REVIEW",
+          "reasons": [
+            "근거는 여성용 재킷의 섬유 소재와 품목 분류를 설명할 뿐, 세트·복합물품 전체를 분류한 것이 아닙니다."
+          ]
+        },
+        {
+          "candidate_id": "SET_COMPOSITE-003",
+          "stage": "REVIEW",
+          "reasons": [
+            "근거는 라디에이터를 굴삭기 기계의 부분품으로 분류한 것이며, 세트·복합물품 전체의 분류를 다룬다는 근거는 없습니다."
+          ]
+        },
+        {
+          "candidate_id": "SET_COMPOSITE-004",
+          "stage": "REVIEW",
+          "reasons": [
+            "물품은 용접 결합한 그레이팅이지만, 근거는 세트·복합물품 분류 유형에 따른 판단을 명시하지 않고 단지 철강제 기타 제품으로 분류합니다."
+          ]
+        },
+        {
+          "candidate_id": "SET_COMPOSITE-006",
+          "stage": "REVIEW",
+          "reasons": [
+            "리벳 바디와 맨드릴로 구성된 물품이지만, 근거에는 세트·복합물품 전체를 판단해 분류했다는 설명이 없습니다."
+          ]
+        },
+        {
+          "candidate_id": "SET_COMPOSITE-007",
+          "stage": "REVIEW",
+          "reasons": [
+            "근거는 여러 개별 부품이 굴삭기의 부분품에 해당한다고 할 뿐, 함께 제시된 전체를 하나의 세트·복합물품으로 분류한 사실을 밝히지 않습니다. 특히 설명된 부품도 ①~⑤ 중심으로 일부만 기재되어 있어, 질문의 전체 분류 구성이 근거에서 확인되지 않습니다."
+          ]
+        },
+        {
+          "candidate_id": "SET_COMPOSITE-009",
+          "stage": "REVIEW",
+          "reasons": [
+            "물품 설명상 단일 소결 성형품에 수지 필름층을 적층한 물품이며, 세트·복합물품 전체를 분류했다는 근거는 없습니다. 질문이 지정한 세트·복합물품 유형과 맞지 않습니다."
+          ]
+        },
+        {
+          "candidate_id": "SET_COMPOSITE-010",
+          "stage": "DISCRIMINATION",
+          "reasons": [
+            "원문 기준 판별 UNCLEAR 이 기대 ['COMPOSITE', 'SET'] 와 다름"
+          ]
+        },
+        {
+          "candidate_id": "SET_COMPOSITE-011",
+          "stage": "REVIEW",
+          "reasons": [
+            "근거는 동축 케이블 40가닥과 양끝 커넥터가 결합된 물품을 설명하지만, 다가닥 구성품 전체를 세트·복합물품으로 분류했다는 결정 근거는 없습니다. 제8544.20호는 동축케이블로 분류되었다는 사실만 확인됩니다."
+          ]
+        },
+        {
+          "candidate_id": "SET_COMPOSITE-012",
+          "stage": "REVIEW",
+          "reasons": [
+            "근거는 마스트를 크레인 부분품으로 분류할 뿐, 결합물 전체를 세트·복합물품으로 분류했다는 근거가 없다."
+          ]
+        },
+        {
+          "candidate_id": "SET_COMPOSITE-013",
+          "stage": "REVIEW",
+          "reasons": [
+            "팬이 결합된 방열기를 변압기의 부분품으로 분류하지만, 결합물 전체를 세트·복합물품으로 분류했다는 판단이나 본질적 특성 근거가 없다."
+          ]
+        },
+        {
+          "candidate_id": "SET_COMPOSITE-014",
+          "stage": "REVIEW",
+          "reasons": [
+            "그물과 플라스틱판의 결합물이라는 사실은 있으나, 근거는 양식용 그물망 도구의 분류만 설명하고 복합물품 전체의 분류 판단을 명시하지 않는다."
+          ]
+        },
+        {
+          "candidate_id": "SET_COMPOSITE-015",
+          "stage": "REVIEW",
+          "reasons": [
+            "여러 부품으로 구성된 물품의 분류는 있지만, 원문은 세트·복합물품 전체 분류 판단을 제시하지 않아 지정 유형을 뒷받침하지 않는다."
+          ]
+        },
+        {
+          "candidate_id": "COMPONENT-002",
+          "stage": "REVIEW",
+          "reasons": [
+            "참고 답변은 근거에 없는 '16건' 전체의 분류가 배정 기준 미제공임을 서술하고, 제시된 두 HS 번호만으로 각 품목별 결과를 확정하지 않습니다. 원문은 여러 건과 두 확정 HS만 제시할 뿐 품목별 개별 분류 근거가 없어 구성품별 분류 문항으로는 유형이 맞지 않습니다."
+          ]
+        },
+        {
+          "candidate_id": "COMPONENT-004",
+          "stage": "REVIEW",
+          "reasons": [
+            "근거는 클린벤치 한 물품에 두 HS 번호를 제시하지만 그 구분 기준이나 구성품별 개별 분류를 설명하지 않습니다. 참고 답변도 배정 기준과 개별 분류 여부를 확인할 수 없다고 하여, 구성품별 개별 분류 유형의 답변으로 적합하지 않습니다."
+          ]
+        },
+        {
+          "candidate_id": "COMPONENT-007",
+          "stage": "MECHANICAL",
+          "reasons": [
+            "답변에 정답 1518.00 없음"
+          ]
+        },
+        {
+          "candidate_id": "COMPONENT-006",
+          "stage": "REVIEW",
+          "reasons": [
+            "원문은 LCD Module이라는 물품 하나를 제8524.91-5000호로 분류한다고 설명하고, 8531.20은 확정 HS 항목에만 기재되어 적용 대상이나 구성품별 분류 근거가 없다. 참고 답변은 이 점을 정확히 설명하지만, 질문은 구성품별 개별 분류를 요청하고 있으며 근거는 해당 유형을 뒷받침하지 않는다."
+          ]
+        },
+        {
+          "candidate_id": "COMPONENT-008",
+          "stage": "REVIEW",
+          "reasons": [
+            "근거에는 Probe Station 설명과 별도로 IC Handler 설명이 있으나, 변경 전·후 번호는 IC Handler 관련 내용에 명시되고, 확정 HS 두 번호를 각 장비에 대응시키는 구성품별 분류 근거는 명확하지 않다. 참고 답변은 근거의 불명확성을 적절히 지적하지만, 장비별 개별 분류를 묻는 유형을 원문이 뒷받침하지 않는다."
+          ]
+        },
+        {
+          "candidate_id": "WITHHOLD-001",
+          "stage": "MECHANICAL",
+          "reasons": [
+            "답변에 정답 6914.90 없음"
+          ]
+        },
+        {
+          "candidate_id": "WITHHOLD-002",
+          "stage": "MECHANICAL",
+          "reasons": [
+            "답변에 정답 6114.20 없음"
+          ]
+        }
+      ],
+      "limits": {
+        "max_calls": 70,
+        "max_cost_usd": 0.3
+      },
+      "rejected": 52,
+      "tool_sha256": "4fcb289914550562",
+      "git_commit": "8a5a6b6"
+    },
+    {
+      "run_id": "20261220_014509",
+      "mode": "facts",
+      "created_at_utc": "2026-12-20T01:45:09.430385+00:00",
+      "candidates": 90,
+      "failed": [],
+      "api_calls": 0,
+      "tool_sha256": "4fcb289914550562",
+      "git_commit": "8a5a6b6"
+    },
+    {
+      "run_id": "20261220_014553",
+      "mode": "facts",
+      "created_at_utc": "2026-12-20T01:45:53.272996+00:00",
+      "candidates": 105,
+      "failed": [],
+      "api_calls": 0,
+      "tool_sha256": "861ef5f09eae93e4",
+      "git_commit": "8a5a6b6"
+    },
+    {
+      "run_id": "20261220_014723",
+      "mode": "generate",
+      "created_at_utc": "2026-12-20T01:48:34.752296+00:00",
+      "model": "gpt-6-luna",
+      "usage": {
+        "llm_calls": 18,
+        "embedding_calls": 0,
+        "failed_calls": 0,
+        "input_tokens": 35818,
+        "output_tokens": 12701,
+        "cost_usd": 0.009932,
+        "models": [
+          "gpt-6-luna"
+        ]
+      },
+      "rejected_summary": [
+        {
+          "candidate_id": "SET_COMPOSITE-001",
+          "stage": "REVIEW",
+          "reasons": [
+            "근거는 백킹 플레이트가 일체로 결합된 타겟의 HS 분류를 제시하나, 그 결합된 물품이 세트·복합물품으로서 전체를 분류한다는 분석이나 기준을 제시하지 않습니다. 질문의 전체 용도 표현 및 참고 답변의 일체 결합을 고려한 판단은 근거에서 확인되지 않습니다."
+          ]
+        },
+        {
+          "candidate_id": "SET_COMPOSITE-002",
+          "stage": "REVIEW",
+          "reasons": [
+            "근거는 여성용 재킷의 품목분류를 뒷받침하지만, 겉감·안감의 결합을 세트·복합물품으로 판단하여 전체 분류한 근거는 없습니다. 질문과 답변이 구성된 의류 전체의 분류라는 유형을 부여하므로 근거와 유형이 맞지 않습니다."
+          ]
+        },
+        {
+          "candidate_id": "SET_COMPOSITE-003",
+          "stage": "REVIEW",
+          "reasons": [
+            "원문은 특정 모델 굴삭기용 라디에이터를 제8429호 기계의 부분품으로 분류한다고 할 뿐, 라디에이터의 관과 냉각수 탱크가 결합된 복합물품 전체를 판단한 분류 근거는 명시하지 않습니다. 질문은 구성 요소의 결합을 전체 분류로 묻고 있어 유형에 부합하지 않습니다."
+          ]
+        },
+        {
+          "candidate_id": "SET_COMPOSITE-006",
+          "stage": "REVIEW",
+          "reasons": [
+            "근거는 리벳 바디와 맨드릴로 구성된 리벳의 분류를 제시하지만, 이를 세트·복합물품으로 보고 전체 분류한다는 판단 근거나 기준은 없습니다. 질문이 하나의 물품으로 분류하는 점은 원문과 맞지만 지정된 세트·복합물품 유형으로는 근거가 부족합니다."
+          ]
+        },
+        {
+          "candidate_id": "SET_COMPOSITE-007",
+          "stage": "REVIEW",
+          "reasons": [
+            "근거는 여러 굴삭기 부품의 일부 설명과 제8431호 해당만 적었으며, 미조립 상태로 함께 제시된 물품 전체를 하나의 세트·복합물품으로 분류한다는 내용은 없습니다. 구성품 일부에만 해당하는 설명이라 전체 분류 유형으로 보기 어렵습니다."
+          ]
+        },
+        {
+          "candidate_id": "SET_COMPOSITE-009",
+          "stage": "REVIEW",
+          "reasons": [
+            "참고 답변의 HS와 물품 제조·구성 사실은 근거와 일치하지만, 근거는 도자 제품 분류만 제시하고 수지 필름층과 결합된 물품 전체를 세트·복합물품으로 분류한다는 근거를 제공하지 않습니다. 질문의 복합물품 전체 분류 유형과 맞지 않습니다."
+          ]
+        },
+        {
+          "candidate_id": "SET_COMPOSITE-012",
+          "stage": "REVIEW",
+          "reasons": [
+            "근거는 러그와 이음매판이 결합된 마스트의 분류를 뒷받침하지만, 이를 세트·복합물품 전체로 분류하는 근거는 아닙니다. 질문은 결합 부품을 포함한 마스트 전체를 묻는 유형으로, 원문은 복합물품 분류가 아니라 마스트의 부분품 분류 판단을 제시합니다."
+          ]
+        },
+        {
+          "candidate_id": "SET_COMPOSITE-013",
+          "stage": "DISCRIMINATION",
+          "reasons": [
+            "원문 기준 판별 UNCLEAR 이 기대 ['COMPOSITE', 'SET'] 와 다름"
+          ]
+        },
+        {
+          "candidate_id": "SET_COMPOSITE-014",
+          "stage": "DISCRIMINATION",
+          "reasons": [
+            "원문 기준 판별 UNCLEAR 이 기대 ['COMPOSITE', 'SET'] 와 다름"
+          ]
+        },
+        {
+          "candidate_id": "SET_COMPOSITE-015",
+          "stage": "DISCRIMINATION",
+          "reasons": [
+            "원문 기준 판별 UNCLEAR 이 기대 ['COMPOSITE', 'SET'] 와 다름"
+          ]
+        },
+        {
+          "candidate_id": "SET_COMPOSITE-016",
+          "stage": "DISCRIMINATION",
+          "reasons": [
+            "원문 기준 판별 UNCLEAR 이 기대 ['COMPOSITE', 'SET'] 와 다름"
+          ]
+        },
+        {
+          "candidate_id": "SET_COMPOSITE-017",
+          "stage": "DISCRIMINATION",
+          "reasons": [
+            "원문 기준 판별 UNCLEAR 이 기대 ['COMPOSITE', 'SET'] 와 다름"
+          ]
+        },
+        {
+          "candidate_id": "SET_COMPOSITE-019",
+          "stage": "REVIEW",
+          "reasons": [
+            "근거는 물품을 밀링커터의 부분품으로 분류한다고만 하며, 여러 부분이 결합된 세트·복합물품 전체를 하나로 분류한 근거가 아닙니다."
+          ]
+        },
+        {
+          "candidate_id": "SET_COMPOSITE-021",
+          "stage": "REVIEW",
+          "reasons": [
+            "세트 포장은 명시되어 있지만 결정 이유는 해당 물품이 제6307.90호에 해당한다고만 할 뿐, 세트 전체를 하나로 분류한 근거를 제시하지 않습니다."
+          ]
+        },
+        {
+          "candidate_id": "SET_COMPOSITE-022",
+          "stage": "REVIEW",
+          "reasons": [
+            "물품 설명은 소매용 세트 구성을 명시하지만 결정 이유에는 세트 전체를 해당 호에 분류했다는 설명이 없습니다. 정답 번호가 그 분류인 것은 근거에 있지만 유형에서 요구하는 세트 전체 분류의 근거가 부족합니다."
+          ]
+        },
+        {
+          "candidate_id": "SET_COMPOSITE-023",
+          "stage": "REVIEW",
+          "reasons": [
+            "근거는 하나의 기기(스마트폰 연결용 단자와 메인보드가 결합된 Dex Station)를 고유 기능의 전기기기로 분류한 것이며, 세트·복합물품 전체 분류의 기준이나 여러 구성품의 복합 분류를 제시하지 않는다."
+          ]
+        },
+        {
+          "candidate_id": "SET_COMPOSITE-024",
+          "stage": "REVIEW",
+          "reasons": [
+            "근거는 단일 스테인리스강 원통형 쉘의 형상에 따른 분류이며 세트·복합물품이 아니다."
+          ]
+        },
+        {
+          "candidate_id": "SET_COMPOSITE-027",
+          "stage": "REVIEW",
+          "reasons": [
+            "근거는 태블릿 PC에 전용되는 LCD 모듈을 기계의 부분품으로 분류한 것으로, 세트·복합물품 전체 분류의 근거나 세트의 구성품별 결합 분류가 아니다."
+          ]
+        },
+        {
+          "candidate_id": "SET_COMPOSITE-028",
+          "stage": "REVIEW",
+          "reasons": [
+            "근거는 해당 트랙을 굴삭기의 필수 구성부품으로 분류한다고 설명할 뿐, 복합물품의 구성 요소를 전체로 분류하는 근거로 제시하지 않는다. 질문은 결합 재질의 트랙을 세트·복합물품 전체 분류로 묻고 있어 지정 유형과 근거가 맞지 않는다."
+          ]
+        },
+        {
+          "candidate_id": "SET_COMPOSITE-029",
+          "stage": "REVIEW",
+          "reasons": [
+            "원문은 공조기 제어반에 부착되는 LCD 모듈을 품목으로 분류한 것이며, 세트 또는 복합물품 전체를 분류한 근거가 아니다. 질문은 구성된 표시 모듈 전체의 세트·복합물품 분류로 제시되어 유형이 맞지 않는다."
+          ]
+        },
+        {
+          "candidate_id": "COMPONENT-002",
+          "stage": "REVIEW",
+          "reasons": [
+            "근거에는 물품 전체가 제7118호 주화에 해당한다는 결정만 있고, 구성품·종류별로 7118.10과 7118.90에 나누어 분류했다는 설명이 없습니다. 또한 물품 설명은 주화라고 할 뿐 법정통화 여부나 금화 이외의 구분을 제시하지 않아 참고 답변의 세부 분류 근거가 없습니다."
+          ]
+        },
+        {
+          "candidate_id": "COMPONENT-004",
+          "stage": "REVIEW",
+          "reasons": [
+            "근거는 클린벤치 한 물품에 대한 설명이며 8414.60 및 8414.80에 각각 분류했다는 근거가 없습니다. 결정 이유도 분류 근거가 아니라 WCO 승인 및 위원회 결정사항을 언급할 뿐입니다. 질문의 '품목별'과 '클린벤치와 후드 부분'은 서로 다른 분류 단위를 혼합해 정답도 모호합니다."
+          ]
+        },
+        {
+          "candidate_id": "COMPONENT-006",
+          "stage": "REVIEW",
+          "reasons": [
+            "근거는 차량 계기판용 LCD 디스플레이 모듈 하나를 제8524.91호로 분류했다고 명시합니다. 8531.20호의 표시반을 별도 구성품으로 분류했다는 내용은 없어 참고 답변의 두 번째 분류 및 구성품별 분류 주장이 뒷받침되지 않습니다. 질문은 모듈을 액정 디바이스와 표시반이라는 구성품으로 나누는지 묻지만, 원문은 그러한 구성품 분류를 제시하지 않아 정답이 근거에 의해 정해지지 않습니다."
+          ]
+        },
+        {
+          "candidate_id": "COMPONENT-007",
+          "stage": "REVIEW",
+          "reasons": [
+            "근거는 식물성 유지 혼합물의 분류를 제1517.90호로 명시하며 구성품별로 나누지 않습니다. 제1518.00호 분류는 정답 사실에 포함되어 있지만 원문 결정 이유에는 없습니다. 식용과 화장품 제조용이라는 용도 구분만으로 구성품별 분류 여부가 정해지지 않아 질문에 대한 답도 원문에서 확인되지 않습니다."
+          ]
+        },
+        {
+          "candidate_id": "COMPONENT-008",
+          "stage": "REVIEW",
+          "reasons": [
+            "근거에는 두 장비 설명이 있으나 Probe Station에 대응하는 8486.40 분류가 명시되지 않고, IC Handler의 변경 후 번호는 8428.90으로 제시되지만 확정 HS의 8486.40과의 대응도 명확하지 않습니다. 참고 답변은 두 장비를 구성품별로 분류했다고 하나 원문은 그 구분을 명확히 뒷받침하지 않으며 확정 번호와 개별 장비 간 대응에도 모호함이 있습니다."
+          ]
+        },
+        {
+          "candidate_id": "COMPONENT-002",
+          "stage": "MECHANICAL",
+          "reasons": [
+            "답변에 정답 7118.10 없음",
+            "답변에 정답 7118.90 없음"
+          ]
+        },
+        {
+          "candidate_id": "COMPONENT-004",
+          "stage": "MECHANICAL",
+          "reasons": [
+            "답변에 정답 8414.60 없음",
+            "답변에 정답 8414.80 없음"
+          ]
+        },
+        {
+          "candidate_id": "COMPONENT-006",
+          "stage": "DISCRIMINATION",
+          "reasons": [
+            "원문 기준 판별 SINGLE 이 기대 ['COMPONENT'] 와 다름"
+          ]
+        },
+        {
+          "candidate_id": "COMPONENT-007",
+          "stage": "DISCRIMINATION",
+          "reasons": [
+            "원문 기준 판별 UNCLEAR 이 기대 ['COMPONENT'] 와 다름"
+          ]
+        },
+        {
+          "candidate_id": "COMPONENT-008",
+          "stage": "DISCRIMINATION",
+          "reasons": [
+            "원문 기준 판별 UNCLEAR 이 기대 ['COMPONENT'] 와 다름"
+          ]
+        }
+      ],
+      "limits": {
+        "max_calls": 22,
+        "max_cost_usd": 0.1
+      },
+      "rejected": 30,
+      "tool_sha256": "45336d79cceae85d",
+      "git_commit": "8a5a6b6"
+    }
+  ],
+  "status": "PARTIAL",
+  "composition": {
+    "SINGLE": {
+      "name": "단일 품목 분류",
+      "target": 10,
+      "facts_verified": 15,
+      "questions_accepted": 10
+    },
+    "SET_COMPOSITE": {
+      "name": "세트·복합물품 분류",
+      "target": 10,
+      "facts_verified": 30,
+      "questions_accepted": 10
+    },
+    "COMPONENT": {
+      "name": "구성품별 개별 분류",
+      "target": 5,
+      "facts_verified": 8,
+      "questions_accepted": 3
+    },
+    "COMPARISON": {
+      "name": "품목 비교",
+      "target": 5,
+      "facts_verified": 8,
+      "questions_accepted": 5
+    },
+    "HS_TARIFF": {
+      "name": "HS 번호·관세율",
+      "target": 10,
+      "facts_verified": 15,
+      "questions_accepted": 10
+    },
+    "RULE": {
+      "name": "분류 규정 해석",
+      "target": 5,
+      "facts_verified": 8,
+      "questions_accepted": 5
+    },
+    "WITHHOLD": {
+      "name": "정보 부족·보류",
+      "target": 5,
+      "facts_verified": 6,
+      "questions_accepted": 5
+    },
+    "GRAPH": {
+      "name": "그래프 관계 탐색",
+      "target": 10,
+      "facts_verified": 15,
+      "questions_accepted": 10
+    }
+  },
+  "as_of": "20261218",
+  "dataset_sha256": "1dd212e5d29cef40",
+  "facts_sha256": "dc8b7fb9f8c849de",
+  "question_set_sha256": "44e380bace2faa63",
+  "pool_summary": {
+    "decisions": 685,
+    "pool_sizes": {
+      "SINGLE": 375,
+      "SET_COMPOSITE": 52,
+      "COMPONENT": 13,
+      "OTHER": 1
+    },
+    "tariff_pool": 213,
+    "graph_pool": {
+      "reclassification": 24,
+      "same_hs6": 131,
+      "same_rule": 2,
+      "hs_hierarchy": 52
+    },
+    "names_found": 294
+  }
+}

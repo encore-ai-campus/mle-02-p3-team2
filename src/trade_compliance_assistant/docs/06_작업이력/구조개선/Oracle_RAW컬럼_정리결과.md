@@ -1,6 +1,6 @@
 # Oracle RAW 컬럼 정리 결과 (RATE_KIND_RAW 제거)
 
-2026-12-15, `ACADEMY_USER` 로 `TRADE_COMPLIANCE_ASSISTANT` 에 한정해 실행했다. `ADMIN` 은 쓰지 않았다. 분석과 근거는 [RAW 추적성 분석](../../../../../research/trade_compliance_assistant/RAW_DATA_LINEAGE_RESEARCH.md)(14절)과 정리 계획에 있다.
+2026-12-15, `ACADEMY_USER` 로 `TRADE_COMPLIANCE_ASSISTANT` 에 한정해 실행했다. `ADMIN` 은 쓰지 않았다. 분석과 근거는 [RAW 추적성 분석](../../../../../../research/trade_compliance_assistant/RAW_DATA_LINEAGE_RESEARCH.md)(14절)과 [정리 계획](../../../../../../local_docs/plans/TRADE_RAW_COLUMN_CLEANUP_PLAN.md)에 있다.
 
 ## 결정
 
@@ -51,4 +51,4 @@
 
 - `114`·`115` 의 `RATE_KIND_DIFF` 항목은 컬럼이 없으므로 실행되지 않는다. 실행 이력은 보존하고 수정하지 않았다. 현행 공통코드 검증은 `115` 의 다른 항목과 `123` 을 쓴다.
 - 90번 DDL 은 `RATE_KIND_RAW` 를 뺐다 (신규 환경은 처음부터 474컬럼).
-- ERD 그림 파일(`03_데이터베이스/ERD/*.png`)은 외부 도구로 만든 이미지라 다시 만들지 않았다. 03번 문서의 mermaid 는 현행이다.
+- ERD 그림 파일(`database/ERD/*.png`)은 외부 도구로 만든 이미지라 다시 만들지 않았다. 03번 문서의 mermaid 는 현행이다.

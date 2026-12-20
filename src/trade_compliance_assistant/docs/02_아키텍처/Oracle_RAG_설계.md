@@ -2,6 +2,8 @@
 
 Oracle 관계형 DB(RDB)를 쓰는 두 패키지 `simple`(기본)과 `simple_project`(실전)의 검색·정형 조회 방식을 설명한다. 기준은 `main` 커밋 `960ada7`의 소스다. Neo4j를 쓰는 GraphRAG는 [GraphRAG 설계](Neo4j_GraphRAG_설계.md)에 있다.
 
+> **실전형 `simple_project`의 최종 조회 방식 (2026-12-20).** 아래 검색 구조(벡터 + BM25 + RRF)는 두 패키지에 공통이지만, `simple_project`는 벡터 거리·RRF·상위 후보·근거 결정 고르기·결정 원문을 묶음 SQL `select_search_bundle` 한 번으로, 정책과 관세율 원천을 `select_plan_bundle` 한 번으로 읽는다. 비교 질문과 넓힌 재검색은 1차 통합 SQL `select_fused_chunks`·`select_decisions`를 쓴다. 쿼리별 실행 순서·반환 구조·실제 결과와 실측 성능은 [simple_project 데이터 조회 상세설계](simple_project_데이터_조회_상세설계.md)에 있다. BM25(Kiwi)와 정책 판정은 두 패키지 모두 Python이다.
+
 문서 목차: [README](../README.md) · [아키텍처](시스템_아키텍처.md) · [Multi-Agent 설계](Multi-Agent_설계.md) · [GraphRAG 설계](Neo4j_GraphRAG_설계.md) · [Guardrails 설계](Guardrails_Verification_설계.md) · [평가](../05_평가/평가_검증결과.md)
 
 **범례** (모든 문서의 색상 의미는 같다): 보라 Controller·Workflow·화면 / 노랑 Supervisor·Planner / 파랑 업무 Agent / 초록 검색 기술·GraphRAG·Repository / 빨강 Guardrails·Verification / 남색 데이터베이스 / 회색 외부 서비스·관측·도구. 실선은 호출·데이터 흐름, 점선은 조건부·선택·미구현, 마름모는 분기, 원통은 DB, 둥근 양끝은 START/END다.
@@ -44,14 +46,14 @@ flowchart LR
 
 | 방식 | 실제 구현 | `simple` | `simple_project` | 소스 |
 |---|---|---|---|---|
-| 벡터 검색 | `TradeRepository.search_chunks_by_vector` → SQL `select_chunks_by_vector`(`VECTOR_DISTANCE` 코사인, 상위 `SEARCH_TOP_K = 20`) | 사용 | 사용 | [SQL](../../simple_project/repository/trade_repository.sql) |
+| 벡터 검색 | `TradeRepository.search_chunks_by_vector` → SQL `select_chunks_by_vector`(`VECTOR_DISTANCE` 코사인, 상위 `SEARCH_TOP_K = 20`) | 사용 | 같은 거리 계산을 묶음 B `select_search_bundle`(비교·재검색은 `select_fused_chunks`) 안에서 한다. `select_chunks_by_vector`는 비교용 | [SQL](../../simple_project/repository/trade_repository.sql) |
 | 키워드·BM25 | `Corpus.search_chunks`(Kiwi + `BM25Okapi`, 메모리에서 계산, 상위 20) | 사용 | 사용 | [search](../../simple_project/service/trade_search_service.py) |
-| RRF | `rrf_fusion`(청크 순위 결합, 결과 `FUSED_TOP_K = 12`) | 사용 | 사용. 검색문이 여러 개이면 `merge_hits`가 검색문별 결과를 다시 RRF로 합침 | 위와 같음 |
+| RRF | `rrf_fusion`(청크 순위 결합, 결과 `FUSED_TOP_K = 12`) | 사용 | 한 검색문의 RRF는 SQL(묶음 B·`select_fused_chunks`의 `RRF_RANKING`)이 계산. 검색문이 여러 개이면 `merge_hits`가 검색문별 결과를 다시 RRF로 합침 | 위와 같음 |
 | 품명 검색 | `Corpus.search_headings`(HS 품명 BM25, 구성품당 상위 `HS_NAME_TOP_K = 8`) | 사용 | 사용 | 위와 같음 |
-| 사례 번호 직접 조회 | `decision_ids_by_entry`(질문에 적힌 고시 연번 → SQL `select_decision_ids_by_entry`) | 사용 | 사용 | [repository](../../simple_project/repository/trade_repository.py) |
+| 사례 번호 직접 조회 | `decision_ids_by_entry`(질문에 적힌 고시 연번 → SQL `select_decision_ids_by_entry`) | 사용 | 묶음 B의 `CASE_PICK`이 질문 연번의 결정을 먼저 고른다(비교·재검색은 `select_decision_ids_by_entry`) | [repository](../../simple_project/repository/trade_repository.py) |
 | 해석 규정 따라가기 | `rule_documents`·`find_rule`: 질문·상위 2개 사례가 인용한 통칙·주를 정규식(`cited_rules`)으로 찾아 청크를 직접 가져옴 | 사용 | 사용(`rule_first`이면 질문이 지정한 규정을 앞에 배치) | search |
-| 결정 원문·품목 조회 | `decision_documents` → SQL `select_decisions`·`select_decision_items`(JOIN) | 사용 | 사용 | repository |
-| 관세율 정형 조회 | `rates_for` → SQL `select_rates`(JOIN, 기준일·유효기간·정책 조건) | 사용 | 사용 | repository, SQL |
+| 결정 원문·품목 조회 | `decision_documents` → SQL `select_decisions`·`select_decision_items`(JOIN) | 사용 | 묶음 B 안에서 원문과 번호 항목(`ITEMS_JSON`)을 함께 읽는다(비교·재검색은 번호 항목을 합친 `select_decisions` 1회) | repository |
+| 관세율 정형 조회 | `rates_for` → SQL `select_rates`(JOIN, 기준일·유효기간·정책 조건) | 사용 | 사용. 관세율 원천은 묶음 A가 읽은 값 | repository, SQL |
 | HS 6자리 후보 선택 | `hs_candidates`: 후보를 SQL·BM25로 모은 뒤 **LLM이 후보 안에서만** 선택(`HsSelection`) | 사용 | 사용(비교 질문이면 대상별 참고 사례 연번도 받음) | search |
 | LLM 재순위화(re-ranking) | 없음. 2026-12-11 커밋 `e312b98`에서 제거했다. `reranking_skipped` 필드는 결과 모델에 남은 흔적이다 | 없음 | 없음 | — |
 | 고급 RAG(Query Rewriting, Query Decomposition, HyDE, Corrective RAG) | `advanced_search_service.py` 코드는 있으나 어떤 Workflow·Controller에도 연결되지 않음. `technique` 인자를 주면 `NotImplementedError` | **미연결** | **미연결** | [advanced](../../simple_project/service/advanced_search_service.py) |

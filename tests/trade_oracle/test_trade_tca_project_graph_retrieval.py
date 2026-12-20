@@ -165,6 +165,18 @@ def test_vector_search_matches_oracle(graph, cursor):
 
 
 # ==============================================================
+# 고정 관계 탐색 하나를 묶음 Cypher(select_graph_bundle)로 실행해 경로 행 목록을 돌려준다 (도착 결정 원문은 읽지 않는다)
+# ==============================================================
+def traverse(graph, name: str, **values) -> list[dict]:
+    parameters = {"traversals": [name], "limit": 100000, "entries": [], "rule_entries": [], "locators": [], "codes": [],
+                  "decision_sources": [], "rule_sources": [], "code_sources": [], "have_entries": [], "artifact_ids": [],
+                  "max_graph_cases": 0} | values
+    parameters["allowed_ids"] = sorted({source for key in ("decision_sources", "rule_sources", "code_sources") for source in parameters[key]})
+    traces, _ = graph.graph_bundle(parameters)
+    return next((item["paths"] for item in traces if item["name"] == name), [])
+
+
+# ==============================================================
 # 고정 관계 탐색: 같은 HS6 결정·HS 계층 결정·재변경 후속 연결·같은 규정 인용을 Oracle 원본으로 독립 확인
 # ==============================================================
 @needs_db
@@ -186,8 +198,7 @@ def test_traversals_match_oracle(graph, cursor):
 
     for entry in sample(sorted(by_entry), 60):
         want = {other for hs6 in by_entry[entry] for other in by_hs6[hs6]} - {entry}
-        got = {row["entry_no"] for row in graph.select("same_hs6", {"entries": [entry], "decision_sources": decision_sources,
-                                                                    "limit": 100000})}
+        got = {row["entry_no"] for row in traverse(graph, "same_hs6", entries=[entry], decision_sources=decision_sources)}
         assert got == want, entry
 
     # hs_hierarchy: HS 코드 하위에서 결정된 사례(결정 코드가 현행 HSK 에 있는 것)의 연번 집합
@@ -195,22 +206,20 @@ def test_traversals_match_oracle(graph, cursor):
         want = {int(row[0]) for row in rows(cursor, f"SELECT D.NOTICE_ENTRY_NO FROM {S}TCA_CLSF_DCSN_ITEM I JOIN {S}TCA_CLSF_DCSN D "
                                                     f"ON D.CLSF_DCSN_ID = I.CLSF_DCSN_ID WHERE I.HS_EDITION_ID = :e AND I.CD_ROLE_CD = 'DECIDED' "
                                                     f"AND I.CURRENT_MATCH_CD = 'EXACT' AND I.HS_CD LIKE :p", e=HSK, p=code + "%")}
-        got = {row["entry_no"] for row in graph.select("hs_hierarchy", {"codes": [code], "decision_sources": decision_sources,
-                                                                          "code_sources": code_sources, "limit": 100000})}
+        got = {row["entry_no"] for row in traverse(graph, "hs_hierarchy", codes=[code], decision_sources=decision_sources, code_sources=code_sources)}
         assert got == want, code
 
     # reclassification: 원천에 기록된 후속 연결(TCA_REPLACED_BY)이 Oracle 의 후속 연번 값과 같다
     successors = rows(cursor, f"SELECT NOTICE_ENTRY_NO, SUCCESSOR_ENTRY_RAW FROM {S}TCA_CLSF_DCSN WHERE SUCCESSOR_ENTRY_RAW IS NOT NULL")
     replaced = {(int(row["start_entry"]), row["entry_no"]) for entry, _ in successors
-                for row in graph.select("reclassification", {"entries": [int(entry)], "decision_sources": decision_sources, "limit": 100000})
+                for row in traverse(graph, "reclassification", entries=[int(entry)], decision_sources=decision_sources)
                 if row["via"] == "TCA_REPLACED_BY"}
     want_replaced = {(int(entry), int(str(raw).strip())) for entry, raw in successors if str(raw).strip().isdigit()}
     assert want_replaced and want_replaced <= replaced                                                                # 후속 연번이 숫자인 연결은 모두 찾는다
 
     # same_rule: 반환된 결정의 원문에 그 규정 표기가 실제로 있다
     for locator in ("해석에 관한 통칙 제1호", "해석에 관한 통칙 제3호"):
-        found = graph.select("same_rule", {"entries": [], "locators": [locator], "rule_sources": rule_sources,
-                                           "decision_sources": decision_sources, "limit": 100000})
+        found = traverse(graph, "same_rule", locators=[locator], rule_sources=rule_sources, decision_sources=decision_sources)
         assert found, locator
         number = locator.rsplit("제", 1)[1].rstrip("호")
 

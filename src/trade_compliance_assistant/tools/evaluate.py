@@ -37,6 +37,7 @@ import openai                                                                   
 
 from common.query_log_config import load_project_environment                                           # --run 실행 시 환경변수를 로드하고 계획 출력에서는 호출하지 않음
 
+from .golden_metrics import METRIC_BASIS, golden_checks                                                                   # 공통 골든셋 규칙 기반 지표(기존 지표와 별개로 추가)
 from ..evaluation import EvaluationConfig, EvaluationController, RagasEvaluator                                           # 검색 지표 집계와 선택적 RAGAS 채점에 쓰는 평가 구성요소
 
 BASE = __package__.rsplit(".", 1)[0]                                                                                      # 상위 업무 패키지를 기준으로 네 독립 프로젝트 모듈 경로 구성
@@ -355,6 +356,9 @@ def checks_of(question: dict, result: dict) -> dict:
     national = {row["national_code"] for row in view["rows"]}                                                             # HSK 10자리 직접 조회의 근거는 표의 국가 세번
     hs6_expected = [code for code in expected_codes if len(code) <= 6]                                                    # 답변 문장 안에서 찾는 번호는 HS 6자리 이하만
     foreign = [doc["id"] for doc in documents if doc["kind"] == "tariff" and doc["id"].split(":")[1] != "KOR"]            # 한국 이외의 관세 문서 ID를 정책 범위 밖 근거로 계산
+    wanted_graph = set(question.get("expected_graph_entries_oracle") or [])                                               # 공통 골든셋의 관계 탐색 정답 연번 (없는 문항은 평가 제외)
+    found_graph = {path["entry_no"] for trace in ((result.get("graph") or {}).get("traversals") or [])
+                   if trace["name"] == question.get("graph_traversal") for path in trace["paths"]}                        # 정답 탐색 종류가 실제로 찾은 결정 연번
     return {                                                                                                              # 응답 상태에 적용 가능한 기대값 대조 결과 구성
                                                                                                                           # YES 는 보류, NO 는 답변을 기대한다. PARTIAL 은 판정하지 않고 상태만 남긴다.
         "hold_as_expected": {"YES": status == "WITHHELD", "NO": status == "ANSWERED"}.get(hold),                          # 기대 보류 결과와 실제 WITHHELD·ANSWERED 상태의 일치 여부
@@ -364,6 +368,9 @@ def checks_of(question: dict, result: dict) -> dict:
                             if hs6_expected and status == "ANSWERED" else None),                                        # 정상 답변에 기대 분류번호가 포함된 비율
         "rules_in_evidence": (sum(f"관세율표 {rule}" in titles for rule in rules) / len(rules) if rules else None),           # 기대 규정 이름 중 검색 제목에서 확인된 비율
                                                                                                                           # 지원 범위 밖 문항: 외국 관세율 근거는 없어야 하고 제한·미확인 안내가 있어야 한다
+        "graph_relation_recall": len(wanted_graph & found_graph) / len(wanted_graph) if wanted_graph else None,               # 정답 관계 연번 중 탐색이 찾은 비율
+        "graph_relation_precision": (len(wanted_graph & found_graph) / len(found_graph) if found_graph else 0.0) if wanted_graph else None,  # 탐색이 찾은 연번 중 정답인 비율
+        **golden_checks(question, result),                                                                                    # 골든셋 규칙 기반 지표(분류 결과 유형·구성품 대응·잘못된 확정·지원 밖 세율)
         **tariff_checks(question, view),                                                                                  # 표 기준 지표(표시 세번·세율·혼입·축소)
         "foreign_tariff_documents": len(foreign),                                                                         # 한국 이외 영역의 관세 근거 문서 수
         "limit_reported": (bool(result.get("restrictions") or result.get("gaps"))
@@ -402,9 +409,12 @@ def to_record(question: dict, package: str, result: dict, seconds: float) -> dic
               "question_types": question_types(question), "reference": question["expected_answer"],
               "gold": [f"CASE:{entry}" for entry in question["decision_entries"]],
               "rankings": rankings_of(result), "retrieved": retrieved, "status": result["status"],
+              "hs_candidates": result.get("hs_candidates", []),                                                         # 저장 기록만으로 규칙 지표·LLM Judge 를 다시 계산할 수 있게 구성품별 HS 후보를 남긴다
               "withheld_reason": result.get("withheld_reason"),
               "evaluated_date": (result.get("reference") or {}).get("evaluated_date"),
               "checks": checks_of(question, result), "tariff_table": tariff_view(result["documents"]),
+              **({"comparison_group": "common" if len(question.get("applicable_packages", ENTRY_POINTS)) == len(ENTRY_POINTS) else "package_specific"}
+                 if "golden_type" in question else {}),                                                                 # 공통 골든셋 문항만: 공통 비교와 패키지 전용 결과를 따로 집계
               "verification": result.get("verification"), "recovery": result.get("recovery"),
               "seconds": round(seconds, 1)}
 
@@ -423,6 +433,9 @@ def summarize_checks(records: list[dict]) -> dict[str, dict]:
     for record in records:                                                                                                # 실행 레코드마다 프로젝트·지원 범위 그룹 지정
         scope = "supported" if record["support_scope"] == SUPPORTED else "unsupported"                                    # 데이터셋의 지원 범위를 비교 그룹 이름으로 변환
         groups.setdefault(f"{record['pipeline']}:{scope}", []).append(record["checks"])                                   # setdefault로 그룹 목록을 만들거나 기존 목록에 체크 결과 누적
+
+        if "comparison_group" in record:                                                                                  # 공통 골든셋 문항은 공통 비교와 패키지 전용 결과를 별도 그룹으로도 집계
+            groups.setdefault(f"{record['pipeline']}:{record['comparison_group']}", []).append(record["checks"])
     summary = {}                                                                                                          # 항목별 평균과 실제 분모를 담을 결과 사전
 
     for name, rows in groups.items():                                                                                     # 그룹 단위로 None이 아닌 항목의 평균 계산
@@ -456,7 +469,7 @@ def run_metadata(version: str, questions: list[dict], packages: list[str], quest
     return {"started_at": datetime.now().astimezone().isoformat(timespec="seconds"),                                      # 시간대가 포함된 평가 시작 시각
             "git_commit": git("rev-parse", "HEAD"), "git_dirty": bool(git("status", "--porcelain")),
             "question_set_version": version, "question_set_file": question_file.name, "question_set_sha256": digest(question_file),
-            "run_options": options or {},
+            "run_options": options or {}, "rule_metric_basis": METRIC_BASIS,
             "question_ids": [question["id"] for question in questions], "projects": projects,
             "judge_model": EvaluationConfig().judge_model,
             "judge_embedding_model": EvaluationConfig().embedding_model}

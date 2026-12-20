@@ -1,0 +1,968 @@
+{
+ "policy": {
+  "entry_count": 14,
+  "signature": "70335b3a69a8ff95",
+  "artifacts": {
+   "KOR": [
+    "20261211_000005"
+   ]
+  }
+ },
+ "fused": {
+  "CLASSIFICATION_DECISION": [
+   {
+    "chunk_id": "20261211_000001:1",
+    "vector_rank": 1,
+    "keyword_rank": 1,
+    "similarity": 1.0,
+    "rrf_score": 0.032786885246,
+    "final_rank": 1
+   },
+   {
+    "chunk_id": "20261211_000001:3",
+    "vector_rank": 2,
+    "keyword_rank": 2,
+    "similarity": 0.79490602,
+    "rrf_score": 0.032258064516,
+    "final_rank": 2
+   },
+   {
+    "chunk_id": "20261211_000001:6",
+    "vector_rank": 3,
+    "keyword_rank": null,
+    "similarity": 0.791074514,
+    "rrf_score": 0.015873015873,
+    "final_rank": 3
+   },
+   {
+    "chunk_id": "20261211_000001:12",
+    "vector_rank": 4,
+    "keyword_rank": null,
+    "similarity": 0.787983537,
+    "rrf_score": 0.015625,
+    "final_rank": 4
+   },
+   {
+    "chunk_id": "20261211_000001:509",
+    "vector_rank": 5,
+    "keyword_rank": null,
+    "similarity": 0.781670809,
+    "rrf_score": 0.015384615385,
+    "final_rank": 5
+   },
+   {
+    "chunk_id": "20261211_000001:526",
+    "vector_rank": 6,
+    "keyword_rank": null,
+    "similarity": 0.776128769,
+    "rrf_score": 0.015151515152,
+    "final_rank": 6
+   },
+   {
+    "chunk_id": "20261211_000001:23",
+    "vector_rank": 7,
+    "keyword_rank": null,
+    "similarity": 0.774480343,
+    "rrf_score": 0.014925373134,
+    "final_rank": 7
+   },
+   {
+    "chunk_id": "20261211_000001:39",
+    "vector_rank": 8,
+    "keyword_rank": null,
+    "similarity": 0.774212599,
+    "rrf_score": 0.014705882353,
+    "final_rank": 8
+   },
+   {
+    "chunk_id": "20261211_000001:30",
+    "vector_rank": 9,
+    "keyword_rank": null,
+    "similarity": 0.773072481,
+    "rrf_score": 0.014492753623,
+    "final_rank": 9
+   },
+   {
+    "chunk_id": "20261211_000001:15",
+    "vector_rank": 10,
+    "keyword_rank": null,
+    "similarity": 0.769397736,
+    "rrf_score": 0.014285714286,
+    "final_rank": 10
+   },
+   {
+    "chunk_id": "20261211_000001:145",
+    "vector_rank": 11,
+    "keyword_rank": null,
+    "similarity": 0.767262936,
+    "rrf_score": 0.014084507042,
+    "final_rank": 11
+   },
+   {
+    "chunk_id": "20261211_000001:29",
+    "vector_rank": 12,
+    "keyword_rank": null,
+    "similarity": 0.766319871,
+    "rrf_score": 0.013888888889,
+    "final_rank": 12
+   }
+  ],
+  "CLASSIFICATION_RULE": [
+   {
+    "chunk_id": "20261211_000002:171",
+    "vector_rank": 1,
+    "keyword_rank": null,
+    "similarity": 0.543535829,
+    "rrf_score": 0.016393442623,
+    "final_rank": 1
+   },
+   {
+    "chunk_id": "20261211_000002:164",
+    "vector_rank": 2,
+    "keyword_rank": null,
+    "similarity": 0.540418148,
+    "rrf_score": 0.016129032258,
+    "final_rank": 2
+   },
+   {
+    "chunk_id": "20261211_000002:166",
+    "vector_rank": 3,
+    "keyword_rank": null,
+    "similarity": 0.526673317,
+    "rrf_score": 0.015873015873,
+    "final_rank": 3
+   },
+   {
+    "chunk_id": "20261211_000002:128",
+    "vector_rank": 4,
+    "keyword_rank": null,
+    "similarity": 0.521006227,
+    "rrf_score": 0.015625,
+    "final_rank": 4
+   },
+   {
+    "chunk_id": "20261211_000002:152",
+    "vector_rank": 5,
+    "keyword_rank": null,
+    "similarity": 0.518074274,
+    "rrf_score": 0.015384615385,
+    "final_rank": 5
+   },
+   {
+    "chunk_id": "20261211_000002:32",
+    "vector_rank": 6,
+    "keyword_rank": null,
+    "similarity": 0.515182972,
+    "rrf_score": 0.015151515152,
+    "final_rank": 6
+   },
+   {
+    "chunk_id": "20261211_000002:46",
+    "vector_rank": 7,
+    "keyword_rank": null,
+    "similarity": 0.513974071,
+    "rrf_score": 0.014925373134,
+    "final_rank": 7
+   },
+   {
+    "chunk_id": "20261211_000002:149",
+    "vector_rank": 8,
+    "keyword_rank": null,
+    "similarity": 0.512913704,
+    "rrf_score": 0.014705882353,
+    "final_rank": 8
+   },
+   {
+    "chunk_id": "20261211_000002:154",
+    "vector_rank": 9,
+    "keyword_rank": null,
+    "similarity": 0.510053873,
+    "rrf_score": 0.014492753623,
+    "final_rank": 9
+   },
+   {
+    "chunk_id": "20261211_000002:170",
+    "vector_rank": 10,
+    "keyword_rank": null,
+    "similarity": 0.507463932,
+    "rrf_score": 0.014285714286,
+    "final_rank": 10
+   },
+   {
+    "chunk_id": "20261211_000002:51",
+    "vector_rank": 11,
+    "keyword_rank": null,
+    "similarity": 0.503044844,
+    "rrf_score": 0.014084507042,
+    "final_rank": 11
+   },
+   {
+    "chunk_id": "20261211_000002:118",
+    "vector_rank": 12,
+    "keyword_rank": null,
+    "similarity": 0.501663089,
+    "rrf_score": 0.013888888889,
+    "final_rank": 12
+   }
+  ]
+ },
+ "decision_ids": [
+  "20261211_000563",
+  "20261211_000001",
+  "20261211_000003",
+  "20261211_000006",
+  "20261211_000012"
+ ],
+ "cases": [
+  {
+   "id": "CASE:563",
+   "locator": "연번 563 (651쪽)",
+   "text_digest": "025bf7eb950ac744",
+   "text_length": 972,
+   "decision": "a50c8b68e44e7220",
+   "source": "29b9a0c3aba4a6c0"
+  },
+  {
+   "id": "CASE:1",
+   "locator": "연번 1 (27쪽)",
+   "text_digest": "f0b8df2fbe651c1a",
+   "text_length": 850,
+   "decision": "db9a1711c9c7abef",
+   "source": "29b9a0c3aba4a6c0"
+  },
+  {
+   "id": "CASE:3",
+   "locator": "연번 3 (29쪽)",
+   "text_digest": "fa6acc20bc4fb45f",
+   "text_length": 854,
+   "decision": "bec470a12da4a511",
+   "source": "29b9a0c3aba4a6c0"
+  },
+  {
+   "id": "CASE:6",
+   "locator": "연번 6 (32쪽)",
+   "text_digest": "3d107a624f1335db",
+   "text_length": 859,
+   "decision": "16a43d68dacb7be7",
+   "source": "29b9a0c3aba4a6c0"
+  },
+  {
+   "id": "CASE:12",
+   "locator": "연번 12 (38쪽)",
+   "text_digest": "93014d49966c4d81",
+   "text_length": 780,
+   "decision": "f27b5694da7e3fa0",
+   "source": "29b9a0c3aba4a6c0"
+  }
+ ],
+ "rates": {
+  "KOR:330499": {
+   "entry_ids": [
+    "20261211_298237",
+    "20261211_308790",
+    "20261211_324500",
+    "20261211_336070",
+    "20261211_347444",
+    "20261211_358292",
+    "20261211_369118",
+    "20261211_379989",
+    "20261211_390835",
+    "20261211_401666",
+    "20261211_412534",
+    "20261211_423852",
+    "20261211_435386",
+    "20261211_445415",
+    "20261211_479988",
+    "20261211_491255",
+    "20261211_501655",
+    "20261211_512956",
+    "20261211_524354",
+    "20261211_535727",
+    "20261211_547063",
+    "20261211_558077",
+    "20261211_569275",
+    "20261211_600188",
+    "20261211_621885",
+    "20261211_633315",
+    "20261211_644746",
+    "20261211_655300",
+    "20261211_666615",
+    "20261211_298238",
+    "20261211_308791",
+    "20261211_324501",
+    "20261211_336071",
+    "20261211_347445",
+    "20261211_358293",
+    "20261211_369119",
+    "20261211_379990",
+    "20261211_390836",
+    "20261211_401667",
+    "20261211_412535",
+    "20261211_423853",
+    "20261211_435387",
+    "20261211_445416",
+    "20261211_479989",
+    "20261211_491256",
+    "20261211_501656",
+    "20261211_512957",
+    "20261211_524355",
+    "20261211_535728",
+    "20261211_547064",
+    "20261211_558078",
+    "20261211_569276",
+    "20261211_580002",
+    "20261211_589697",
+    "20261211_600189",
+    "20261211_621886",
+    "20261211_633316",
+    "20261211_644747",
+    "20261211_655301",
+    "20261211_666616",
+    "20261211_298239",
+    "20261211_308792",
+    "20261211_324502",
+    "20261211_336072",
+    "20261211_347446",
+    "20261211_358294",
+    "20261211_369120",
+    "20261211_379991",
+    "20261211_390837",
+    "20261211_401668",
+    "20261211_412536",
+    "20261211_423854",
+    "20261211_435388",
+    "20261211_445417",
+    "20261211_479990",
+    "20261211_491257",
+    "20261211_501657",
+    "20261211_512958",
+    "20261211_524356",
+    "20261211_535729",
+    "20261211_547065",
+    "20261211_558079",
+    "20261211_569277",
+    "20261211_580003",
+    "20261211_589698",
+    "20261211_600190",
+    "20261211_610775",
+    "20261211_621887",
+    "20261211_633317",
+    "20261211_644748",
+    "20261211_655302",
+    "20261211_666617",
+    "20261211_298240",
+    "20261211_308793",
+    "20261211_324503",
+    "20261211_336073",
+    "20261211_347447",
+    "20261211_358295",
+    "20261211_369121",
+    "20261211_379992",
+    "20261211_390838",
+    "20261211_401669",
+    "20261211_412537",
+    "20261211_423855",
+    "20261211_435389",
+    "20261211_445418",
+    "20261211_479991",
+    "20261211_491258",
+    "20261211_501658",
+    "20261211_512959",
+    "20261211_524357",
+    "20261211_535730",
+    "20261211_547066",
+    "20261211_558080",
+    "20261211_569278",
+    "20261211_580004",
+    "20261211_589699",
+    "20261211_600191",
+    "20261211_610776",
+    "20261211_621888",
+    "20261211_633318",
+    "20261211_644749",
+    "20261211_655303",
+    "20261211_666618"
+   ],
+   "row_count": 124,
+   "component_count": 124,
+   "digest": "9f78b3ebfd4da85f"
+  }
+ },
+ "note": "묶음 Cypher 교체 전(작업 시작 커밋) simple_project_graph 관계 탐색 결과 요약. 읽기 전용, 유료 API 없음.",
+ "scenarios": [
+  "same_hs6_563",
+  "reclass_same_hs6_617",
+  "reclass_200",
+  "all_four_563",
+  "question_rule",
+  "auto_start_from_cases",
+  "no_start"
+ ],
+ "results": {
+  "same_hs6_563": {
+   "graph": {
+    "status": "DONE",
+    "start_entries": [
+     563
+    ],
+    "traversals": [
+     {
+      "name": "same_hs6",
+      "skipped": null,
+      "entries": [
+       577,
+       578,
+       579,
+       564,
+       418
+      ],
+      "decision_ids": [
+       "20261211_000577",
+       "20261211_000578",
+       "20261211_000579",
+       "20261211_000564",
+       "20261211_000418"
+      ],
+      "evidence_ids": [
+       "CASE:577",
+       "CASE:578",
+       "CASE:579",
+       "CASE:564",
+       null
+      ],
+      "paths_digest": "ae598d74eeccef1c"
+     }
+    ]
+   },
+   "documents": [
+    {
+     "id": "CASE:577",
+     "locator": "연번 577 (662~664쪽)",
+     "text_digest": "81fb447e18962ee2",
+     "text_length": 1820,
+     "decision": "1c5c29f0e3990f01",
+     "source": "29b9a0c3aba4a6c0"
+    },
+    {
+     "id": "CASE:578",
+     "locator": "연번 578 (664~666쪽)",
+     "text_digest": "14d8cf87e8d1da11",
+     "text_length": 3199,
+     "decision": "24b06832438e7a48",
+     "source": "29b9a0c3aba4a6c0"
+    },
+    {
+     "id": "CASE:579",
+     "locator": "연번 579 (667~668쪽)",
+     "text_digest": "ed49c9da0ddf7775",
+     "text_length": 1380,
+     "decision": "d13107562e571ec4",
+     "source": "29b9a0c3aba4a6c0"
+    },
+    {
+     "id": "CASE:564",
+     "locator": "연번 564 (651~652쪽)",
+     "text_digest": "75c53c0c4dbcc41b",
+     "text_length": 827,
+     "decision": "6d2289e5ac366529",
+     "source": "29b9a0c3aba4a6c0"
+    }
+   ],
+   "document_ids": [
+    "CASE:577",
+    "CASE:578",
+    "CASE:579",
+    "CASE:564"
+   ]
+  },
+  "reclass_same_hs6_617": {
+   "graph": {
+    "status": "DONE",
+    "start_entries": [
+     617
+    ],
+    "traversals": [
+     {
+      "name": "reclassification",
+      "skipped": null,
+      "entries": [],
+      "decision_ids": [],
+      "evidence_ids": [],
+      "paths_digest": "4f53cda18c2baa0c"
+     },
+     {
+      "name": "same_hs6",
+      "skipped": null,
+      "entries": [
+       616,
+       598,
+       372,
+       173
+      ],
+      "decision_ids": [
+       "20261211_000616",
+       "20261211_000598",
+       "20261211_000372",
+       "20261211_000173"
+      ],
+      "evidence_ids": [
+       "CASE:616",
+       "CASE:598",
+       "CASE:372",
+       "CASE:173"
+      ],
+      "paths_digest": "b809471b05f40681"
+     }
+    ]
+   },
+   "documents": [
+    {
+     "id": "CASE:616",
+     "locator": "연번 616 (706쪽)",
+     "text_digest": "86035eace23781e3",
+     "text_length": 833,
+     "decision": "c58ba14a1803f296",
+     "source": "29b9a0c3aba4a6c0"
+    },
+    {
+     "id": "CASE:598",
+     "locator": "연번 598 (688쪽)",
+     "text_digest": "ed40c98b52c01c05",
+     "text_length": 875,
+     "decision": "7f5343aa862794db",
+     "source": "29b9a0c3aba4a6c0"
+    },
+    {
+     "id": "CASE:372",
+     "locator": "연번 372 (439쪽)",
+     "text_digest": "8124ddd5fa2900aa",
+     "text_length": 625,
+     "decision": "5ab19639e1d5ef2f",
+     "source": "29b9a0c3aba4a6c0"
+    },
+    {
+     "id": "CASE:173",
+     "locator": "연번 173 (211쪽)",
+     "text_digest": "85ddf5bb06b72df9",
+     "text_length": 963,
+     "decision": "85b2815e5e187853",
+     "source": "29b9a0c3aba4a6c0"
+    }
+   ],
+   "document_ids": [
+    "CASE:616",
+    "CASE:598",
+    "CASE:372",
+    "CASE:173"
+   ]
+  },
+  "reclass_200": {
+   "graph": {
+    "status": "DONE",
+    "start_entries": [
+     200
+    ],
+    "traversals": [
+     {
+      "name": "reclassification",
+      "skipped": null,
+      "entries": [
+       145
+      ],
+      "decision_ids": [
+       "20261211_000145"
+      ],
+      "evidence_ids": [
+       "CASE:145"
+      ],
+      "paths_digest": "3df5f3e5eb0d7fd7"
+     },
+     {
+      "name": "same_hs6",
+      "skipped": null,
+      "entries": [
+       662,
+       650,
+       651,
+       595,
+       507,
+       470,
+       386,
+       345,
+       335,
+       328
+      ],
+      "decision_ids": [
+       "20261211_000662",
+       "20261211_000650",
+       "20261211_000651",
+       "20261211_000595",
+       "20261211_000507",
+       "20261211_000470",
+       "20261211_000386",
+       "20261211_000345",
+       "20261211_000335",
+       "20261211_000328"
+      ],
+      "evidence_ids": [
+       "CASE:662",
+       "CASE:650",
+       "CASE:651",
+       null,
+       null,
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "paths_digest": "f58df711aecca91c"
+     },
+     {
+      "name": "same_rule",
+      "skipped": null,
+      "entries": [],
+      "decision_ids": [],
+      "evidence_ids": [],
+      "paths_digest": "4f53cda18c2baa0c"
+     }
+    ]
+   },
+   "documents": [
+    {
+     "id": "CASE:145",
+     "locator": "연번 145 (180쪽)",
+     "text_digest": "9282b96a1c3d9e3d",
+     "text_length": 815,
+     "decision": "171f504575796a43",
+     "source": "29b9a0c3aba4a6c0"
+    },
+    {
+     "id": "CASE:662",
+     "locator": "연번 662 (755쪽)",
+     "text_digest": "6c1be03cfc816a01",
+     "text_length": 813,
+     "decision": "bc8bbedf33c134b4",
+     "source": "29b9a0c3aba4a6c0"
+    },
+    {
+     "id": "CASE:650",
+     "locator": "연번 650 (742쪽)",
+     "text_digest": "df6b968fa3dc65bf",
+     "text_length": 902,
+     "decision": "33d66be9097a231c",
+     "source": "29b9a0c3aba4a6c0"
+    },
+    {
+     "id": "CASE:651",
+     "locator": "연번 651 (743쪽)",
+     "text_digest": "54480a443d3c1e50",
+     "text_length": 1090,
+     "decision": "38977f8ee450e281",
+     "source": "29b9a0c3aba4a6c0"
+    }
+   ],
+   "document_ids": [
+    "CASE:145",
+    "CASE:662",
+    "CASE:650",
+    "CASE:651"
+   ]
+  },
+  "all_four_563": {
+   "graph": {
+    "status": "DONE",
+    "start_entries": [
+     563
+    ],
+    "traversals": [
+     {
+      "name": "reclassification",
+      "skipped": null,
+      "entries": [],
+      "decision_ids": [],
+      "evidence_ids": [],
+      "paths_digest": "4f53cda18c2baa0c"
+     },
+     {
+      "name": "same_hs6",
+      "skipped": null,
+      "entries": [
+       577,
+       578,
+       579,
+       564,
+       418
+      ],
+      "decision_ids": [
+       "20261211_000577",
+       "20261211_000578",
+       "20261211_000579",
+       "20261211_000564",
+       "20261211_000418"
+      ],
+      "evidence_ids": [
+       "CASE:577",
+       "CASE:578",
+       null,
+       null,
+       null
+      ],
+      "paths_digest": "08426fc6731da826"
+     },
+     {
+      "name": "same_rule",
+      "skipped": null,
+      "entries": [
+       376,
+       256,
+       21,
+       18,
+       13,
+       12
+      ],
+      "decision_ids": [
+       "20261211_000376",
+       "20261211_000256",
+       "20261211_000021",
+       "20261211_000018",
+       "20261211_000013",
+       "20261211_000012"
+      ],
+      "evidence_ids": [
+       "CASE:376",
+       null,
+       null,
+       null,
+       null,
+       null
+      ],
+      "paths_digest": "b840598db52da1d4"
+     },
+     {
+      "name": "hs_hierarchy",
+      "skipped": null,
+      "entries": [
+       133
+      ],
+      "decision_ids": [
+       "20261211_000133"
+      ],
+      "evidence_ids": [
+       "CASE:133"
+      ],
+      "paths_digest": "95040acbead428b8"
+     }
+    ]
+   },
+   "documents": [
+    {
+     "id": "CASE:577",
+     "locator": "연번 577 (662~664쪽)",
+     "text_digest": "81fb447e18962ee2",
+     "text_length": 1820,
+     "decision": "1c5c29f0e3990f01",
+     "source": "29b9a0c3aba4a6c0"
+    },
+    {
+     "id": "CASE:376",
+     "locator": "연번 376 (443쪽)",
+     "text_digest": "b79415151e4b5989",
+     "text_length": 787,
+     "decision": "33b9883e6b4d68bc",
+     "source": "29b9a0c3aba4a6c0"
+    },
+    {
+     "id": "CASE:133",
+     "locator": "연번 133 (166~167쪽)",
+     "text_digest": "93c34fa7f2c13f50",
+     "text_length": 1217,
+     "decision": "155fb17a469c7ab2",
+     "source": "29b9a0c3aba4a6c0"
+    },
+    {
+     "id": "CASE:578",
+     "locator": "연번 578 (664~666쪽)",
+     "text_digest": "14d8cf87e8d1da11",
+     "text_length": 3199,
+     "decision": "24b06832438e7a48",
+     "source": "29b9a0c3aba4a6c0"
+    }
+   ],
+   "document_ids": [
+    "CASE:577",
+    "CASE:376",
+    "CASE:133",
+    "CASE:578"
+   ]
+  },
+  "question_rule": {
+   "graph": {
+    "status": "DONE",
+    "start_entries": [
+     1,
+     3
+    ],
+    "traversals": [
+     {
+      "name": "same_rule",
+      "skipped": null,
+      "entries": [
+       634,
+       585,
+       565,
+       548,
+       467,
+       15
+      ],
+      "decision_ids": [
+       "20261211_000634",
+       "20261211_000585",
+       "20261211_000565",
+       "20261211_000548",
+       "20261211_000467",
+       "20261211_000015"
+      ],
+      "evidence_ids": [
+       "CASE:634",
+       "CASE:585",
+       "CASE:565",
+       "CASE:548",
+       null,
+       null
+      ],
+      "paths_digest": "c17b5ce53abf1f94"
+     },
+     {
+      "name": "same_hs6",
+      "skipped": null,
+      "entries": [],
+      "decision_ids": [],
+      "evidence_ids": [],
+      "paths_digest": "4f53cda18c2baa0c"
+     },
+     {
+      "name": "hs_hierarchy",
+      "skipped": "시작할 결정·코드·규정이 없음",
+      "entries": [],
+      "decision_ids": [],
+      "evidence_ids": [],
+      "paths_digest": "4f53cda18c2baa0c"
+     }
+    ]
+   },
+   "documents": [
+    {
+     "id": "CASE:634",
+     "locator": "연번 634 (724쪽)",
+     "text_digest": "4bba6514e476d337",
+     "text_length": 774,
+     "decision": "6d587d87472a0926",
+     "source": "29b9a0c3aba4a6c0"
+    },
+    {
+     "id": "CASE:585",
+     "locator": "연번 585 (675쪽)",
+     "text_digest": "2714a630160fac8e",
+     "text_length": 846,
+     "decision": "0148301aab7d165e",
+     "source": "29b9a0c3aba4a6c0"
+    },
+    {
+     "id": "CASE:565",
+     "locator": "연번 565 (652~653쪽)",
+     "text_digest": "645c5d75eeef0a69",
+     "text_length": 865,
+     "decision": "66bed115f9d1e0f0",
+     "source": "29b9a0c3aba4a6c0"
+    },
+    {
+     "id": "CASE:548",
+     "locator": "연번 548 (636쪽)",
+     "text_digest": "81d4eb7615b212a6",
+     "text_length": 1580,
+     "decision": "4faf856f9c1f99d7",
+     "source": "29b9a0c3aba4a6c0"
+    }
+   ],
+   "document_ids": [
+    "CASE:634",
+    "CASE:585",
+    "CASE:565",
+    "CASE:548"
+   ]
+  },
+  "auto_start_from_cases": {
+   "graph": {
+    "status": "DONE",
+    "start_entries": [
+     1,
+     3,
+     6
+    ],
+    "traversals": [
+     {
+      "name": "reclassification",
+      "skipped": null,
+      "entries": [],
+      "decision_ids": [],
+      "evidence_ids": [],
+      "paths_digest": "4f53cda18c2baa0c"
+     },
+     {
+      "name": "same_hs6",
+      "skipped": null,
+      "entries": [],
+      "decision_ids": [],
+      "evidence_ids": [],
+      "paths_digest": "4f53cda18c2baa0c"
+     },
+     {
+      "name": "same_rule",
+      "skipped": null,
+      "entries": [],
+      "decision_ids": [],
+      "evidence_ids": [],
+      "paths_digest": "4f53cda18c2baa0c"
+     },
+     {
+      "name": "hs_hierarchy",
+      "skipped": "시작할 결정·코드·규정이 없음",
+      "entries": [],
+      "decision_ids": [],
+      "evidence_ids": [],
+      "paths_digest": "4f53cda18c2baa0c"
+     }
+    ]
+   },
+   "documents": [],
+   "document_ids": []
+  },
+  "no_start": {
+   "graph": {
+    "status": "DONE",
+    "start_entries": [],
+    "traversals": [
+     {
+      "name": "reclassification",
+      "skipped": "시작할 결정·코드·규정이 없음",
+      "entries": [],
+      "decision_ids": [],
+      "evidence_ids": [],
+      "paths_digest": "4f53cda18c2baa0c"
+     },
+     {
+      "name": "same_rule",
+      "skipped": "시작할 결정·코드·규정이 없음",
+      "entries": [],
+      "decision_ids": [],
+      "evidence_ids": [],
+      "paths_digest": "4f53cda18c2baa0c"
+     }
+    ]
+   },
+   "documents": [],
+   "document_ids": []
+  }
+ }
+}

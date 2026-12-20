@@ -185,7 +185,8 @@ def test_rates_read_for_the_official_name_are_reused_by_the_tariff_lookup(packag
     (reused_calls, (reused_docs, _)), search = lookup(forget=False)
     (fresh_calls, (fresh_docs, _)), _ = lookup(forget=True)
     assert reused_calls < fresh_calls                                                              # 중복 조회(세율 + 원천 파일 확인 SQL)가 줄어든다
-    assert fresh_calls - reused_calls == 2                                                         # select_tariff_artifacts 와 select_rates 한 번씩
+    expected_savings = 2 if package in {"simple", "simple_graph"} else 1                           # 기준형은 원천·세율 조회, Project 계열은 묶음 A 이후 세율 조회만 줄어든다
+    assert fresh_calls - reused_calls == expected_savings
     assert reused_docs == fresh_docs                                                               # 관세율 표 내용은 완전히 같다
     assert search._last_rates[0][0] == search.policy.signature                                     # 조회 조건에 데이터 사용 정책 서명이 포함됨
 

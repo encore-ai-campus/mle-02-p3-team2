@@ -1,0 +1,168 @@
+{
+  "runs": [
+    {
+      "run_id": "20261220_021656",
+      "mode": "generate",
+      "created_at_utc": "2026-12-20T02:17:42.445841+00:00",
+      "model": "gpt-6-luna",
+      "review_model": "gpt-6-luna",
+      "usage": {
+        "llm_calls": 16,
+        "embedding_calls": 0,
+        "failed_calls": 0,
+        "input_tokens": 23596,
+        "output_tokens": 5606,
+        "cost_usd": 0.005163,
+        "models": [
+          "gpt-6-luna"
+        ]
+      },
+      "attempts": 16,
+      "limits": {
+        "max_calls": 40,
+        "max_cost_usd": 0.02
+      },
+      "stopped": "",
+      "rejected": [
+        {
+          "candidate_id": "SET-005",
+          "stage": "REVIEW",
+          "reasons": [
+            "참고 답변의 분류 번호 8539.32는 정답 사실에 기재되어 있으나, 제공된 결정 이유에는 해당 번호로 분류한다는 내용이나 분류 이유가 없습니다. 참고 답변의 “세트 전체는 8539.32로 분류됩니다”라는 사실을 근거 설명에서 뒷받침할 수 없습니다."
+          ]
+        }
+      ],
+      "git_commit": "11f21e4"
+    },
+    {
+      "run_id": "20261220_022014",
+      "mode": "generate",
+      "created_at_utc": "2026-12-20T02:20:23.515497+00:00",
+      "model": "gpt-6-luna",
+      "review_model": "gpt-6-luna",
+      "usage": {
+        "llm_calls": 4,
+        "embedding_calls": 0,
+        "failed_calls": 0,
+        "input_tokens": 4701,
+        "output_tokens": 734,
+        "cost_usd": 0.000837,
+        "models": [
+          "gpt-6-luna"
+        ]
+      },
+      "attempts": 4,
+      "limits": {
+        "max_calls": 24,
+        "max_cost_usd": 0.0148
+      },
+      "stopped": "",
+      "rejected": [],
+      "git_commit": "11f21e4"
+    }
+  ],
+  "dataset_version": "2.0",
+  "status": "DRAFT_PENDING_HUMAN_REVIEW",
+  "as_of": "20261218",
+  "composition": {
+    "SINGLE": {
+      "name": "단일 품목 분류",
+      "target": 10,
+      "accepted": 10
+    },
+    "SET": {
+      "name": "소매용 세트상품 분류",
+      "target": 5,
+      "accepted": 5
+    },
+    "COMPOSITE": {
+      "name": "복합물품 분류",
+      "target": 5,
+      "accepted": 5
+    },
+    "COMPONENT": {
+      "name": "구성품별 개별 분류",
+      "target": 3,
+      "accepted": 3
+    },
+    "CONDITIONAL": {
+      "name": "조건별 분류",
+      "target": 1,
+      "accepted": 1
+    },
+    "COMPARISON": {
+      "name": "품목 비교",
+      "target": 5,
+      "accepted": 5
+    },
+    "HS_TARIFF": {
+      "name": "HS 번호·관세율",
+      "target": 10,
+      "accepted": 10
+    },
+    "RULE": {
+      "name": "분류 규정 해석",
+      "target": 5,
+      "accepted": 5
+    },
+    "WITHHOLD": {
+      "name": "정보 부족·보류",
+      "target": 5,
+      "accepted": 5
+    },
+    "GRAPH": {
+      "name": "그래프 관계 탐색",
+      "target": 10,
+      "accepted": 10
+    }
+  },
+  "graph_composition": {
+    "reclassification": {
+      "target": 4,
+      "accepted": 4
+    },
+    "same_hs6": {
+      "target": 2,
+      "accepted": 2
+    },
+    "same_rule": {
+      "target": 2,
+      "accepted": 2
+    },
+    "hs_hierarchy": {
+      "target": 2,
+      "accepted": 2
+    }
+  },
+  "sha256": {
+    "dataset_v2": "fdf85b20e444d759a697ff0f5eb3fa7293734cda797d1436591c38133ea9cad1",
+    "question_set_v2": "1482e659868e5a7beb907547e7137f9db7bb5c77d621b08bb36c23edaae934a9",
+    "excluded": "d17c3a3a70b18446894c3d770f0c0a8c890ceb7507f657aa004cebbb8fe98c1a",
+    "new_items": "18227a9c1fa807b1d1729345b50aa9501322a7086059d823b796cf2aaedeeb08",
+    "v1_dataset": "1dd212e5d29cef40c5f1b8b28cdc548405472fd6b17f9eb61e52d8055e07044f",
+    "v1_question_set": "44e380bace2faa63ba2ae981d2086a1ad1013a4c944e15bdc86cf2ac21a07e9a"
+  },
+  "models": {
+    "generation": "gpt-6-luna",
+    "independent_review": "gpt-6-luna",
+    "note": "검수는 생성과 같은 모델을 별도 프롬프트로 호출한 것이다"
+  },
+  "paid_calls_v2": {
+    "logged_calls": 20,
+    "logged_attempts": 20,
+    "logged_cost_usd": 0.006
+  },
+  "verification_summary": {
+    "fact_verified": 59,
+    "auto_review_passed": 59,
+    "source_crosscheck": {
+      "PASSED": 36,
+      "FLAGGED": 1,
+      "NOT_APPLICABLE": 22
+    },
+    "human_review_done": 0
+  },
+  "excluded_count": 14,
+  "tool_sha256": "43a3253ff0ed2e2dc8a1f87db59aa0b02ac132a988f280dc937df3d34df13ab3",
+  "git_commit": "11f21e4"
+}
