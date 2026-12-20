@@ -2,7 +2,7 @@
 
 Oracle 관계형 DB(RDB)를 쓰는 두 패키지 `simple`(기본)과 `simple_project`(실전)의 검색·정형 조회 방식을 설명한다. 기준은 `main` 커밋 `960ada7`의 소스다. Neo4j를 쓰는 GraphRAG는 [GraphRAG 설계](Neo4j_GraphRAG_설계.md)에 있다.
 
-> **실전형 `simple_project`의 최종 조회 방식 (2026-12-20).** 아래 검색 구조(벡터 + BM25 + RRF)는 두 패키지에 공통이지만, `simple_project`는 벡터 거리·RRF·상위 후보·근거 결정 고르기·결정 원문을 묶음 SQL `select_search_bundle` 한 번으로, 정책과 관세율 원천을 `select_plan_bundle` 한 번으로 읽는다. 비교 질문과 넓힌 재검색은 1차 통합 SQL `select_fused_chunks`·`select_decisions`를 쓴다. 쿼리별 실행 순서·반환 구조·실제 결과와 실측 성능은 [simple_project 데이터 조회 상세설계](simple_project_데이터_조회_상세설계.md)에 있다. BM25(Kiwi)와 정책 판정은 두 패키지 모두 Python이다.
+> **실전형 `simple_project`의 최종 조회 방식 (2026-12-20).** 아래 검색 구조(벡터 + BM25 + RRF)는 두 패키지에 공통이지만, `simple_project`는 벡터 거리·RRF·상위 후보·근거 결정 고르기·결정 원문을 묶음 SQL `select_search_bundle` 한 번으로, 정책과 관세율 원천을 `select_plan_bundle` 한 번으로 읽는다. 비교 질문과 넓힌 재검색은 1차 통합 SQL `select_fused_chunks`·`select_decisions`를 쓴다. 쿼리별 실행 순서·반환 구조·실제 결과와 실측 성능은 [simple_project 데이터 조회 상세설계](simple_project/simple_project_데이터_조회_상세설계.md)에 있다. BM25(Kiwi)와 정책 판정은 두 패키지 모두 Python이다.
 
 문서 목차: [README](../README.md) · [아키텍처](시스템_아키텍처.md) · [Multi-Agent 설계](Multi-Agent_설계.md) · [GraphRAG 설계](Neo4j_GraphRAG_설계.md) · [Guardrails 설계](Guardrails_Verification_설계.md) · [평가](../05_평가/평가_검증결과.md)
 
@@ -254,4 +254,4 @@ sequenceDiagram
 
 ## 9. 관련 문서
 
-[README](../README.md) · [아키텍처](시스템_아키텍처.md) · [Multi-Agent 설계](Multi-Agent_설계.md) · [GraphRAG 설계](Neo4j_GraphRAG_설계.md) · [Guardrails 설계](Guardrails_Verification_설계.md) · [평가](../05_평가/평가_검증결과.md) · [Oracle_RAG_가이드](../04_실행가이드/Oracle_RAG_가이드.md) · [Simple_기준모델](../05_평가/Simple_기준모델.md) · [simple 데이터 조회 상세설계](simple_데이터_조회_상세설계.md) · [simple_project 데이터 조회 상세설계](simple_project_데이터_조회_상세설계.md)
+[README](../README.md) · [아키텍처](시스템_아키텍처.md) · [Multi-Agent 설계](Multi-Agent_설계.md) · [GraphRAG 설계](Neo4j_GraphRAG_설계.md) · [Guardrails 설계](Guardrails_Verification_설계.md) · [평가](../05_평가/평가_검증결과.md) · [Oracle_RAG_가이드](../04_실행가이드/Oracle_RAG_가이드.md) · [Simple_기준모델](../05_평가/Simple_기준모델.md) · [simple 데이터 조회 상세설계](simple/simple_데이터_조회_상세설계.md) · [simple_project 데이터 조회 상세설계](simple_project/simple_project_데이터_조회_상세설계.md)
