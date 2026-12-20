@@ -1,0 +1,13 @@
+-- simple · select_tariff_artifacts · 실제 값을 넣은 실행 쿼리 (2026-12-20 읽기 전용 재현 실행에서 기록, 2026-12-20 11:10:54)
+-- 이 파일의 쿼리는 바인드를 값으로 바꾼 리터럴 쿼리다. 읽기 전용(SELECT·MATCH·CALL 조회)이며 데이터를 바꾸지 않는다.
+-- 접속 정보는 포함하지 않는다. SQL Developer·cypher-shell 등 읽기 전용 세션에서 실행한다.
+
+-- 관세 영역에 관세율이 적재된 원천 파일 (값은 읽지 않는다). "자료 없음"과 "정책 제한"을 구분하는 데 쓴다.
+SELECT T.TERRITORY_CD AS TERRITORY_CODE, A.SOURCE_ARTIFACT_ID
+FROM TRADE_COMPLIANCE_ASSISTANT.TCA_TERRITORY T
+CROSS JOIN TRADE_COMPLIANCE_ASSISTANT.TCA_SOURCE_ARTIFACT A
+WHERE T.TERRITORY_CD IN (SELECT X.CODE FROM JSON_TABLE('["VNM"]', '$[*]' COLUMNS (CODE VARCHAR2(10) PATH '$')) X)
+  AND EXISTS (SELECT 1 FROM TRADE_COMPLIANCE_ASSISTANT.TCA_TARIFF_ENTRY E
+              WHERE E.IMPORT_CUSTOMS_TERRITORY_KIND_CD = T.TERRITORY_KIND_CD
+                AND E.IMPORT_CUSTOMS_TERRITORY_ID = T.TERRITORY_ID AND E.SOURCE_ARTIFACT_ID = A.SOURCE_ARTIFACT_ID)
+;

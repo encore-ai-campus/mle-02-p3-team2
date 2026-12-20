@@ -1,0 +1,813 @@
+[
+ {
+  "no": 1,
+  "columns": [
+   "TABLE_COUNT",
+   "COLUMN_COUNT"
+  ],
+  "rows": [
+   [
+    31,
+    475
+   ]
+  ]
+ },
+ {
+  "no": 2,
+  "columns": [
+   "TABLE_NAME",
+   "COLUMN_ID",
+   "COLUMN_NAME",
+   "DATA_TYPE",
+   "DATA_PRECISION",
+   "CHAR_LENGTH",
+   "DATA_LENGTH",
+   "CHAR_USED",
+   "NULLABLE",
+   "DATA_DEFAULT_VC",
+   "COMMENTS"
+  ],
+  "rows": [
+   [
+    "TCA_CMN_CD",
+    1,
+    "CMN_CD_GRP_ID",
+    "VARCHAR2",
+    null,
+    20,
+    80,
+    "C",
+    "N",
+    null,
+    "공통코드 그룹 식별자"
+   ],
+   [
+    "TCA_CMN_CD",
+    2,
+    "CMN_CD",
+    "VARCHAR2",
+    null,
+    40,
+    160,
+    "C",
+    "N",
+    null,
+    "공통코드"
+   ],
+   [
+    "TCA_CMN_CD",
+    3,
+    "CMN_CD_NM",
+    "VARCHAR2",
+    null,
+    100,
+    400,
+    "C",
+    "N",
+    null,
+    "공통코드명"
+   ],
+   [
+    "TCA_CMN_CD",
+    4,
+    "CMN_CD_DESC",
+    "VARCHAR2",
+    null,
+    1000,
+    4000,
+    "C",
+    "Y",
+    null,
+    "공통코드 설명"
+   ],
+   [
+    "TCA_CMN_CD",
+    5,
+    "SORT_NO",
+    "NUMBER",
+    5,
+    0,
+    22,
+    null,
+    "N",
+    null,
+    "정렬 순번"
+   ],
+   [
+    "TCA_CMN_CD",
+    6,
+    "START_DATE",
+    "VARCHAR2",
+    null,
+    8,
+    8,
+    "B",
+    "Y",
+    null,
+    "유효 시작일자"
+   ],
+   [
+    "TCA_CMN_CD",
+    7,
+    "END_DATE",
+    "VARCHAR2",
+    null,
+    8,
+    8,
+    "B",
+    "N",
+    "'99991231' ",
+    "유효 종료일자"
+   ],
+   [
+    "TCA_CMN_CD",
+    8,
+    "CREATE_DATE",
+    "TIMESTAMP(6) WITH TIME ZONE",
+    null,
+    0,
+    13,
+    null,
+    "N",
+    "SYSTIMESTAMP ",
+    "등록 일시"
+   ],
+   [
+    "TCA_CMN_CD",
+    9,
+    "CREATE_USER_ID",
+    "VARCHAR2",
+    null,
+    50,
+    200,
+    "C",
+    "N",
+    null,
+    "등록자 ID"
+   ],
+   [
+    "TCA_CMN_CD",
+    10,
+    "UPDATE_DATE",
+    "TIMESTAMP(6) WITH TIME ZONE",
+    null,
+    0,
+    13,
+    null,
+    "N",
+    "SYSTIMESTAMP ",
+    "수정 일시"
+   ],
+   [
+    "TCA_CMN_CD",
+    11,
+    "UPDATE_USER_ID",
+    "VARCHAR2",
+    null,
+    50,
+    200,
+    "C",
+    "N",
+    null,
+    "수정자 ID"
+   ],
+   [
+    "TCA_CMN_CD_GRP",
+    1,
+    "CMN_CD_GRP_ID",
+    "VARCHAR2",
+    null,
+    20,
+    80,
+    "C",
+    "N",
+    null,
+    "공통코드 그룹 식별자"
+   ],
+   [
+    "TCA_CMN_CD_GRP",
+    2,
+    "CMN_CD_GRP_NM",
+    "VARCHAR2",
+    null,
+    100,
+    400,
+    "C",
+    "N",
+    null,
+    "공통코드 그룹명"
+   ],
+   [
+    "TCA_CMN_CD_GRP",
+    3,
+    "CMN_CD_GRP_DESC",
+    "VARCHAR2",
+    null,
+    1000,
+    4000,
+    "C",
+    "Y",
+    null,
+    "공통코드 그룹 설명"
+   ],
+   [
+    "TCA_CMN_CD_GRP",
+    4,
+    "SORT_NO",
+    "NUMBER",
+    5,
+    0,
+    22,
+    null,
+    "N",
+    null,
+    "정렬 순번"
+   ],
+   [
+    "TCA_CMN_CD_GRP",
+    5,
+    "START_DATE",
+    "VARCHAR2",
+    null,
+    8,
+    8,
+    "B",
+    "Y",
+    null,
+    "유효 시작일자"
+   ],
+   [
+    "TCA_CMN_CD_GRP",
+    6,
+    "END_DATE",
+    "VARCHAR2",
+    null,
+    8,
+    8,
+    "B",
+    "N",
+    "'99991231' ",
+    "유효 종료일자"
+   ],
+   [
+    "TCA_CMN_CD_GRP",
+    7,
+    "CREATE_DATE",
+    "TIMESTAMP(6) WITH TIME ZONE",
+    null,
+    0,
+    13,
+    null,
+    "N",
+    "SYSTIMESTAMP ",
+    "등록 일시"
+   ],
+   [
+    "TCA_CMN_CD_GRP",
+    8,
+    "CREATE_USER_ID",
+    "VARCHAR2",
+    null,
+    50,
+    200,
+    "C",
+    "N",
+    null,
+    "등록자 ID"
+   ],
+   [
+    "TCA_CMN_CD_GRP",
+    9,
+    "UPDATE_DATE",
+    "TIMESTAMP(6) WITH TIME ZONE",
+    null,
+    0,
+    13,
+    null,
+    "N",
+    "SYSTIMESTAMP ",
+    "수정 일시"
+   ],
+   [
+    "TCA_CMN_CD_GRP",
+    10,
+    "UPDATE_USER_ID",
+    "VARCHAR2",
+    null,
+    50,
+    200,
+    "C",
+    "N",
+    null,
+    "수정자 ID"
+   ]
+  ]
+ },
+ {
+  "no": 3,
+  "columns": [
+   "TABLE_NAME",
+   "COMMENTS"
+  ],
+  "rows": [
+   [
+    "TCA_CMN_CD",
+    "공통코드"
+   ],
+   [
+    "TCA_CMN_CD_GRP",
+    "공통코드 그룹"
+   ]
+  ]
+ },
+ {
+  "no": 4,
+  "columns": [
+   "TABLE_NAME",
+   "CONSTRAINT_NAME",
+   "CONSTRAINT_TYPE",
+   "STATUS",
+   "VALIDATED",
+   "SEARCH_CONDITION_VC",
+   "COLUMNS"
+  ],
+  "rows": [
+   [
+    "TCA_CMN_CD",
+    "SYS_C0040611",
+    "C",
+    "ENABLED",
+    "VALIDATED",
+    "\"CMN_CD\" IS NOT NULL",
+    "CMN_CD"
+   ],
+   [
+    "TCA_CMN_CD",
+    "SYS_C0040610",
+    "C",
+    "ENABLED",
+    "VALIDATED",
+    "\"CMN_CD_GRP_ID\" IS NOT NULL",
+    "CMN_CD_GRP_ID"
+   ],
+   [
+    "TCA_CMN_CD",
+    "SYS_C0040612",
+    "C",
+    "ENABLED",
+    "VALIDATED",
+    "\"CMN_CD_NM\" IS NOT NULL",
+    "CMN_CD_NM"
+   ],
+   [
+    "TCA_CMN_CD",
+    "SYS_C0040615",
+    "C",
+    "ENABLED",
+    "VALIDATED",
+    "\"CREATE_DATE\" IS NOT NULL",
+    "CREATE_DATE"
+   ],
+   [
+    "TCA_CMN_CD",
+    "SYS_C0040616",
+    "C",
+    "ENABLED",
+    "VALIDATED",
+    "\"CREATE_USER_ID\" IS NOT NULL",
+    "CREATE_USER_ID"
+   ],
+   [
+    "TCA_CMN_CD",
+    "SYS_C0040614",
+    "C",
+    "ENABLED",
+    "VALIDATED",
+    "\"END_DATE\" IS NOT NULL",
+    "END_DATE"
+   ],
+   [
+    "TCA_CMN_CD",
+    "SYS_C0040613",
+    "C",
+    "ENABLED",
+    "VALIDATED",
+    "\"SORT_NO\" IS NOT NULL",
+    "SORT_NO"
+   ],
+   [
+    "TCA_CMN_CD",
+    "SYS_C0040617",
+    "C",
+    "ENABLED",
+    "VALIDATED",
+    "\"UPDATE_DATE\" IS NOT NULL",
+    "UPDATE_DATE"
+   ],
+   [
+    "TCA_CMN_CD",
+    "SYS_C0040618",
+    "C",
+    "ENABLED",
+    "VALIDATED",
+    "\"UPDATE_USER_ID\" IS NOT NULL",
+    "UPDATE_USER_ID"
+   ],
+   [
+    "TCA_CMN_CD",
+    "PK_TCA_CMN_CD",
+    "P",
+    "ENABLED",
+    "VALIDATED",
+    null,
+    "CMN_CD_GRP_ID,CMN_CD"
+   ],
+   [
+    "TCA_CMN_CD_GRP",
+    "SYS_C0040601",
+    "C",
+    "ENABLED",
+    "VALIDATED",
+    "\"CMN_CD_GRP_ID\" IS NOT NULL",
+    "CMN_CD_GRP_ID"
+   ],
+   [
+    "TCA_CMN_CD_GRP",
+    "SYS_C0040602",
+    "C",
+    "ENABLED",
+    "VALIDATED",
+    "\"CMN_CD_GRP_NM\" IS NOT NULL",
+    "CMN_CD_GRP_NM"
+   ],
+   [
+    "TCA_CMN_CD_GRP",
+    "SYS_C0040605",
+    "C",
+    "ENABLED",
+    "VALIDATED",
+    "\"CREATE_DATE\" IS NOT NULL",
+    "CREATE_DATE"
+   ],
+   [
+    "TCA_CMN_CD_GRP",
+    "SYS_C0040606",
+    "C",
+    "ENABLED",
+    "VALIDATED",
+    "\"CREATE_USER_ID\" IS NOT NULL",
+    "CREATE_USER_ID"
+   ],
+   [
+    "TCA_CMN_CD_GRP",
+    "SYS_C0040604",
+    "C",
+    "ENABLED",
+    "VALIDATED",
+    "\"END_DATE\" IS NOT NULL",
+    "END_DATE"
+   ],
+   [
+    "TCA_CMN_CD_GRP",
+    "SYS_C0040603",
+    "C",
+    "ENABLED",
+    "VALIDATED",
+    "\"SORT_NO\" IS NOT NULL",
+    "SORT_NO"
+   ],
+   [
+    "TCA_CMN_CD_GRP",
+    "SYS_C0040607",
+    "C",
+    "ENABLED",
+    "VALIDATED",
+    "\"UPDATE_DATE\" IS NOT NULL",
+    "UPDATE_DATE"
+   ],
+   [
+    "TCA_CMN_CD_GRP",
+    "SYS_C0040608",
+    "C",
+    "ENABLED",
+    "VALIDATED",
+    "\"UPDATE_USER_ID\" IS NOT NULL",
+    "UPDATE_USER_ID"
+   ],
+   [
+    "TCA_CMN_CD_GRP",
+    "PK_TCA_CMN_CD_GRP",
+    "P",
+    "ENABLED",
+    "VALIDATED",
+    null,
+    "CMN_CD_GRP_ID"
+   ]
+  ]
+ },
+ {
+  "no": 5,
+  "columns": [
+   "TABLE_NAME",
+   "INDEX_NAME",
+   "UNIQUENESS",
+   "STATUS",
+   "VISIBILITY",
+   "TABLESPACE_NAME"
+  ],
+  "rows": [
+   [
+    "TCA_CMN_CD",
+    "PK_TCA_CMN_CD",
+    "UNIQUE",
+    "VALID",
+    "VISIBLE",
+    "DATA"
+   ],
+   [
+    "TCA_CMN_CD_GRP",
+    "PK_TCA_CMN_CD_GRP",
+    "UNIQUE",
+    "VALID",
+    "VISIBLE",
+    "DATA"
+   ]
+  ]
+ },
+ {
+  "no": 6,
+  "columns": [
+   "TABLE_NAME",
+   "GRANTEE",
+   "PRIVILEGE"
+  ],
+  "rows": []
+ },
+ {
+  "no": 7,
+  "columns": [
+   "OWNER",
+   "SYNONYM_NAME",
+   "TABLE_NAME"
+  ],
+  "rows": []
+ },
+ {
+  "no": 8,
+  "columns": [
+   "CMN_CD_GRP_ID",
+   "CMN_CD_GRP_NM",
+   "CMN_CD_GRP_DESC",
+   "SORT_NO",
+   "START_DATE",
+   "END_DATE",
+   "CREATE_DATE",
+   "CREATE_USER_ID",
+   "UPDATE_DATE",
+   "UPDATE_USER_ID"
+  ],
+  "rows": [
+   [
+    "HS_SCHEME",
+    "품목분류 체계",
+    "판본이 속하는 품목분류 체계",
+    20,
+    null,
+    "99991231",
+    "2026-12-14 06:46:34.139203",
+    "TCA_A2",
+    "2026-12-14 06:46:34.139203",
+    "TCA_A2"
+   ],
+   [
+    "TERRITORY_KIND",
+    "영역 유형",
+    "업무 적용 영역의 식별 유형",
+    10,
+    null,
+    "99991231",
+    "2026-12-14 06:46:34.079739",
+    "TCA_A2",
+    "2026-12-14 06:46:34.079739",
+    "TCA_A2"
+   ]
+  ]
+ },
+ {
+  "no": 9,
+  "columns": [
+   "CMN_CD_GRP_ID",
+   "CMN_CD",
+   "CMN_CD_NM",
+   "CMN_CD_DESC",
+   "SORT_NO",
+   "START_DATE",
+   "END_DATE",
+   "CREATE_DATE",
+   "CREATE_USER_ID",
+   "UPDATE_DATE",
+   "UPDATE_USER_ID"
+  ],
+  "rows": [
+   [
+    "HS_SCHEME",
+    "INTERNATIONAL_HS",
+    "국제 공통 HS",
+    "WCO 국제 공통 품목분류 체계",
+    10,
+    null,
+    "99991231",
+    "2026-12-14 06:46:34.153628",
+    "TCA_A2",
+    "2026-12-14 06:46:34.153628",
+    "TCA_A2"
+   ],
+   [
+    "HS_SCHEME",
+    "KOREAN_HSK",
+    "한국 관세통계통합품목분류표",
+    "대한민국 품목분류 체계",
+    20,
+    null,
+    "99991231",
+    "2026-12-14 06:46:34.165160",
+    "TCA_A2",
+    "2026-12-14 06:46:34.165160",
+    "TCA_A2"
+   ],
+   [
+    "HS_SCHEME",
+    "TERRITORY_TARIFF",
+    "관세 영역별 관세율표",
+    "관세 영역별로 수집한 관세율표의 품목분류",
+    30,
+    null,
+    "99991231",
+    "2026-12-14 06:46:34.181323",
+    "TCA_A2",
+    "2026-12-14 06:46:34.181323",
+    "TCA_A2"
+   ],
+   [
+    "TERRITORY_KIND",
+    "COUNTRY",
+    "국가별 관세 영역",
+    "개별 국가의 관세 적용 영역",
+    10,
+    null,
+    "99991231",
+    "2026-12-14 06:46:34.100132",
+    "TCA_A2",
+    "2026-12-14 06:46:34.100132",
+    "TCA_A2"
+   ],
+   [
+    "TERRITORY_KIND",
+    "CUSTOMS_UNION",
+    "관세동맹 영역",
+    "공동 관세 체계 적용 영역",
+    20,
+    null,
+    "99991231",
+    "2026-12-14 06:46:34.112965",
+    "TCA_A2",
+    "2026-12-14 06:46:34.112965",
+    "TCA_A2"
+   ],
+   [
+    "TERRITORY_KIND",
+    "GLOBAL",
+    "국제 공통 품목분류 영역",
+    "국제 공통 품목분류의 적용 범위",
+    30,
+    null,
+    "99991231",
+    "2026-12-14 06:46:34.123859",
+    "TCA_A2",
+    "2026-12-14 06:46:34.123859",
+    "TCA_A2"
+   ]
+  ]
+ },
+ {
+  "no": 10,
+  "columns": [
+   "TARGET",
+   "DIFF_COUNT"
+  ],
+  "rows": [
+   [
+    "GRP",
+    0
+   ],
+   [
+    "CD",
+    0
+   ]
+  ]
+ },
+ {
+  "no": 11,
+  "columns": [
+   "CHECK_ID",
+   "KEY1",
+   "KEY2",
+   "SORT_NO"
+  ],
+  "rows": []
+ },
+ {
+  "no": 12,
+  "columns": [
+   "SRC",
+   "KEY1",
+   "KEY2",
+   "START_DATE",
+   "END_DATE"
+  ],
+  "rows": []
+ },
+ {
+  "no": 13,
+  "columns": [
+   "CMN_CD_GRP_ID",
+   "CMN_CD"
+  ],
+  "rows": []
+ },
+ {
+  "no": 14,
+  "columns": [
+   "CMN_CD_GRP_ID",
+   "CMN_CD",
+   "GRP_START",
+   "GRP_END",
+   "START_DATE",
+   "END_DATE"
+  ],
+  "rows": []
+ },
+ {
+  "no": 15,
+  "columns": [
+   "CMN_CD_GRP_ID",
+   "CMN_CD",
+   "CMN_CD_NM",
+   "SORT_NO",
+   "START_UNKNOWN"
+  ],
+  "rows": [
+   [
+    "TERRITORY_KIND",
+    "COUNTRY",
+    "국가별 관세 영역",
+    10,
+    "Y"
+   ],
+   [
+    "TERRITORY_KIND",
+    "CUSTOMS_UNION",
+    "관세동맹 영역",
+    20,
+    "Y"
+   ],
+   [
+    "TERRITORY_KIND",
+    "GLOBAL",
+    "국제 공통 품목분류 영역",
+    30,
+    "Y"
+   ],
+   [
+    "HS_SCHEME",
+    "INTERNATIONAL_HS",
+    "국제 공통 HS",
+    10,
+    "Y"
+   ],
+   [
+    "HS_SCHEME",
+    "KOREAN_HSK",
+    "한국 관세통계통합품목분류표",
+    20,
+    "Y"
+   ],
+   [
+    "HS_SCHEME",
+    "TERRITORY_TARIFF",
+    "관세 영역별 관세율표",
+    30,
+    "Y"
+   ]
+  ]
+ },
+ {
+  "no": 16,
+  "columns": [
+   "CHILD",
+   "CD",
+   "ORPHAN_COUNT"
+  ],
+  "rows": []
+ }
+]

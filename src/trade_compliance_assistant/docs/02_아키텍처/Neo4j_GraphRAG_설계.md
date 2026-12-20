@@ -2,6 +2,8 @@
 
 Neo4j 그래프 DB를 쓰는 두 패키지 `simple_graph`(기본)와 `simple_project_graph`(실전)의 검색, 고정 Cypher, 관계 탐색, 관세율 JSON(M3) 조회를 설명한다. 기준은 `main` 커밋 `960ada7`의 소스다. Oracle RDB 기반 RAG는 [RAG 설계](Oracle_RAG_설계.md)에 있다.
 
+> **실전형 `simple_project_graph`의 최종 조회 방식 (2026-12-20).** 검색 구조(벡터 + BM25 + RRF)와 관계 탐색 4종의 경로 모양은 두 패키지에 공통이지만, `simple_project_graph`는 정책·관세율 원천을 묶음 A `select_plan_bundle`, 벡터 인덱스 검색·RRF·근거 결정 고르기·결정 원문을 묶음 B `select_search_bundle`, 관계 탐색 4종·새 결정 고르기·결정 원문을 묶음 D `select_graph_bundle` 한 번씩으로 읽는다. 비교 질문과 넓힌 재검색은 1차 통합 Cypher `select_fused_chunks`·`select_decisions`를 쓴다. 쿼리별 실행 순서·반환 구조·실제 결과와 실측 성능은 [simple_project_graph 데이터 조회 상세설계](simple_project_graph_데이터_조회_상세설계.md)에 있다.
+
 문서 목차: [README](../README.md) · [아키텍처](시스템_아키텍처.md) · [Multi-Agent 설계](Multi-Agent_설계.md) · [RAG 설계](Oracle_RAG_설계.md) · [Guardrails 설계](Guardrails_Verification_설계.md) · [평가](../05_평가/평가_검증결과.md)
 
 **범례** (모든 문서의 색상 의미는 같다): 보라 Controller·Workflow·화면 / 노랑 Supervisor·Planner / 파랑 업무 Agent / 초록 검색 기술·GraphRAG·Repository / 빨강 Guardrails·Verification / 남색 데이터베이스 / 회색 외부 서비스·관측·도구. 실선은 호출·데이터 흐름, 점선은 조건부·선택·미구현, 마름모는 분기, 원통은 DB, 둥근 양끝은 START/END다.
@@ -134,22 +136,25 @@ flowchart TD
 
 - 벡터 검색: `db.index.vector.queryNodes('TCA_CHUNK_EMBEDDING', $candidate_count, $vector)`로 후보 1000개(`candidate_count`)를 받은 뒤 문서 종류와 허용 원천 파일로 거르고 상위 `SEARCH_TOP_K = 20`을 쓴다. Neo4j의 코사인 점수는 `(1 + 코사인 유사도) / 2`이므로 `Repository`가 `2 × 점수 − 1`로 코사인 유사도로 되돌린다.
 - BM25: `select_chunks`로 읽은 청크를 Kiwi 형태소로 나눠 `BM25Okapi`로 파이썬 메모리에서 계산한다(Neo4j 안에서 키워드 검색을 하지 않는다).
-- 결합: `rrf_fusion`(`RRF_C = 60`, 결과 `FUSED_TOP_K = 12`)이다. 결정 사례 원문은 `select_decisions`로 같은 Neo4j에서 읽는다.
+- 결합: `simple_graph`는 `rrf_fusion`(`RRF_C = 60`, 결과 `FUSED_TOP_K = 12`)이고 결정 사례 원문은 `select_decisions`로 같은 Neo4j에서 읽는다. `simple_project_graph`는 같은 RRF를 묶음 B Cypher 안에서 계산하고 결정 원문도 같은 호출에서 읽는다.
 
 ## 4. 고정 Cypher와 관계 탐색
 
-[`trade_repository.cypher`](../../simple_project_graph/repository/trade_repository.cypher)의 15개 문장은 모두 읽기 전용이다(`READ_ACCESS`, `execute_read`).
+[`trade_repository.cypher`](../../simple_project_graph/repository/trade_repository.cypher)의 15개 문장은 모두 읽기 전용이다(`READ_ACCESS`, `execute_read`). 2026-12-20 묶음 적용으로 관계 탐색 4종의 개별 문장은 묶음 D의 갈래가 되었다.
 
 | 호출 ID (`name:`) | 한글 역할 | 쓰는 곳 |
 |---|---|---|
-| `select_usage_policy` | 원천 파일별 이용 판정·출처 약관 | `DataUsagePolicy` |
+| `select_plan_bundle` | 묶음 A: 사용 판정 행 + 영역별 관세율 원천(요청 시작) | `DataUsagePolicy`·`TradeSearchService.prepare` |
+| `select_search_bundle` | 묶음 B: 벡터 인덱스 검색·RRF·상위 후보·근거 결정 고르기·결정 원문 | `find_evidence`(검색어 1개·비교 대상 없음) |
+| `select_graph_bundle` | 묶음 D: 관계 탐색 4종(`reclassification`, `same_hs6`, `same_rule`, `hs_hierarchy`) + 허용 경로 + 새 결정 고르기 + 결정 원문 | `TradeGraphSearchService.explore` |
+| `select_fused_chunks` | 벡터·RRF·상위 후보(비교 질문·넓힌 재검색) | `search_fused` |
+| `select_usage_policy` | 원천 파일별 이용 판정·출처 약관(요청 끝 재확인) | `DataUsagePolicy` |
 | `select_territories`, `select_sources`, `select_tariff_artifacts` | 관세 영역 이름, 출처 표시, 영역별 세율 원천 파일 | Planner·Search·정책 |
 | `select_chunks` | 검색 대상 청크 전체(BM25 색인 입력) | `Corpus` |
-| `select_chunks_by_vector` | 질문 벡터와 가까운 청크 | `search_chunks_by_vector` |
+| `select_chunks_by_vector` | 질문 벡터와 가까운 청크(질문 처리 경로 밖, 비교용) | `search_chunks_by_vector` |
 | `select_decision_ids_by_entry`, `select_decisions`, `select_decision_items` | 질문의 연번으로 결정 ID, 결정 원문, 결정 품목 | `case_documents`·`decision_documents` |
 | `select_hs_headings` | 기준일에 유효한 한국 HSK 판본의 HS 6자리·호 품명 | 품명 BM25 |
 | `select_rate_codes` | HS6별 세번 노드의 `rates_json`과 묶음 상수 | `rates_for` |
-| `reclassification`, `same_hs6`, `same_rule`, `hs_hierarchy` | 관계 탐색 4종 | `TradeGraphSearchService` |
 
 ### 4.1 관계 탐색 4종 (Multi-hop)
 
@@ -237,7 +242,7 @@ flowchart TD
 | 질의 실행 | Controller → Workflow → `TradeRepository`(Neo4j) | 없음. 시험이 Oracle 세션 생성을 감시하고 즉시 실패하게 한 상태에서 0건을 확인 | [repository](../../simple_project_graph/repository/trade_repository.py) |
 | 그래프 구축 | Oracle(읽기 전용) → `build_tca_graph.py` → Neo4j `MERGE` 적재 | 읽기 전용 | [build_tca_graph.py](../../tools/data_pipeline/build_tca_graph.py) |
 | 정합성 대조 | Oracle 원본과 Neo4j 적재 결과를 집합 단위로 비교(X1~X12) | 읽기 전용 | [verify_tca_graph.py](../../tools/data_pipeline/verify_tca_graph.py), [snapshot_tca_graph.py](../../tools/data_pipeline/snapshot_tca_graph.py) |
-| 질의 대조 시험 | 같은 입력에서 Neo4j Repository와 Oracle Repository의 결과 비교 | 읽기 전용(시험에서만) | [시험](../../../../tests/trade_oracle/test_trade_tca_project_graph_retrieval.py) |
+| 질의 대조 시험 | 같은 입력에서 Neo4j Repository와 Oracle Repository의 결과 비교 | 읽기 전용(시험에서만) | [시험](../../../../../tests/trade_oracle/test_trade_tca_project_graph_retrieval.py) |
 
 - 대조 결과(실제 시험 통과)는 [평가 3절](../05_평가/평가_검증결과.md#3-oracle과-neo4j-일치-대조-실측)에 있다.
 - 구축 도구는 `build_tca_graph.py`가 기본 dry-run이고 `--execute`와 DB 이름 확인 값이 있어야 쓴다. TCA 외 노드·관계는 읽기만 한다.
@@ -248,9 +253,9 @@ flowchart TD
 | 기술명 / 실제 구현 | 한글 역할 | 주요 입력·출력 | 소스 경로 |
 |---|---|---|---|
 | `TradeRepository` (Neo4j) | 고정 Cypher 실행, 근거 문서·세율 행 구성 | 조건 → 행·문서 | [py](../../simple_project_graph/repository/trade_repository.py), [cypher](../../simple_project_graph/repository/trade_repository.cypher) |
-| `TradeRepository.traverse` | 관계 탐색 Cypher 실행(Langfuse에 탐색 이름만 기록) | 탐색 이름·파라미터 → 경로 행 | 위와 같음 |
+| `TradeRepository.graph_bundle` | 묶음 D 실행(관계 탐색 4종과 새 결정 원문을 한 호출로, Langfuse에 탐색 이름 목록만 기록) | 탐색 이름 목록·시작값 → 탐색별 경로와 새 결정 | 위와 같음 |
 | `TradeRepository.rates_for` | `rates_json` 해석, 기준일·유효기간·협정 조건 검증 | 영역·HS6·기준일 → `TariffRateRow` | 위와 같음 |
-| `TradeGraphSearchService.explore` | 탐색 4종 실행, 경로 정책 확인, 추가 결정 문서 읽기 | 질문·분석·사례 → `GraphSearchResult` | [service](../../simple_project_graph/service/trade_graph_search_service.py) |
+| `TradeGraphSearchService.explore` | 시작값을 정해 묶음 D를 부르고, 경로 텍스트·관계 설명을 만들어 근거와 잇는다 | 질문·분석·사례 → `GraphSearchResult` | [service](../../simple_project_graph/service/trade_graph_search_service.py) |
 | `make_plan` / `graph_traversals` | 질문 표현으로 탐색 이름을 정하는 코드 규칙 | 질문·분석 → `plan.graph` | [planner](../../simple_project_graph/service/trade_planner_service.py) |
 | `DataUsagePolicy` | 어떤 원천 파일을 쓸 수 있는지, 영역·기간 제한 판정 | 정책 행 → 허용 원천 파일 ID | [policy](../../simple_project_graph/service/data_usage_service.py) |
 | `check_candidate_history` | 후보를 확정 이력처럼 쓴 문장 검출 | 답변·그래프 → 문제 목록 | [verification](../../simple_project_graph/service/trade_verification_service.py) |
@@ -284,13 +289,11 @@ sequenceDiagram
     participant NE as Neo4j
     end
     PL-->>RE: plan.search, plan.graph = reclassification
-    RE->>RP: select_decision_ids_by_entry (연번 473)
+    RE->>RP: 묶음 B select_search_bundle (연번 473 결정 + 검색 사례 + 원문)
     RP->>NE: 고정 Cypher (읽기 전용)
-    RE->>RP: 벡터 검색 select_chunks_by_vector, 결정 원문 select_decisions
     RE-->>GR: evidence (시작 결정)
-    GR->>RP: reclassification (시작 결정 최대 3개, 경로 최대 10개)
-    RP->>NE: TCA_CITES_PRIOR 또는 TCA_REPLACED_BY 경로
-    GR->>RP: decision_documents (경로의 결정 원문, 정책 재적용)
+    GR->>RP: 묶음 D select_graph_bundle (reclassification 갈래, 시작 결정 최대 3개, 경로 최대 10개)
+    RP->>NE: TCA_CITES_PRIOR 또는 TCA_REPLACED_BY 경로 + 허용 경로의 새 결정 원문 (한 호출)
     GR-->>GR: 같은 종전공문 인용은 후보로 표기
     Note over GR: 경로가 없으면 gaps에 한계를 남기고 계속
 ```

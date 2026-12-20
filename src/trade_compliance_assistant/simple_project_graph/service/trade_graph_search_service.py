@@ -1,4 +1,4 @@
-"""그래프 탐색 Service: 고정 Cypher 4종을 실행하고, 찾은 결정의 근거 원문을 같은 Neo4j 에서 현재 데이터 사용 정책으로 다시 읽습니다.
+"""그래프 탐색 Service: 고정 관계 탐색 4종과 찾은 결정의 근거 원문을 묶음 Cypher(select_graph_bundle) 한 번으로 읽습니다.
 
 관계 경로를 찾은 결정의 원문은 정책을 다시 적용해 조회합니다. 실행 중 Oracle 에는 접속하지 않습니다.
 """
@@ -62,23 +62,42 @@ class TradeGraphSearchService:
         if not allowed["decision_sources"]:                                                                                      # 결정 원천이 전부 제한되면 Neo4j에 접근할 이유가 없음
             return {"graph": trace | {"status": "RESTRICTED"}, "graph_documents": []}                                            # dict | dict로 상태만 제한으로 바꾸고 그래프 근거는 비움
 
-        try:                                                                                                                     # 한 탐색의 Neo4j 장애도 요청의 기존 검색 근거 처리로 돌려보냄
-            for name in traversals:                                                                                              # Planner가 선택한 고정 문장만 나열된 순서대로 조회
-                parameters = self.parameters(name, question, analysis, cases, entries, allowed)                                  # 문장별 시작점·원천 조건을 Cypher 바인드로 구성
+        bundle: dict[str, object] = {"traversals": list(traversals), "limit": GRAPH_PATH_LIMIT, "entries": [], "rule_entries": [], "locators": [],
+                                     "codes": [], "decision_sources": allowed["decision_sources"], "rule_sources": allowed["rule_sources"],
+                                     "code_sources": allowed["code_sources"], "allowed_ids": sorted(allowed_ids),
+                                     "have_entries": [case["decision"]["entry_no"] for case in cases],
+                                     "artifact_ids": policy.allowed(CLSF_DECISION, RAG_PATH), "max_graph_cases": MAX_GRAPH_CASES}   # 탐색별 시작값은 아래에서 채운다
+        skipped: set[str] = set()                                                                                                # 시작값이 없어 실행하지 않은 탐색 이름
 
-                if parameters is None:                                                                                           # 다른 검색은 계속하면서 해당 문장만 실행하지 않은 사유를 기록
+        for name in traversals:                                                                                                  # Planner가 선택한 고정 문장만 나열된 순서대로 시작값 확인
+            parameters = self.parameters(name, question, analysis, cases, entries, allowed)                                      # 문장별 시작점·원천 조건을 Cypher 바인드로 구성
+
+            if parameters is None:                                                                                               # 다른 탐색은 계속하면서 해당 탐색만 실행하지 않은 것으로 기록
+                skipped.add(name)                                                                                                # 해당 탐색의 목록 파라미터는 빈 목록 그대로라 Cypher 에서 0행
+            elif name in NEEDS_START:
+                bundle["entries"] = parameters["entries"]                                                                        # 재변경·동일 HS6 가 쓰는 시작 연번
+            elif name == "same_rule":
+                bundle |= {"locators": parameters["locators"], "rule_entries": parameters["entries"]}                            # 질문의 규정 위치 키 또는 시작 결정 연번
+            else:
+                bundle["codes"] = parameters["codes"]                                                                            # HS 계층 시작 코드
+
+        try:                                                                                                                     # Neo4j 장애·설정 누락도 요청의 기존 검색 근거 처리를 막지 않는다
+            found, decisions = self.repository.graph_bundle(bundle)                                                              # 탐색 4종 + 허용 원천 걸러내기 + 새 결정 고르기 + 결정 원문을 Neo4j 한 번으로
+            paths_by_name: dict[str, list[dict]] = {item["name"]: item["paths"] for item in found}                               # 탐색 이름별 허용 경로 행 (Cypher 에서 정렬·제한·원천 확인 완료)
+
+            for name in traversals:                                                                                              # 계획 순서대로 탐색 추적 결과를 구성
+                if name in skipped:                                                                                              # 시작값이 없어 조회하지 않은 탐색
                     trace["traversals"].append({"name": name, "label": LABELS[name], "paths": [],
-                                                "skipped": "시작할 결정·코드·규정이 없음"})                                                  # 조회하지 않은 이유도 실행 추적에 남김
-                    continue                                                                                                     # 시작 정보가 없는 문장만 건너뛰고 다음 탐색은 계속
-                rows = self.repository.traverse(name, parameters)                                                                # Cypher에서 정렬·제한된 행을 Repository로부터 수신
-                # 조회 조건과 별개로 한 번 더 확인: 허용되지 않은 원천이 섞인 경로는 버린다
-                paths: list[GraphPath] = [self.path(name, row) for row in rows if set(row["sources"]) <= allowed_ids]            # 집합의 부분집합 검사로 모든 반환 원천이 허용됐는지 재확인
+                                                "skipped": "시작할 결정·코드·규정이 없음"})                                                  # 조회하지 않은 이유도 실행 추적
+                    continue
+                paths: list[GraphPath] = [self.path(name, row) for row in paths_by_name.get(name, [])]                           # 경로 행을 화면·답변용 경로로 변환
                 trace["traversals"].append({"name": name, "label": LABELS[name], "paths": paths})                                # 문장 이름·표시명·허용 경로를 추적 결과에 추가
-        except Exception as error:                                                                                               # Neo4j 장애·설정 누락: 검색 근거만 쓰고 다른 DB 로 대체하지 않는다
+            documents: list[CaseDocument] = self.repository.decision_cases(decisions)                                            # 새로 고른 결정의 원문을 근거 문서로 조립
+        except Exception as error:                                                                                               # Neo4j 장애·설정 누락: 검색 근거만 쓰고 다른 DB 로 넘어가지 않는다
             logger.warning("그래프 탐색 실패: %s", type(error).__name__)                                                                # 응답에는 오류 내용을 노출하지 않고 예외 종류만 기록
             return {"graph": trace | {"status": "FAILED", "error": type(error).__name__, "traversals": []},
-                    "graph_documents": []}                                                                                       # 부분 경로를 근거로 쓰지 않도록 실패 상태와 빈 문서 목록 반환
-        return {"graph": trace, "graph_documents": self.documents(trace, cases, policy)}                                         # 그래프 조회 예외 처리 이후 별도로 결정 원문 조회를 실행
+                    "graph_documents": []}                                                                                       # 부분 경로를 근거로 쓰지 않도록 실패 상태와 빈 문서 반환
+        return {"graph": trace, "graph_documents": self.link_evidence(trace, cases, documents)}                                  # 읽은 원문과 기존 근거에 있는 결정에만 근거 ID 연결
 
     # ==============================================================
     # 탐색 문장별 시작점과 정책 허용 목록을 Cypher 파라미터에 연결
@@ -160,36 +179,15 @@ class TradeGraphSearchService:
                                     f"({row['name'] or '품명 미확인'})로 결정됐다."}
 
     # ==============================================================
-    # 새로 찾은 결정을 탐색 종류를 번갈아 MAX_GRAPH_CASES 건까지 골라 Neo4j 에서 읽는다.
-    # 관계 설명(relations)은 근거로 실제 읽은 결정과 이미 있던 결정에 대한 것만 남긴다.
-    # 탐색 종류마다 번갈아 도착 결정을 선택해 Neo4j 원문을 다시 읽음
-    # region 새로 찾은 결정을 탐색 종류를 번갈아 MAX_GRAPH_CASES 건까지 골라 Neo4j 에서 읽는다.
-    # 기존 근거 또는 재조회에 성공한 연번만 CASE ID로 연결한다.
+    # 관계 경로의 도착 결정에 근거 ID(CASE:연번)를 연결한다.
+    # 새 결정의 선택(이미 근거에 있는 연번 제외, 탐색 종류를 번갈아 MAX_GRAPH_CASES 건)과 원문 조회는 select_graph_bundle 이 이미 했다.
+    # region 근거 ID 연결 기준
+    # 기존 근거 또는 이번에 읽은 원문의 연번만 CASE ID로 연결한다.
     # 한도 때문에 선택되지 않거나 원문을 읽을 수 없는 경로는 그래프 화면에 남지만 답변의 관계 근거에서 빠진다.
     # endregion
     # ==============================================================
-    def documents(self, trace: GraphTrace, cases: list[CaseDocument], policy: DataUsagePolicy) -> list[CaseDocument]:
-        have = {case["decision"]["entry_no"] for case in cases}                                                                  # 이미 Retrieval Agent가 원문을 읽은 결정 연번
-        queues = [[path for path in step["paths"] if path["entry_no"] not in have] for step in trace["traversals"]]              # 이미 원문이 있는 연번을 추가 조회 큐에서 제외
-        chosen: dict[str, int] = {}                                                                                              # 도착 결정 ID를 키로 중복 원문 조회 방지
-
-        # --------------------------------------------------------------
-        # 탐색 결과와 원문 선정의 별도 한도
-        # 각 Cypher는 공표일 내림차순과 연번 순으로 정렬해 최대 GRAPH_PATH_LIMIT행을 돌려준다.
-        # 원문 재조회는 탐색 종류마다 한 경로씩 꺼내면서 도착 ID 기준으로 중복을 줄이고, 새 결정 최대 MAX_GRAPH_CASES건을 선택한다.
-        # region 탐색 결과와 원문 선정의 별도 한도
-        # 조회 결과에 원문이 없는 경로는 슬롯을 다시 채우지 않고 근거 ID 없이 남긴다.
-        # endregion
-        # --------------------------------------------------------------
-        while len(chosen) < MAX_GRAPH_CASES and any(queues):
-
-            for queue in queues:
-
-                if queue and len(chosen) < MAX_GRAPH_CASES:
-                    path = queue.pop(0)                                                                                          # 탐색 종류를 번갈아 순회하면서 다음 재조회 후보를 꺼냄
-                    chosen[path["decision_id"]] = path["entry_no"]                                                               # 중복 방지 키는 그래프의 결정 ID, 값은 원문 조회용 연번
-        documents: list[CaseDocument] = self.repository.decision_documents(policy, list(chosen))                                 # 그래프의 ID로 같은 Neo4j Mapper를 호출하며 같은 데이터 사용 정책 적용
-        usable = have | {doc["decision"]["entry_no"] for doc in documents}                                                       # 기존 원문과 재조회 성공 원문만 근거 연결 대상으로 합침
+    def link_evidence(self, trace: GraphTrace, cases: list[CaseDocument], documents: list[CaseDocument]) -> list[CaseDocument]:
+        usable = {case["decision"]["entry_no"] for case in cases} | {doc["decision"]["entry_no"] for doc in documents}            # 기존 원문과 새로 읽은 원문만 근거 연결 대상으로 허용
 
         for step in trace["traversals"]:
 

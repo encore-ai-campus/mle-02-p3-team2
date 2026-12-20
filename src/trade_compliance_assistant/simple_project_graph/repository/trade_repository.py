@@ -39,6 +39,16 @@ OPEN_END_DATE = "99991231"                                                      
 
 
 # ==============================================================
+# 통합 검색 순위 행을 종류별 목록으로 정리 (select_fused_chunks 와 select_search_bundle 의 chunks 가 같이 쓴다)
+# ==============================================================
+def fused_rows(rows: list[dict]) -> dict[str, list[dict]]:
+    result: dict[str, list[dict]] = {"CLASSIFICATION_DECISION": [], "CLASSIFICATION_RULE": []}                  # 종류별 최종 순위 목록
+    for row in rows:                                                                                           # Cypher 가 종류·최종 순위 순으로 정렬해 돌려줌
+        result[row["document_kind"]].append({key: row[key] for key in ("chunk_id", "vector_rank", "keyword_rank", "similarity", "rrf_score", "final_rank")})
+    return result
+
+
+# ==============================================================
 # 세율 숫자에서 의미 없는 소수점 아래 0을 지워 표시 문자열 반환
 # ==============================================================
 def number(value: Decimal | float | int | str) -> str:
@@ -327,13 +337,15 @@ class TradeRepository:
         return rows
 
     # ==============================================================
-    # 고정 관계 탐색 Cypher 4종 중 하나를 실행하고 Langfuse 에는 탐색 이름과 건수만 남긴다
-    # 문장 이름은 코드가 정한 탐색 ID 이며 질문이나 모델이 만든 Cypher 는 실행하지 않는다.
+    # 묶음 D: 계획에 든 고정 관계 탐색 4종 + 허용 원천 걸러내기 + 새 결정 고르기 + 결정 원문을 Neo4j 한 번으로 읽는다 (select_graph_bundle)
+    # 문장 이름·탐색 이름은 코드가 정한 값이며 질문이나 모델이 만든 Cypher 는 실행하지 않는다. Langfuse 에는 탐색 이름과 건수만 남긴다.
+    # 반환: (탐색별 {name, paths} 목록, 새로 고른 순서(pick_order)대로의 결정 행)
     # ==============================================================
-    @traced("graph_query", as_type="retriever")                                                                                                             # Langfuse 에는 탐색 종류와 건수만 남는다
-    def traverse(self, name: str, parameters: dict) -> list[dict]:
-        get_client().update_current_span(metadata={"traversal": name})                                                                                      # 현재 추적 Span 에 고정 탐색 종류만 기록
-        return self.select(name, parameters)                                                                                                                # 같은 읽기 전용 실행·Cypher 로그·성능 계측 경로를 사용
+    @traced("graph_query", as_type="retriever")                                                                # Langfuse 에는 탐색 종류와 건수만 남는다
+    def graph_bundle(self, parameters: dict) -> tuple[list[dict], list[dict]]:
+        get_client().update_current_span(metadata={"traversals": parameters["traversals"]})                   # 현재 추적 Span 에 고정 탐색 종류만 기록
+        rows = self.select("select_graph_bundle", parameters)                                                  # 같은 읽기 전용 실행·Cypher 로그·성능 기록
+        return rows[0]["traces"], rows[0]["decisions"]                                                         # 항상 한 행(탐색 결과가 없어도 빈 목록)
 
     # ==============================================================
     # 영역 코드 -> 한글 이름(없으면 영문), 출처 키 -> 표시 정보. 요청 안에서 한 번만 조회
@@ -356,14 +368,38 @@ class TradeRepository:
     # 최신 이용 판정(DataUsagePolicy)과 관세율 원천 파일, 기준일에 관세율을 쓸 수 있는 영역
     # ==============================================================
     def load_policy(self) -> DataUsagePolicy:
-        policy = DataUsagePolicy(self.select("select_usage_policy"))                                                                                        # 정책 조회 행으로 요청 시점 판정 객체 생성
-        key = (policy.signature, today_text())                                                                                                              # 검색 색인과 같은 기준: 정책이 바뀌거나 날짜가 바뀌면 기준정보도 다시 읽는다
+        policy = DataUsagePolicy(self.select("select_usage_policy"))                                           # 요청 끝의 정책 재확인과 화면·초기화가 쓴다. 요청 처음의 정책은 plan_bundle 이 읽는다.
+        self.refresh_reference(policy)                                                                         # 정책·날짜가 바뀌었으면 기준정보 캐시를 버림
+        return policy                                                                                          # 요청마다 최신 정책 판정 객체 반환
 
-        if self._reference_key is not None and key != self._reference_key:                                                                                  # 공유 Repository 는 프로세스 동안 살아 있으므로 오래된 기준정보를 버린다
-            self.__dict__.pop("territories", None)                                                                                                          # cached_property 값을 지워 다음 접근에서 다시 조회(없어도 오류 없음)
-            self.__dict__.pop("sources", None)                                                                                                              # 출처 이용 안내도 같은 시점에 다시 조회
-        self._reference_key = key                                                                                                                           # 다음 요청과 비교할 현재 기준
-        return policy                                                                                                                                       # 요청마다 최신 정책 판정 객체 반환(조회 실패는 호출부로 전달)
+    # ==============================================================
+    # 정책 서명·날짜가 마지막 확인과 다르면 보관한 기준정보(영역·출처)를 버린다
+    # ==============================================================
+    def refresh_reference(self, policy: DataUsagePolicy) -> None:
+        key = (policy.signature, today_text())                                                                 # 검색 색인과 같은 기준: 정책이 바뀌거나 날짜가 바뀌면 다시 읽음
+
+        if self._reference_key is not None and key != self._reference_key:                                     # 공유 Repository 는 프로세스 동안 살아 있음
+            self.__dict__.pop("territories", None)                                                             # cached_property 값을 지워 다음 접근에서 다시 조회
+            self.__dict__.pop("sources", None)                                                                 # 출처 이용 안내도 같은 시점에 다시 조회
+        self._reference_key = key                                                                              # 다음 요청과 비교할 현재 기준
+
+    # ==============================================================
+    # 묶음 A: 정책 판정 행과 요청 관세 영역의 관세율 원천 목록을 Neo4j 한 번으로 읽는다 (select_plan_bundle)
+    # 입력: 관세 영역 코드 목록 (관세 주제가 아니면 빈 목록)
+    # 반환: (정책 객체, {관세 영역: 관세율 원천 파일 ID}). 요청 영역은 원천이 없어도 빈 목록으로 키를 유지한다.
+    # ==============================================================
+    def plan_bundle(self, territories: list[str]) -> tuple[DataUsagePolicy, dict[str, list[str]]]:
+        usage_rows: list[dict] = []                                                                            # select_usage_policy 와 같은 키의 사용 판정 행
+        artifacts: dict[str, list[str]] = {code: [] for code in territories}                                   # 조회 행이 없어도 요청 영역의 키를 보존
+
+        for row in self.select("select_plan_bundle", {"territories": list(territories)}):
+            if row["row_type"] == "USAGE":                                                                     # 사용 판정 행은 정책 객체의 입력
+                usage_rows.append(row["row"])
+            else:
+                artifacts[row["row"]["territory_code"]].append(row["row"]["source_artifact_id"])               # 영역별 관세율 원천 파일 ID 누적
+        policy = DataUsagePolicy(usage_rows)                                                                   # 판정은 Cypher 가 아니라 Python 정책 객체가 한다
+        self.refresh_reference(policy)                                                                         # load_policy 와 같은 기준정보 무효화
+        return policy, artifacts                                                                               # 정책과 영역별 원천 목록 반환
 
     def tariff_artifacts(self, territories: list[str]) -> dict[str, list[str]]:
         """{관세 영역: 관세율 원천 파일 ID}. 원천이 없는 영역은 빈 목록이다."""
@@ -401,10 +437,23 @@ class TradeRepository:
                             "case_keyword_ids": keyword_ids["CLASSIFICATION_DECISION"], "rule_keyword_ids": keyword_ids["CLASSIFICATION_RULE"],
                             "case_artifact_ids": policy.allowed(CLSF_DECISION, RAG_PATH, EMBEDDING_PATH),
                             "rule_artifact_ids": policy.allowed(RULE_DOC, RAG_PATH, EMBEDDING_PATH)})                                           # 사례·규정의 허용 원천을 각각 바인드
-        result: dict[str, list[dict]] = {"CLASSIFICATION_DECISION": [], "CLASSIFICATION_RULE": []}                                               # 종류별 최종 순위 목록
-        for row in rows:                                                                                                                        # Cypher 가 종류·최종 순위 순으로 정렬해 돌려줌
-            result[row["document_kind"]].append({key: row[key] for key in ("chunk_id", "vector_rank", "keyword_rank", "similarity", "rrf_score", "final_rank")})
-        return result
+        return fused_rows(rows)                                                                                # 순위 행을 종류별 목록으로 정리
+
+    # ==============================================================
+    # 묶음 B: 통합 검색 + 질문 연번·상위 사례의 근거 결정 고르기 + 결정 원문·번호 항목을 Neo4j 한 번으로 읽는다 (select_search_bundle)
+    # 입력: fused_chunks 의 인자 + 질문에 적힌 연번, 근거 결정 상한. 검색어 1개·비교 대상 없음일 때만 쓴다.
+    # 반환: (종류별 순위 행, 고른 순서(pick_order)대로의 결정 행). 결정 행은 decision_cases 로 근거 문서가 된다.
+    # ==============================================================
+    def search_bundle(self, policy: DataUsagePolicy, vector: list[float], keyword_ids: dict[str, list[str]], search_count: int,
+                      fused_count: int, entries: list[int], max_cases: int) -> tuple[dict[str, list[dict]], list[dict]]:
+        rows = self.select("select_search_bundle",
+                           {"vector": vector, "candidate_count": 1000, "search_count": search_count, "fused_count": fused_count, "rrf_c": RRF_C,
+                            "case_keyword_ids": keyword_ids["CLASSIFICATION_DECISION"], "rule_keyword_ids": keyword_ids["CLASSIFICATION_RULE"],
+                            "case_artifact_ids": policy.allowed(CLSF_DECISION, RAG_PATH, EMBEDDING_PATH),
+                            "rule_artifact_ids": policy.allowed(RULE_DOC, RAG_PATH, EMBEDDING_PATH),
+                            "entries": list(entries), "artifact_ids": policy.allowed(CLSF_DECISION, RAG_PATH),
+                            "max_cases": max_cases})                                                           # 검색 바인드와 결정 고르기 바인드를 한 문장에 전달
+        return fused_rows(rows[0]["chunks"]), sorted(rows[0]["decisions"], key=lambda row: row["pick_order"])  # 순위 행과 고른 순서의 결정 행
 
     def search_chunks_by_vector(self, policy: DataUsagePolicy, vector: list[float], document_kind: str,
                                 limit: int) -> list[tuple[str, float]]:
@@ -447,65 +496,70 @@ class TradeRepository:
             "select_decisions", {"ids": ids, "artifact_ids": policy.allowed(CLSF_DECISION, RAG_PATH)})}
 
         # --------------------------------------------------------------
-        # 2단계: 같은 행에 묶여 온 번호 항목을 결정 ID별로 정리
+        # 2단계: 결정 ID 순서대로 근거 문서 조립 (허용되지 않았거나 없는 결정은 빠진다)
         # --------------------------------------------------------------
-        items: dict[str, list[dict]] = {decision_id: row["items"] for decision_id, row in rows.items()}                                     # 결정 하나에 여러 품목번호가 이미 순서대로 묶여 있음
+        return {decision_id: self.case_document(rows[decision_id]) for decision_id in ids if decision_id in rows}                        # 요청 순서를 지킨 사례 근거 문서 사전 반환
 
-        # --------------------------------------------------------------
-        # 3단계: 결정 ID 순서대로 근거 문서 조립
-        # --------------------------------------------------------------
-        documents: dict[str, CaseDocument] = {}                                                                                                                  # 모델과 화면에 전달할 결정 근거 문서 목록
+    # ==============================================================
+    # 묶음 B·D 가 돌려준 결정 행(고른 순서)을 근거 문서 목록으로 변환
+    # ==============================================================
+    def decision_cases(self, rows: list[dict]) -> list[CaseDocument]:
+        by_id = {row["classification_decision_id"]: row for row in rows}                                       # select_decisions 처럼 결정 ID 당 한 행(같은 ID 가 겹치면 마지막 행)
+        return [self.case_document(row) for row in by_id.values()]                                             # 행 순서(pick_order)를 그대로 유지
 
-        for decision_id in ids:                                                                                                                             # SQL 결과 순서와 관계없이 요청받은 ID 순서를 사용
-            row = rows.get(decision_id)                                                                                                                     # 정책이나 조회 조건 통과 후 실제 조회된 행만 검색
+    # ==============================================================
+    # 결정 한 행(select_decisions 의 한 행 또는 묶음의 decisions 한 행)을 근거 문서로 조립
+    # 번호 항목(items)은 같은 행에 묶여 와서 별도 조회가 없다. 번호는 자동 추출 값이라 그렇게 표시한다.
+    # ==============================================================
+    def case_document(self, row: dict) -> CaseDocument:
+        codes: list[dict] = row["items"]                                                                                                              # 추출 번호가 없는 결정도 원문은 유지
+        status = STATUS_NAMES.get(row["decision_status_code"], row["decision_status_code"])                                                             # 번호와 함께 표시할 결정 상태 이름을 조회
+        lines: list[str] = [f"품목분류 변경고시 연번 {row['notice_entry_no']}: {row['item_name']}",                                                               # 결정 고시 원문과 메타데이터를 LLM 입력용 근거 문장으로 구성
+                            f"고시 {row['decision_ref_no'] or '번호 미확인'} · 공표일 {row['published_on'] or '미확인'} · {row['agency_name']}"
+                            f" · 상태 {status}"]
 
-            if row is None:                                                                                                                                 # 제한되거나 찾지 못한 결정 ID는 본문 구성 대상에서 제외
-                continue                                                                                                                                    # 사용 정책이나 조회 조건으로 빠진 결정은 건너뜀
-            codes = items.get(decision_id, [])                                                                                                              # 추출 번호가 없는 결정도 원문은 유지
-            status = STATUS_NAMES.get(row["decision_status_code"], row["decision_status_code"])                                                             # 번호와 함께 표시할 결정 상태 이름을 조회
-            lines: list[str] = [f"품목분류 변경고시 연번 {row['notice_entry_no']}: {row['item_name']}",                                                               # 결정 고시 원문과 메타데이터를 LLM 입력용 근거 문장으로 구성
-                                f"고시 {row['decision_ref_no'] or '번호 미확인'} · 공표일 {row['published_on'] or '미확인'} · {row['agency_name']}"
-                                f" · 상태 {status}"]
+        if row["successor_entry_raw"]:                                                                                                                  # 원천에 후속 변경 연번이 있을 때만 재변경 정보를 추가
+            lines.append(f"이 결정은 연번 {row['successor_entry_raw']} 로 다시 변경되었다.")                                                                          # 후속 연번을 확정 해석이 아닌 원문 연결 정보로 제공
 
-            if row["successor_entry_raw"]:                                                                                                                  # 원천에 후속 변경 연번이 있을 때만 재변경 정보를 추가
-                lines.append(f"이 결정은 연번 {row['successor_entry_raw']} 로 다시 변경되었다.")                                                                          # 후속 연번을 확정 해석이 아닌 원문 연결 정보로 제공
+        for role, label in (("PREVIOUS", "변경 전"), ("DECIDED", "변경 후(결정)")):                                                                             # 코드 역할별로 변경 전·결정된 번호를 분리
+            found = [f"{code['hs_code_raw']}({MATCH_NAMES[code['current_match_code']]})"                                                                # 현재 HSK 대조 결과를 코드별 상태와 함께 변경 전·후 목록으로 모음
+                     for code in codes if code["code_role_code"] == role]                                                                               # 현재 결정의 PREVIOUS 또는 DECIDED 역할 코드만 선택
 
-            for role, label in (("PREVIOUS", "변경 전"), ("DECIDED", "변경 후(결정)")):                                                                             # 코드 역할별로 변경 전·결정된 번호를 분리
-                found = [f"{code['hs_code_raw']}({MATCH_NAMES[code['current_match_code']]})"                                                                # 현재 HSK 대조 결과를 코드별 상태와 함께 변경 전·후 목록으로 모음
-                         for code in codes if code["code_role_code"] == role]                                                                               # 현재 결정의 PREVIOUS 또는 DECIDED 역할 코드만 선택
+            if found:                                                                                                                                   # 해당 역할 코드가 있을 때만 본문 줄 생성
+                lines.append(f"{label} 번호(자동 추출, 구성품·대안 구분은 원문 확인): {', '.join(found)}")                                                                # 자동 추출 코드가 법적 확정 분류가 아님을 표시
+        body = row["location_body"][:CASE_TEXT_LIMIT]                                                                                                   # 답변 입력 크기를 제한해 원문 발췌를 보존
+        decided: list[str] = [c["hs_code_raw"] for c in codes if c["code_role_code"] == "DECIDED"]                                                      # 결정된 역할로 원문 번호를 나중에 검증할 후보 목록
+        goods: list[NumberedGood] = numbered_goods(body, decided)                                                                                       # 자동 추출 세번과 원문 품목을 확실히 연결할 수 있는 경우만 표시
 
-                if found:                                                                                                                                   # 해당 역할 코드가 있을 때만 본문 줄 생성
-                    lines.append(f"{label} 번호(자동 추출, 구성품·대안 구분은 원문 확인): {', '.join(found)}")                                                                # 자동 추출 코드가 법적 확정 분류가 아님을 표시
-            body = row["location_body"][:CASE_TEXT_LIMIT]                                                                                                   # 답변 입력 크기를 제한해 원문 발췌를 보존
-            decided: list[str] = [c["hs_code_raw"] for c in codes if c["code_role_code"] == "DECIDED"]                                                      # 결정된 역할로 원문 번호를 나중에 검증할 후보 목록
-            goods: list[NumberedGood] = numbered_goods(body, decided)                                                                                       # 자동 추출 세번과 원문 품목을 확실히 연결할 수 있는 경우만 표시
-
-            if goods:                                                                                                                                       # 원문 표식과 품명이 모호하지 않을 때만 연결 표를 노출
-                lines.append("[품목별 변경 후 번호 (아래 원문의 품명 번호와 ①·② 를 짝지음)]\n"
-                             + "\n".join(f"{g['mark']} {g['item']} → {g['hs_code']}" for g in goods))                                                       # 표식을 유지한 매핑을 문장형 근거에 덧붙임
-            lines.append(f"[고시 원문]\n{body}")                                                                                                                # 추출·해석과 대조할 수 있도록 원문 발췌를 마지막에 보존
-            documents[decision_id] = {                                                                                                                              # 반환 행 하나를 추적 ID·표시 제목·근거 원문을 가진 문서로 정규화
-                "id": f"CASE:{row['notice_entry_no']}", "kind": "case",                                                                                     # 고시 연번으로 추적 가능한 CASE 문서 ID 구성
-                "title": f"연번 {row['notice_entry_no']} {one_line(row['item_name'])[:60]}", "text": "\n".join(lines),                                        # 제목을 제한 길이로 만들고 설명 줄과 고시 원문을 합침
-                "locator": row["source_locator"], "source": self.source(row["source_key"], row["canonical_url"]),                                           # 원천 문서 위치와 고유 URL 우선 출처 정보를 연결
-                "decision": {"entry_no": row["notice_entry_no"], "item_name": row["item_name"], "status": status,
-                             "published_on": str(row["published_on"] or ""),
-                             "decided_codes": decided, "goods": goods,
-                             "decided_hs6": [c["hs6_code"] for c in codes if c["code_role_code"] == "DECIDED"],
-                             "review_state": row["review_state"]},
-            }
-        return documents                                                                                                                                    # 요청 순서를 지킨 사례 근거 문서 목록 반환
+        if goods:                                                                                                                                       # 원문 표식과 품명이 모호하지 않을 때만 연결 표를 노출
+            lines.append("[품목별 변경 후 번호 (아래 원문의 품명 번호와 ①·② 를 짝지음)]\n"
+                         + "\n".join(f"{g['mark']} {g['item']} → {g['hs_code']}" for g in goods))                                                       # 표식을 유지한 매핑을 문장형 근거에 덧붙임
+        lines.append(f"[고시 원문]\n{body}")                                                                                                                # 추출·해석과 대조할 수 있도록 원문 발췌를 마지막에 보존
+        return {                                                                                                                              # 반환 행 하나를 추적 ID·표시 제목·근거 원문을 가진 문서로 정규화
+            "id": f"CASE:{row['notice_entry_no']}", "kind": "case",                                                                                     # 고시 연번으로 추적 가능한 CASE 문서 ID 구성
+            "title": f"연번 {row['notice_entry_no']} {one_line(row['item_name'])[:60]}", "text": "\n".join(lines),                                        # 제목을 제한 길이로 만들고 설명 줄과 고시 원문을 합침
+            "locator": row["source_locator"], "source": self.source(row["source_key"], row["canonical_url"]),                                           # 원천 문서 위치와 고유 URL 우선 출처 정보를 연결
+            "decision": {"entry_no": row["notice_entry_no"], "item_name": row["item_name"], "status": status,
+                         "published_on": str(row["published_on"] or ""),
+                         "decided_codes": decided, "goods": goods,
+                         "decided_hs6": [c["hs6_code"] for c in codes if c["code_role_code"] == "DECIDED"],
+                         "review_state": row["review_state"]},
+        }
 
     # ==============================================================
     # 관세율: 세번 노드의 JSON 속성을 정확 조회하고 유효기간·적용 조건은 여기서 판정
     # 반환 {(관세 영역, HS 6자리): 세율 행 목록}. 구성 요소는 각 행의 components 에 모은다.
     # as_of(YYYYMMDD)는 유효기간을 평가할 날짜이며 없으면 조회 당일이다. 원천 자료 기준일과 다른 의미다.
     # ==============================================================
-    def rates_for(self, policy: DataUsagePolicy, territories: list[str], hs6_codes: list[str],
-                  as_of: str | None = None) -> dict[tuple[str, str], list[TariffRateRow]]:
+    def rates_for(self, policy: DataUsagePolicy, territories: list[str], hs6_codes: list[str], as_of: str | None = None,
+                  artifacts: dict[str, list[str]] | None = None) -> dict[tuple[str, str], list[TariffRateRow]]:
         date_value = as_of or today_text()                                                                                                                  # 질문 기준일을 우선하며 없으면 조회 당일
-        allowed = [artifact for artifacts in self.tariff_artifacts(territories).values()
-                   for artifact in policy.tariff_sources(artifacts, date_value)[0]]                                                                         # 기준일 사용 정책을 통과한 원천만
+        known = dict(artifacts or {})                                                                                                       # 호출자가 넘긴 원천 목록(묶음 A 결과)을 복사
+        missing = [code for code in territories if code not in known]                                                                       # 원천을 아직 모르는 영역만 다시 읽는다
+
+        if missing:
+            known |= self.tariff_artifacts(missing)                                                                                         # select_tariff_artifacts: 목록에 없는 영역일 때만
+        allowed = [artifact for code in dict.fromkeys(territories) for artifact in policy.tariff_sources(known[code], date_value)[0]]       # 기준일 사용 정책을 통과한 원천 파일만 Cypher 바인드로 전달
 
         if not allowed:                                                                                                                                     # 허용된 세율 원천이 없으면 조회하지 않음
             return {}

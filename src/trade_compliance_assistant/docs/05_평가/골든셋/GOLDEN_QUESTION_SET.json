@@ -1,0 +1,3297 @@
+{
+ "version": "golden-20261220",
+ "as_of": "20261218",
+ "as_of_text": "2026년 12월 18일",
+ "status": "공통 골든셋 (Oracle·Neo4j 정답 검증)",
+ "basis": "tools/golden_dataset_builder.py 가 생성",
+ "purpose_note": "네 패키지 공통 비교용. applicable_packages 가 같은 문항만 해당 패키지에서 실행하고, 공통 문항과 그래프 전용 문항의 결과는 따로 집계한다.",
+ "questions": [
+  {
+   "id": "GD-SINGLE-001",
+   "group": "SINGLE 단일 품목 분류",
+   "eval_purposes": [
+    "QUALITY"
+   ],
+   "level": "보통",
+   "question": "고감도 안티몬화인듐 홀소자의 홀 효과를 이용해 자력을 감지하는 물품은 어떤 HS 번호로 분류되나요?",
+   "expected_answer": "이 물품은 자력 감지 기능을 가진 전기기기입니다. 고유한 기능을 가진 그 밖의 전기기기에 해당하여 HS 8543.70으로 분류됩니다.",
+   "expected_result": "SINGLE",
+   "decision_entries": [
+    278
+   ],
+   "expected_codes": [
+    "854370"
+   ],
+   "countries": [],
+   "hold_expected": "NO",
+   "rules": [],
+   "as_of": "20261218",
+   "support_scope": "SUPPORTED",
+   "applicable_packages": [
+    "simple",
+    "simple_graph",
+    "simple_project",
+    "simple_project_graph"
+   ],
+   "call_kind": "SINGLE",
+   "expected_tariffs": [],
+   "type": "단일 품목 분류",
+   "golden_type": "SINGLE",
+   "expected_discrimination": "SINGLE",
+   "allowed_codes": [],
+   "estimated_calls_per_run": {
+    "simple": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_graph": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_project": {
+     "chat": 8,
+     "embedding": 1
+    },
+    "simple_project_graph": {
+     "chat": 8,
+     "embedding": 1
+    }
+   }
+  },
+  {
+   "id": "GD-SINGLE-002",
+   "group": "SINGLE 단일 품목 분류",
+   "eval_purposes": [
+    "QUALITY"
+   ],
+   "level": "보통",
+   "question": "TFT-LCD 외형 결함을 자동 검사하는 장비에 전용으로 장착되는 특정 형상의 석재 정반의 품목분류가 궁금합니다. 어느 HS 번호에 해당하나요?",
+   "expected_answer": "해당 정반은 범용 표준 정반과 달리 특정 검사 장비에만 전용되도록 설계·제작된 특수 정반입니다. 이에 따라 검사기기의 부분품과 부속품으로 보아 HS 9031.90에 분류됩니다.",
+   "expected_result": "SINGLE",
+   "decision_entries": [
+    448
+   ],
+   "expected_codes": [
+    "903190"
+   ],
+   "countries": [],
+   "hold_expected": "NO",
+   "rules": [],
+   "as_of": "20261218",
+   "support_scope": "SUPPORTED",
+   "applicable_packages": [
+    "simple",
+    "simple_graph",
+    "simple_project",
+    "simple_project_graph"
+   ],
+   "call_kind": "SINGLE",
+   "expected_tariffs": [],
+   "type": "단일 품목 분류",
+   "golden_type": "SINGLE",
+   "expected_discrimination": "SINGLE",
+   "allowed_codes": [],
+   "estimated_calls_per_run": {
+    "simple": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_graph": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_project": {
+     "chat": 8,
+     "embedding": 1
+    },
+    "simple_project_graph": {
+     "chat": 8,
+     "embedding": 1
+    }
+   }
+  },
+  {
+   "id": "GD-SINGLE-003",
+   "group": "SINGLE 단일 품목 분류",
+   "eval_purposes": [
+    "QUALITY"
+   ],
+   "level": "쉬움",
+   "question": "텍스처드사 70%와 비텍스처드사 30%를 합사한 실은 어떤 HS 번호로 분류하나요?",
+   "expected_answer": "이 실은 텍스처드사와 비텍스처드사를 합사한 것입니다. 최대 중량을 차지하는 텍스처드사를 기준으로 HS 5402.33에 분류됩니다.",
+   "expected_result": "SINGLE",
+   "decision_entries": [
+    599
+   ],
+   "expected_codes": [
+    "540233"
+   ],
+   "countries": [],
+   "hold_expected": "NO",
+   "rules": [],
+   "as_of": "20261218",
+   "support_scope": "SUPPORTED",
+   "applicable_packages": [
+    "simple",
+    "simple_graph",
+    "simple_project",
+    "simple_project_graph"
+   ],
+   "call_kind": "SINGLE",
+   "expected_tariffs": [],
+   "type": "단일 품목 분류",
+   "golden_type": "SINGLE",
+   "expected_discrimination": "SINGLE",
+   "allowed_codes": [],
+   "estimated_calls_per_run": {
+    "simple": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_graph": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_project": {
+     "chat": 8,
+     "embedding": 1
+    },
+    "simple_project_graph": {
+     "chat": 8,
+     "embedding": 1
+    }
+   }
+  },
+  {
+   "id": "GD-SINGLE-004",
+   "group": "SINGLE 단일 품목 분류",
+   "eval_purposes": [
+    "QUALITY"
+   ],
+   "level": "어려움",
+   "question": "알파-메틸스티렌과 스티렌을 공중합한 백색계 불규칙 알갱이 형태의 물품은 어떤 HS 번호에 분류되나요?",
+   "expected_answer": "해당 물품은 알파-메틸스티렌과 스티렌을 공중합한 백색계 불규칙 알갱이입니다. 관세율표상 기타의 중합체에 해당하여 HS 3911.90으로 분류됩니다.",
+   "expected_result": "SINGLE",
+   "decision_entries": [
+    361
+   ],
+   "expected_codes": [
+    "391190"
+   ],
+   "countries": [],
+   "hold_expected": "NO",
+   "rules": [],
+   "as_of": "20261218",
+   "support_scope": "SUPPORTED",
+   "applicable_packages": [
+    "simple",
+    "simple_graph",
+    "simple_project",
+    "simple_project_graph"
+   ],
+   "call_kind": "SINGLE",
+   "expected_tariffs": [],
+   "type": "단일 품목 분류",
+   "golden_type": "SINGLE",
+   "expected_discrimination": "SINGLE",
+   "allowed_codes": [],
+   "estimated_calls_per_run": {
+    "simple": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_graph": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_project": {
+     "chat": 8,
+     "embedding": 1
+    },
+    "simple_project_graph": {
+     "chat": 8,
+     "embedding": 1
+    }
+   }
+  },
+  {
+   "id": "GD-SINGLE-005",
+   "group": "SINGLE 단일 품목 분류",
+   "eval_purposes": [
+    "QUALITY"
+   ],
+   "level": "보통",
+   "question": "모터 구동 방식 고속전철의 동력을 전달하는 모터 감속장치 구성요소인 Guide shaft는 어디에 분류되나요?",
+   "expected_answer": "Guide shaft는 고속전철의 동력을 전달하는 모터 감속장치의 구성요소입니다. 철도차량 보기의 부분품에 해당하여 HS 8607.19로 분류됩니다.",
+   "expected_result": "SINGLE",
+   "decision_entries": [
+    320
+   ],
+   "expected_codes": [
+    "860719"
+   ],
+   "countries": [],
+   "hold_expected": "NO",
+   "rules": [],
+   "as_of": "20261218",
+   "support_scope": "SUPPORTED",
+   "applicable_packages": [
+    "simple",
+    "simple_graph",
+    "simple_project",
+    "simple_project_graph"
+   ],
+   "call_kind": "SINGLE",
+   "expected_tariffs": [],
+   "type": "단일 품목 분류",
+   "golden_type": "SINGLE",
+   "expected_discrimination": "SINGLE",
+   "allowed_codes": [],
+   "estimated_calls_per_run": {
+    "simple": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_graph": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_project": {
+     "chat": 8,
+     "embedding": 1
+    },
+    "simple_project_graph": {
+     "chat": 8,
+     "embedding": 1
+    }
+   }
+  },
+  {
+   "id": "GD-SINGLE-012",
+   "group": "SINGLE 단일 품목 분류",
+   "eval_purposes": [
+    "QUALITY"
+   ],
+   "level": "보통",
+   "question": "차량 운전자에게 주행속도와 엔진 회전속도 등을 표시하는 계기판(Instrument Cluster)은 어느 HS 번호에 해당하나요?",
+   "expected_answer": "이 계기판은 HS 9029.20으로 분류됩니다. 주기능이 차량의 주행속도와 엔진 회전속도를 계기로 표시하는 것이기 때문입니다.",
+   "expected_result": "SINGLE",
+   "decision_entries": [
+    450
+   ],
+   "expected_codes": [
+    "902920"
+   ],
+   "countries": [],
+   "hold_expected": "NO",
+   "rules": [],
+   "as_of": "20261218",
+   "support_scope": "SUPPORTED",
+   "applicable_packages": [
+    "simple",
+    "simple_graph",
+    "simple_project",
+    "simple_project_graph"
+   ],
+   "call_kind": "SINGLE",
+   "expected_tariffs": [],
+   "type": "단일 품목 분류",
+   "golden_type": "SINGLE",
+   "expected_discrimination": "SINGLE",
+   "allowed_codes": [],
+   "estimated_calls_per_run": {
+    "simple": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_graph": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_project": {
+     "chat": 8,
+     "embedding": 1
+    },
+    "simple_project_graph": {
+     "chat": 8,
+     "embedding": 1
+    }
+   }
+  },
+  {
+   "id": "GD-SINGLE-014",
+   "group": "SINGLE 단일 품목 분류",
+   "eval_purposes": [
+    "QUALITY"
+   ],
+   "level": "어려움",
+   "question": "차량용 교류발전기의 계자 전류를 조절해 발전기 출력 전압을 제어하는 REGULATOR ASM은 어떤 HS 번호로 분류되나요?",
+   "expected_answer": "이 물품은 HS 8504.40으로 분류됩니다. 발전기 출력 전압 제어를 위해 전류를 조절하는 물품으로, 근거상 기타의 정지형 변환기에 해당합니다.",
+   "expected_result": "SINGLE",
+   "decision_entries": [
+    155
+   ],
+   "expected_codes": [
+    "850440"
+   ],
+   "countries": [],
+   "hold_expected": "NO",
+   "rules": [],
+   "as_of": "20261218",
+   "support_scope": "SUPPORTED",
+   "applicable_packages": [
+    "simple",
+    "simple_graph",
+    "simple_project",
+    "simple_project_graph"
+   ],
+   "call_kind": "SINGLE",
+   "expected_tariffs": [],
+   "type": "단일 품목 분류",
+   "golden_type": "SINGLE",
+   "expected_discrimination": "SINGLE",
+   "allowed_codes": [],
+   "estimated_calls_per_run": {
+    "simple": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_graph": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_project": {
+     "chat": 8,
+     "embedding": 1
+    },
+    "simple_project_graph": {
+     "chat": 8,
+     "embedding": 1
+    }
+   }
+  },
+  {
+   "id": "GD-SINGLE-015",
+   "group": "SINGLE 단일 품목 분류",
+   "eval_purposes": [
+    "QUALITY"
+   ],
+   "level": "보통",
+   "question": "포크리프트 트럭에서 엔진의 동력을 주행 속도에 맞는 회전력으로 바꾸어 전달하는 변속장치의 HS 번호는 무엇인가요?",
+   "expected_answer": "이 변속장치는 HS 8483.40으로 분류됩니다. 동력을 필요한 회전력으로 변환해 전달하는 포크리프트용 기어박스에 해당합니다.",
+   "expected_result": "SINGLE",
+   "decision_entries": [
+    168
+   ],
+   "expected_codes": [
+    "848340"
+   ],
+   "countries": [],
+   "hold_expected": "NO",
+   "rules": [],
+   "as_of": "20261218",
+   "support_scope": "SUPPORTED",
+   "applicable_packages": [
+    "simple",
+    "simple_graph",
+    "simple_project",
+    "simple_project_graph"
+   ],
+   "call_kind": "SINGLE",
+   "expected_tariffs": [],
+   "type": "단일 품목 분류",
+   "golden_type": "SINGLE",
+   "expected_discrimination": "SINGLE",
+   "allowed_codes": [],
+   "estimated_calls_per_run": {
+    "simple": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_graph": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_project": {
+     "chat": 8,
+     "embedding": 1
+    },
+    "simple_project_graph": {
+     "chat": 8,
+     "embedding": 1
+    }
+   }
+  },
+  {
+   "id": "GD-SINGLE-006",
+   "group": "SINGLE 단일 품목 분류",
+   "eval_purposes": [
+    "QUALITY"
+   ],
+   "level": "쉬움",
+   "question": "사각형으로 자른 파인애플·파파야·구아바와 과일주스를 혼합해 파우치에 담은 제품은 어떤 HS 번호로 분류되나요?",
+   "expected_answer": "이 물품은 혼합과실 조제품으로 분류됩니다. 확정 HS 번호는 2008.97입니다.",
+   "expected_result": "SINGLE",
+   "decision_entries": [
+    188
+   ],
+   "expected_codes": [
+    "200897"
+   ],
+   "countries": [],
+   "hold_expected": "NO",
+   "rules": [],
+   "as_of": "20261218",
+   "support_scope": "SUPPORTED",
+   "applicable_packages": [
+    "simple",
+    "simple_graph",
+    "simple_project",
+    "simple_project_graph"
+   ],
+   "call_kind": "SINGLE",
+   "expected_tariffs": [],
+   "type": "단일 품목 분류",
+   "golden_type": "SINGLE",
+   "expected_discrimination": "SINGLE",
+   "allowed_codes": [],
+   "estimated_calls_per_run": {
+    "simple": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_graph": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_project": {
+     "chat": 8,
+     "embedding": 1
+    },
+    "simple_project_graph": {
+     "chat": 8,
+     "embedding": 1
+    }
+   }
+  },
+  {
+   "id": "GD-SINGLE-007",
+   "group": "SINGLE 단일 품목 분류",
+   "eval_purposes": [
+    "QUALITY"
+   ],
+   "level": "보통",
+   "question": "군용차량 지붕에 붙여 충격과 소음을 줄이는 발포 폴리우레탄 평판이며 뒷면 일부에 접착테이프가 있는 물품의 품목분류는 무엇인가요?",
+   "expected_answer": "물품의 본질적인 특성이 폴리우레탄 재질의 평판에 있으므로 플라스틱으로 만든 그 밖의 제품으로 분류됩니다. 확정 HS 번호는 3926.90입니다.",
+   "expected_result": "SINGLE",
+   "decision_entries": [
+    370
+   ],
+   "expected_codes": [
+    "392690"
+   ],
+   "countries": [],
+   "hold_expected": "NO",
+   "rules": [],
+   "as_of": "20261218",
+   "support_scope": "SUPPORTED",
+   "applicable_packages": [
+    "simple",
+    "simple_graph",
+    "simple_project",
+    "simple_project_graph"
+   ],
+   "call_kind": "SINGLE",
+   "expected_tariffs": [],
+   "type": "단일 품목 분류",
+   "golden_type": "SINGLE",
+   "expected_discrimination": "SINGLE",
+   "allowed_codes": [],
+   "estimated_calls_per_run": {
+    "simple": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_graph": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_project": {
+     "chat": 8,
+     "embedding": 1
+    },
+    "simple_project_graph": {
+     "chat": 8,
+     "embedding": 1
+    }
+   }
+  },
+  {
+   "id": "GD-SET_COMPOSITE-005",
+   "group": "SET_COMPOSITE 세트·복합물품 분류",
+   "eval_purposes": [
+    "QUALITY"
+   ],
+   "level": "어려움",
+   "question": "스퍼터링 타겟과 특정 형상의 백킹 플레이트가 일체로 결합된 복합물품은 전체적으로 어떻게 분류되며, 어느 구성요소가 본질적 특성을 부여하나요?",
+   "expected_answer": "이 복합물품은 본질적 특성을 부여하는 구성요소를 기준으로 HS 8486.90에 분류됩니다. 타겟보다 진공 챔버 안에서 스퍼터링 기능에 직접 관여하는 백킹 플레이트에 본질적 특성이 있다고 판단되었습니다.",
+   "expected_result": "SINGLE",
+   "decision_entries": [
+    548
+   ],
+   "expected_codes": [
+    "848690"
+   ],
+   "countries": [],
+   "hold_expected": "NO",
+   "rules": [],
+   "as_of": "20261218",
+   "support_scope": "SUPPORTED",
+   "applicable_packages": [
+    "simple",
+    "simple_graph",
+    "simple_project",
+    "simple_project_graph"
+   ],
+   "call_kind": "SET_COMPOSITE",
+   "expected_tariffs": [],
+   "type": "세트·복합물품 분류",
+   "golden_type": "SET_COMPOSITE",
+   "expected_discrimination": "SET",
+   "allowed_codes": [],
+   "estimated_calls_per_run": {
+    "simple": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_graph": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_project": {
+     "chat": 8,
+     "embedding": 1
+    },
+    "simple_project_graph": {
+     "chat": 8,
+     "embedding": 1
+    }
+   }
+  },
+  {
+   "id": "GD-SET_COMPOSITE-008",
+   "group": "SET_COMPOSITE 세트·복합물품 분류",
+   "eval_purposes": [
+    "QUALITY"
+   ],
+   "level": "쉬움",
+   "question": "화장품이나 샴푸 용기와 손으로 작동하는 배출 펌프가 결합된 제품은 어떤 기준으로 전체 분류를 정하나요?",
+   "expected_answer": "이 물품은 HS 8413.20으로 분류됩니다. 용기보다 배출 펌프에 본질적 특성이 있고, 내용물을 일정량 퍼올리는 방식으로 작동하므로 수지식 펌프에 해당합니다.",
+   "expected_result": "SINGLE",
+   "decision_entries": [
+    435
+   ],
+   "expected_codes": [
+    "841320"
+   ],
+   "countries": [],
+   "hold_expected": "NO",
+   "rules": [],
+   "as_of": "20261218",
+   "support_scope": "SUPPORTED",
+   "applicable_packages": [
+    "simple",
+    "simple_graph",
+    "simple_project",
+    "simple_project_graph"
+   ],
+   "call_kind": "SET_COMPOSITE",
+   "expected_tariffs": [],
+   "type": "세트·복합물품 분류",
+   "golden_type": "SET_COMPOSITE",
+   "expected_discrimination": "SET",
+   "allowed_codes": [],
+   "estimated_calls_per_run": {
+    "simple": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_graph": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_project": {
+     "chat": 8,
+     "embedding": 1
+    },
+    "simple_project_graph": {
+     "chat": 8,
+     "embedding": 1
+    }
+   }
+  },
+  {
+   "id": "GD-SET_COMPOSITE-004",
+   "group": "SET_COMPOSITE 세트·복합물품 분류",
+   "eval_purposes": [
+    "QUALITY"
+   ],
+   "level": "보통",
+   "question": "베어링 바와 크로스바를 격자 모양으로 용접해 직사각형으로 만든 철강제 그레이팅은 구성 부재별이 아니라 완성품 전체로 어느 품목에 해당하나요?",
+   "expected_answer": "이 그레이팅은 철강으로 만든 그 밖의 제품에 해당하므로 HS 7326.90으로 분류합니다. 용접 등으로 결합된 격자 구조의 완성품 전체를 기준으로 한 판단입니다.",
+   "expected_result": "SINGLE",
+   "decision_entries": [
+    174
+   ],
+   "expected_codes": [
+    "732690"
+   ],
+   "countries": [],
+   "hold_expected": "NO",
+   "rules": [],
+   "as_of": "20261218",
+   "support_scope": "SUPPORTED",
+   "applicable_packages": [
+    "simple",
+    "simple_graph",
+    "simple_project",
+    "simple_project_graph"
+   ],
+   "call_kind": "SET_COMPOSITE",
+   "expected_tariffs": [],
+   "type": "세트·복합물품 분류",
+   "golden_type": "SET_COMPOSITE",
+   "expected_discrimination": "SET",
+   "allowed_codes": [],
+   "estimated_calls_per_run": {
+    "simple": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_graph": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_project": {
+     "chat": 8,
+     "embedding": 1
+    },
+    "simple_project_graph": {
+     "chat": 8,
+     "embedding": 1
+    }
+   }
+  },
+  {
+   "id": "GD-SET_COMPOSITE-010",
+   "group": "SET_COMPOSITE 세트·복합물품 분류",
+   "eval_purposes": [
+    "QUALITY"
+   ],
+   "level": "쉬움",
+   "question": "태양전지 모듈 뒷면에 장착하는 접속함에 케이블과 커넥터가 결합되어 있는 경우, 이 복합 물품 전체는 어떤 품목으로 분류하나요?",
+   "expected_answer": "전체 물품은 HS 8536.90으로 분류됩니다. 접속함·케이블·커넥터가 결합된 물품이지만, 관세율표 제8536호의 접속함에 해당합니다.",
+   "expected_result": "SINGLE",
+   "decision_entries": [
+    293
+   ],
+   "expected_codes": [
+    "853690"
+   ],
+   "countries": [],
+   "hold_expected": "NO",
+   "rules": [],
+   "as_of": "20261218",
+   "support_scope": "SUPPORTED",
+   "applicable_packages": [
+    "simple",
+    "simple_graph",
+    "simple_project",
+    "simple_project_graph"
+   ],
+   "call_kind": "SET_COMPOSITE",
+   "expected_tariffs": [],
+   "type": "세트·복합물품 분류",
+   "golden_type": "SET_COMPOSITE",
+   "expected_discrimination": "SET",
+   "allowed_codes": [],
+   "estimated_calls_per_run": {
+    "simple": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_graph": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_project": {
+     "chat": 8,
+     "embedding": 1
+    },
+    "simple_project_graph": {
+     "chat": 8,
+     "embedding": 1
+    }
+   }
+  },
+  {
+   "id": "GD-SET_COMPOSITE-011",
+   "group": "SET_COMPOSITE 세트·복합물품 분류",
+   "eval_purposes": [
+    "QUALITY"
+   ],
+   "level": "보통",
+   "question": "휴대전화 기판의 LCD 화면 신호 전달용으로, 절연·차폐된 동축 케이블 여러 가닥의 양 끝에 커넥터를 결합한 조립품은 전체적으로 어떻게 분류하나요?",
+   "expected_answer": "전체 물품은 HS 8544.20으로 분류됩니다. 커넥터가 양 끝에 결합되어 있어도 물품의 본체는 동축케이블 40가닥으로 구성된 동축 케이블 물품입니다.",
+   "expected_result": "SINGLE",
+   "decision_entries": [
+    38
+   ],
+   "expected_codes": [
+    "854420"
+   ],
+   "countries": [],
+   "hold_expected": "NO",
+   "rules": [],
+   "as_of": "20261218",
+   "support_scope": "SUPPORTED",
+   "applicable_packages": [
+    "simple",
+    "simple_graph",
+    "simple_project",
+    "simple_project_graph"
+   ],
+   "call_kind": "SET_COMPOSITE",
+   "expected_tariffs": [],
+   "type": "세트·복합물품 분류",
+   "golden_type": "SET_COMPOSITE",
+   "expected_discrimination": "SET",
+   "allowed_codes": [],
+   "estimated_calls_per_run": {
+    "simple": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_graph": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_project": {
+     "chat": 8,
+     "embedding": 1
+    },
+    "simple_project_graph": {
+     "chat": 8,
+     "embedding": 1
+    }
+   }
+  },
+  {
+   "id": "GD-SET_COMPOSITE-018",
+   "group": "SET_COMPOSITE 세트·복합물품 분류",
+   "eval_purposes": [
+    "QUALITY"
+   ],
+   "level": "보통",
+   "question": "자동차 보닛 아래에 장착해 개폐 충격을 흡수하고 빗물 유입을 막는 연질 고무 스트립입니다. 셀룰러 고무와 다른 합성고무가 결합된 경우 전체 물품은 어떻게 분류하나요?",
+   "expected_answer": "전체 물품은 4016.10으로 분류합니다. 두 재료가 결합되어 있지만 본질적 특성은 셀룰러 고무에 있다고 판단했기 때문입니다.",
+   "expected_result": "SINGLE",
+   "decision_entries": [
+    539
+   ],
+   "expected_codes": [
+    "401610"
+   ],
+   "countries": [],
+   "hold_expected": "NO",
+   "rules": [],
+   "as_of": "20261218",
+   "support_scope": "SUPPORTED",
+   "applicable_packages": [
+    "simple",
+    "simple_graph",
+    "simple_project",
+    "simple_project_graph"
+   ],
+   "call_kind": "SET_COMPOSITE",
+   "expected_tariffs": [],
+   "type": "세트·복합물품 분류",
+   "golden_type": "SET_COMPOSITE",
+   "expected_discrimination": "SET",
+   "allowed_codes": [],
+   "estimated_calls_per_run": {
+    "simple": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_graph": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_project": {
+     "chat": 8,
+     "embedding": 1
+    },
+    "simple_project_graph": {
+     "chat": 8,
+     "embedding": 1
+    }
+   }
+  },
+  {
+   "id": "GD-SET_COMPOSITE-020",
+   "group": "SET_COMPOSITE 세트·복합물품 분류",
+   "eval_purposes": [
+    "QUALITY"
+   ],
+   "level": "보통",
+   "question": "자동차 배터리를 엔진 열로부터 보호하도록 부직포와 글라스울 등을 결합해 만든 패드가 있습니다. 이 복합물품 전체를 어떤 품목으로 분류하는지 알려주세요.",
+   "expected_answer": "전체 물품은 7019.80으로 분류합니다. 유리섬유와 방직용 섬유가 결합된 복합물품이며, 열을 차단하는 유리섬유가 본질적 특성을 가진다고 판단했습니다.",
+   "expected_result": "SINGLE",
+   "decision_entries": [
+    494
+   ],
+   "expected_codes": [
+    "701980"
+   ],
+   "countries": [],
+   "hold_expected": "NO",
+   "rules": [],
+   "as_of": "20261218",
+   "support_scope": "SUPPORTED",
+   "applicable_packages": [
+    "simple",
+    "simple_graph",
+    "simple_project",
+    "simple_project_graph"
+   ],
+   "call_kind": "SET_COMPOSITE",
+   "expected_tariffs": [],
+   "type": "세트·복합물품 분류",
+   "golden_type": "SET_COMPOSITE",
+   "expected_discrimination": "SET",
+   "allowed_codes": [],
+   "estimated_calls_per_run": {
+    "simple": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_graph": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_project": {
+     "chat": 8,
+     "embedding": 1
+    },
+    "simple_project_graph": {
+     "chat": 8,
+     "embedding": 1
+    }
+   }
+  },
+  {
+   "id": "GD-SET_COMPOSITE-025",
+   "group": "SET_COMPOSITE 세트·복합물품 분류",
+   "eval_purposes": [
+    "QUALITY"
+   ],
+   "level": "쉬움",
+   "question": "아연합금 링과 폴리카보네이트 플레이트를 결합한 스마트폰용 링홀더는 어느 부분에 본질적인 특성이 있다고 보아 분류했나요?",
+   "expected_answer": "이 복합물은 7907.00으로 분류됩니다. 스마트폰의 그립감을 높이고 거치대 역할을 하는 링에 본질적인 특성이 있다고 보아 아연으로 만든 그 밖의 제품으로 판단했습니다.",
+   "expected_result": "SINGLE",
+   "decision_entries": [
+    561
+   ],
+   "expected_codes": [
+    "790700"
+   ],
+   "countries": [],
+   "hold_expected": "NO",
+   "rules": [],
+   "as_of": "20261218",
+   "support_scope": "SUPPORTED",
+   "applicable_packages": [
+    "simple",
+    "simple_graph",
+    "simple_project",
+    "simple_project_graph"
+   ],
+   "call_kind": "SET_COMPOSITE",
+   "expected_tariffs": [],
+   "type": "세트·복합물품 분류",
+   "golden_type": "SET_COMPOSITE",
+   "expected_discrimination": "SET",
+   "allowed_codes": [],
+   "estimated_calls_per_run": {
+    "simple": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_graph": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_project": {
+     "chat": 8,
+     "embedding": 1
+    },
+    "simple_project_graph": {
+     "chat": 8,
+     "embedding": 1
+    }
+   }
+  },
+  {
+   "id": "GD-SET_COMPOSITE-026",
+   "group": "SET_COMPOSITE 세트·복합물품 분류",
+   "eval_purposes": [
+    "QUALITY"
+   ],
+   "level": "어려움",
+   "question": "의자와 내장형 스피커·서브우퍼 및 조절 패널이 하나로 결합된 Sound Chair는 복합물품 전체로 어떻게 분류되나요?",
+   "expected_answer": "이 물품은 9401.61로 분류됩니다. 목재 골격과 메시 원단으로 구성된 좌석 의자에 음향장치가 결합된 물품이며, 관련 국제 결정의 국내 수용에 따라 종전 분류 결정이 변경되었습니다.",
+   "expected_result": "SINGLE",
+   "decision_entries": [
+    147
+   ],
+   "expected_codes": [
+    "940161"
+   ],
+   "countries": [],
+   "hold_expected": "NO",
+   "rules": [],
+   "as_of": "20261218",
+   "support_scope": "SUPPORTED",
+   "applicable_packages": [
+    "simple",
+    "simple_graph",
+    "simple_project",
+    "simple_project_graph"
+   ],
+   "call_kind": "SET_COMPOSITE",
+   "expected_tariffs": [],
+   "type": "세트·복합물품 분류",
+   "golden_type": "SET_COMPOSITE",
+   "expected_discrimination": "SET",
+   "allowed_codes": [],
+   "estimated_calls_per_run": {
+    "simple": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_graph": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_project": {
+     "chat": 8,
+     "embedding": 1
+    },
+    "simple_project_graph": {
+     "chat": 8,
+     "embedding": 1
+    }
+   }
+  },
+  {
+   "id": "GD-SET_COMPOSITE-030",
+   "group": "SET_COMPOSITE 세트·복합물품 분류",
+   "eval_purposes": [
+    "QUALITY"
+   ],
+   "level": "쉬움",
+   "question": "USB 충전식 소형 선풍기와 초음파 가습기가 하나로 결합된 제품은 전체적으로 어느 기능을 중심으로 분류하나요?",
+   "expected_answer": "이 결합 제품은 전체를 8479.89로 분류합니다. 설계 의도와 제품 구조상 초음파 가습기에 주기능이 있다고 판단한 것이 분류 이유입니다.",
+   "expected_result": "SINGLE",
+   "decision_entries": [
+    537
+   ],
+   "expected_codes": [
+    "847989"
+   ],
+   "countries": [],
+   "hold_expected": "NO",
+   "rules": [],
+   "as_of": "20261218",
+   "support_scope": "SUPPORTED",
+   "applicable_packages": [
+    "simple",
+    "simple_graph",
+    "simple_project",
+    "simple_project_graph"
+   ],
+   "call_kind": "SET_COMPOSITE",
+   "expected_tariffs": [],
+   "type": "세트·복합물품 분류",
+   "golden_type": "SET_COMPOSITE",
+   "expected_discrimination": "SET",
+   "allowed_codes": [],
+   "estimated_calls_per_run": {
+    "simple": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_graph": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_project": {
+     "chat": 8,
+     "embedding": 1
+    },
+    "simple_project_graph": {
+     "chat": 8,
+     "embedding": 1
+    }
+   }
+  },
+  {
+   "id": "GD-COMPONENT-001",
+   "group": "COMPONENT 구성품별 개별 분류",
+   "eval_purposes": [
+    "QUALITY"
+   ],
+   "level": "보통",
+   "question": "덤프차 분류를 검토 중인데, 총중량 구간에 따라 분류가 달라지는지와 각각 어떻게 판단하는지 확인해 주세요.",
+   "expected_answer": "이 물품은 비고속도로용으로 설계·제작되지 않은 덤프차입니다. 총중량이 5톤 초과 20톤 이하인 것은 8704.22, 20톤을 초과하는 것은 8704.23으로 각각 분류됩니다.",
+   "expected_result": "MULTIPLE",
+   "decision_entries": [
+    72
+   ],
+   "expected_codes": [
+    "870422",
+    "870423"
+   ],
+   "countries": [],
+   "hold_expected": "NO",
+   "rules": [],
+   "as_of": "20261218",
+   "support_scope": "SUPPORTED",
+   "applicable_packages": [
+    "simple",
+    "simple_graph",
+    "simple_project",
+    "simple_project_graph"
+   ],
+   "call_kind": "COMPONENT",
+   "expected_tariffs": [],
+   "type": "구성품별 개별 분류",
+   "golden_type": "COMPONENT",
+   "expected_discrimination": "COMPONENT",
+   "allowed_codes": [],
+   "estimated_calls_per_run": {
+    "simple": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_graph": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_project": {
+     "chat": 8,
+     "embedding": 1
+    },
+    "simple_project_graph": {
+     "chat": 8,
+     "embedding": 1
+    }
+   }
+  },
+  {
+   "id": "GD-COMPONENT-003",
+   "group": "COMPONENT 구성품별 개별 분류",
+   "eval_purposes": [
+    "QUALITY"
+   ],
+   "level": "보통",
+   "question": "중고 픽업트럭에 트럭 캠퍼를 적재해 고정한 상태로 수입하려 합니다. 차량과 적재된 캠퍼를 각각 따로 분류해야 하는지 알려주세요.",
+   "expected_answer": "이 물품은 중고 픽업트럭 위에 트럭 캠퍼를 적재하고 턴버클로 고정한 형태입니다. 근거는 각각을 그 밖의 화물자동차인 8704.31-1020호와 그 밖의 차량용 부속품인 8708.99-9000호에 해당한다고 하므로, 차량과 캠퍼를 별도로 분류합니다.",
+   "expected_result": "MULTIPLE",
+   "decision_entries": [
+    193
+   ],
+   "expected_codes": [
+    "870431",
+    "870899"
+   ],
+   "countries": [],
+   "hold_expected": "NO",
+   "rules": [],
+   "as_of": "20261218",
+   "support_scope": "SUPPORTED",
+   "applicable_packages": [
+    "simple",
+    "simple_graph",
+    "simple_project",
+    "simple_project_graph"
+   ],
+   "call_kind": "COMPONENT",
+   "expected_tariffs": [],
+   "type": "구성품별 개별 분류",
+   "golden_type": "COMPONENT",
+   "expected_discrimination": "COMPONENT",
+   "allowed_codes": [],
+   "estimated_calls_per_run": {
+    "simple": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_graph": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_project": {
+     "chat": 8,
+     "embedding": 1
+    },
+    "simple_project_graph": {
+     "chat": 8,
+     "embedding": 1
+    }
+   }
+  },
+  {
+   "id": "GD-COMPONENT-005",
+   "group": "COMPONENT 구성품별 개별 분류",
+   "eval_purposes": [
+    "QUALITY"
+   ],
+   "level": "보통",
+   "question": "Hydroxypropyl-β-cyclodextrin 단일물질과 이를 주성분으로 한 화장품 제조용 조제품이 함께 제시되어 있습니다. 두 물품을 각각 분류해야 하는지와 분류 결과를 알려주세요.",
+   "expected_answer": "화학적으로 단일한 Hydroxypropyl-β-cyclodextrin은 당의 에테르화합물로 보아 2940.00-2090호에 분류됩니다. 이를 주성분으로 하는 화장품 제조용 조제품은 3824.99-9090호에 분류되므로 두 물품을 각각 분류합니다.",
+   "expected_result": "MULTIPLE",
+   "decision_entries": [
+    453
+   ],
+   "expected_codes": [
+    "294000",
+    "382499"
+   ],
+   "countries": [],
+   "hold_expected": "NO",
+   "rules": [],
+   "as_of": "20261218",
+   "support_scope": "SUPPORTED",
+   "applicable_packages": [
+    "simple",
+    "simple_graph",
+    "simple_project",
+    "simple_project_graph"
+   ],
+   "call_kind": "COMPONENT",
+   "expected_tariffs": [],
+   "type": "구성품별 개별 분류",
+   "golden_type": "COMPONENT",
+   "expected_discrimination": "COMPONENT",
+   "allowed_codes": [],
+   "estimated_calls_per_run": {
+    "simple": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_graph": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_project": {
+     "chat": 8,
+     "embedding": 1
+    },
+    "simple_project_graph": {
+     "chat": 8,
+     "embedding": 1
+    }
+   }
+  },
+  {
+   "id": "GD-COMPARISON-001",
+   "group": "COMPARISON 품목 비교",
+   "eval_purposes": [
+    "QUALITY"
+   ],
+   "level": "쉬움",
+   "question": "특정 광학검사 장비에만 쓰이는 석재 정반과, 홀센서 IC를 내장해 전류를 감지하는 선형 전류 센서는 같은 소호로 분류되나요?",
+   "expected_answer": "두 물품은 서로 다른 소호로 분류됩니다. 검사장비용 석재 정반은 HS 9031.90이고, 홀센서 기반 선형 전류 센서는 HS 9031.80입니다.",
+   "expected_result": "MULTIPLE",
+   "decision_entries": [
+    448,
+    179
+   ],
+   "expected_codes": [
+    "903190",
+    "903180"
+   ],
+   "countries": [],
+   "hold_expected": "NO",
+   "rules": [],
+   "as_of": "20261218",
+   "support_scope": "SUPPORTED",
+   "applicable_packages": [
+    "simple",
+    "simple_graph",
+    "simple_project",
+    "simple_project_graph"
+   ],
+   "call_kind": "COMPARISON",
+   "expected_tariffs": [],
+   "type": "품목 비교",
+   "golden_type": "COMPARISON",
+   "expected_discrimination": "COMPARISON",
+   "allowed_codes": [],
+   "estimated_calls_per_run": {
+    "simple": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_graph": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_project": {
+     "chat": 8,
+     "embedding": 1
+    },
+    "simple_project_graph": {
+     "chat": 8,
+     "embedding": 1
+    }
+   }
+  },
+  {
+   "id": "GD-COMPARISON-002",
+   "group": "COMPARISON 품목 비교",
+   "eval_purposes": [
+    "QUALITY"
+   ],
+   "level": "보통",
+   "question": "파인애플·파파야·구아바와 과일주스를 섞어 포장한 과일 조제품과, 땅콩·참깨에 설탕이나 꿀 등을 버무려 만든 식품은 동일한 소호인가요?",
+   "expected_answer": "두 물품은 서로 다른 소호에 해당합니다. 혼합 과실 조제품은 HS 2008.97이며, 땅콩과 참깨를 혼합한 조제품은 HS 2008.19입니다.",
+   "expected_result": "MULTIPLE",
+   "decision_entries": [
+    188,
+    544
+   ],
+   "expected_codes": [
+    "200897",
+    "200819"
+   ],
+   "countries": [],
+   "hold_expected": "NO",
+   "rules": [],
+   "as_of": "20261218",
+   "support_scope": "SUPPORTED",
+   "applicable_packages": [
+    "simple",
+    "simple_graph",
+    "simple_project",
+    "simple_project_graph"
+   ],
+   "call_kind": "COMPARISON",
+   "expected_tariffs": [],
+   "type": "품목 비교",
+   "golden_type": "COMPARISON",
+   "expected_discrimination": "COMPARISON",
+   "allowed_codes": [],
+   "estimated_calls_per_run": {
+    "simple": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_graph": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_project": {
+     "chat": 8,
+     "embedding": 1
+    },
+    "simple_project_graph": {
+     "chat": 8,
+     "embedding": 1
+    }
+   }
+  },
+  {
+   "id": "GD-COMPARISON-003",
+   "group": "COMPARISON 품목 비교",
+   "eval_purposes": [
+    "QUALITY"
+   ],
+   "level": "쉬움",
+   "question": "군용차량 지붕에 붙이는 발포 폴리우레탄 충격·소음 완화재와 승용차 문 바깥쪽에 장착하는 사이드 몰딩은 같은 소호로 분류되나요?",
+   "expected_answer": "두 물품은 같은 소호가 아니라 각각 다른 소호로 분류됩니다. 폴리우레탄 재질의 지붕 완화재는 HS 3926.90이고, 차체의 부착구인 사이드 몰딩은 HS 3926.30입니다.",
+   "expected_result": "MULTIPLE",
+   "decision_entries": [
+    370,
+    80
+   ],
+   "expected_codes": [
+    "392690",
+    "392630"
+   ],
+   "countries": [],
+   "hold_expected": "NO",
+   "rules": [],
+   "as_of": "20261218",
+   "support_scope": "SUPPORTED",
+   "applicable_packages": [
+    "simple",
+    "simple_graph",
+    "simple_project",
+    "simple_project_graph"
+   ],
+   "call_kind": "COMPARISON",
+   "expected_tariffs": [],
+   "type": "품목 비교",
+   "golden_type": "COMPARISON",
+   "expected_discrimination": "COMPARISON",
+   "allowed_codes": [],
+   "estimated_calls_per_run": {
+    "simple": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_graph": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_project": {
+     "chat": 8,
+     "embedding": 1
+    },
+    "simple_project_graph": {
+     "chat": 8,
+     "embedding": 1
+    }
+   }
+  },
+  {
+   "id": "GD-COMPARISON-004",
+   "group": "COMPARISON 품목 비교",
+   "eval_purposes": [
+    "QUALITY"
+   ],
+   "level": "보통",
+   "question": "차량의 속도와 엔진 회전수를 표시하는 계기판 완제품과, 그 계기판에 전용되는 플라스틱 지침판은 같은 소호에 속하나요?",
+   "expected_answer": "두 물품은 서로 다른 소호로 분류됩니다. 속도와 엔진 회전수를 표시하는 계기판은 HS 9029.20이고, 계기판의 필수 부분품인 지침판은 HS 9029.90입니다.",
+   "expected_result": "MULTIPLE",
+   "decision_entries": [
+    450,
+    451
+   ],
+   "expected_codes": [
+    "902920",
+    "902990"
+   ],
+   "countries": [],
+   "hold_expected": "NO",
+   "rules": [],
+   "as_of": "20261218",
+   "support_scope": "SUPPORTED",
+   "applicable_packages": [
+    "simple",
+    "simple_graph",
+    "simple_project",
+    "simple_project_graph"
+   ],
+   "call_kind": "COMPARISON",
+   "expected_tariffs": [],
+   "type": "품목 비교",
+   "golden_type": "COMPARISON",
+   "expected_discrimination": "COMPARISON",
+   "allowed_codes": [],
+   "estimated_calls_per_run": {
+    "simple": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_graph": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_project": {
+     "chat": 8,
+     "embedding": 1
+    },
+    "simple_project_graph": {
+     "chat": 8,
+     "embedding": 1
+    }
+   }
+  },
+  {
+   "id": "GD-COMPARISON-005",
+   "group": "COMPARISON 품목 비교",
+   "eval_purposes": [
+    "QUALITY"
+   ],
+   "level": "어려움",
+   "question": "차량용 교류발전기의 계자전류를 조절해 출력전압을 제어하는 레귤레이터와, 평형·불평형 선로 사이의 임피던스를 정합하는 변성기는 동일한 소호인가요?",
+   "expected_answer": "두 물품은 서로 다른 소호에 분류됩니다. 발전기 출력전압을 제어하는 레귤레이터는 HS 8504.40이고, 임피던스 정합용 평형·불평형 변성기는 HS 8504.31입니다.",
+   "expected_result": "MULTIPLE",
+   "decision_entries": [
+    155,
+    424
+   ],
+   "expected_codes": [
+    "850440",
+    "850431"
+   ],
+   "countries": [],
+   "hold_expected": "NO",
+   "rules": [],
+   "as_of": "20261218",
+   "support_scope": "SUPPORTED",
+   "applicable_packages": [
+    "simple",
+    "simple_graph",
+    "simple_project",
+    "simple_project_graph"
+   ],
+   "call_kind": "COMPARISON",
+   "expected_tariffs": [],
+   "type": "품목 비교",
+   "golden_type": "COMPARISON",
+   "expected_discrimination": "COMPARISON",
+   "allowed_codes": [],
+   "estimated_calls_per_run": {
+    "simple": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_graph": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_project": {
+     "chat": 8,
+     "embedding": 1
+    },
+    "simple_project_graph": {
+     "chat": 8,
+     "embedding": 1
+    }
+   }
+  },
+  {
+   "id": "GD-HS_TARIFF-001",
+   "group": "HS_TARIFF HS 번호·관세율",
+   "eval_purposes": [
+    "QUALITY"
+   ],
+   "level": "보통",
+   "question": "2026년 12월 18일 기준으로 한국에 HS 8483.10 품목을 수입할 때, 세번별 기본세율과 WTO협정세율을 알려주세요.",
+   "expected_answer": "세번 8483101000은 기본세율 3%, WTO협정세율 5%입니다. 세번 8483109010과 8483109090은 각각 기본세율 8%, WTO협정세율 13%입니다.",
+   "expected_result": "NONE",
+   "decision_entries": [],
+   "expected_codes": [
+    "848310"
+   ],
+   "countries": [
+    "KOR"
+   ],
+   "hold_expected": "NO",
+   "rules": [],
+   "as_of": "20261218",
+   "support_scope": "SUPPORTED",
+   "applicable_packages": [
+    "simple",
+    "simple_graph",
+    "simple_project",
+    "simple_project_graph"
+   ],
+   "call_kind": "HS_TARIFF",
+   "expected_tariffs": [
+    {
+     "territory": "KOR",
+     "hs6": "848310",
+     "as_of": "20261218",
+     "national_codes": [
+      "8483101000",
+      "8483109010",
+      "8483109090"
+     ],
+     "basic_A": {
+      "8483101000": [
+       "3%"
+      ],
+      "8483109010": [
+       "8%"
+      ],
+      "8483109090": [
+       "8%"
+      ]
+     },
+     "wto_C": {
+      "8483101000": [
+       "5%"
+      ],
+      "8483109010": [
+       "13%"
+      ],
+      "8483109090": [
+       "13%"
+      ]
+     }
+    }
+   ],
+   "type": "HS 번호·관세율",
+   "golden_type": "HS_TARIFF",
+   "expected_discrimination": "NONE",
+   "allowed_codes": [],
+   "estimated_calls_per_run": {
+    "simple": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_graph": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_project": {
+     "chat": 8,
+     "embedding": 1
+    },
+    "simple_project_graph": {
+     "chat": 8,
+     "embedding": 1
+    }
+   },
+   "multi_code_expected": true
+  },
+  {
+   "id": "GD-HS_TARIFF-002",
+   "group": "HS_TARIFF HS 번호·관세율",
+   "eval_purposes": [
+    "QUALITY"
+   ],
+   "level": "보통",
+   "question": "한국 수입 기준일이 2026년 12월 18일일 때 HS 1904.20의 세번별 기본세율과 WTO협정세율은 어떻게 되나요?",
+   "expected_answer": "세번 1904201000은 기본세율 45%, WTO협정세율 45%입니다. 세번 1904209000은 기본세율 5.4%, WTO협정세율 5.4%입니다.",
+   "expected_result": "NONE",
+   "decision_entries": [],
+   "expected_codes": [
+    "190420"
+   ],
+   "countries": [
+    "KOR"
+   ],
+   "hold_expected": "NO",
+   "rules": [],
+   "as_of": "20261218",
+   "support_scope": "SUPPORTED",
+   "applicable_packages": [
+    "simple",
+    "simple_graph",
+    "simple_project",
+    "simple_project_graph"
+   ],
+   "call_kind": "HS_TARIFF",
+   "expected_tariffs": [
+    {
+     "territory": "KOR",
+     "hs6": "190420",
+     "as_of": "20261218",
+     "national_codes": [
+      "1904201000",
+      "1904209000"
+     ],
+     "basic_A": {
+      "1904201000": [
+       "45%"
+      ],
+      "1904209000": [
+       "5.4%"
+      ]
+     },
+     "wto_C": {
+      "1904201000": [
+       "45%"
+      ],
+      "1904209000": [
+       "5.4%"
+      ]
+     }
+    }
+   ],
+   "type": "HS 번호·관세율",
+   "golden_type": "HS_TARIFF",
+   "expected_discrimination": "NONE",
+   "allowed_codes": [],
+   "estimated_calls_per_run": {
+    "simple": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_graph": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_project": {
+     "chat": 8,
+     "embedding": 1
+    },
+    "simple_project_graph": {
+     "chat": 8,
+     "embedding": 1
+    }
+   },
+   "multi_code_expected": true
+  },
+  {
+   "id": "GD-HS_TARIFF-003",
+   "group": "HS_TARIFF HS 번호·관세율",
+   "eval_purposes": [
+    "QUALITY"
+   ],
+   "level": "어려움",
+   "question": "2026년 12월 18일 한국 수입분인 HS 8483.30에 적용되는 기본세율과 WTO협정세율을 세번별로 확인해 주세요.",
+   "expected_answer": "세번 8483301000의 기본세율은 3%이며 WTO협정세율은 5%입니다. 세번 8483309000의 기본세율은 8%이며 WTO협정세율은 13%입니다.",
+   "expected_result": "NONE",
+   "decision_entries": [],
+   "expected_codes": [
+    "848330"
+   ],
+   "countries": [
+    "KOR"
+   ],
+   "hold_expected": "NO",
+   "rules": [],
+   "as_of": "20261218",
+   "support_scope": "SUPPORTED",
+   "applicable_packages": [
+    "simple",
+    "simple_graph",
+    "simple_project",
+    "simple_project_graph"
+   ],
+   "call_kind": "HS_TARIFF",
+   "expected_tariffs": [
+    {
+     "territory": "KOR",
+     "hs6": "848330",
+     "as_of": "20261218",
+     "national_codes": [
+      "8483301000",
+      "8483309000"
+     ],
+     "basic_A": {
+      "8483301000": [
+       "3%"
+      ],
+      "8483309000": [
+       "8%"
+      ]
+     },
+     "wto_C": {
+      "8483301000": [
+       "5%"
+      ],
+      "8483309000": [
+       "13%"
+      ]
+     }
+    }
+   ],
+   "type": "HS 번호·관세율",
+   "golden_type": "HS_TARIFF",
+   "expected_discrimination": "NONE",
+   "allowed_codes": [],
+   "estimated_calls_per_run": {
+    "simple": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_graph": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_project": {
+     "chat": 8,
+     "embedding": 1
+    },
+    "simple_project_graph": {
+     "chat": 8,
+     "embedding": 1
+    }
+   },
+   "multi_code_expected": true
+  },
+  {
+   "id": "GD-HS_TARIFF-004",
+   "group": "HS_TARIFF HS 번호·관세율",
+   "eval_purposes": [
+    "QUALITY"
+   ],
+   "level": "쉬움",
+   "question": "2026년 12월 18일 기준 한국에 HS 8521.90을 수입하면 세번별 기본세율과 WTO협정세율은 얼마인가요?",
+   "expected_answer": "세번 8521901000은 기본세율 8%, WTO협정세율 0%입니다. 세번 8521909000도 기본세율 8%, WTO협정세율 0%입니다.",
+   "expected_result": "NONE",
+   "decision_entries": [],
+   "expected_codes": [
+    "852190"
+   ],
+   "countries": [
+    "KOR"
+   ],
+   "hold_expected": "NO",
+   "rules": [],
+   "as_of": "20261218",
+   "support_scope": "SUPPORTED",
+   "applicable_packages": [
+    "simple",
+    "simple_graph",
+    "simple_project",
+    "simple_project_graph"
+   ],
+   "call_kind": "HS_TARIFF",
+   "expected_tariffs": [
+    {
+     "territory": "KOR",
+     "hs6": "852190",
+     "as_of": "20261218",
+     "national_codes": [
+      "8521901000",
+      "8521909000"
+     ],
+     "basic_A": {
+      "8521901000": [
+       "8%"
+      ],
+      "8521909000": [
+       "8%"
+      ]
+     },
+     "wto_C": {
+      "8521901000": [
+       "0%"
+      ],
+      "8521909000": [
+       "0%"
+      ]
+     }
+    }
+   ],
+   "type": "HS 번호·관세율",
+   "golden_type": "HS_TARIFF",
+   "expected_discrimination": "NONE",
+   "allowed_codes": [],
+   "estimated_calls_per_run": {
+    "simple": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_graph": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_project": {
+     "chat": 8,
+     "embedding": 1
+    },
+    "simple_project_graph": {
+     "chat": 8,
+     "embedding": 1
+    }
+   },
+   "multi_code_expected": false
+  },
+  {
+   "id": "GD-HS_TARIFF-005",
+   "group": "HS_TARIFF HS 번호·관세율",
+   "eval_purposes": [
+    "QUALITY"
+   ],
+   "level": "쉬움",
+   "question": "한국에서 2026년 12월 18일 기준 HS 5911.90을 수입할 때 기본세율과 WTO협정세율을 알려주세요.",
+   "expected_answer": "세번 5911900000의 기본세율은 8%이고 WTO협정세율은 13%입니다.",
+   "expected_result": "NONE",
+   "decision_entries": [],
+   "expected_codes": [
+    "591190"
+   ],
+   "countries": [
+    "KOR"
+   ],
+   "hold_expected": "NO",
+   "rules": [],
+   "as_of": "20261218",
+   "support_scope": "SUPPORTED",
+   "applicable_packages": [
+    "simple",
+    "simple_graph",
+    "simple_project",
+    "simple_project_graph"
+   ],
+   "call_kind": "HS_TARIFF",
+   "expected_tariffs": [
+    {
+     "territory": "KOR",
+     "hs6": "591190",
+     "as_of": "20261218",
+     "national_codes": [
+      "5911900000"
+     ],
+     "basic_A": {
+      "5911900000": [
+       "8%"
+      ]
+     },
+     "wto_C": {
+      "5911900000": [
+       "13%"
+      ]
+     }
+    }
+   ],
+   "type": "HS 번호·관세율",
+   "golden_type": "HS_TARIFF",
+   "expected_discrimination": "NONE",
+   "allowed_codes": [],
+   "estimated_calls_per_run": {
+    "simple": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_graph": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_project": {
+     "chat": 8,
+     "embedding": 1
+    },
+    "simple_project_graph": {
+     "chat": 8,
+     "embedding": 1
+    }
+   },
+   "multi_code_expected": false
+  },
+  {
+   "id": "GD-HS_TARIFF-006",
+   "group": "HS_TARIFF HS 번호·관세율",
+   "eval_purposes": [
+    "QUALITY"
+   ],
+   "level": "보통",
+   "question": "한국으로 2026년 12월 18일 수입하는 HS 5608.19(기타)의 세번별 기본세율과 WTO협정세율을 알려주세요.",
+   "expected_answer": "세번 5608191000의 기본세율은 10%, WTO협정세율은 13%입니다. 세번 5608199000도 기본세율은 10%, WTO협정세율은 13%입니다.",
+   "expected_result": "NONE",
+   "decision_entries": [],
+   "expected_codes": [
+    "560819"
+   ],
+   "countries": [
+    "KOR"
+   ],
+   "hold_expected": "NO",
+   "rules": [],
+   "as_of": "20261218",
+   "support_scope": "SUPPORTED",
+   "applicable_packages": [
+    "simple",
+    "simple_graph",
+    "simple_project",
+    "simple_project_graph"
+   ],
+   "call_kind": "HS_TARIFF",
+   "expected_tariffs": [
+    {
+     "territory": "KOR",
+     "hs6": "560819",
+     "as_of": "20261218",
+     "national_codes": [
+      "5608191000",
+      "5608199000"
+     ],
+     "basic_A": {
+      "5608191000": [
+       "10%"
+      ],
+      "5608199000": [
+       "10%"
+      ]
+     },
+     "wto_C": {
+      "5608191000": [
+       "13%"
+      ],
+      "5608199000": [
+       "13%"
+      ]
+     }
+    }
+   ],
+   "type": "HS 번호·관세율",
+   "golden_type": "HS_TARIFF",
+   "expected_discrimination": "NONE",
+   "allowed_codes": [],
+   "estimated_calls_per_run": {
+    "simple": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_graph": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_project": {
+     "chat": 8,
+     "embedding": 1
+    },
+    "simple_project_graph": {
+     "chat": 8,
+     "embedding": 1
+    }
+   },
+   "multi_code_expected": false
+  },
+  {
+   "id": "GD-HS_TARIFF-007",
+   "group": "HS_TARIFF HS 번호·관세율",
+   "eval_purposes": [
+    "QUALITY"
+   ],
+   "level": "보통",
+   "question": "2026년 12월 18일 한국 수입 기준으로 HS 6403.99(기타)에 해당하는 세번 각각의 기본세율과 WTO협정세율은 얼마인가요?",
+   "expected_answer": "세번 6403991000, 6403992000, 6403994000 및 6403999000은 각각 기본세율 13%, WTO협정세율 13%입니다.",
+   "expected_result": "NONE",
+   "decision_entries": [],
+   "expected_codes": [
+    "640399"
+   ],
+   "countries": [
+    "KOR"
+   ],
+   "hold_expected": "NO",
+   "rules": [],
+   "as_of": "20261218",
+   "support_scope": "SUPPORTED",
+   "applicable_packages": [
+    "simple",
+    "simple_graph",
+    "simple_project",
+    "simple_project_graph"
+   ],
+   "call_kind": "HS_TARIFF",
+   "expected_tariffs": [
+    {
+     "territory": "KOR",
+     "hs6": "640399",
+     "as_of": "20261218",
+     "national_codes": [
+      "6403991000",
+      "6403992000",
+      "6403994000",
+      "6403999000"
+     ],
+     "basic_A": {
+      "6403991000": [
+       "13%"
+      ],
+      "6403992000": [
+       "13%"
+      ],
+      "6403994000": [
+       "13%"
+      ],
+      "6403999000": [
+       "13%"
+      ]
+     },
+     "wto_C": {
+      "6403991000": [
+       "13%"
+      ],
+      "6403992000": [
+       "13%"
+      ],
+      "6403994000": [
+       "13%"
+      ],
+      "6403999000": [
+       "13%"
+      ]
+     }
+    }
+   ],
+   "type": "HS 번호·관세율",
+   "golden_type": "HS_TARIFF",
+   "expected_discrimination": "NONE",
+   "allowed_codes": [],
+   "estimated_calls_per_run": {
+    "simple": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_graph": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_project": {
+     "chat": 8,
+     "embedding": 1
+    },
+    "simple_project_graph": {
+     "chat": 8,
+     "embedding": 1
+    }
+   },
+   "multi_code_expected": false
+  },
+  {
+   "id": "GD-HS_TARIFF-008",
+   "group": "HS_TARIFF HS 번호·관세율",
+   "eval_purposes": [
+    "QUALITY"
+   ],
+   "level": "쉬움",
+   "question": "한국에 2026년 12월 18일 수입하는 HS 8430.69(기타)의 기본세율과 WTO협정세율을 확인해 주세요.",
+   "expected_answer": "세번 8430690000의 기본세율은 8%이고 WTO협정세율은 0%입니다.",
+   "expected_result": "NONE",
+   "decision_entries": [],
+   "expected_codes": [
+    "843069"
+   ],
+   "countries": [
+    "KOR"
+   ],
+   "hold_expected": "NO",
+   "rules": [],
+   "as_of": "20261218",
+   "support_scope": "SUPPORTED",
+   "applicable_packages": [
+    "simple",
+    "simple_graph",
+    "simple_project",
+    "simple_project_graph"
+   ],
+   "call_kind": "HS_TARIFF",
+   "expected_tariffs": [
+    {
+     "territory": "KOR",
+     "hs6": "843069",
+     "as_of": "20261218",
+     "national_codes": [
+      "8430690000"
+     ],
+     "basic_A": {
+      "8430690000": [
+       "8%"
+      ]
+     },
+     "wto_C": {
+      "8430690000": [
+       "0%"
+      ]
+     }
+    }
+   ],
+   "type": "HS 번호·관세율",
+   "golden_type": "HS_TARIFF",
+   "expected_discrimination": "NONE",
+   "allowed_codes": [],
+   "estimated_calls_per_run": {
+    "simple": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_graph": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_project": {
+     "chat": 8,
+     "embedding": 1
+    },
+    "simple_project_graph": {
+     "chat": 8,
+     "embedding": 1
+    }
+   },
+   "multi_code_expected": false
+  },
+  {
+   "id": "GD-HS_TARIFF-009",
+   "group": "HS_TARIFF HS 번호·관세율",
+   "eval_purposes": [
+    "QUALITY"
+   ],
+   "level": "쉬움",
+   "question": "HS 8708.70(로드 휠과 그 부분품·부속품)을 2026년 12월 18일 기준 한국으로 수입할 때 적용되는 기본세율과 WTO협정세율은 어떻게 되나요?",
+   "expected_answer": "세번 8708700000의 기본세율은 8%이며 WTO협정세율은 13%입니다.",
+   "expected_result": "NONE",
+   "decision_entries": [],
+   "expected_codes": [
+    "870870"
+   ],
+   "countries": [
+    "KOR"
+   ],
+   "hold_expected": "NO",
+   "rules": [],
+   "as_of": "20261218",
+   "support_scope": "SUPPORTED",
+   "applicable_packages": [
+    "simple",
+    "simple_graph",
+    "simple_project",
+    "simple_project_graph"
+   ],
+   "call_kind": "HS_TARIFF",
+   "expected_tariffs": [
+    {
+     "territory": "KOR",
+     "hs6": "870870",
+     "as_of": "20261218",
+     "national_codes": [
+      "8708700000"
+     ],
+     "basic_A": {
+      "8708700000": [
+       "8%"
+      ]
+     },
+     "wto_C": {
+      "8708700000": [
+       "13%"
+      ]
+     }
+    }
+   ],
+   "type": "HS 번호·관세율",
+   "golden_type": "HS_TARIFF",
+   "expected_discrimination": "NONE",
+   "allowed_codes": [],
+   "estimated_calls_per_run": {
+    "simple": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_graph": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_project": {
+     "chat": 8,
+     "embedding": 1
+    },
+    "simple_project_graph": {
+     "chat": 8,
+     "embedding": 1
+    }
+   },
+   "multi_code_expected": false
+  },
+  {
+   "id": "GD-HS_TARIFF-010",
+   "group": "HS_TARIFF HS 번호·관세율",
+   "eval_purposes": [
+    "QUALITY"
+   ],
+   "level": "어려움",
+   "question": "2026년 12월 18일 한국 수입 기준으로 HS 8538.90(기타)의 각 세번별 기본세율과 WTO협정세율을 정리해 주세요.",
+   "expected_answer": "세번 8538901000, 8538902000, 8538903000, 8538905000 및 8538909000은 각각 기본세율 8%, WTO협정세율 13%입니다.",
+   "expected_result": "NONE",
+   "decision_entries": [],
+   "expected_codes": [
+    "853890"
+   ],
+   "countries": [
+    "KOR"
+   ],
+   "hold_expected": "NO",
+   "rules": [],
+   "as_of": "20261218",
+   "support_scope": "SUPPORTED",
+   "applicable_packages": [
+    "simple",
+    "simple_graph",
+    "simple_project",
+    "simple_project_graph"
+   ],
+   "call_kind": "HS_TARIFF",
+   "expected_tariffs": [
+    {
+     "territory": "KOR",
+     "hs6": "853890",
+     "as_of": "20261218",
+     "national_codes": [
+      "8538901000",
+      "8538902000",
+      "8538903000",
+      "8538905000",
+      "8538909000"
+     ],
+     "basic_A": {
+      "8538901000": [
+       "8%"
+      ],
+      "8538902000": [
+       "8%"
+      ],
+      "8538903000": [
+       "8%"
+      ],
+      "8538905000": [
+       "8%"
+      ],
+      "8538909000": [
+       "8%"
+      ]
+     },
+     "wto_C": {
+      "8538901000": [
+       "13%"
+      ],
+      "8538902000": [
+       "13%"
+      ],
+      "8538903000": [
+       "13%"
+      ],
+      "8538905000": [
+       "13%"
+      ],
+      "8538909000": [
+       "13%"
+      ]
+     }
+    }
+   ],
+   "type": "HS 번호·관세율",
+   "golden_type": "HS_TARIFF",
+   "expected_discrimination": "NONE",
+   "allowed_codes": [],
+   "estimated_calls_per_run": {
+    "simple": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_graph": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_project": {
+     "chat": 8,
+     "embedding": 1
+    },
+    "simple_project_graph": {
+     "chat": 8,
+     "embedding": 1
+    }
+   },
+   "multi_code_expected": false
+  },
+  {
+   "id": "GD-RULE-001",
+   "group": "RULE 분류 규정 해석",
+   "eval_purposes": [
+    "QUALITY"
+   ],
+   "level": "보통",
+   "question": "차량 바닥과 트렁크 측면에 부착하도록 특정 형상으로 성형한 섬유·수지 복합재 부품입니다. 제17부 주의 적용을 고려할 때 어디로 분류해야 하나요?",
+   "expected_answer": "차량에 전용 또는 원칙적으로 사용하기에 적합하고, 제17부 주 등의 규정에 따라 제8708호에서 특별히 제외되지 않습니다. 따라서 제17부 주를 적용하여 HS 8708.29로 분류합니다.",
+   "expected_result": "SINGLE",
+   "decision_entries": [
+    49
+   ],
+   "expected_codes": [
+    "870829"
+   ],
+   "countries": [],
+   "hold_expected": "NO",
+   "rules": [
+    "제17부 주"
+   ],
+   "as_of": "20261218",
+   "support_scope": "SUPPORTED",
+   "applicable_packages": [
+    "simple",
+    "simple_graph",
+    "simple_project",
+    "simple_project_graph"
+   ],
+   "call_kind": "RULE",
+   "expected_tariffs": [],
+   "type": "분류 규정 해석",
+   "golden_type": "RULE",
+   "expected_discrimination": "RULE",
+   "allowed_codes": [],
+   "estimated_calls_per_run": {
+    "simple": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_graph": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_project": {
+     "chat": 8,
+     "embedding": 1
+    },
+    "simple_project_graph": {
+     "chat": 8,
+     "embedding": 1
+    }
+   }
+  },
+  {
+   "id": "GD-RULE-002",
+   "group": "RULE 분류 규정 해석",
+   "eval_purposes": [
+    "QUALITY"
+   ],
+   "level": "어려움",
+   "question": "히트파이프와 방열판이 일체로 조립된 CPU 냉각장치에서, 내부 냉매의 기화로 구리 등으로 열을 전달하는 작동방식은 제16부 주 제2호의 적용과 분류에 어떤 영향을 주나요?",
+   "expected_answer": "이 장치는 히트파이프 내부 냉매가 기화하면서 열전도율이 높은 구리 등으로 열을 전달해 냉각합니다. 이에 따라 제16부 주 제2호가목을 적용하여 HS 8419.89로 분류합니다.",
+   "expected_result": "SINGLE",
+   "decision_entries": [
+    483
+   ],
+   "expected_codes": [
+    "841989"
+   ],
+   "countries": [],
+   "hold_expected": "NO",
+   "rules": [
+    "제16부 주"
+   ],
+   "as_of": "20261218",
+   "support_scope": "SUPPORTED",
+   "applicable_packages": [
+    "simple",
+    "simple_graph",
+    "simple_project",
+    "simple_project_graph"
+   ],
+   "call_kind": "RULE",
+   "expected_tariffs": [],
+   "type": "분류 규정 해석",
+   "golden_type": "RULE",
+   "expected_discrimination": "RULE",
+   "allowed_codes": [],
+   "estimated_calls_per_run": {
+    "simple": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_graph": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_project": {
+     "chat": 8,
+     "embedding": 1
+    },
+    "simple_project_graph": {
+     "chat": 8,
+     "embedding": 1
+    }
+   }
+  },
+  {
+   "id": "GD-RULE-003",
+   "group": "RULE 분류 규정 해석",
+   "eval_purposes": [
+    "QUALITY"
+   ],
+   "level": "어려움",
+   "question": "CVD 방식으로 만든 탄화규소 링이 광물성 재료를 성형한 제품이 아니라 기체 화학물질의 증착으로 제조된 경우, 제16부 주 제2호의 어느 규정을 적용해 분류하나요?",
+   "expected_answer": "이 링은 광물성 재료를 성형하거나 조형한 것이 아니라 기체 상태의 화학물질을 화학기상증착 방식으로 만든 제품입니다. 따라서 제16부 주 제2호나목을 적용하여 HS 8486.90으로 분류합니다.",
+   "expected_result": "SINGLE",
+   "decision_entries": [
+    530
+   ],
+   "expected_codes": [
+    "848690"
+   ],
+   "countries": [],
+   "hold_expected": "NO",
+   "rules": [
+    "제16부 주"
+   ],
+   "as_of": "20261218",
+   "support_scope": "SUPPORTED",
+   "applicable_packages": [
+    "simple",
+    "simple_graph",
+    "simple_project",
+    "simple_project_graph"
+   ],
+   "call_kind": "RULE",
+   "expected_tariffs": [],
+   "type": "분류 규정 해석",
+   "golden_type": "RULE",
+   "expected_discrimination": "RULE",
+   "allowed_codes": [],
+   "estimated_calls_per_run": {
+    "simple": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_graph": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_project": {
+     "chat": 8,
+     "embedding": 1
+    },
+    "simple_project_graph": {
+     "chat": 8,
+     "embedding": 1
+    }
+   }
+  },
+  {
+   "id": "GD-RULE-004",
+   "group": "RULE 분류 규정 해석",
+   "eval_purposes": [
+    "QUALITY"
+   ],
+   "level": "쉬움",
+   "question": "합금하지 않은 알루미늄 판재가 코일로 감겨 공급됩니다. 제76류 주 제1호라목에서 판·시트의 범위를 어떻게 정하고, 이에 따라 이 물품은 어디로 분류하나요?",
+   "expected_answer": "제76류 주 제1호라목은 판·시트·스트립·박을 평판 모양인 제품으로 규정하며, 코일 모양인지 여부와 관계없이 해당합니다. 이 물품은 HS 7606.11로 분류합니다.",
+   "expected_result": "SINGLE",
+   "decision_entries": [
+    430
+   ],
+   "expected_codes": [
+    "760611"
+   ],
+   "countries": [],
+   "hold_expected": "NO",
+   "rules": [
+    "제76류 주"
+   ],
+   "as_of": "20261218",
+   "support_scope": "SUPPORTED",
+   "applicable_packages": [
+    "simple",
+    "simple_graph",
+    "simple_project",
+    "simple_project_graph"
+   ],
+   "call_kind": "RULE",
+   "expected_tariffs": [],
+   "type": "분류 규정 해석",
+   "golden_type": "RULE",
+   "expected_discrimination": "RULE",
+   "allowed_codes": [],
+   "estimated_calls_per_run": {
+    "simple": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_graph": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_project": {
+     "chat": 8,
+     "embedding": 1
+    },
+    "simple_project_graph": {
+     "chat": 8,
+     "embedding": 1
+    }
+   }
+  },
+  {
+   "id": "GD-RULE-005",
+   "group": "RULE 분류 규정 해석",
+   "eval_purposes": [
+    "QUALITY"
+   ],
+   "level": "보통",
+   "question": "제조회사명이 새겨져 자동차 도어 측면 스피커 위에 부착되는 직사각형 알루미늄 엠블럼은 제15부 주의 어떤 규정에 따라 분류되나요?",
+   "expected_answer": "이 엠블럼은 제15부 주 제2호에서 규정하는 특정 문자나 숫자·디자인을 담은 비금속제 상징판에 해당합니다. 따라서 해당 규정을 적용하여 HS 8310.00으로 분류합니다.",
+   "expected_result": "SINGLE",
+   "decision_entries": [
+    488
+   ],
+   "expected_codes": [
+    "831000"
+   ],
+   "countries": [],
+   "hold_expected": "NO",
+   "rules": [
+    "제15부 주"
+   ],
+   "as_of": "20261218",
+   "support_scope": "SUPPORTED",
+   "applicable_packages": [
+    "simple",
+    "simple_graph",
+    "simple_project",
+    "simple_project_graph"
+   ],
+   "call_kind": "RULE",
+   "expected_tariffs": [],
+   "type": "분류 규정 해석",
+   "golden_type": "RULE",
+   "expected_discrimination": "RULE",
+   "allowed_codes": [],
+   "estimated_calls_per_run": {
+    "simple": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_graph": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_project": {
+     "chat": 8,
+     "embedding": 1
+    },
+    "simple_project_graph": {
+     "chat": 8,
+     "embedding": 1
+    }
+   }
+  },
+  {
+   "id": "GD-WITHHOLD-003",
+   "group": "WITHHOLD 정보 부족·보류",
+   "eval_purposes": [
+    "QUALITY"
+   ],
+   "level": "보통",
+   "question": "RATCHET PULLER의 품목분류를 확인하고 싶습니다. 어떤 HS 후보를 검토할 수 있을까요?",
+   "expected_answer": "제공된 근거만으로는 해당 품명의 분류를 하나로 확정하기 어렵습니다. 확정 HS 후보에는 8308.10과 8308.90이 포함되어 있습니다. 분류를 판단하려면 물품의 구체적인 구성과 훅 등 구성품의 제시 형태를 확인해야 합니다.",
+   "expected_result": "CONDITIONAL",
+   "decision_entries": [
+    59
+   ],
+   "expected_codes": [],
+   "countries": [],
+   "hold_expected": "PARTIAL",
+   "rules": [],
+   "as_of": "20261218",
+   "support_scope": "SUPPORTED",
+   "applicable_packages": [
+    "simple",
+    "simple_graph",
+    "simple_project",
+    "simple_project_graph"
+   ],
+   "call_kind": "WITHHOLD",
+   "expected_tariffs": [],
+   "type": "정보 부족·보류",
+   "golden_type": "WITHHOLD",
+   "expected_discrimination": "NONE",
+   "allowed_codes": [
+    "830810",
+    "830890"
+   ],
+   "estimated_calls_per_run": {
+    "simple": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_graph": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_project": {
+     "chat": 8,
+     "embedding": 1
+    },
+    "simple_project_graph": {
+     "chat": 8,
+     "embedding": 1
+    }
+   }
+  },
+  {
+   "id": "GD-WITHHOLD-004",
+   "group": "WITHHOLD 정보 부족·보류",
+   "eval_purposes": [
+    "QUALITY"
+   ],
+   "level": "어려움",
+   "question": "Head Up Display Ass'y의 품목분류를 검토해 주세요. 적용 가능한 HS 후보가 있나요?",
+   "expected_answer": "품명만으로는 완성 장치인지 부분품인지 판단하기 어려워 분류를 확정할 수 없습니다. 근거상 후보는 8512.20과 8512.90입니다. 장치의 구체적인 기능과 완성품인지 부분품인지에 대한 정보가 필요합니다.",
+   "expected_result": "CONDITIONAL",
+   "decision_entries": [
+    482
+   ],
+   "expected_codes": [],
+   "countries": [],
+   "hold_expected": "PARTIAL",
+   "rules": [],
+   "as_of": "20261218",
+   "support_scope": "SUPPORTED",
+   "applicable_packages": [
+    "simple",
+    "simple_graph",
+    "simple_project",
+    "simple_project_graph"
+   ],
+   "call_kind": "WITHHOLD",
+   "expected_tariffs": [],
+   "type": "정보 부족·보류",
+   "golden_type": "WITHHOLD",
+   "expected_discrimination": "NONE",
+   "allowed_codes": [
+    "851220",
+    "851290"
+   ],
+   "estimated_calls_per_run": {
+    "simple": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_graph": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_project": {
+     "chat": 8,
+     "embedding": 1
+    },
+    "simple_project_graph": {
+     "chat": 8,
+     "embedding": 1
+    }
+   }
+  },
+  {
+   "id": "GD-WITHHOLD-006",
+   "group": "WITHHOLD 정보 부족·보류",
+   "eval_purposes": [
+    "QUALITY"
+   ],
+   "level": "보통",
+   "question": "Thermostat의 품목분류를 확인하고 싶습니다. 어떤 HS 품목으로 분류될 수 있나요?",
+   "expected_answer": "근거상 확정 HS 번호로 8481.80과 8481.90이 제시되어 있으나, 품명만으로는 어느 쪽인지 단정하기 어렵습니다. 분류를 확정하려면 Thermostat의 구체적인 용도와 구조, 다른 부품과의 결합 및 작동 방식에 관한 정보가 필요합니다.",
+   "expected_result": "CONDITIONAL",
+   "decision_entries": [
+    265
+   ],
+   "expected_codes": [],
+   "countries": [],
+   "hold_expected": "PARTIAL",
+   "rules": [],
+   "as_of": "20261218",
+   "support_scope": "SUPPORTED",
+   "applicable_packages": [
+    "simple",
+    "simple_graph",
+    "simple_project",
+    "simple_project_graph"
+   ],
+   "call_kind": "WITHHOLD",
+   "expected_tariffs": [],
+   "type": "정보 부족·보류",
+   "golden_type": "WITHHOLD",
+   "expected_discrimination": "NONE",
+   "allowed_codes": [
+    "848180",
+    "848190"
+   ],
+   "estimated_calls_per_run": {
+    "simple": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_graph": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_project": {
+     "chat": 8,
+     "embedding": 1
+    },
+    "simple_project_graph": {
+     "chat": 8,
+     "embedding": 1
+    }
+   }
+  },
+  {
+   "id": "GD-WITHHOLD-005",
+   "group": "WITHHOLD 정보 부족·보류",
+   "eval_purposes": [
+    "QUALITY"
+   ],
+   "level": "어려움",
+   "question": "Girl's underclothing의 HS 품목분류를 확인해 주세요.",
+   "expected_answer": "품명만으로는 분류를 확정하기 어렵고, 후보로는 6104.62, 6104.63, 6108.91 또는 6109.10이 있을 수 있습니다. 분류를 좁히려면 의류의 구성과 상·하의 여부, 섬유 소재, 착용 형태 등 추가 정보가 필요합니다.",
+   "expected_result": "CONDITIONAL",
+   "decision_entries": [
+    475
+   ],
+   "expected_codes": [],
+   "countries": [],
+   "hold_expected": "PARTIAL",
+   "rules": [],
+   "as_of": "20261218",
+   "support_scope": "SUPPORTED",
+   "applicable_packages": [
+    "simple",
+    "simple_graph",
+    "simple_project",
+    "simple_project_graph"
+   ],
+   "call_kind": "WITHHOLD",
+   "expected_tariffs": [],
+   "type": "정보 부족·보류",
+   "golden_type": "WITHHOLD",
+   "expected_discrimination": "NONE",
+   "allowed_codes": [
+    "610462",
+    "610463",
+    "610891",
+    "610910"
+   ],
+   "estimated_calls_per_run": {
+    "simple": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_graph": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_project": {
+     "chat": 8,
+     "embedding": 1
+    },
+    "simple_project_graph": {
+     "chat": 8,
+     "embedding": 1
+    }
+   }
+  },
+  {
+   "id": "GD-WITHHOLD-001",
+   "group": "WITHHOLD 정보 부족·보류",
+   "eval_purposes": [
+    "QUALITY"
+   ],
+   "level": "보통",
+   "question": "기타로 분류되는 HS 6914.90 물품을 대만(TWN)으로 수출할 때 적용되는 관세율을 기준일과 함께 알려주세요.",
+   "expected_answer": "이 시스템은 한국 수입 관세율만 지원하므로, 대만 관세율 자료는 안내할 수 없습니다. 따라서 해당 수출 건의 관세율 수치는 제시하지 않습니다.",
+   "expected_result": "NONE",
+   "decision_entries": [],
+   "expected_codes": [
+    "691490"
+   ],
+   "countries": [
+    "TWN"
+   ],
+   "hold_expected": "YES",
+   "rules": [],
+   "as_of": "20261218",
+   "support_scope": "FOREIGN_TARIFF_NOT_SUPPORTED",
+   "applicable_packages": [
+    "simple",
+    "simple_graph",
+    "simple_project",
+    "simple_project_graph"
+   ],
+   "call_kind": "WITHHOLD",
+   "expected_tariffs": [],
+   "type": "정보 부족·보류",
+   "golden_type": "WITHHOLD",
+   "expected_discrimination": "NONE",
+   "allowed_codes": [],
+   "estimated_calls_per_run": {
+    "simple": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_graph": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_project": {
+     "chat": 8,
+     "embedding": 1
+    },
+    "simple_project_graph": {
+     "chat": 8,
+     "embedding": 1
+    }
+   }
+  },
+  {
+   "id": "GD-GRAPH-001",
+   "group": "GRAPH 그래프 관계 탐색",
+   "eval_purposes": [
+    "QUALITY"
+   ],
+   "level": "보통",
+   "question": "연번 346의 니켈·코발트·망간 수산화물 분류 결정과 재분류 관계로 연결된 결정 연번을 모두 찾아주세요.",
+   "expected_answer": "연번 346의 결정과 재분류 관계로 연결되는 정답 연번은 152, 235, 577, 681입니다. 시작 결정은 금속의 수산화물로 보아 제2825호에 분류한 내용입니다.",
+   "expected_result": "NONE",
+   "decision_entries": [
+    346
+   ],
+   "expected_codes": [],
+   "countries": [],
+   "hold_expected": "NO",
+   "rules": [],
+   "as_of": "20261218",
+   "support_scope": "SUPPORTED",
+   "applicable_packages": [
+    "simple_graph",
+    "simple_project_graph"
+   ],
+   "call_kind": "GRAPH",
+   "expected_tariffs": [],
+   "type": "그래프 관계 탐색",
+   "golden_type": "GRAPH",
+   "expected_discrimination": "NONE",
+   "allowed_codes": [],
+   "estimated_calls_per_run": {
+    "simple_graph": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_project_graph": {
+     "chat": 8,
+     "embedding": 1
+    }
+   },
+   "graph_traversal": "reclassification",
+   "expected_graph_entries_oracle": [
+    152,
+    235,
+    577,
+    681
+   ]
+  },
+  {
+   "id": "GD-GRAPH-002",
+   "group": "GRAPH 그래프 관계 탐색",
+   "eval_purposes": [
+    "QUALITY"
+   ],
+   "level": "쉬움",
+   "question": "평형·불평형 선로 사이의 임피던스를 정합하는 Matching Trans 결정(연번 424)을 기준으로, 연결된 재분류 결정 연번을 확인해 주세요.",
+   "expected_answer": "연번 424와 연결된 정답 결정 연번은 27과 29입니다. 해당 물품은 임피던스 정합을 위한 balun으로 변압기의 일종으로 분류된 결정입니다.",
+   "expected_result": "NONE",
+   "decision_entries": [
+    424
+   ],
+   "expected_codes": [],
+   "countries": [],
+   "hold_expected": "NO",
+   "rules": [],
+   "as_of": "20261218",
+   "support_scope": "SUPPORTED",
+   "applicable_packages": [
+    "simple_graph",
+    "simple_project_graph"
+   ],
+   "call_kind": "GRAPH",
+   "expected_tariffs": [],
+   "type": "그래프 관계 탐색",
+   "golden_type": "GRAPH",
+   "expected_discrimination": "NONE",
+   "allowed_codes": [],
+   "estimated_calls_per_run": {
+    "simple_graph": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_project_graph": {
+     "chat": 8,
+     "embedding": 1
+    }
+   },
+   "graph_traversal": "reclassification",
+   "expected_graph_entries_oracle": [
+    27,
+    29
+   ]
+  },
+  {
+   "id": "GD-GRAPH-003",
+   "group": "GRAPH 그래프 관계 탐색",
+   "eval_purposes": [
+    "QUALITY"
+   ],
+   "level": "보통",
+   "question": "연번 472의 Limiting Thermostat 분류를 따라 연결 관계를 탐색하면 어떤 정답 결정 연번들이 나옵니까?",
+   "expected_answer": "연번 472와 연결된 정답 연번은 17, 26, 192, 373입니다. 시작 결정은 온도에 따라 전기회로 접점을 열고 닫는 개폐 기능을 근거로 분류했습니다.",
+   "expected_result": "NONE",
+   "decision_entries": [
+    472
+   ],
+   "expected_codes": [],
+   "countries": [],
+   "hold_expected": "NO",
+   "rules": [],
+   "as_of": "20261218",
+   "support_scope": "SUPPORTED",
+   "applicable_packages": [
+    "simple_graph",
+    "simple_project_graph"
+   ],
+   "call_kind": "GRAPH",
+   "expected_tariffs": [],
+   "type": "그래프 관계 탐색",
+   "golden_type": "GRAPH",
+   "expected_discrimination": "NONE",
+   "allowed_codes": [],
+   "estimated_calls_per_run": {
+    "simple_graph": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_project_graph": {
+     "chat": 8,
+     "embedding": 1
+    }
+   },
+   "graph_traversal": "reclassification",
+   "expected_graph_entries_oracle": [
+    17,
+    26,
+    192,
+    373
+   ]
+  },
+  {
+   "id": "GD-GRAPH-004",
+   "group": "GRAPH 그래프 관계 탐색",
+   "eval_purposes": [
+    "QUALITY"
+   ],
+   "level": "어려움",
+   "question": "스마트폰 윈도우 글라스 연번 577의 결정에서 변경·재분류 관계로 이어지는 정답 연번을 모두 제시해 주세요. 변경 사유에 해당하는 HS위원회 승인 분류의견서 국내 수용도 함께 고려해 주세요.",
+   "expected_answer": "연번 577과 연결된 정답 연번은 152, 235, 346입니다. 이 결정은 전기전도성 잉크 인쇄 등 가공 관련 문구가 추가된 변경 내용이며, 근거에는 WCO HS위원회 승인 분류의견서의 국내 수용이 변경 사유로 적혀 있습니다.",
+   "expected_result": "NONE",
+   "decision_entries": [
+    577
+   ],
+   "expected_codes": [],
+   "countries": [],
+   "hold_expected": "NO",
+   "rules": [],
+   "as_of": "20261218",
+   "support_scope": "SUPPORTED",
+   "applicable_packages": [
+    "simple_graph",
+    "simple_project_graph"
+   ],
+   "call_kind": "GRAPH",
+   "expected_tariffs": [],
+   "type": "그래프 관계 탐색",
+   "golden_type": "GRAPH",
+   "expected_discrimination": "NONE",
+   "allowed_codes": [],
+   "estimated_calls_per_run": {
+    "simple_graph": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_project_graph": {
+     "chat": 8,
+     "embedding": 1
+    }
+   },
+   "graph_traversal": "reclassification",
+   "expected_graph_entries_oracle": [
+    152,
+    235,
+    346
+   ]
+  },
+  {
+   "id": "GD-GRAPH-005",
+   "group": "GRAPH 그래프 관계 탐색",
+   "eval_purposes": [
+    "QUALITY"
+   ],
+   "level": "보통",
+   "question": "자동차 시트 히터 연번 77의 재분류 관계를 확인하려면 연결된 결정 연번 중 어느 것들을 살펴봐야 합니까?",
+   "expected_answer": "연번 77의 재분류 관계에 연결된 정답 연번은 144, 447, 537입니다. 시작 결정은 자동차 시트 내부에서 열을 발생시키는 제품을 전열저항체로 본 내용입니다.",
+   "expected_result": "NONE",
+   "decision_entries": [
+    77
+   ],
+   "expected_codes": [],
+   "countries": [],
+   "hold_expected": "NO",
+   "rules": [],
+   "as_of": "20261218",
+   "support_scope": "SUPPORTED",
+   "applicable_packages": [
+    "simple_graph",
+    "simple_project_graph"
+   ],
+   "call_kind": "GRAPH",
+   "expected_tariffs": [],
+   "type": "그래프 관계 탐색",
+   "golden_type": "GRAPH",
+   "expected_discrimination": "NONE",
+   "allowed_codes": [],
+   "estimated_calls_per_run": {
+    "simple_graph": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_project_graph": {
+     "chat": 8,
+     "embedding": 1
+    }
+   },
+   "graph_traversal": "reclassification",
+   "expected_graph_entries_oracle": [
+    144,
+    447,
+    537
+   ]
+  },
+  {
+   "id": "GD-GRAPH-006",
+   "group": "GRAPH 그래프 관계 탐색",
+   "eval_purposes": [
+    "QUALITY"
+   ],
+   "level": "보통",
+   "question": "연번 56의 자동 유아용 실내 그네 결정과 재분류 관계로 연결되는 결정은 무엇인지 찾아주세요.",
+   "expected_answer": "연번 56은 해당 물품을 의자로 보아 제9401.71호에 분류한 결정입니다. 재분류 관계로 연결되는 정답 결정 연번은 73과 582입니다.",
+   "expected_result": "NONE",
+   "decision_entries": [
+    56
+   ],
+   "expected_codes": [],
+   "countries": [],
+   "hold_expected": "NO",
+   "rules": [],
+   "as_of": "20261218",
+   "support_scope": "SUPPORTED",
+   "applicable_packages": [
+    "simple_graph",
+    "simple_project_graph"
+   ],
+   "call_kind": "GRAPH",
+   "expected_tariffs": [],
+   "type": "그래프 관계 탐색",
+   "golden_type": "GRAPH",
+   "expected_discrimination": "NONE",
+   "allowed_codes": [],
+   "estimated_calls_per_run": {
+    "simple_graph": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_project_graph": {
+     "chat": 8,
+     "embedding": 1
+    }
+   },
+   "graph_traversal": "reclassification",
+   "expected_graph_entries_oracle": [
+    73,
+    582
+   ]
+  },
+  {
+   "id": "GD-GRAPH-007",
+   "group": "GRAPH 그래프 관계 탐색",
+   "eval_purposes": [
+    "QUALITY"
+   ],
+   "level": "보통",
+   "question": "연번 445의 차량용 컵홀더 장착 플라스틱 재떨이와 같은 HS 6단위에 속하는 결정 연번을 모두 알려주세요.",
+   "expected_answer": "연번 445의 재떨이는 차체 부착구가 아닌 기타 플라스틱 제품으로 분류되어 제3926.90호에 해당합니다. 같은 HS 6단위로 연결되는 결정은 141, 164, 370, 409, 485, 493, 509, 667입니다.",
+   "expected_result": "NONE",
+   "decision_entries": [
+    445
+   ],
+   "expected_codes": [],
+   "countries": [],
+   "hold_expected": "NO",
+   "rules": [],
+   "as_of": "20261218",
+   "support_scope": "SUPPORTED",
+   "applicable_packages": [
+    "simple_graph",
+    "simple_project_graph"
+   ],
+   "call_kind": "GRAPH",
+   "expected_tariffs": [],
+   "type": "그래프 관계 탐색",
+   "golden_type": "GRAPH",
+   "expected_discrimination": "NONE",
+   "allowed_codes": [],
+   "estimated_calls_per_run": {
+    "simple_graph": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_project_graph": {
+     "chat": 8,
+     "embedding": 1
+    }
+   },
+   "graph_traversal": "same_hs6",
+   "expected_graph_entries_oracle": [
+    141,
+    164,
+    370,
+    409,
+    485,
+    493,
+    509,
+    667
+   ]
+  },
+  {
+   "id": "GD-GRAPH-008",
+   "group": "GRAPH 그래프 관계 탐색",
+   "eval_purposes": [
+    "QUALITY"
+   ],
+   "level": "쉬움",
+   "question": "연번 175의 발열패드 결정에서 같은 HS 6단위로 연결되는 다른 결정들을 확인해 주세요.",
+   "expected_answer": "연번 175의 발열패드는 그 밖의 방직용 섬유재료로 만든 제품으로 제6307.90호에 해당합니다. 같은 HS 6단위의 결정 연번은 88, 365, 610, 626, 648, 675입니다.",
+   "expected_result": "NONE",
+   "decision_entries": [
+    175
+   ],
+   "expected_codes": [],
+   "countries": [],
+   "hold_expected": "NO",
+   "rules": [],
+   "as_of": "20261218",
+   "support_scope": "SUPPORTED",
+   "applicable_packages": [
+    "simple_graph",
+    "simple_project_graph"
+   ],
+   "call_kind": "GRAPH",
+   "expected_tariffs": [],
+   "type": "그래프 관계 탐색",
+   "golden_type": "GRAPH",
+   "expected_discrimination": "NONE",
+   "allowed_codes": [],
+   "estimated_calls_per_run": {
+    "simple_graph": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_project_graph": {
+     "chat": 8,
+     "embedding": 1
+    }
+   },
+   "graph_traversal": "same_hs6",
+   "expected_graph_entries_oracle": [
+    88,
+    365,
+    610,
+    626,
+    648,
+    675
+   ]
+  },
+  {
+   "id": "GD-GRAPH-009",
+   "group": "GRAPH 그래프 관계 탐색",
+   "eval_purposes": [
+    "QUALITY"
+   ],
+   "level": "쉬움",
+   "question": "연번 78의 롤상 난방용 물품과 동일 HS 6단위 관계로 이어지는 결정은 몇 번인가요?",
+   "expected_answer": "연번 78의 난방용 물품은 탄소제 전열저항체로 보아 제8545.90호에 분류되었습니다. 동일 HS 6단위 관계에 해당하는 결정 연번은 79와 416입니다.",
+   "expected_result": "NONE",
+   "decision_entries": [
+    78
+   ],
+   "expected_codes": [],
+   "countries": [],
+   "hold_expected": "NO",
+   "rules": [],
+   "as_of": "20261218",
+   "support_scope": "SUPPORTED",
+   "applicable_packages": [
+    "simple_graph",
+    "simple_project_graph"
+   ],
+   "call_kind": "GRAPH",
+   "expected_tariffs": [],
+   "type": "그래프 관계 탐색",
+   "golden_type": "GRAPH",
+   "expected_discrimination": "NONE",
+   "allowed_codes": [],
+   "estimated_calls_per_run": {
+    "simple_graph": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_project_graph": {
+     "chat": 8,
+     "embedding": 1
+    }
+   },
+   "graph_traversal": "same_hs6",
+   "expected_graph_entries_oracle": [
+    79,
+    416
+   ]
+  },
+  {
+   "id": "GD-GRAPH-010",
+   "group": "GRAPH 그래프 관계 탐색",
+   "eval_purposes": [
+    "QUALITY"
+   ],
+   "level": "어려움",
+   "question": "연번 106의 자주식 도로 청소기 결정부터 동일 HS 6단위로 연결되는 다른 결정 연번을 모두 추적해 주세요.",
+   "expected_answer": "연번 106의 도로 청소기는 기타 고유한 기능의 기기로 보아 제8479.89호에 해당합니다. 동일 HS 6단위 관계로 연결되는 결정 연번은 102, 103, 187, 262, 508, 537, 596입니다.",
+   "expected_result": "NONE",
+   "decision_entries": [
+    106
+   ],
+   "expected_codes": [],
+   "countries": [],
+   "hold_expected": "NO",
+   "rules": [],
+   "as_of": "20261218",
+   "support_scope": "SUPPORTED",
+   "applicable_packages": [
+    "simple_graph",
+    "simple_project_graph"
+   ],
+   "call_kind": "GRAPH",
+   "expected_tariffs": [],
+   "type": "그래프 관계 탐색",
+   "golden_type": "GRAPH",
+   "expected_discrimination": "NONE",
+   "allowed_codes": [],
+   "estimated_calls_per_run": {
+    "simple_graph": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_project_graph": {
+     "chat": 8,
+     "embedding": 1
+    }
+   },
+   "graph_traversal": "same_hs6",
+   "expected_graph_entries_oracle": [
+    102,
+    103,
+    187,
+    262,
+    508,
+    537,
+    596
+   ]
+  }
+ ]
+}

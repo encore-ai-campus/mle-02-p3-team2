@@ -90,7 +90,7 @@ def llm(monkeypatch, tmp_path):
     repository = TradeRepository()                                                                                                    # 시험이 쓰는 실제 Neo4j Repository (첫 조회 때 연결)
     mock = GraphMock([0.01] * 1536)                                                                                                   # 고정 임베딩 응답과 그래프 전용 모의 응답기를 결합
     mock.install(monkeypatch, repository)                                                                                             # Client 전송과 Guardrails 경계를 테스트 대역으로 교체
-    monkeypatch.setattr(trade_graph_controller, "LOG_DIR", tmp_path)                                                                  # JSONL 실행 흔적을 테스트 임시 폴더에 격리
+    monkeypatch.setattr(trade_graph_controller, "trace_log_path", lambda: tmp_path / "trace.jsonl")      # JSONL 실행 흔적을 테스트 임시 폴더에 격리
     mock.trace_file = tmp_path / "trace.jsonl"                                                                                        # 이후 파일 검증에서 재사용할 추적 파일 경로
     yield mock                                                                                                                        # 각 테스트가 공유하는 격리된 MockLLM Fixture
     repository.close()                                                                                                                # 시험이 만든 Neo4j 연결 풀 정리
@@ -266,16 +266,16 @@ def test_insufficient_evidence_searches_the_graph_again_once(llm):
 @needs_db
 @pytest.mark.parametrize("disallowed", [CLSF_DECISION])
 def test_graph_disallowed_by_policy_is_not_queried_or_retried(llm, monkeypatch, disallowed):
-    real = TradeRepository.load_policy                                                                                                # 원래 정책 로더를 보관해 실제 정책 데이터 조회는 유지
+    real = TradeRepository.plan_bundle   # 원래 정책 로더를 보관해 실제 정책 데이터 조회는 유지
 
     # ==============================================================
     # 실제 정책 행은 읽되 테스트 대상 종류의 graph 허용 판정만 빈 목록으로 바꿈
     # ==============================================================
-    def load_policy(repository):
-        policy = real(repository)                                                                                                     # Oracle에서 읽은 정책 객체를 바탕으로 테스트 대상 정책만 조정
+    def plan_bundle(repository, territories):
+        policy, artifacts = real(repository, territories)  # Oracle에서 읽은 정책 객체를 바탕으로 테스트 대상 정책만 조정
         allowed = policy.allowed                                                                                                      # 나머지 자료 종류에 적용할 기존 판정 함수를 보존
         policy.allowed = lambda kind, *route: [] if kind == disallowed and GRAPH_PATH in route else allowed(kind, *route)             # *route 언패킹 입력이 차단 대상일 때만 허용 목록 비움
-        return policy                                                                                                                 # 원본 정책 나머지를 그대로 가진 객체 반환
+        return policy, artifacts  # 원본 정책 나머지를 그대로 가진 객체 반환
 
     # ==============================================================
     # 정책상 차단되어야 할 그래프 조회가 호출되면 즉시 실패시키는 콜백
@@ -283,8 +283,8 @@ def test_graph_disallowed_by_policy_is_not_queried_or_retried(llm, monkeypatch, 
     def no_query(*args):
         raise AssertionError("정책이 막은 그래프를 조회했습니다.")                                                                                   # 차단 정책을 무시하고 Cypher 조회를 요청하면 즉시 실패
 
-    monkeypatch.setattr(TradeRepository, "load_policy", load_policy)                                                                  # 이 테스트 요청 안에서만 정책 판정을 감싼 로더 사용
-    monkeypatch.setattr(TradeRepository, "traverse", no_query)                                                                        # 그래프 탐색이 발생하면 실패하는 감시 함수 설치
+    monkeypatch.setattr(TradeRepository, "plan_bundle", plan_bundle)  # 이 테스트 요청 안에서만 정책 판정을 감싼 로더 사용
+    monkeypatch.setattr(TradeRepository, "graph_bundle", no_query)  # 그래프 탐색이 발생하면 실패하는 감시 함수 설치
     llm.verdicts = ["insufficient"]                                                                                                   # Oracle 근거가 부족해도 정책 제한이 재시도보다 우선하도록 설정
     result = ask(llm, RECLASS_Q, RECLASS)                                                                                             # 관계 질문을 요청해 정책 제한 분기 통과 여부 확인
     assert result["graph"]["status"] == "RESTRICTED" and result["recovery"] is None                                                   # 제한 상태에서는 검색 복구를 시작하지 않아야 함
@@ -312,7 +312,7 @@ def test_traversal_failure_does_not_fall_back_to_oracle(llm, monkeypatch):
     # 관계 탐색 Cypher 만 연결 장애로 실패시키고 검색·정책 조회는 실제 Neo4j 로 실행
     # ==============================================================
     def broken(self, name, parameters=None):
-        if name in ("reclassification", "same_hs6", "same_rule", "hs_hierarchy"):
+        if name == "select_graph_bundle":
             raise ConnectionError("연결 장애 재현")
         return original(self, name, parameters)
 
@@ -392,7 +392,7 @@ def test_langfuse_metadata_has_graph_steps_without_source_text(llm, monkeypatch)
     result = ask(llm, RECLASS_Q, RECLASS)                                                                                             # 메타데이터가 생성되는 Agent 실행까지 요청 수행
     graph = next(item for item in recorded if item.get("agent") == "graph_agent")                                                     # Agent 식별자로 그래프 실행 기록을 선택
     assert graph["graph_status"] == "DONE" and graph["paths"] and graph["document_ids"]                                               # 그래프 상태·경로·Oracle 문서 ID 요약이 기록됨
-    assert {"traversal": "reclassification"} in recorded                                                                              # 어떤 탐색 유형을 실행했는지 기록됨
+    assert {"traversals": ["reclassification"]} in recorded  # 어떤 탐색 유형을 실행했는지 기록됨
     sent = json.dumps(recorded, ensure_ascii=False)                                                                                   # 한글을 유지한 JSON 문자열로 민감 원문 포함 여부 검색
     assert not any(path["relation"] in sent for path in paths(result))                                                                # 상세 그래프 관계 속성이 추적 메타데이터에 실리지 않음
     assert not any(doc["text"][:80] in sent for doc in result["documents"])                                                           # 검색 문서 원문 앞부분도 추적 메타데이터에 제외됨
