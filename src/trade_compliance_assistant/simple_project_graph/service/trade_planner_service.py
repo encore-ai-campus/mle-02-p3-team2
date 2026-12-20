@@ -120,6 +120,7 @@ class TradePlannerService:
             return None                                                                                                   # 호출한 쪽이 LLM 분석을 한다
 
         if query["description"]:                                                                                          # 괄호 설명이 있으면 공식 품명과 같은지 확인
+            self.search.prepare(["KOR"])                                                                                  # 세율을 읽기 전에 묶음 A 로 정책과 한국 관세율 원천을 한 번에 읽는다
             reference = reference_in_question(question, datetime.strptime(today_text(), "%Y%m%d").date())                 # 질문의 기준일(없으면 조회 당일)
 
             if not self.search.is_official_name(query["code"], query["description"], reference["requested_date"] or today_text()):
@@ -141,8 +142,8 @@ class TradePlannerService:
         reference["evaluated_date"] = reference["requested_date"] or today_text()                                         # 요청 날짜가 없으면 정책·세율 조회 기준일을 오늘로 보완
         if len(analysis.compare_targets) > 1:                                                                             # 비교 대상마다 HS 후보를 고른다
             analysis = analysis.model_copy(update={"components": analysis.compare_targets})                               # Pydantic 원본을 유지하며 비교 대상 목록을 후보 선택 구성품으로 반영
-        self.search.policy                                                                                                # 정책 조회에 실패하면 여기서 중단한다
         requested = analysis.importers[:MAX_COUNTRIES]                                                                    # 계획에서 실제 확인할 수입 영역을 최대 건수로 제한
+        self.search.prepare(requested if (analysis.in_scope and "tariff" in analysis.topics and requested) else [])       # 묶음 A: 정책 + 요청 영역의 관세율 원천을 한 번에 읽는다. 조회에 실패하면 여기서 중단한다
         restricted: dict[str, DataRestriction] = {}                                                                       # 제한 대상이 없는 경우에도 결과 자료형을 dict로 유지
         if analysis.in_scope and "tariff" in analysis.topics and requested:                                               # 업무 범위 안이며 관세 주제가 실제 있을 때만 영역별 정책 확인
             restricted = self.search.restrictions(requested, reference["evaluated_date"])                                 # 요청 기준일에서 관세 데이터 사용이 제한되는 영역을 확인

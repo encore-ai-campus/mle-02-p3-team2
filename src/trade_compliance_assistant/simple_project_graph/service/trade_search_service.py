@@ -251,6 +251,7 @@ class TradeSearchService:
     _policy: DataUsagePolicy | None                                                                                        # 요청에 주입되거나 처음 조회한 원천 사용 정책
     _corpus: Corpus | None                                                                                                 # 현재 요청이 사용 중인 색인. 첫 접근 전에는 None
     _last_rates: tuple[tuple, dict] | None                                                                                 # 같은 요청 안의 직전 관세율 조회(조회 조건, 결과). 요청 간에는 공유하지 않는다
+    _plan_artifacts: dict[str, list[str]]                                                                                  # 묶음 A 가 읽은 {관세 영역: 관세율 원천 파일 ID}. 요청 안에서 세율 조회 때 다시 읽지 않는다
 
     # policy 를 주지 않으면 이 객체(요청 하나)가 처음 필요할 때 DB 에서 읽는다
     # ==============================================================
@@ -262,15 +263,39 @@ class TradeSearchService:
         self._policy = policy                                                                                              # Controller가 미리 읽은 정책이 있으면 재사용
         self._corpus: Corpus | None = None                                                                                 # 요청 중에는 같은 검색 대상을 쓴다
         self._last_rates = None                                                                                            # 새 요청의 검색 Service 는 조회 결과를 가지지 않고 시작
+        self._plan_artifacts = {}                                                                                          # 묶음 A(prepare)를 부르기 전에는 읽은 원천이 없음
 
     # ==============================================================
-    # 미리 받은 정책이 없으면 Neo4j에서 한 번 읽어 요청 동안 사용
+    # 묶음 A: 요청의 처음에 정책 판정 행과 요청 관세 영역의 관세율 원천을 Neo4j 한 번으로 읽어 요청 동안 보관
+    # 입력: 세율을 확인할 관세 영역 (관세 주제가 아니면 빈 목록)
+    # 정책이 이미 있으면(주입됐거나 앞서 읽음) 정책은 그대로 쓰고, 원천을 모르는 영역만 select_tariff_artifacts 로 읽는다.
+    # ==============================================================
+    def prepare(self, territories: list[str]) -> None:
+        territories = list(dict.fromkeys(territories))                                                                     # 같은 영역이 두 번 와도 한 번만 읽음
+
+        if self._policy is None:                                                                                           # 요청의 첫 DB 조회: 정책과 원천을 한 번에
+            self._policy, self._plan_artifacts = self.repository.plan_bundle(territories)                                  # select_plan_bundle(정책 판정은 Python 정책 객체가 한다)
+            return
+        self.artifacts_for(territories)                                                                                    # 정책이 이미 있으면 모르는 영역의 원천만 보충
+
+    # ==============================================================
+    # 영역별 관세율 원천 파일 ID. 묶음 A 가 읽은 값을 쓰고 모르는 영역만 DB 에서 읽어 보관
+    # ==============================================================
+    def artifacts_for(self, territories: list[str]) -> dict[str, list[str]]:
+        missing = [code for code in territories if code not in self._plan_artifacts]                                       # 묶음 A 에 없는 영역
+
+        if missing:                                                                                                        # 모두 알고 있으면 DB 호출이 없다
+            self._plan_artifacts |= self.repository.tariff_artifacts(missing)                                              # select_tariff_artifacts
+        return {code: self._plan_artifacts[code] for code in territories}                                                  # 요청 영역 순서대로 반환
+
+    # ==============================================================
+    # 이 요청이 쓰는 정책. prepare 를 아직 안 불렀으면 관세 영역 없이 묶음 A 를 읽는다
     # ==============================================================
     @property
     def policy(self) -> DataUsagePolicy:
 
-        if self._policy is None:                                                                                           # 정책이 주입되지 않은 경우에만 요청 첫 접근 시 조회
-            self._policy = self.repository.load_policy()                                                                   # 주입되지 않은 경우 첫 접근 시 정책을 조회해 요청 동안 캐시
+        if self._policy is None:                                                                                           # 정책이 주입되지 않았고 prepare 도 안 불린 경우
+            self.prepare([])                                                                                               # 요청 첫 접근 시 묶음 A 로 정책을 읽어 요청 동안 보관
         return self._policy                                                                                                # 동일 요청의 후속 검색에서도 같은 정책 객체 사용
 
     # ==============================================================
@@ -342,10 +367,32 @@ class TradeSearchService:
     # 사례와 규정을 한 번에 조회한다. 결과는 search() 와 같은 ChunkHit 목록이며 종류별로 반환한다.
     # ==============================================================
     def search_fused(self, query: str, vector: list[float], limit: int = FUSED_TOP_K) -> dict[str, list[ChunkHit]]:
-        corpus = self.corpus                                                                                               # 정책상 허용된 청크와 BM25 색인
-
-        keyword_ids: dict[str, list[str]] = {kind: corpus.search_chunks(query, kind, SEARCH_TOP_K) for kind in (CASE_KIND, RULE_KIND)}# Python 은 사례·규정의 Kiwi+BM25 순위(청크 ID)만 계산해 DB 로 전달
+        keyword_ids: dict[str, list[str]] = self.keyword_ids(query)                                                        # Python 은 사례·규정의 Kiwi+BM25 순위(청크 ID)만 계산해 DB 로 전달
         fused: dict[str, list[dict]] = self.repository.fused_chunks(self.policy, vector, keyword_ids, SEARCH_TOP_K, limit) # 코사인 검색·RRF·상위 후보 선정을 DB 한 번의 조회로 처리
+        return self.chunk_hits(fused)
+
+    # ==============================================================
+    # 묶음 B: 통합 검색 + 근거 결정 고르기 + 결정 원문을 DB 한 번으로 처리 (검색어 1개·비교 대상 없음일 때만)
+    # 반환: (종류별 ChunkHit, 고른 순서의 결정 근거 문서). 질문에 적힌 연번의 결정이 앞, 검색 상위 결정이 뒤이며 MAX_CASES 건까지.
+    # ==============================================================
+    def search_bundle(self, analysis: QuestionAnalysis, query: str, vector: list[float], limit: int = FUSED_TOP_K
+                      ) -> tuple[dict[str, list[ChunkHit]], list[CaseDocument]]:
+        fused, decisions = self.repository.search_bundle(self.policy, vector, self.keyword_ids(query), SEARCH_TOP_K, limit,
+                                                         analysis.entry_numbers, MAX_CASES)                                # select_search_bundle
+        return self.chunk_hits(fused), self.repository.decision_cases(decisions)                                           # 결정 행을 근거 문서로 조립(고른 순서 유지)
+
+    # ==============================================================
+    # 질문의 사례·규정 BM25 순위(청크 ID). 벡터 순위는 DB 가 계산한다
+    # ==============================================================
+    def keyword_ids(self, query: str) -> dict[str, list[str]]:
+        corpus = self.corpus                                                                                               # 정책상 허용된 청크와 BM25 색인
+        return {kind: corpus.search_chunks(query, kind, SEARCH_TOP_K) for kind in (CASE_KIND, RULE_KIND)}                  # 종류별 Kiwi+BM25 순위
+
+    # ==============================================================
+    # DB 순위 행에 코퍼스의 청크 본문을 붙여 종류별 ChunkHit 목록으로 변환
+    # ==============================================================
+    def chunk_hits(self, fused: dict[str, list[dict]]) -> dict[str, list[ChunkHit]]:
+        corpus = self.corpus
         return {kind: [{**corpus.by_id[row["chunk_id"]], "similarity": row["similarity"], "vector_rank": row["vector_rank"],
                         "keyword_rank": row["keyword_rank"], "final_rank": row["final_rank"]} for row in rows if row["chunk_id"] in corpus.by_id]
                 for kind, rows in fused.items()}
@@ -479,7 +526,7 @@ class TradeSearchService:
     def restrictions(self, territories: list[str], as_of: str) -> dict[str, DataRestriction]:
         found: dict[str, DataRestriction] = {}                                                                             # 영역 코드별로 데이터 정책상 제한된 관세율 안내를 모음
 
-        for territory, artifacts in self.repository.tariff_artifacts(territories).items():                                 # 요청 관세 영역마다 연결된 원천 자료 목록을 점검
+        for territory, artifacts in self.artifacts_for(territories).items():                                               # 요청 관세 영역마다 연결된 원천 자료 목록을 점검(묶음 A 가 읽은 값)
             _, reason, years = self.policy.tariff_sources(artifacts, as_of)                                                # 기준일에 적용 가능한 원천과 제한 사유·연도를 계산
 
             if reason and reason != NO_DATA:                                                                               # 단순 자료 부재와 정책 제한을 다른 결과로 취급
@@ -498,7 +545,7 @@ class TradeSearchService:
         if self._last_rates is not None and self._last_rates[0] == query:                                                  # 직전 조회와 조건이 모두 같을 때만
             return self._last_rates[1]                                                                                     # 같은 요청에서 이미 읽은 세율 행
 
-        rates = self.repository.rates_for(self.policy, territories, hs6_codes, as_of)                                      # 조건이 다르거나 처음이면 기존처럼 Neo4j 조회
+        rates = self.repository.rates_for(self.policy, territories, hs6_codes, as_of, self.artifacts_for(territories))                                      # 조건이 다르거나 처음이면 기존처럼 Neo4j 조회
         self._last_rates = (query, rates)                                                                                  # 다음 조회가 같은 조건이면 재사용
         return rates                                                                                                       # 조회 결과
 
@@ -573,10 +620,15 @@ class TradeSearchService:
         # 1단계: 검색어별로 사례·규정 후보를 검색 (검색어마다 임베딩 한 번)
         # --------------------------------------------------------------
         top = FUSED_TOP_K * 2 if wider else FUSED_TOP_K                                                                    # 근거 복구용 확장 검색에서만 검색 후보 상한을 두 배로 늘림
+        bundled: bool = len(queries) == 1 and not targets and not wider                                                    # 검색어 1개·비교 대상 없음·넓힌 재검색 아님이면 묶음 B 한 번으로 검색
+        bundled_cases: list[CaseDocument] = []                                                                             # 묶음 B 가 고른 근거 결정 원문(비교·재검색 경로에서는 비어 있음)
         found: dict[str, list[list[ChunkHit]]] = {CASE_KIND: [], RULE_KIND: []}                                            # 검색어별로 사례·규정 순위 결과를 각각 모을 빈 목록
         for query in queries:                                                                                              # 검색어 한 건마다 하나의 임베딩을 사례·규정 두 검색에 재사용
             vector: list[float] = self.embed(query)                                                                        # 동일 질의의 Neo4j Vector·BM25 검색에 사용할 임베딩 생성
-            by_kind: dict[str, list[ChunkHit]] = self.search_fused(query, vector, top)                                     # 사례·규정의 벡터 검색·RRF·상위 후보 선정을 DB 한 번의 조회로 수행
+            if bundled:                                                                                                    # 묶음 B: 검색 + 근거 결정 고르기 + 결정 원문
+                by_kind, bundled_cases = self.search_bundle(analysis, query, vector, top)                                  # select_search_bundle
+            else:                                                                                                          # 비교·재검색은 검색어별 순위를 Python 이 합치고 품명을 대조해야 해서
+                by_kind = self.search_fused(query, vector, top)                                     # 사례·규정의 벡터 검색·RRF·상위 후보 선정을 DB 한 번의 조회로 수행
             for kind, rankings in found.items():                                                                           # 자료 종류별 결과를 해당 검색어 위치에 추가
                 rankings.append(by_kind[kind])                                                                             # 검색어마다 종류별 순위 목록을 이어 붙임
 
@@ -604,7 +656,8 @@ class TradeSearchService:
         # 4단계: 결정 사례·해석 규정 원문을 조립
         # --------------------------------------------------------------
         limit = (MAX_CASES + 3 if wider else MAX_CASES) + (len(own) if own else 0)                                         # 복구 단계와 대상 수에 맞춰 Neo4j 원문 상한 계산
-        cases: list[CaseDocument] = self.case_documents(analysis, first + case_hits, limit)                                # 선택된 청크의 고시 원문을 정책 필터를 거쳐 다시 조회
+        cases: list[CaseDocument] = (bundled_cases if bundled
+                                     else self.case_documents(analysis, first + case_hits, limit))                                # 선택된 청크의 고시 원문을 정책 필터를 거쳐 다시 조회
         rules: list[RuleDocument] = self.rule_documents(question, cases, rule_hits, judge(analysis)["rule_units"], rule_first,  # 규정 질문 또는 확장 재검색이면 근거 후보 상한을 높임
                                                         MAX_RULES + 2 if wider or rule_first else MAX_RULES)
         used = {doc["id"] for doc in rules}                                                                                # 규정 근거 ID 집합으로 검색 청크의 실제 사용 여부 판정

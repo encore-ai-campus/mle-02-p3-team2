@@ -1,0 +1,511 @@
+{
+ "blocks": [
+  [
+   "TCA_CMN_CD_GRP: 2 rows, start 0 .., end 2 99991231..99991231, hash 943162087",
+   "TCA_CMN_CD: 6 rows, start 0 .., end 6 99991231..99991231, hash 12959899608",
+   "TCA_REL_TERRITORY_COUNTRY: 39 rows, start 28 20160501..20200101, end 39 20191231..99991231, hash 92425798955",
+   "TCA_HS_EDITION: 13 rows, start 2 20220101..20260101, end 13 20261231..99991231, hash 24828112769",
+   "TCA_HS_CD: 168104 rows, start 0 .., end 168104 99991231..99991231, hash 361253907015666",
+   "TCA_HS_CD_EVD: 168104 rows, start 0 .., end 168104 99991231..99991231, hash 360923188993165",
+   "TCA_CLSF_DCSN: 685 rows, start 0 .., end 685 99991231..99991231, hash 1464321937998",
+   "TCA_STANDARD_ITEM_SPEC: 26873 rows, start 26873 20230316..20251203, end 26873 20260731..20991231, hash 57718609478765",
+   "TCA_TARIFF_ENTRY: 674545 rows, start 380216 20251124..20261201, end 380216 20260228..20301123, hash 1447976668314363",
+   "TCA_TRADE_MEASURE: 395 rows, start 160 19890113..20251217, end 395 19891231..99991231, hash 810265163010",
+   "TCA_TRADE_MEASURE_EVD: 395 rows, start 160 19890113..20251217, end 160 19891231..20301216, hash 814490097907",
+   "TCA_DOC: 2 rows, start 0 .., end 2 99991231..99991231, hash 3635949313",
+   "TCA_DOC_LOC: 2469 rows, start 0 .., end 2469 99991231..99991231, hash 5282927535836"
+  ]
+ ],
+ "selects": [
+  {
+   "no": 1,
+   "columns": [
+    "VALID_COLUMNS",
+    "OLD_COLUMNS",
+    "TABLES",
+    "COLUMNS"
+   ],
+   "rows": [
+    [
+     26,
+     0,
+     31,
+     475
+    ]
+   ]
+  },
+  {
+   "no": 2,
+   "columns": [
+    "TABLE_NAME",
+    "COLUMN_ID",
+    "COLUMN_NAME",
+    "DATA_TYPE",
+    "DATA_LENGTH",
+    "CHAR_USED",
+    "NULLABLE",
+    "DATA_DEFAULT_VC",
+    "COMMENTS"
+   ],
+   "rows": [
+    [
+     "TCA_CLSF_DCSN",
+     26,
+     "VALID_START_DATE",
+     "VARCHAR2",
+     8,
+     "B",
+     "Y",
+     null,
+     "유효 시작일자"
+    ],
+    [
+     "TCA_CLSF_DCSN",
+     27,
+     "VALID_END_DATE",
+     "VARCHAR2",
+     8,
+     "B",
+     "Y",
+     "'99991231'",
+     "유효 종료일자"
+    ],
+    [
+     "TCA_CMN_CD",
+     6,
+     "VALID_START_DATE",
+     "VARCHAR2",
+     8,
+     "B",
+     "Y",
+     null,
+     "유효 시작일자"
+    ],
+    [
+     "TCA_CMN_CD",
+     7,
+     "VALID_END_DATE",
+     "VARCHAR2",
+     8,
+     "B",
+     "N",
+     "'99991231' ",
+     "유효 종료일자"
+    ],
+    [
+     "TCA_CMN_CD_GRP",
+     5,
+     "VALID_START_DATE",
+     "VARCHAR2",
+     8,
+     "B",
+     "Y",
+     null,
+     "유효 시작일자"
+    ],
+    [
+     "TCA_CMN_CD_GRP",
+     6,
+     "VALID_END_DATE",
+     "VARCHAR2",
+     8,
+     "B",
+     "N",
+     "'99991231' ",
+     "유효 종료일자"
+    ],
+    [
+     "TCA_DOC",
+     16,
+     "VALID_START_DATE",
+     "VARCHAR2",
+     8,
+     "B",
+     "Y",
+     null,
+     "유효 시작일자"
+    ],
+    [
+     "TCA_DOC",
+     17,
+     "VALID_END_DATE",
+     "VARCHAR2",
+     8,
+     "B",
+     "Y",
+     "'99991231'",
+     "유효 종료일자"
+    ],
+    [
+     "TCA_DOC_LOC",
+     11,
+     "VALID_START_DATE",
+     "VARCHAR2",
+     8,
+     "B",
+     "Y",
+     null,
+     "유효 시작일자"
+    ],
+    [
+     "TCA_DOC_LOC",
+     12,
+     "VALID_END_DATE",
+     "VARCHAR2",
+     8,
+     "B",
+     "Y",
+     "'99991231'",
+     "유효 종료일자"
+    ],
+    [
+     "TCA_HS_CD",
+     8,
+     "VALID_START_DATE",
+     "VARCHAR2",
+     8,
+     "B",
+     "Y",
+     null,
+     "유효 시작일자"
+    ],
+    [
+     "TCA_HS_CD",
+     9,
+     "VALID_END_DATE",
+     "VARCHAR2",
+     8,
+     "B",
+     "Y",
+     "'99991231'",
+     "유효 종료일자"
+    ],
+    [
+     "TCA_HS_CD_EVD",
+     12,
+     "VALID_START_DATE",
+     "VARCHAR2",
+     8,
+     "B",
+     "Y",
+     null,
+     "유효 시작일자"
+    ],
+    [
+     "TCA_HS_CD_EVD",
+     13,
+     "VALID_END_DATE",
+     "VARCHAR2",
+     8,
+     "B",
+     "Y",
+     "'99991231'",
+     "유효 종료일자"
+    ],
+    [
+     "TCA_HS_EDITION",
+     7,
+     "VALID_START_DATE",
+     "VARCHAR2",
+     8,
+     "B",
+     "Y",
+     null,
+     "유효 시작일자"
+    ],
+    [
+     "TCA_HS_EDITION",
+     8,
+     "VALID_END_DATE",
+     "VARCHAR2",
+     8,
+     "B",
+     "Y",
+     "'99991231'",
+     "유효 종료일자"
+    ],
+    [
+     "TCA_REL_TERRITORY_COUNTRY",
+     8,
+     "VALID_START_DATE",
+     "VARCHAR2",
+     8,
+     "B",
+     "Y",
+     null,
+     "유효 시작일자"
+    ],
+    [
+     "TCA_REL_TERRITORY_COUNTRY",
+     9,
+     "VALID_END_DATE",
+     "VARCHAR2",
+     8,
+     "B",
+     "Y",
+     "'99991231'",
+     "유효 종료일자"
+    ],
+    [
+     "TCA_STANDARD_ITEM_SPEC",
+     16,
+     "VALID_START_DATE",
+     "VARCHAR2",
+     8,
+     "B",
+     "Y",
+     null,
+     "유효 시작일자"
+    ],
+    [
+     "TCA_STANDARD_ITEM_SPEC",
+     17,
+     "VALID_END_DATE",
+     "VARCHAR2",
+     8,
+     "B",
+     "Y",
+     "'99991231'",
+     "유효 종료일자"
+    ],
+    [
+     "TCA_TARIFF_ENTRY",
+     35,
+     "VALID_START_DATE",
+     "VARCHAR2",
+     8,
+     "B",
+     "Y",
+     null,
+     "유효 시작일자"
+    ],
+    [
+     "TCA_TARIFF_ENTRY",
+     36,
+     "VALID_END_DATE",
+     "VARCHAR2",
+     8,
+     "B",
+     "Y",
+     "'99991231'",
+     "유효 종료일자"
+    ],
+    [
+     "TCA_TRADE_MEASURE",
+     11,
+     "VALID_START_DATE",
+     "VARCHAR2",
+     8,
+     "B",
+     "Y",
+     null,
+     "유효 시작일자"
+    ],
+    [
+     "TCA_TRADE_MEASURE",
+     12,
+     "VALID_END_DATE",
+     "VARCHAR2",
+     8,
+     "B",
+     "Y",
+     "'99991231'",
+     "유효 종료일자"
+    ],
+    [
+     "TCA_TRADE_MEASURE_EVD",
+     14,
+     "VALID_START_DATE",
+     "VARCHAR2",
+     8,
+     "B",
+     "Y",
+     null,
+     "유효 시작일자"
+    ],
+    [
+     "TCA_TRADE_MEASURE_EVD",
+     15,
+     "VALID_END_DATE",
+     "VARCHAR2",
+     8,
+     "B",
+     "Y",
+     "'99991231'",
+     "유효 종료일자"
+    ]
+   ]
+  },
+  {
+   "no": 3,
+   "columns": [
+    "TABLE_NAME",
+    "INDEX_NAME",
+    "STATUS",
+    "COLUMNS"
+   ],
+   "rows": [
+    [
+     "TCA_DOC",
+     "IDX_TCA_DOC_DATA_SOURCE_ID_DOC_KEY_EFFECTIVE_FROM_EFFECTIVE_TO_EXCL",
+     "VALID",
+     "DATA_SOURCE_ID, DOC_KEY, VALID_START_DATE, VALID_END_DATE"
+    ],
+    [
+     "TCA_TARIFF_ENTRY",
+     "IDX_TCA_TARIFF_ENTRY_A2_HS",
+     "VALID",
+     "TERRITORY_KIND_CD, TERRITORY_ID, HS_EDITION_ID, HS_CD, VALID_START_DATE"
+    ],
+    [
+     "TCA_TARIFF_ENTRY",
+     "IDX_TCA_TARIFF_ENTRY_A2_IMPORT_RAW",
+     "VALID",
+     "IMPORT_CUSTOMS_TERRITORY_KIND_CD, IMPORT_CUSTOMS_TERRITORY_ID, NATIONAL_CD_RAW, VALID_START_DATE"
+    ],
+    [
+     "TCA_TARIFF_ENTRY",
+     "IDX_TCA_TARIFF_ENTRY_HS_EDITION_ID_HS_CD_EFFECTIVE_FROM",
+     "VALID",
+     "HS_EDITION_ID, HS_CD, VALID_START_DATE"
+    ],
+    [
+     "TCA_TARIFF_ENTRY",
+     "IDX_TCA_TARIFF_ENTRY_IMPORT_CUSTOMS_TERRITORY_ID_NATIONAL_CD_RAW_EFFECTIVE_FROM",
+     "VALID",
+     "IMPORT_CUSTOMS_TERRITORY_ID, NATIONAL_CD_RAW, VALID_START_DATE"
+    ],
+    [
+     "TCA_TRADE_MEASURE",
+     "IDX_TCA_TRADE_MEASURE_A2_IMPOSING",
+     "VALID",
+     "IMPOSING_CUSTOMS_TERRITORY_KIND_CD, IMPOSING_CUSTOMS_TERRITORY_ID, VALID_START_DATE"
+    ],
+    [
+     "TCA_TRADE_MEASURE",
+     "IDX_TCA_TRADE_MEASURE_IMPOSING_CUSTOMS_TERRITORY_ID_EFFECTIVE_FROM",
+     "VALID",
+     "IMPOSING_CUSTOMS_TERRITORY_ID, VALID_START_DATE"
+    ]
+   ]
+  },
+  {
+   "no": 4,
+   "columns": [
+    "OBJECT_NAME",
+    "OBJECT_TYPE"
+   ],
+   "rows": []
+  },
+  {
+   "no": 5,
+   "columns": [
+    "TABLE_NAME",
+    "BAD_START",
+    "BAD_END",
+    "REVERSED"
+   ],
+   "rows": [
+    [
+     "TCA_CMN_CD_GRP",
+     0,
+     0,
+     0
+    ],
+    [
+     "TCA_CMN_CD",
+     0,
+     0,
+     0
+    ],
+    [
+     "TCA_REL_TERRITORY_COUNTRY",
+     0,
+     0,
+     0
+    ],
+    [
+     "TCA_HS_EDITION",
+     0,
+     0,
+     0
+    ],
+    [
+     "TCA_HS_CD",
+     0,
+     0,
+     0
+    ],
+    [
+     "TCA_HS_CD_EVD",
+     0,
+     0,
+     0
+    ],
+    [
+     "TCA_CLSF_DCSN",
+     0,
+     0,
+     0
+    ],
+    [
+     "TCA_STANDARD_ITEM_SPEC",
+     0,
+     0,
+     0
+    ],
+    [
+     "TCA_TARIFF_ENTRY",
+     0,
+     0,
+     0
+    ],
+    [
+     "TCA_TRADE_MEASURE",
+     0,
+     0,
+     0
+    ],
+    [
+     "TCA_TRADE_MEASURE_EVD",
+     0,
+     0,
+     0
+    ],
+    [
+     "TCA_DOC",
+     0,
+     0,
+     0
+    ],
+    [
+     "TCA_DOC_LOC",
+     0,
+     0,
+     0
+    ]
+   ]
+  },
+  {
+   "no": 6,
+   "columns": [
+    "TABLE_NAME",
+    "OVERLAP_PAIRS"
+   ],
+   "rows": [
+    [
+     "TCA_HS_EDITION",
+     0
+    ],
+    [
+     "TCA_REL_TERRITORY_COUNTRY",
+     0
+    ],
+    [
+     "TCA_DOC",
+     0
+    ]
+   ]
+  }
+ ]
+}
