@@ -49,6 +49,16 @@ INTEGRATION_FLAGS = ("TRADE_TCA_INTEGRATION", "TRADE_NEO4J_INTEGRATION", "TRADE_
 LOOPBACK_HOSTS = ("127.0.0.1", "::1", "localhost")                                                           # 같은 PC 안의 연결은 허용
 
 
+# ==============================================================
+# simple·simple_graph 의 규정 단계(TRADE_RULE_NAVIGATION, 기본 켬)는 기존 시험에서 끈다
+# 기존 시험은 기준 모델의 Agent 경로(planner → retrieval_agent → …)를 확인하므로 규정 단계 전용 시험 파일에서만 켠다.
+# ==============================================================
+@pytest.fixture(autouse=True)
+def baseline_classification_path(request, monkeypatch):
+    if not request.node.module.__name__.endswith("test_trade_rule_navigation"):                              # 규정 단계 시험 파일만 사용자 환경값을 그대로 둔다
+        monkeypatch.setenv("TRADE_RULE_NAVIGATION", "0")                                                     # 나머지 시험은 기준 모델 경로로 실행
+
+
 @pytest.fixture(autouse=True)
 def block_external_connections(monkeypatch):
     attempts: list[str] = []                                                                                 # 막은 연결 시도(포트 번호만 기록)

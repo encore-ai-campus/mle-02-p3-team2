@@ -26,6 +26,7 @@ import asyncio                                                                  
 import hashlib                                                                                                            # 문항 세트와 평가 소스의 SHA-256 지문 계산
 import importlib                                                                                                          # 선택한 독립 프로젝트 설정과 진입 함수를 실행 시점에 로딩
 import json                                                                                                               # 문항·메타데이터·평가 결과를 JSON으로 읽고 저장
+import os                                                                                                                 # 규정 단계 켜기·끄기 환경변수를 실행 조건에 기록
 import re                                                                                                                 # 결정 연번과 답변 속 HS 코드 표기 정규화
 import subprocess                                                                                                         # 실행 당시 Git 커밋과 작업 트리 상태 기록
 from decimal import Decimal                                                                                               # 세율 숫자를 8.0 과 8 처럼 표기가 달라도 같은 값으로 비교
@@ -470,6 +471,7 @@ def run_metadata(version: str, questions: list[dict], packages: list[str], quest
             "git_commit": git("rev-parse", "HEAD"), "git_dirty": bool(git("status", "--porcelain")),
             "question_set_version": version, "question_set_file": question_file.name, "question_set_sha256": digest(question_file),
             "run_options": options or {}, "rule_metric_basis": METRIC_BASIS,
+            "rule_navigation": os.getenv("TRADE_RULE_NAVIGATION", "1").strip() != "0",                                    # simple 계열 규정 단계(류 → 주 → 호) 사용 여부
             "question_ids": [question["id"] for question in questions], "projects": projects,
             "judge_model": EvaluationConfig().judge_model,
             "judge_embedding_model": EvaluationConfig().embedding_model}

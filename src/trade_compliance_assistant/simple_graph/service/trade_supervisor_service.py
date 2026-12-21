@@ -2,6 +2,7 @@
 
     계획 없음 → planner
     plan.search 이고 근거 없음 → retrieval_agent        plan.graph 가 있고 탐색 전 → graph_agent
+    plan.rule_navigation 이고 규정 단계 전 → rule_agent
     plan.tariff 이고 조회 전 → data_agent
     근거가 있으면 → answer_agent → code_check → 종료
 검증에 실패해도 다시 검색하거나 다시 생성하지 않습니다. 한 요청에서 각 Agent 는 많아야 한 번 실행합니다.
@@ -54,6 +55,9 @@ def decide(state: TradeState) -> SupervisorUpdate:
 
     if plan["graph"] and state.get("graph") is None:                                                       # Oracle 검색이 끝났거나 계획에 없고 요청한 관계 탐색이 아직 실행되지 않은 경우
         return send("graph_agent", f"관계 탐색이 필요함: {', '.join(plan['graph'])}")                              # 계획에 담긴 탐색 ID를 배정 사유로 기록하고 Graph Agent 실행
+
+    if plan.get("rule_navigation") and state.get("rule_path") is None:                                     # 근거 검색·관계 탐색 뒤, 후보 번호를 만들기 전에 규정 단계를 한 번 실행
+        return send("rule_agent", "규정 단계(류 → 주 → 호)로 후보와 갈림 질문을 만듦")                                       # 사례가 없어도 관세율표 규정으로 후보를 좁힌다
 
     if plan["tariff"] and state.get("tariffs") is None:                                                    # 관계 탐색 판단 이후 필요할 때 정형 관세율만 조회
         return send("data_agent", "HS 후보·관세율 조회가 필요함" if plan["hs_selection"] else "관세율 조회가 필요함")          # HS 선택 플래그에 따라 같은 데이터 Agent의 배정 사유를 구분

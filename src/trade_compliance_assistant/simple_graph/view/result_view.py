@@ -9,6 +9,7 @@
 """
 
 from dataclasses import dataclass                                                                                        # 화면 질문 요청 값을 담는 데이터 클래스
+import hashlib                                                                                                           # 위젯 키에 붙일 결과 지문
 import json                                                                                                              # 검증 예시와 저장된 모범 답변을 로컬 JSON에서 읽음
 import logging                                                                                                           # 화면과 지원 범위 조회 실패의 예외 타입을 터미널에 기록
 import re                                                                                                                # 세율 표현 중 단일 숫자로 해석 가능한 패턴 식별
@@ -25,7 +26,10 @@ from ..model.evidence_model import EvidenceDocument, TariffDocument, TariffRateL
 from ..model.search_model import HsCandidate                                                                             # 구성품별 HS 후보 자료형
 from ..model.graph_model import GraphTrace                                                                               # 그래프 탐색 결과 자료형
 from ..model.trade_result_model import ScreenResult, TradeResult                                                         # Controller 결과와 화면 저장 결과 자료형
-from ..config import DATA_SOURCE_NOTICE, DATA_SOURCE_TITLE                                                               # 화면에 표시할 데이터 출처·이용 조건
+from ..model.rule_model import ChoiceAnswers, RulePath                                                                   # 규정 단계 결과와 사용자 답
+from ..service.trade_evidence_grade_service import ADVANCE_RULING, GRADE_LABELS                                          # 근거 등급 이름과 사전심사 안내
+from ..service.trade_rule_navigation_service import chapter_checks, merged_choices, rule_navigation_enabled, tidy_choices, without_choices  # 사용자 답 잇기·빼기·류 확인 고르기
+from ..config import DATA_SOURCE_NOTICE, DATA_SOURCE_TITLE, RULE_MAX_FACTS, RULE_MAX_FOLLOWUPS                           # 화면에 표시할 데이터 출처·이용 조건
 
 # 예시 질문. 고른 뒤 입력 칸에서 자유롭게 고쳐 쓸 수 있다.
 EXAMPLE_GROUPS = {                                                                                                       # Streamlit 질문 유형 선택 위젯에 표시할 예시 질문을 유형별로 보관
@@ -239,6 +243,8 @@ class QuestionRequest:
     question: str                                                                                                        # 공백을 제거한 질문 문장
     search_only: bool                                                                                                    # True 면 검색만 실행, False 면 질문하기(답변 생성)
     started: float                                                                                                       # 버튼을 누른 시각(perf_counter). 결과의 실행 시간 계산에 사용
+    choices: ChoiceAnswers | None = None                                                                                 # 결과 화면에서 고른 답으로 다시 질문할 때의 답. 첫 질문이면 None
+    note: str = ""                                                                                                       # 대화에서 사용자 말풍선에 보일 글 (비면 질문 문장)
 
 
 # ==============================================================
@@ -276,6 +282,10 @@ def render_question_form(title: str, territories: set[str] | None) -> QuestionRe
     answer_clicked = left.button("질문하기", disabled=not question, type="primary")                                          # 공백 질문은 실행할 수 없도록 버튼 비활성화
     search_clicked = right.button("검색만 실행", disabled=not question)                                                       # 답변 생성 없이 검색 결과만 확인하는 별도 실행 버튼
 
+    if search_clicked or answer_clicked:                                                                                 # 질문하기·검색만 실행은 언제나 새 질문: 앞 결과에서 쌓인 답을 이어 받지 않음
+        st.session_state.pop("pending_choices", None)
+        st.session_state.pop("pending_note", None)
+
     if not (search_clicked or answer_clicked):                                                                           # 버튼을 누른 재실행에서만 요청을 만든다 (중복 호출 방지)
         return None                                                                                                      # 버튼이 안 눌렸으면 Controller 호출 없이 저장된 결과만 표시하게 한다
     return QuestionRequest(question=question, search_only=search_clicked, started=perf_counter())                        # 검색 전용 여부는 눌린 버튼으로 결정
@@ -286,23 +296,40 @@ def render_question_form(title: str, territories: set[str] | None) -> QuestionRe
 # ==============================================================
 def save_result(request: QuestionRequest, result: TradeResult) -> None:
     seconds: float = perf_counter() - request.started                                                                    # 버튼 클릭부터 결과 수신까지의 경과 시간(초)
-    st.session_state["result"] = result | {"question": request.question, "seconds": seconds}                             # 결과 dict 를 복사해 화면에 필요한 값을 덧붙임
+    saved: ScreenResult = result | {"question": request.question, "seconds": seconds}                                    # 화면에 필요한 값을 덧붙인 복사본
+    add_turns(request, saved)                                                                                            # 대화에 질문·답변 말풍선을 덧붙임
+    st.session_state["result"] = saved                                                                                   # 결과 dict 를 복사해 화면에 필요한 값을 덧붙임
 
 
 # ==============================================================
 # 실행 중 예외를 종류만 남겨 session_state 에 저장 (접속 정보가 섞일 수 있는 메시지는 담지 않는다)
 # ==============================================================
-def save_error(error: Exception) -> None:
+def save_error(error: Exception, request: QuestionRequest | None = None) -> None:
     logging.getLogger(__name__).error("화면 실행 실패: %s", type(error).__name__)                                              # 예외 종류만 로그에 남겨 인증 정보 노출 방지
-    st.session_state["result"] = {"error": type(error).__name__}                                                         # 접속 정보가 섞일 수 있는 메시지는 담지 않는다
+    st.session_state["result"] = {"error": type(error).__name__}
+
+    if request is not None:                                                                                              # 실패도 대화에 남김
+        add_turns(request, st.session_state["result"])                                                                   # 접속 정보가 섞일 수 있는 메시지는 담지 않는다
 
 
 # ==============================================================
-# 가장 최근 실행 결과가 session_state 에 있으면 화면에 다시 그림
+# 이번 상담의 대화를 말풍선으로 그린다. 마지막 답변만 전체 결과(갈림 질문·후보·근거)를, 지난 답변은 본문만 보인다
 # ==============================================================
 def show_saved_result() -> None:
-    if st.session_state.get("result"):                                                                                   # 버튼 실행이나 이전 재실행에서 저장된 결과가 있는지 확인
-        render_result(st.session_state["result"])                                                                        # session_state 값으로 결과 영역만 다시 렌더링
+    result: ScreenResult | None = st.session_state.get("result")                                                         # 최근 결과
+    turns: list[dict[str, str]] = list(st.session_state.get("turns") or [])                                              # 이번 상담의 말풍선
+
+    if result and not turns:                                                                                             # 대화 기록 없이 결과만 있는 경우(이전 방식으로 저장된 결과)
+        turns = [{"role": "user", "text": result.get("question", "")}, {"role": "assistant", "text": ""}]
+
+    for index, turn in enumerate(turns):                                                                                 # 위에서 아래로
+        with st.chat_message(turn["role"]):
+            if turn["role"] == "user":                                                                                   # 사용자 말은 Markdown 해석 없이
+                st.text(turn["text"])
+            elif index == len(turns) - 1 and result:                                                                     # 최신 답변은 전체 결과
+                render_result(result)
+            else:
+                render_previous_answer(turn)
 
 
 # ==============================================================
@@ -314,37 +341,68 @@ def render_result(result: ScreenResult) -> None:
         st.error(f"실행에 실패했습니다: {result['error']}. 터미널 로그를 확인하세요.")                                                       # 민감할 수 있는 원문 대신 예외 종류와 로그 위치만 안내
         return                                                                                                           # 오류 결과에는 정상 답변 렌더링을 이어가지 않음
     status = result["status"]                                                                                            # Controller가 결정한 답변·검색·보류 상태
-    {"ANSWERED": st.success, "SEARCH_ONLY": st.info, "WITHHELD": st.warning}[status](STATUS_LABELS[status])              # 상태 코드에 대응하는 Streamlit 알림 위젯으로 제목 표시
-    st.subheader("질문")                                                                                                   # 실행 결과가 답한 원 질문을 먼저 표시
-    st.text(result["question"])                                                                                          # Markdown 해석 없이 사용자 입력 그대로 출력
+
+    if status != "ANSWERED":                                                                                             # 정상 응답은 따로 알리지 않고, 검색 전용·보류만 알림
+        {"SEARCH_ONLY": st.info, "WITHHELD": st.warning}[status](STATUS_LABELS[status])                                  # 상태 코드에 대응하는 Streamlit 알림 위젯으로 제목 표시
     answer = result.get("answer", "")                                                                                    # 검색 전용 State에는 답변이 없을 수 있어 빈 문자열 기본값 사용
 
     if status != "WITHHELD":                                                                                             # 보류한 답에는 비교 결론을 먼저 내세우지 않는다
         render_rate_summary(result["documents"], result["hs_candidates"])                                                # 보류가 아닌 경우 SQL 결과에서 계산한 요약만 먼저 표시
 
-    if status != "SEARCH_ONLY":                                                                                          # 검색 전용 결과는 답변 섹션 없이 검색·근거 정보만 표시
-        st.subheader("답변")                                                                                               # 검색 전용 상태가 아닐 때만 자연어 응답 영역을 생성
+    remainder: str = ""                                                                                                  # 자세히 보기에 넣을 답변 나머지
+
+    if status != "SEARCH_ONLY":                                                                                          # 검색 전용 결과에는 답변이 없음
         readable = readable_answer(answer, result["documents"]).replace("~", "\\~")                                      # 인용 ID를 출처명으로 바꾸고 Markdown 취소선 오해 방지
-        conclusion, separator, remainder = readable.partition("\n\n")                                                    # 첫 빈 줄을 기준으로 결론·구분자·나머지 본문을 분리
+        conclusion, _, remainder = readable.partition("\n\n")                                                            # 첫 빈 줄에서 핵심 결론과 나머지 본문으로 분리
 
-        if conclusion and not conclusion.lstrip().startswith(("#", "|", "-")):                                           # 첫 단락이 제목·표·목록이면 핵심 문장으로 별도 승격하지 않음
-            st.info(conclusion, title="핵심 결론")                                                                           # 일반 문장인 첫 단락만 강조 카드로 보여 줌
+        if conclusion and not conclusion.lstrip().startswith(("#", "|", "-")):                                           # 일반 문장인 첫 단락만 강조 카드로
+            st.info(conclusion, title="핵심 결론")
+        else:
+            st.markdown(conclusion)                                                                                      # 제목·표·목록으로 시작하면 첫 덩어리만 그대로
+    render_candidate_summary(result)                                                                                     # 후보 번호·근거 등급 짧은 표
 
-            if separator and remainder.strip():                                                                          # 빈 줄 뒤에 본문이 있는 경우만 추가 렌더링
-                st.markdown(remainder)                                                                                   # 결론과 나머지 답변의 문단 구조를 유지
-        else:                                                                                                            # 관세율 문서는 제공 기관과 원천 파일 위치로 표시
-            st.markdown(readable)                                                                                        # 원 답변이 구조화된 형식이면 전체를 그대로 렌더링
+    if result.get("rule_path"):                                                                                          # 갈림 질문은 답변 바로 아래 (더 좁히려면 답해 주세요)
+        render_choice_form(result, result["rule_path"])
 
     for problem in result["problems"]:                                                                                   # 코드 검증이 발견한 근거·번호 문제를 하나씩 노출
-        st.error(f"보류 사유: {problem}")                                                                                    # 본문과 분리된 오류 표시로 검증 실패 사유 강조
-    render_candidates(result["hs_candidates"])                                                                           # 구성품별로 선택된 HS 후보와 이유 표시
-    render_rate_comparison(result["documents"], result["hs_candidates"])                                                 # SQL 결과를 기준으로 만든 나라별 비교표 표시
-    render_sources(result["documents"], answer)                                                                          # 답변 인용과 연결되는 공식 출처·원문 링크 표시
-    render_graph(result.get("graph"))                                                                                    # Controller가 준 관계 탐색 기록만 표시하며 여기서 질의하지 않음
-    render_restrictions(result.get("restrictions", []))                                                                  # 데이터 사용 정책상 제외된 자료 안내
-    render_checks(result["gaps"], result["notices"])                                                                     # 미확인 항목과 이용 조건 고지를 표시
-    st.caption(f"실행 시간 {result['seconds']:.1f}초")                                                                        # 요청 처리 시간 표시
-    render_details(result, answer)                                                                                       # 펼쳐서 확인할 상세 검색·근거 정보를 마지막에 표시
+        st.error(f"보류 사유: {problem}")
+    render_restrictions(result.get("restrictions", []))                                                                  # 데이터 사용 정책상 제외된 자료 안내는 늘 보임
+
+    if st.toggle("자세히 보기 (답변 전문·후보 이유·관세율 비교·근거·주 원문)", key=f"details_{detail_key(result)}"):                            # 긴 내용은 펼칠 때만
+        if remainder.strip():                                                                                            # 답변의 나머지 본문
+            st.subheader("답변 전문")
+            st.markdown(remainder)
+        render_rule_path(result)                                                                                         # 규정 단계 경로·근거 등급·주 원문(접힘)
+        render_candidates(result["hs_candidates"])                                                                       # 구성품별로 선택된 HS 후보와 이유 표시
+        render_graph(result.get("graph"))
+        render_rate_comparison(result["documents"], result["hs_candidates"])                                             # SQL 결과를 기준으로 만든 나라별 비교표 표시
+        render_sources(result["documents"], answer)                                                                      # 답변 인용과 연결되는 공식 출처·원문 링크 표시
+        render_checks(result["gaps"], result["notices"])                                                                 # 미확인 항목과 이용 조건 고지를 표시
+        st.caption(f"실행 시간 {result['seconds']:.1f}초")                                                                    # 요청 처리 시간 표시
+        render_details(result, answer)                                                                                   # 상세 검색·근거 정보
+
+
+# ==============================================================
+# 결과 한 건의 자세히 보기 토글 키 (질문·실행 시간이 같으면 같은 값)
+# ==============================================================
+def detail_key(result: ScreenResult) -> str:
+    return fingerprint(f"{result.get('question', '')}\n{result.get('seconds', '')}\n{result.get('choices', '')}")
+
+
+# ==============================================================
+# 말풍선 안의 짧은 후보 표: 구성품·HS 번호·품목명·근거 등급, 규정 단계를 썼으면 근거 등급과 사전심사 안내 한 줄
+# ==============================================================
+def render_candidate_summary(result: ScreenResult) -> None:
+    candidates: list[HsCandidate] = result.get("hs_candidates") or []                                                    # 선정된 후보
+
+    if candidates:
+        table([{"구성품": item["component"], "HS 번호": dotted(item["hs6"]), "품목명": item["name"],
+                **({"근거 등급": f"{item['grade']} {GRADE_LABELS[item['grade']]}"} if item.get("grade") else {})}
+               for item in candidates])
+
+    if result.get("rule_path"):                                                                                          # 규정 단계를 쓴 실행
+        badge: str = result.get("badge") or "보류"                                                                         # 답변 전체 근거 등급
+        st.caption(f"근거 등급 {badge} ({GRADE_LABELS[badge]}) · {ADVANCE_RULING}")
 
 
 # 그래프 탐색에서 따라간 경로. 재변경 후보는 확정 이력이 아니라고 표시한다
@@ -383,7 +441,9 @@ def render_candidates(candidates: list[HsCandidate]) -> None:
     if candidates:                                                                                                       # 실제 후보가 있을 때만 빈 표 제목을 만들지 않음
         st.subheader("구성품별 분류 후보 (확정 아님)")                                                                               # 후보가 공식 확정 분류가 아님을 제목에 표시
         table([{"구성품": item["component"], "HS 번호": dotted(item["hs6"]), "품목명": item["name"],
-                "이 번호를 고른 이유": item["reason"]} for item in candidates])                                                  # 후보 번호와 선택 사유를 공식 확정 값과 구분해 표로 표시
+                "이 번호를 고른 이유": item["reason"],
+                **({"근거 등급": f"{item['grade']} {GRADE_LABELS[item['grade']]}", "등급 이유": item.get("grade_reason", "")}
+                   if item.get("grade") else {})} for item in candidates])                                               # 후보 번호와 선택 사유를 공식 확정 값과 구분해 표로 표시
 
 
 # ==============================================================
@@ -654,6 +714,8 @@ def render_sources(documents: list[EvidenceDocument], answer: str) -> None:
         return                                                                                                           # 빈 청크 표를 그리지 않음
     st.subheader("답변과 조회표의 공식 출처" if cited else "검색한 공식 자료")                                                             # 실제 인용 문서가 있으면 답변 사용 근거, 없으면 검색 후보로 제목 구분
 
+    shown = merged_rules(shown)                                                                                          # 같은 주의 여러 청크는 한 줄로
+
     for doc in shown:                                                                                                    # 선택된 문서의 종류에 맞춰 공식 출처 표시 행 작성
         link = f" · [공식 원문 열기]({doc['source']['url']})" if doc["source"]["url"] else ""                                  # URL이 등록된 출처에만 링크를 추가
         name = source_label(doc)                                                                                         # 내부 ID를 고시 연번·규정명·관세율표 이름으로 변환
@@ -687,6 +749,316 @@ def render_checks(gaps: list[str], notices: list[str]) -> None:
     if gaps or notices:                                                                                                  # 확인 불가 항목이나 정책·이용 주의가 있을 때만 섹션 생성
         st.subheader("더 확인할 것")                                                                                          # 미확인 정보와 적용 조건을 함께 확인할 영역 표시
         st.markdown("\n".join([*(f"- 확인하지 못함: {gap}" for gap in gaps), *(f"- {notice}" for notice in notices)]))         # 두 목록을 언패킹해 한 마크다운 목록으로 합침
+
+
+# ==============================================================
+# 규정 단계: 류 → 부·류의 주 → 호 경로와 근거 등급 (갈림 질문 폼은 render_result 가 답변 바로 아래에 그린다)
+# ==============================================================
+def render_rule_path(result: ScreenResult) -> None:
+    path: RulePath | None = result.get("rule_path")                                                                      # 규정 단계를 쓰지 않은 실행이면 None
+
+    if not path:                                                                                                         # 규정 단계 결과가 없으면 표시하지 않음
+        return
+    st.subheader("분류 경로 (관세율표 규정 단계)")                                                                                   # 결정사례가 없어도 규정으로 좁힌 경로
+    badge: str = result.get("badge") or "보류"                                                                             # 답변 전체 근거 등급
+    st.markdown(f"**근거 등급: {badge} ({GRADE_LABELS[badge]})** · {ADVANCE_RULING}")                                        # 배지와 사전심사 안내
+    labels = {"kept": "후보", "excluded": "주로 제외", "moved_in": "주가 옮겨 준 류", "confirmed": "사용자가 맞다고 고름"}                    # 류 상태 이름
+    table([{"류": f"제{int(row['chapter'])}류", "류 이름": row["name"], "상태": labels[row["status"]], "이유": row["reason"],
+            "판단에 쓴 주 조항": row["note_quote"]} for row in path["chapters"]])                                               # ① 류 후보와 ② 주 판단
+
+    if path["headings"]:                                                                                                 # ③ 고른 호
+        table([{"호": row["heading"], "호 이름": row["name"], "구성품": row["component"], "이유": row["reason"],
+                "인용 확인": "호 이름에 있음" if row["quote_found"] else "확인 안 됨"} for row in path["headings"]])
+
+    for point in result.get("branch_points") or []:                                                                      # 분류가 갈리는 지점
+        st.caption(f"갈림 지점: {point}")
+
+    if path["fallback"]:                                                                                                 # 모델 실패로 대신 쓴 방법
+        st.caption(f"대체 경로: {path['fallback']}")
+    render_note_texts(result.get("documents") or [], path)                                                               # 주 원문 전체는 접어 둠
+
+
+# ==============================================================
+# 규정 단계가 읽은 부·류의 주 원문 전체: 단위마다 접힌 칸 하나 (화면에는 판단에 쓴 조항만 먼저 보인다)
+# 답변 근거에 들어간 규정 문서를 단위 이름으로 묶어 청크 순서대로 잇는다.
+# ==============================================================
+def render_note_texts(documents: list[EvidenceDocument], path: RulePath) -> None:
+    units: set[str] = {f"관세율표 {unit}" for unit in path["notes_used"]}                                                    # 규정 단계가 읽은 주 단위 제목
+
+    for title, group in grouped_rules(documents).items():                                                                # 단위별 규정 문서 묶음
+        if title not in units:                                                                                           # 규정 단계와 상관없는 규정은 상세 보기에만
+            continue
+        text: str = "\n".join(doc["text"].split("\n", 1)[-1] for doc in group)                                           # 청크 본문만 이어 붙임(위치 줄 제외)
+
+        with st.expander(f"{title.removeprefix('관세율표 ')} 원문 전체 ({len(text):,}자, 펼쳐 보기)"):
+            st.text(text)                                                                                                # Markdown 해석 없이 원문 그대로
+
+
+# ==============================================================
+# 출처 목록용: 같은 주 단위의 청크 문서를 첫 문서 하나로 합치고 위치를 범위로 바꾼다 (다른 문서는 그대로)
+# ==============================================================
+def merged_rules(documents: list[EvidenceDocument]) -> list[EvidenceDocument]:
+    groups = grouped_rules(documents)                                                                                    # 단위별 묶음
+    merged: list[EvidenceDocument] = []                                                                                  # 화면에 보일 문서 목록
+    seen: set[str] = set()                                                                                               # 이미 넣은 단위 제목
+
+    for doc in documents:                                                                                                # 원래 순서 유지
+        if doc["kind"] != "rule":
+            merged.append(doc)
+        elif doc["title"] not in seen:                                                                                   # 단위의 첫 청크 자리에 한 줄
+            group = groups[doc["title"]]
+            first, last = group[0]["locator"].split(" ~ ")[0], group[-1]["locator"].split(" ~ ")[-1]                     # 위치 범위
+            locator = first if first == last else f"{first} ~ {last}"
+            merged.append(doc | {"locator": locator + (f" (청크 {len(group)}개)" if len(group) > 1 else "")})
+            seen.add(doc["title"])
+    return merged
+
+
+# ==============================================================
+# 규정 문서를 단위 제목별로 묶는다 (같은 주의 여러 청크 → 한 묶음, 문서 순서 유지)
+# ==============================================================
+def grouped_rules(documents: list[EvidenceDocument]) -> dict[str, list[EvidenceDocument]]:
+    groups: dict[str, list[EvidenceDocument]] = {}                                                                       # {단위 제목: [청크 문서]}
+
+    for doc in documents:                                                                                                # 규정 문서만
+        if doc["kind"] == "rule":
+            groups.setdefault(doc["title"], []).append(doc)
+    return groups
+
+
+# ==============================================================
+# 류 해당 여부와 갈림 질문 예·아니요를 고르는 폼. 제출하면 답을 모아 다시 실행을 요청
+# 위젯 키에는 이번 결과(질문·류·갈림 질문·반영한 답)의 지문을 붙인다. 다시 실행해 질문 내용이 바뀌면
+# 키도 바뀌어 앞 결과에서 고른 값이 새 질문에 옮겨 붙지 않는다. 고른 답이 없거나 앞과 같으면 다시 실행하지 않는다.
+# ==============================================================
+def render_choice_form(result: ScreenResult, path: RulePath) -> None:
+    if followups_used() >= RULE_MAX_FOLLOWUPS:                                                                           # 이어서 답하기 상한: 갈림 질문 대신 사전심사 안내와 새 상담
+        st.info(f"이 상담에서 이어서 답하기를 {RULE_MAX_FOLLOWUPS}번 했어요. 여기까지 확인한 사실로도 후보가 갈리면 관세청 품목분류 사전심사를 권해요.")
+        st.button("새 상담 시작", key=f"limit_new_{detail_key(result)}", on_click=new_consultation)
+        return
+
+    if not (chapter_checks(path) or path["questions"]):                                                                  # 물을 것이 없으면 칸을 숨기고 입력창 안내만
+        st.caption("더 알려 줄 사실이나 궁금한 점은 맨 아래 입력창에 써 주세요.")
+        return
+    previous: ChoiceAnswers = result.get("choices") or {}                                                                # 앞에서 이미 넘긴 답(이어서 쌓는다)
+    run: str = result_key(result, path)                                                                                  # 이번 결과의 지문(위젯 키 구분용)
+
+    with st.form(f"rule_choices_{run}"):
+        st.markdown("**더 좁히려면 답해 주세요.** 고른 답은 사실로 붙여 이어서 답합니다. 모르면 그대로 두세요.")                                            # 폼 안내
+        picked: dict[str, str] = {}                                                                                      # {류: 예/아니요}
+
+        for row in chapter_checks(path):                                                                                 # 사실 질문이 이미 가르는 류·제외된 류·맞다고 고른 류는 묻지 않음
+            picked[row["chapter"]] = st.radio(f"이 물품이 제{int(row['chapter'])}류 「{row['name']}」에 해당하나요?", ["모름", "예", "아니요"],
+                                              horizontal=True, key=f"chapter_{row['chapter']}_{run}")                    # 기본은 모름
+        answers: dict[str, str] = {}                                                                                     # {질문 ID: 예/아니요/기타}
+        others: dict[str, str] = {}                                                                                      # {질문 ID: 기타 입력}
+
+        for row in path["questions"]:                                                                                    # 갈림 질문마다 한 줄
+            answers[row["id"]] = st.radio(row["question"], ["모름", "예", "아니요", "기타"], horizontal=True,
+                                          key=f"question_{fingerprint(row['question'])}_{run}")
+            others[row["id"]] = st.text_input("기타 답", key=f"other_{fingerprint(row['question'])}_{run}", label_visibility="collapsed",
+                                              placeholder="기타를 골랐다면 직접 써 주세요 (예: 겉감만 편물, 면 45%)")                        # 질문 문장마다 다른 키
+        submitted = st.form_submit_button("고른 답으로 이어서 답변", type="primary")                                               # 제출 버튼
+
+    if not submitted:                                                                                                    # 제출하지 않은 재실행
+        return
+    answers = {key: "기타" if others[key].strip() else value for key, value in answers.items()}                            # 입력칸에 쓰면 기타로 봄
+    choices: ChoiceAnswers = merged_choices(previous, picked, path["questions"], answers, others)                        # 앞 답에 잇되 같은 질문·류는 이번 답으로 바꿈
+
+    if not choices.get("said") and same_choices(choices, tidy_choices(previous)):                                        # 모두 모름이거나 앞과 같은 답이면 다시 실행할 이유가 없음
+        st.info("새로 고른 답이 없어 다시 질문하지 않았습니다.")
+        return
+    said: list[str] = ([f"제{int(code)}류 {value}" for code, value in picked.items() if value != "모름"]
+                       + [row["yes_fact"] if answers[row["id"]] == "예" else row["no_fact"] if answers[row["id"]] == "아니요"
+                          else f"{row['question']} → {others[row['id']].strip()}"
+                          for row in path["questions"] if answers[row["id"]] != "모름" and (answers[row["id"]] != "기타" or others[row["id"]].strip())])  # 이번에 고른 답
+    queue_choices(choices, "고른 답: " + " · ".join(said))                                                                  # 사용자 말풍선에 고른 답을 남기고 다시 실행
+
+
+# ==============================================================
+# 문자열의 짧은 지문 (위젯 키에 쓰는 8자리)
+# ==============================================================
+def fingerprint(text: str) -> str:
+    return hashlib.sha1(text.encode("utf-8")).hexdigest()[:8]                                                            # 같은 문장이면 같은 값
+
+
+# ==============================================================
+# 결과 한 건의 지문: 질문, 류·상태, 갈림 질문 문장, 반영한 답이 같으면 같은 값
+# ==============================================================
+def result_key(result: ScreenResult, path: RulePath) -> str:
+    parts = [result.get("question", ""), *(f"{row['chapter']}:{row['status']}" for row in path["chapters"]),
+             *(row["question"] for row in path["questions"]), *path["answered_facts"]]                                   # 화면에 보이는 선택지를 정하는 값
+    return fingerprint("\n".join(parts))
+
+
+# ==============================================================
+# 두 답 묶음이 같은지 (순서는 무시)
+# ==============================================================
+def same_choices(new: ChoiceAnswers, old: ChoiceAnswers) -> bool:
+    keys = ("confirmed_chapters", "rejected_chapters", "facts")                                                          # 비교할 답 종류
+    return all(set(new.get(key) or []) == set(old.get(key) or []) for key in keys)
+
+
+# ==============================================================
+# 결과 화면에서 제출한 답이 있으면 같은 질문으로 다시 실행할 요청을 만든다 (없으면 None)
+# ==============================================================
+def pending_request() -> QuestionRequest | None:
+    choices: ChoiceAnswers | None = st.session_state.pop("pending_choices", None)
+    note: str = st.session_state.pop("pending_note", "") or ""                                                           # 사용자 말풍선 글                                        # 한 번 꺼내면 지움(중복 실행 방지)
+    question: str = (st.session_state.get("result") or {}).get("question", "")                                           # 앞 결과의 질문 문장
+
+    if choices is None or not question:                                                                                  # 꺼낼 답이 없거나 질문이 없으면 실행하지 않음 (빈 답 {} 은 처음부터 다시)
+        return None
+    return QuestionRequest(question=question, search_only=False, started=perf_counter(), choices=choices,
+                           note=note or "고른 답으로 이어서 답변")
+
+
+# ==============================================================
+# 대화형 화면: 이번 상담의 질문·고른 답과 답변을 채팅처럼 위에서 아래로 쌓는다
+# 화면에 쌓이는 대화는 보여 주기용이다. 모델에는 원래 질문과 확인된 사실 목록(choices)만 넘긴다.
+# 질문하기(새 질문)는 대화와 사실을 비우고, 고른 답·직접 쓴 사실·답 빼기는 같은 상담에 이어 쌓는다.
+# ==============================================================
+CHAT_TURNS = 20                                                                                                          # 화면에 남기는 대화 말풍선 수 (오래된 것부터 지움, 모델 입력과 무관)
+TYPED_FACT_CHARS = 200                                                                                                   # 입력창에 직접 쓴 사실 한 문장의 글자 수
+
+
+# ==============================================================
+# 이번 요청과 결과를 대화에 덧붙인다. 새 질문(choices 가 None)이면 앞 대화를 비우고 시작
+# ==============================================================
+def add_turns(request: QuestionRequest, result: ScreenResult) -> None:
+    turns: list[dict[str, str]] = [] if request.choices is None else list(st.session_state.get("turns") or [])           # 새 질문이면 새 대화
+    turns.append({"role": "user", "text": request.note or request.question})                                             # 사용자 말풍선: 질문, 고른 답, 직접 쓴 사실
+    number: int = sum(turn["role"] == "assistant" for turn in turns) + 1                                                 # 몇 번째 답변인지
+    turns.append({"role": "assistant", "text": turn_summary(result), "line": turn_line(result, number)})                 # 이전 답변으로 접힐 때 보일 글
+    st.session_state["turns"] = turns[-CHAT_TURNS:]
+
+
+# ==============================================================
+# 지난 답변 말풍선에 남길 글: 출처 이름으로 바꾼 답변 본문 (실패·검색 전용은 상태 문구)
+# ==============================================================
+def turn_summary(result: ScreenResult) -> str:
+    if "error" in result:                                                                                                # 실행 실패
+        return f"실행에 실패했습니다: {result['error']}"
+    answer: str = result.get("answer") or ""                                                                             # 검색 전용은 답변이 없음
+    return readable_answer(answer, result.get("documents") or []) if answer else STATUS_LABELS[result["status"]]
+
+
+# ==============================================================
+# 지난 답변의 한 줄 요약 (새 모델 호출 없이 후보·등급으로): "1차: 6109.10 후보 외 2개, 근거 등급 B"
+# 후보가 없으면 상태 문구나 답변 첫 문장 앞부분
+# ==============================================================
+def turn_line(result: ScreenResult, number: int) -> str:
+    if "error" in result:                                                                                                # 실행 실패
+        return f"{number}차: 실행 실패"
+    candidates: list[HsCandidate] = result.get("hs_candidates") or []                                                    # 선정된 후보
+    badge: str = f", 근거 등급 {result['badge']}" if result.get("rule_path") and result.get("badge") else ""                 # 규정 단계를 쓴 실행만
+
+    if candidates:
+        more: str = f" 외 {len(candidates) - 1}개" if len(candidates) > 1 else ""
+        return f"{number}차: {dotted(candidates[0]['hs6'])} 후보{more}{badge}"
+    first: str = turn_summary(result).split("\n", 1)[0]                                                                  # 답변 첫 줄
+    return f"{number}차: {first[:60]}{'…' if len(first) > 60 else ''}{badge}"
+
+
+# ==============================================================
+# 지난 답변: 한 줄 요약만 보이고 답변 전체는 접는다
+# ==============================================================
+def render_previous_answer(turn: dict[str, str]) -> None:
+    st.markdown(turn.get("line") or "이전 답변")
+
+    if turn.get("text", "").strip():                                                                                     # 답변 전체는 접힌 칸에
+        with st.expander("이 답변 전체 보기"):
+            st.markdown(turn["text"].replace("~", "\\~"))
+
+
+# ==============================================================
+# 사이드바: 지금까지 확인된 사실(고른 답·직접 쓴 사실·류 답)과 항목별 지우기, 새 상담
+# 항목을 지우면 그 답을 뺀 사실로 같은 질문을 다시 답한다
+# ==============================================================
+def render_fact_sidebar() -> None:
+    if not rule_navigation_enabled():                                                                                    # 규정 단계를 끄면 이어서 답하기가 없으므로 사이드바도 없음
+        return
+    result: ScreenResult = st.session_state.get("result") or {}                                                          # 최근 결과
+    choices: ChoiceAnswers = tidy_choices(result.get("choices"))                                                         # 지금 반영된 답
+    items: list[tuple[str, str, str]] = ([("fact", fact, fact) for fact in choices["facts"]]
+                                         + [("confirmed", code, f"제{int(code)}류에 해당함") for code in choices["confirmed_chapters"]]
+                                         + [("rejected", code, f"제{int(code)}류는 아님") for code in choices["rejected_chapters"]])
+
+    limited: bool = followups_used() >= RULE_MAX_FOLLOWUPS                                                               # 이어서 답하기 상한에 닿았는지
+
+    with st.sidebar:
+        st.subheader("지금까지 확인된 사실")
+
+        if not items:                                                                                                    # 아직 답이 없음
+            st.caption("답변 아래 질문에 답하거나 맨 아래 입력창에 사실을 쓰면 여기에 쌓입니다. 궁금한 점은 사실로 쌓지 않고 그 차례 답변에서 다룹니다.")
+
+        for kind, value, label in items:                                                                                 # 항목마다 지우기 버튼
+            left, right = st.columns([6, 1])
+            left.markdown(label)
+
+            if right.button("✕", key=f"drop_{kind}_{fingerprint(value)}", help="이 답을 빼고 다시 답변", disabled=limited):
+                dropped = without_choices(choices, {value} if kind == "fact" else set(), {value} if kind == "confirmed" else set(),
+                                          {value} if kind == "rejected" else set())
+                queue_choices(dropped, f"뺀 답: {label}")
+
+        if len(choices["facts"]) >= RULE_MAX_FACTS:                                                                      # 상한에 닿으면 오래된 답부터 빠진다는 안내
+            st.caption(f"사실은 최근 {RULE_MAX_FACTS}개까지만 질문에 붙입니다.")
+
+        if items and st.button("답 모두 비우고 다시 답변", disabled=limited):                                                      # 같은 질문을 처음 상태로
+            queue_choices({}, "답을 모두 비우고 다시 답변")
+        st.button("새 상담", type="primary", on_click=new_consultation, help="대화와 확인된 사실을 모두 비웁니다")
+
+
+# ==============================================================
+# 이번 상담에서 이어서 답한 횟수 (첫 답변 뒤의 답변 수)
+# ==============================================================
+def followups_used() -> int:
+    answers: int = sum(turn["role"] == "assistant" for turn in st.session_state.get("turns") or [])                      # 이번 상담의 답변 수
+    return max(0, answers - 1)
+
+
+# ==============================================================
+# 같은 상담에 이어서 답할 사실 묶음을 맡기고 화면을 다시 실행 (pending_request 가 꺼낸다)
+# ==============================================================
+def queue_choices(choices: ChoiceAnswers, note: str) -> None:
+    st.session_state["pending_choices"] = choices                                                                        # 다음 실행에서 꺼낼 답
+    st.session_state["pending_note"] = note                                                                              # 사용자 말풍선에 보일 글
+    st.rerun()
+
+
+# ==============================================================
+# 새 상담: 대화·결과·맡긴 답·질문 칸을 비운다 (버튼 콜백이라 위젯 값도 바꿀 수 있다)
+# ==============================================================
+def new_consultation() -> None:
+    for key in ("turns", "result", "pending_choices", "pending_note"):
+        st.session_state.pop(key, None)
+    st.session_state["question_text"] = ""                                                                               # 새 물품을 바로 쓸 수 있게 질문 칸을 비움
+
+
+# ==============================================================
+# 맨 아래 입력창: 같은 상담에서 직접 쓴 문장("겉감은 폴리에스터예요")을 사실로 붙여 이어서 답한다
+# 결과가 없거나 실패한 화면에서는 입력창을 그리지 않는다
+# ==============================================================
+def followup_request() -> QuestionRequest | None:
+    if not rule_navigation_enabled():                                                                                    # 규정 단계를 끄면 입력창을 그리지 않음
+        return None
+    result: ScreenResult = st.session_state.get("result") or {}                                                          # 최근 결과
+
+    if not result.get("question") or "error" in result:                                                                  # 이어 갈 상담이 없음
+        return None
+    if followups_used() >= RULE_MAX_FOLLOWUPS:                                                                           # 상한에 닿으면 입력창만 막아 둠
+        st.chat_input(f"이어서 답하기는 한 상담에 {RULE_MAX_FOLLOWUPS}번까지예요. 사이드바의 새 상담을 눌러 주세요.", disabled=True)
+        return None
+    text: str | None = st.chat_input("더 알려 줄 사실이나 궁금한 점을 쓰면 이어서 답합니다 (예: 겉감은 폴리에스터예요, 저장 기능도 있나요?)")
+    fact: str = " ".join((text or "").split())[:TYPED_FACT_CHARS]                                                        # 공백 정리·길이 제한
+
+    if not fact:                                                                                                         # 입력하지 않은 재실행
+        return None
+    previous: ChoiceAnswers = tidy_choices(result.get("choices"))                                                        # 앞의 답
+    choices: ChoiceAnswers = {key: previous[key] for key in ("confirmed_chapters", "rejected_chapters", "facts")} | {"said": fact}  # 사실로 붙일지는 Workflow 가 나눠 정함
+    st.session_state.pop("pending_choices", None)                                                                        # 같은 실행에 맡긴 답이 있으면 입력을 우선
+    st.session_state.pop("pending_note", None)
+    return QuestionRequest(question=result["question"], search_only=False, started=perf_counter(), choices=choices, note=fact)
 
 
 # ==============================================================

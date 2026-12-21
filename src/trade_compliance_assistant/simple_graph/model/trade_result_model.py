@@ -5,6 +5,7 @@ from typing import NotRequired, TypedDict                                       
 from .agent_state_model import AgentLogEntry, DataRestriction, QuestionReference  # Agent 공유 자료형
 from .evidence_model import CaseDocument, EvidenceDocument                        # 근거 문서 자료형
 from .search_model import ChunkHitView, HsCandidate                               # 검색 청크·HS 후보 자료형
+from .rule_model import ChoiceAnswers, RulePath                                   # 규정 단계 결과와 사용자 답
 from .graph_model import GraphTrace                                               # 그래프 탐색 결과 자료형
 
 
@@ -31,6 +32,10 @@ class TradeResult(TypedDict):
     reference: QuestionReference | None                                           # 기준일 정보
     withheld_reason: str | None                                                   # 보류 사유 코드
     answer: NotRequired[str]                                                      # 사용자에게 반환할 답변. 검색 전용이면 없다
+    rule_path: NotRequired[RulePath | None]                                       # 규정 단계 경로(류·주·호·갈림 질문). 규정 단계를 안 쓰면 None
+    badge: NotRequired[str | None]                                                # 답변 전체 근거 등급(A·B·C·보류)
+    branch_points: NotRequired[list[str]]                                         # 분류가 갈리는 지점 문장
+    choices: NotRequired[ChoiceAnswers]                                           # 이번 실행에 넘어온 사용자 답
     graph_documents: list[CaseDocument]                                           # 그래프로 찾아 Oracle 에서 다시 읽은 결정 원문
     graph: GraphTrace | None                                                      # 그래프 탐색 결과
     request_id: NotRequired[str]                                                  # SQL·Cypher 로그와 trace.jsonl 을 잇는 요청 ID

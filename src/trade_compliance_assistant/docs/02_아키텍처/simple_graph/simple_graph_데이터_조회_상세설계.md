@@ -148,7 +148,7 @@ ORDER BY source_artifact_id, data_kind_cd, usage_no                             
 | 언제 | 코퍼스 캐시가 없거나 키(정책 서명, 조회 당일)가 다를 때만. 보통 프로세스 시작 또는 첫 질문에 한 번 |
 | 목적 | 정책이 허용한 결정 사례·해석 규정 청크를 **전부** 읽어 Python이 BM25 색인을 만들게 한다. 청크 시작 위치를 포함하는 최상위 단위(결정·규정)와 그 결정 ID를 함께 읽는다. 순위 계산은 없다 |
 | 호출 경로 | `shared_resources()` → `TradeSearchService.corpus` → `TradeRepository.load_chunks(policy)` → `select("select_chunks")` |
-| 결과를 쓰는 곳 | `Corpus`가 BM25 색인과 `by_id` 사전을 만든다. R-5의 키워드 검색, 벡터 결과의 청크 행 복원, 해석 규정 근거 찾기(`find_rule`), 결정 ID 수집이 쓴다. |
+| 결과를 쓰는 곳 | `Corpus`가 BM25 색인과 `by_id` 사전을 만든다. R-5의 키워드 검색, 벡터 결과의 청크 행 복원, 해석 규정 근거 찾기(`find_rule`), 결정 ID 수집이 쓴다. 규정 단계 `rule_agent`도 여기서 부·류의 주 청크를 단위 이름으로 골라 모델 입력과 답변 근거(`RULE:`)로 쓴다(새 Cypher 없음). |
 
 **입력 값**
 
@@ -217,7 +217,7 @@ ORDER BY d.doc_id, c.sem_chunk_no                                               
 | 언제 | I-4와 같은 코퍼스 캐시를 만들 때만. 기준일은 코퍼스를 만드는 시점의 조회 당일 |
 | 목적 | 기준일에 유효한 한국 HSK 판본 하나의 6자리 품명과 4자리 호 품명을 읽는다. 품명 BM25의 색인 재료다 |
 | 호출 경로 | `TradeSearchService.corpus` → `TradeRepository.load_hs_headings(policy)` → `select("select_hs_headings")` |
-| 결과를 쓰는 곳 | 품명 BM25 색인과 `heading_by_code`. `data_agent`의 `hs_candidates`(구성품 이름으로 BM25 상위 8개 품명 → HS 후보 풀), `code_names`, `edition_notices`가 쓴다. |
+| 결과를 쓰는 곳 | 품명 BM25 색인과 `heading_by_code`. `data_agent`의 `hs_candidates`(구성품 이름으로 BM25 상위 8개 품명 → HS 후보 풀), `code_names`, `edition_notices`가 쓴다. 규정 단계 `rule_agent`는 4자리 호 이름 목록과, 고른 호 아래 6자리 후보 풀(아래 '규정 단계의 후보 풀')을 여기서 만든다. |
 
 **입력 값**
 
@@ -482,7 +482,7 @@ RETURN d.decision_id AS classification_decision_id,                             
 | 언제 | 3.9를 실행하면 항상 바로 뒤에(3.9가 0행이어도 빈 목록으로 실행). 캐시 없음 |
 | 목적 | 결정이 낸 HS 번호(`PREVIOUS`·`DECIDED`)를 읽는다 |
 | 호출 경로 | `TradeRepository.decision_documents` (3.9와 같은 메서드 안) → `select("select_decision_items")` |
-| 결과를 쓰는 곳 | `decision.decided_hs6`(역할이 `DECIDED`인 HS6). `data_agent`의 HS 후보 풀과 관세율 조회 입력, `graph_agent`의 `hs_hierarchy` 기본 시작 코드(앞 3건 결정 HS6의 앞 4자리)가 된다. |
+| 결과를 쓰는 곳 | `decision.decided_hs6`(역할이 `DECIDED`인 HS6). `rule_agent` 또는 `data_agent`의 HS 후보 풀과 근거 등급(사례 결정 번호면 B), 관세율 조회 입력, `graph_agent`의 `hs_hierarchy` 기본 시작 코드(앞 3건 결정 HS6의 앞 4자리)가 된다. |
 
 **입력 값**
 
@@ -1133,6 +1133,8 @@ flowchart TD
 | 조회 목적 | 같은 물품의 **분류 근거 사례**(결정 사례·해석 규정)를 검색하고 관세율을 조회한다 |
 | 실행 쿼리 | R-5 `select_chunks_by_vector`(`$candidate_count = 1000`, `$limit_count = 20`), R-7·R-8 결정 조회, R-12 관세율. 관계 탐색은 계획에 들어가지 않았다(질문에 관계 표현이 없음, `graph: null`) |
 | 조회 대상 | `TCA_CHUNK` → `TCA_DOC`·`TCA_LOC` → `TCA_DECISION`·`TCA_DECISION_ITEM`, 관세율 묶음 |
+
+**규정 단계의 후보 풀 (2026-12-21 `e900485`, 기본 켬).** 이 질문처럼 HS 번호 없이 분류·관세를 물으면 지금은 관계 탐색 뒤에 `rule_agent`가 돈다. 후보 풀은 ① 근거 결정 사례(관계 탐색으로 새로 찾은 결정 포함)의 `DECIDED` HS6 + ② 고른 4자리 호 아래의 6자리 전부(`select_hs_headings` 행)이고, 품명 BM25는 호를 하나도 못 골랐을 때만 쓴다. 후보에는 근거 등급(사례 번호 B, 규정·품명으로만 고른 번호 C, 사실 부족 보류)이 붙고 `data_agent`는 후보를 다시 고르지 않는다. 새 Cypher는 없다. 위 [기록 12-18]은 규정 단계 전의 실행이다.
 
 Oracle [기록 12-11]에서도 연번 592·480·406·405가 상위 근거였다. 실행 시점·코드·수입국이 달라 순위의 우열은 비교하지 않는다. 이 질문에서는 관계 탐색이 없어 두 방식의 조회가 사실상 같은 구조(벡터·BM25·RRF + 정형 조회)이고, 차이는 SQL과 Cypher로 읽는 저장소뿐이다.
 
