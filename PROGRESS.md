@@ -2,43 +2,49 @@
 
 무역 업무 지원 AI(Trade Compliance Assistant) 3차 프로젝트의 진행 관리 파일이다. 최종 발표 자료는 [README.md](README.md)이고, 이 파일은 할 일·일지·팀 규칙·산출물만 적는다.
 
-- 기준: 저장소 `main` 의 코드·문서와 PR #1~#24 기록 (2026-12-21)
-- 마감일: 끝난 일은 실제 완료일(PR 병합일), 남은 일은 팀이 정하면 적는다(`미정`)
-- 작업자: 지금까지의 PR·커밋은 모두 김병주(`darkping1980`) 작업이다
+저장소 `main` 의 코드·문서와 PR 기록을 기준으로 적었다. 끝난 일의 마감일은 실제 완료일(PR 병합일)이고, 남은 일의 마감일은 팀이 정하면 적는다(정하기 전에는 `미정`).
 
 ## 할 일
 
-### M1 데이터 · 평가셋
+**M1 데이터 · 평가셋**
+
 - [x] M1 평가 질문 세트 작성과 평가 모듈 연결 | 12/10
 - [x] M1 Oracle 원천 데이터 적재와 DB 표준화 | 12/14
 - [x] M1 공통 골든셋 V1·V2 구축 (V2 59문항) | 12/20
 - [ ] M1 골든셋 V2 사람 검토 | 미정
 
-### M2 하이브리드 인덱싱
+**M2 하이브리드 인덱싱**
+
 - [x] M2 Oracle 벡터 검색 + Kiwi·BM25 키워드 검색을 RRF로 합치는 통합 쿼리 | 12/19
 - [x] M2 묶음 쿼리로 질문당 DB 호출 줄이기 | 12/20
 
-### M3 검색 경로 · Multi-hop
+**M3 검색 경로 · Multi-hop**
+
 - [x] M3 질문 유형별 검색 경로(Planner)와 Neo4j 관계 탐색(GraphRAG) | 12/16
 - [x] M3 규정 류→주→호 선택식 품목분류 흐름 (네 패키지) | 12/21
 
-### M4 근거 검증 · 보류
+**M4 근거 검증 · 보류**
+
 - [x] M4 Verification Agent 근거 검증, 복구 1회, 보류 답변 | 12/16
 - [x] M4 품목분류 근거 등급(A·B·C·보류) 설계와 화면 배지 | 12/21
 
-### M5 RAGAS
+**M5 RAGAS**
+
 - [x] M5 평가 모듈 RAGAS 연결 (Faithfulness·Answer Relevancy 호출 확인) | 12/10
 - [ ] M5 골든셋으로 네 패키지 RAGAS 평가와 보고서 | 미정
 
-### M6 Guardrails
+**M6 Guardrails**
+
 - [x] M6 NeMo Guardrails 입력·출력 검사 (실전판 2개 패키지) | 12/16
 - [ ] M6 정상·무관·위험 질문 Guardrails 비교 기록 | 미정
 
-### M7 Supervisor · Langfuse
+**M7 Supervisor · Langfuse**
+
 - [x] M7 규칙 기반 Supervisor 다중 Agent와 Langfuse 추적 | 12/16
 - [ ] M7 Langfuse 추적 화면 캡처 확보 | 미정
 
-### M8 Streamlit · README
+**M8 Streamlit · README**
+
 - [x] M8 네 패키지 Streamlit 화면 | 12/16
 - [x] M8 대화형 Streamlit 화면 (확인된 사실, 이어 답하기) | 12/21
 - [ ] M8 README 최종 발표 자료 정리 | 미정
@@ -46,33 +52,33 @@
 ## 일지
 
 ### 12/21
-- PR #17·#18: 품목분류 답변 근거 등급 설계와 업무 정의 문서
-- PR #19~#23: 품목분류 사례 출처, 조세심판원 결정, 수출용 해외 데이터 수집 경로 조사
-- PR #24: 네 패키지에 규정 중심 선택식 품목분류와 대화형 Streamlit 화면 반영
-- 진행 관리 파일(PROGRESS.md) 추가
+- PR #17·#18 품목분류 답변 근거 등급 설계와 업무 정의 문서
+- PR #19~#23 품목분류 사례 출처, 조세심판원 결정, 수출용 해외 데이터 수집 경로 조사
+- PR #24 네 패키지에 규정 중심 선택식 품목분류와 대화형 Streamlit 화면 반영
+- PR #25 진행 관리 파일(PROGRESS.md) 추가, 바뀐 진행 관리 가이드에 맞춰 다시 정리
 
 ### 12/20
-- PR #11·#12: 데이터 조회 상세설계 링크 정리, 패키지별 4개 문서로 분리
-- PR #13: 묶음 쿼리, 최종 상세설계, 골든셋 V2 반영
-- PR #14·#15: 발표자료용 품목분류 추징 사례 조사, 결정사례 수집 경로 조사
+- PR #11·#12 데이터 조회 상세설계 링크 정리, 패키지별 4개 문서로 분리
+- PR #13 묶음 쿼리, 최종 상세설계, 골든셋 V2 반영
+- PR #14·#15 발표자료용 품목분류 추징 사례 조사, 결정사례 수집 경로 조사
 - 품목분류 결정사례 DB 대조 결과 문서 추가
-- PR #16: 02_아키텍처 패키지별 폴더 정리, LangGraph 요약·상세 흐름도
+- PR #16 02_아키텍처 패키지별 폴더 정리, LangGraph 요약·상세 흐름도
 
 ### 12/19
-- PR #7: PostgreSQL 판 프로젝트 제거
-- PR #8: 통합 쿼리(벡터 + 키워드 RRF) 최적화와 키워드 DB 이관 시험
-- PR #9·#10: ERD 위치 정리, 데이터 조회 상세설계 쿼리 색인
+- PR #7 PostgreSQL 판 프로젝트 제거
+- PR #8 통합 쿼리(벡터 + 키워드 RRF) 최적화와 키워드 DB 이관 시험
+- PR #9·#10 ERD 위치 정리, 데이터 조회 상세설계 쿼리 색인
 
 ### 12/18
-- PR #4·#5: Steam 예제 제거, README 디렉터리 구조 갱신
+- PR #4·#5 Steam 예제 제거, README 디렉터리 구조 갱신
 - 시스템 아키텍처와 처리 흐름(Oracle RAG, Neo4j GraphRAG) 문서
-- PR #6: RAG·GraphRAG 최신 개발과 기술 문서 반영
+- PR #6 RAG·GraphRAG 최신 개발과 기술 문서 반영
 
 ### 12/17
-- PR #2·#3: 프로젝트 구조 개편, Python 개발 표준·주석 현행화, 가독성 개선
+- PR #2·#3 프로젝트 구조 개편, Python 개발 표준·주석 현행화, 가독성 개선
 
 ### 12/16
-- PR #1: TCA 모델 기반 Oracle RAG·GraphRAG 네 패키지 반영 (Guardrails, Verification, Langfuse 포함)
+- PR #1 TCA 모델 기반 Oracle RAG·GraphRAG 네 패키지 반영 (Guardrails, Verification, Langfuse 포함)
 
 ### 12/15
 - 현행 논리 ERD 반영
@@ -91,13 +97,15 @@
 - 저장소 초기 구성, 평가 모듈 뼈대, DB 설계 초안, 연구 자료 공유
 
 ## 팀 규칙
+
 - 브랜치: feature/ docs/ chore/
-- 커밋 메시지: feat docs chore (예: `docs: 한 줄 요약`, 범위는 `feat(trade):` 처럼 선택)
-- main 반영: PR 병합 (12/16 PR #1부터)
+- 커밋 메시지: feat docs chore refactor
 - main 직접 커밋: 원칙적으로 하지 않음 (12/18 문서 7건, 12/20 문서 1건은 직접 커밋함)
-- 비밀 정보: `.env` 는 커밋하지 않고 `.env.example` 만 둔다
+
+main 에는 PR 병합으로 반영한다(12/16 PR #1부터). 실제 값이 든 `.env` 는 커밋하지 않고 `.env.example` 만 둔다.
 
 ## 산출물
+
 - 평가 질문: docs/reports/trade/evaluation_questions.jsonl
 - 평가 질문 세트 설명: src/trade_compliance_assistant/docs/05_평가/평가_질문세트.md
 - 발표 질문 세트: src/trade_compliance_assistant/docs/QUESTION_SET.json
