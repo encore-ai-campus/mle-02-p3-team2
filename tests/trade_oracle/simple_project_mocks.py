@@ -72,6 +72,9 @@ class MockLLM:
         self.prompts: dict[str, list[str]] = {}                                                                                 # 요청 이름이 처음 등장할 때 프롬프트 목록을 만든다
         self.systems: dict[str, list[str]] = {}                                                                                 # 요청 이름별 시스템 지시문 기록을 시작
         self.rails: dict[tuple[str, str], str] = {}                                                                             # 별도 설정이 없으면 Guardrails 모의 판정은 통과 상태
+        self.chapters: dict = {"chapters": [{"chapter": "33", "reason": "화장품"}]}                                                # 규정 단계 류 고르기 기본 응답
+        self.rule_step: dict = {"notes": [], "headings": [{"heading": "3304", "quote": "미용", "reason": "입술 화장품"}],
+                                "questions": []}                                                                                # 규정 단계 주·호 기본 응답
 
     # ==============================================================
     # 지정한 요청 이름을 실패 응답 대상으로 추가
@@ -127,6 +130,8 @@ class MockLLM:
             values = {"QuestionAnalysis": lambda: self.analysis,                                                                # 질문 분석 Tool은 테스트가 지정한 기존 분석 자료를 재사용
                       "HsSelection": lambda: default_selection(content),
                       "QueryRewrite": lambda: {"query": "넓힌 검색 문장 화장품 조제품"},
+                      "ChapterSelection": lambda: self.chapters,
+                      "RuleStep": lambda: self.rule_step,
                       "Verdict": lambda: {"verdict": self.take(self.verdicts), "problems": ["모의 지적"]},
                       "ClaimVerdict": lambda: {"verdict": self.take(self.verdicts), "problems": ["모의 지적"]}}[name]()
             arguments = json.dumps(values, ensure_ascii=False)                                                                  # SDK가 읽을 Tool 인자를 JSON 문자열로 직렬화

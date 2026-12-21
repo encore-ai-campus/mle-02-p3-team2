@@ -1,6 +1,6 @@
 # LangGraph 흐름도 종합 (네 패키지)
 
-질문 한 건이 LangGraph 워크플로에서 어떤 노드를 어떤 순서로 지나는지 네 패키지(`simple`, `simple_graph`, `simple_project`, `simple_project_graph`)를 비교하는 종합 문서다. 패키지마다 **요약 흐름도**(한 화면에 보이는 대표 순서)와 **상세 흐름도**(노드마다 하는 일, 누가 판단하는지, 조건 분기)는 패키지 폴더의 별도 문서에 있다([2절](#2-패키지별-langgraph-흐름도)). 기준은 `main` 커밋 `0a3c4e0`(2026-12-20)의 소스다.
+질문 한 건이 LangGraph 워크플로에서 어떤 노드를 어떤 순서로 지나는지 네 패키지(`simple`, `simple_graph`, `simple_project`, `simple_project_graph`)를 비교하는 종합 문서다. 패키지마다 **요약 흐름도**(한 화면에 보이는 대표 순서)와 **상세 흐름도**(노드마다 하는 일, 누가 판단하는지, 조건 분기)는 패키지 폴더의 별도 문서에 있다([2절](#2-패키지별-langgraph-흐름도)). 기준은 `main` 커밋 `0a3c4e0`(2026-12-20)의 소스이고, 규정 단계 `rule_agent`를 더한 뒤로는 기본판 `simple`·`simple_graph`가 `e900485`, 실전판 `simple_project`·`simple_project_graph`가 `e5edc07`(모두 2026-12-21)의 소스다.
 
 문서 목차: [README](../README.md) · [Multi-Agent 설계](Multi-Agent_설계.md) · [데이터 조회 상세설계](데이터_조회_상세설계.md) · [Guardrails 설계](Guardrails_Verification_설계.md) · [아키텍처](시스템_아키텍처.md)
 
@@ -47,27 +47,27 @@ flowchart LR
 
 ### 1.1 대표 실행 순서 비교
 
-네 패키지가 질문 하나를 처리할 때 지나는 노드를 한 줄씩 놓았다. 실선은 대표 순서, 점선은 검증 뒤 복구(실전판만)다. 검색이 필요 없는 질문은 `retrieval_agent`를, 관세율이 필요 없는 질문은 `data_agent`를, 관계를 묻지 않는 질문은 `graph_agent`를 건너뛴다([2절](#2-패키지별-langgraph-흐름도)의 패키지별 요약 흐름도 참고).
+네 패키지가 질문 하나를 처리할 때 지나는 노드를 한 줄씩 놓았다. 실선은 대표 순서, 점선은 검증 뒤 복구(실전판만)다. 검색이 필요 없는 질문은 `retrieval_agent`를, 관세율이 필요 없는 질문은 `data_agent`를, 관계를 묻지 않는 질문은 `graph_agent`를, HS 번호를 적었거나 규정 단계를 끈(`TRADE_RULE_NAVIGATION=0`) 질문은 `rule_agent`를 건너뛴다([2절](#2-패키지별-langgraph-흐름도)의 패키지별 요약 흐름도 참고).
 
 ```mermaid
 flowchart TB
-    subgraph LA["simple · Oracle 기본판 (노드 8, Edge 12)"]
+    subgraph LA["simple · Oracle 기본판 (노드 9, Edge 14)"]
         direction LR
-        a0(["시작"]) --> a1["planner"] --> a2["retrieval_agent"] --> a4["data_agent"] --> a5["answer_agent"] --> a6["code_check"] --> a9(["끝"])
+        a0(["시작"]) --> a1["planner"] --> a2["retrieval_agent"] --> a3["rule_agent"] --> a4["data_agent"] --> a5["answer_agent"] --> a6["code_check"] --> a9(["끝"])
     end
-    subgraph LB["simple_graph · Neo4j 기본판 (노드 9, Edge 14)"]
+    subgraph LB["simple_graph · Neo4j 기본판 (노드 10, Edge 16)"]
         direction LR
-        b0(["시작"]) --> b1["planner"] --> b2["retrieval_agent"] --> b3["graph_agent"] --> b4["data_agent"] --> b5["answer_agent"] --> b6["code_check"] --> b9(["끝"])
+        b0(["시작"]) --> b1["planner"] --> b2["retrieval_agent"] --> b3["graph_agent"] --> b7["rule_agent"] --> b4["data_agent"] --> b5["answer_agent"] --> b6["code_check"] --> b9(["끝"])
     end
-    subgraph LC["simple_project · Oracle 실전판 (노드 10, Edge 15)"]
+    subgraph LC["simple_project · Oracle 실전판 (노드 11, Edge 17)"]
         direction LR
-        c0(["시작"]) --> c7["input_guard"] --> c1["planner"] --> c2["retrieval_agent"] --> c4["data_agent"] --> c5["answer_agent"] --> c6["verification_agent"] --> c8["output_guard"] --> c9(["끝"])
+        c0(["시작"]) --> c7["input_guard"] --> c1["planner"] --> c2["retrieval_agent"] --> c3["rule_agent"] --> c4["data_agent"] --> c5["answer_agent"] --> c6["verification_agent"] --> c8["output_guard"] --> c9(["끝"])
         c6 -.->|"근거 부족: 한 번 다시 검색"| c1
         c6 -.->|"근거와 다름: 한 번 다시 쓰기"| c5
     end
-    subgraph LD["simple_project_graph · Neo4j 실전판 (노드 11, Edge 17)"]
+    subgraph LD["simple_project_graph · Neo4j 실전판 (노드 12, Edge 19)"]
         direction LR
-        d0(["시작"]) --> d7["input_guard"] --> d1["planner"] --> d2["retrieval_agent"] --> d3["graph_agent"] --> d4["data_agent"] --> d5["answer_agent"] --> d6["verification_agent"] --> d8["output_guard"] --> d9(["끝"])
+        d0(["시작"]) --> d7["input_guard"] --> d1["planner"] --> d2["retrieval_agent"] --> d3["graph_agent"] --> d10["rule_agent"] --> d4["data_agent"] --> d5["answer_agent"] --> d6["verification_agent"] --> d8["output_guard"] --> d9(["끝"])
         d6 -.->|"근거 부족: 한 번 다시 검색"| d1
         d6 -.->|"근거와 다름: 한 번 다시 쓰기"| d5
     end
@@ -79,12 +79,12 @@ flowchart TB
     classDef guard fill:#ffd6d6,stroke:#d86a6a,color:#4a1212
     class a0,a9,b0,b9,c0,c9,d0,d9 ctrl
     class a1,b1,c1,d1 sup
-    class a2,a4,a5,b2,b4,b5,c2,c4,c5,d2,d4,d5 agent
+    class a2,a3,a4,a5,b2,b7,b4,b5,c2,c3,c4,c5,d2,d10,d4,d5 agent
     class b3,d3 search
     class a6,b6,c6,c7,c8,d6,d7,d8 guard
 ```
 
-`graph_agent`는 업무 Agent이지만 그래프 패키지에만 있는 노드라 이 그림에서만 초록(GraphRAG)으로 칠했다.
+`graph_agent`는 업무 Agent이지만 그래프 패키지에만 있는 노드라 이 그림에서만 초록(GraphRAG)으로 칠했다. `rule_agent`는 관세율표의 류 → 부·류의 주 → 호 순서로 후보를 좁히고 갈림 질문을 만드는 규정 단계이며, 네 패키지 모두에 있다([`simple` 요약 흐름도 2절](simple/simple_LangGraph_요약흐름도.md#2-이번에-더한-것-규정-단계와-이어서-답하기), [`simple_project` 요약 흐름도 2절](simple_project/simple_project_LangGraph_요약흐름도.md#2-이번에-더한-것-규정-단계와-이어서-답하기)). 실전판은 다시 검색할 때 앞의 규정 경로를 다시 쓰고 후보만 새로 만든다.
 
 ### 1.2 공통 뼈대: Supervisor 허브
 
@@ -95,7 +95,7 @@ flowchart LR
     S(["시작"]) --> IG["input_guard<br/>(실전판만)"]
     IG -->|"통과"| SU{"supervisor<br/>규칙(코드)으로 다음에 할 일 고르기"}
     IG -.->|"위험하거나 무역 질문이 아니면"| E(["끝"])
-    SU -->|"아직 안 한 일"| AG["업무 노드<br/>planner · retrieval_agent · (graph_agent)<br/>data_agent · answer_agent<br/>code_check 또는 verification_agent"]
+    SU -->|"아직 안 한 일"| AG["업무 노드<br/>planner · retrieval_agent · (graph_agent)<br/>rule_agent · data_agent · answer_agent<br/>code_check 또는 verification_agent"]
     AG -->|"일을 마치면 항상 돌아옴"| SU
     SU -->|"끝내기로 결정"| OG["output_guard<br/>(실전판만)"]
     OG --> E
@@ -114,7 +114,8 @@ flowchart LR
 | 항목 | `simple` | `simple_graph` | `simple_project` | `simple_project_graph` |
 |---|---|---|---|---|
 | 실행 DB | Oracle | Neo4j | Oracle | Neo4j |
-| 노드 수 (시작·끝 제외) | 6 | 7 | 8 | 9 |
+| 노드 수 (시작·끝 제외) | 7 | 8 | 9 | 10 |
+| 규정 단계 `rule_agent` (류 → 주 → 호, 갈림 질문, 근거 등급) | 있음(기본 켬, `TRADE_RULE_NAVIGATION=0`이면 끔). 근거 등급은 B·C·보류 | 같음 | 있음. 다시 검색할 때 규정 경로 재사용, 근거 등급 A는 검증이 "근거와 일치"이고 출력 검사를 통과할 때만 남음 | 같음 |
 | 안전 검사 (Guardrails) | 없음 | 없음 | 질문 검사(`input_guard`)·최종 답변 검사(`output_guard`) + 답변 전 검색 자료 검사, 모두 NeMo | 같음 |
 | 관계 탐색 `graph_agent` | 없음 | 미리 만든 Cypher 4개를 탐색 종류마다 따로 실행 | 없음 | 미리 만든 Cypher 4개를 묶음 조회 한 번(`select_graph_bundle`)으로 실행 |
 | 검색 | 벡터 SQL 2번 + 키워드 검색(BM25)·순위 합치기(RRF)는 Python | 벡터 Cypher 2번 + 키워드 검색·순위 합치기는 Python | 키워드 후보만 Python, 벡터 검색·순위 합치기·결정 원문은 묶음 SQL 한 번(`select_search_bundle`) | 키워드 후보만 Python, 나머지는 묶음 Cypher 한 번(`select_search_bundle`) |
@@ -122,7 +123,7 @@ flowchart LR
 | 검증 실패 뒤 다시 하기 | 없음(보류로 끝) | 없음 | 질문당 한 번(다시 검색 또는 다시 쓰기) | 같음 |
 | 정해진 문장 답변 (정형 답변) | 없음 | 없음 | 관세율만 묻는 간단한 질문은 LLM 없이 코드가 문장 작성 | 같음 |
 | 반복 한도 | 없음(각 노드는 결과가 없을 때만 한 번 실행) | 같음 | `supervisor` 배정 12번, LangGraph 단계 50번(`recursion_limit`) | 같음 |
-| LLM 호출 위치 | 질문 분석, HS 후보 선택, 답변 | 같음 | 위 3곳 + 다시 검색할 검색문 쓰기, 안전 검사 3곳(질문·검색 자료·최종 답변), 의미 검증 | 같음 |
+| LLM 호출 위치 | 질문 분석, 규정 단계(류 고르기, 주·호·갈림 질문), HS 후보 선택, 답변, 이어서 답할 때 입력창 말 나누기 | 같음 | 기본판의 다섯 곳 + 다시 검색할 검색문 쓰기, 안전 검사 3곳(질문·검색 자료·최종 답변), 의미 검증(사용자가 답한 사실·규정 단계도 근거로 봄) | 같음 |
 
 ## 2. 패키지별 LangGraph 흐름도
 
@@ -139,14 +140,14 @@ flowchart LR
 
 ### 3.1 확인 방법 (2026-12-20)
 
-- **노드·Edge**: `main` `0a3c4e0`의 네 `TradeWorkflowService.build()`를 서비스 객체를 빈 대역(`unittest.mock.MagicMock`)으로 채워 컴파일하고 `get_graph()`로 노드·Edge를 뽑았다. 질문을 실행하지 않으므로 API·Oracle·Neo4j에 접속하지 않는다. 결과는 아래와 같고, 1.1 그림의 노드 수·Edge 수와 같다.
+- **노드·Edge**: `main` `0a3c4e0`의 네 `TradeWorkflowService.build()`를 서비스 객체를 빈 대역(`unittest.mock.MagicMock`)으로 채워 컴파일하고 `get_graph()`로 노드·Edge를 뽑았다. 질문을 실행하지 않으므로 API·Oracle·Neo4j에 접속하지 않는다. 결과는 아래와 같고, 1.1 그림의 노드 수·Edge 수와 같다. 2026-12-21에 기본판 두 개는 `e900485`, 실전판 두 개는 `e5edc07`에서 같은 방법으로 다시 뽑았다(패키지마다 `rule_agent` 노드 1개와 `rule_agent ⇄ supervisor` Edge 2개가 늘었다).
 
 | 패키지 | 노드 (START·END 포함) | Edge | 조건부 Edge |
 |---|---|---|---|
-| `simple` | 8 | 12 | `supervisor →` 6개 |
-| `simple_graph` | 9 | 14 | `supervisor →` 7개 |
-| `simple_project` | 10 | 15 | `input_guard →` 2개, `supervisor →` 6개 |
-| `simple_project_graph` | 11 | 17 | `input_guard →` 2개, `supervisor →` 7개 |
+| `simple` | 9 (2026-12-20 `0a3c4e0`은 8) | 14 (같은 날 12) | `supervisor →` 7개 |
+| `simple_graph` | 10 (같은 날 9) | 16 (같은 날 14) | `supervisor →` 8개 |
+| `simple_project` | 11 (같은 날 10) | 17 (같은 날 15) | `input_guard →` 2개, `supervisor →` 7개 |
+| `simple_project_graph` | 12 (같은 날 11) | 19 (같은 날 17) | `input_guard →` 2개, `supervisor →` 8개 |
 
 - **분기 조건과 노드 안의 단계**: 각 패키지의 `trade_supervisor_service.decide`·`after_verification`, `trade_workflow_service`의 노드 함수, `trade_planner_service`, `trade_search_service`, `trade_graph_search_service`, `trade_verification_service`, `trade_guard_service`를 읽어 그렸다.
 - **문법**: 이 문서와 패키지별 흐름도 문서의 Mermaid 블록을 `mermaid` 파서로 모두 검사했다.

@@ -2,6 +2,7 @@
 
     계획 없음 → planner
     plan.search 이고 근거 없음 → retrieval_agent        plan.graph 가 있고 탐색 전 → graph_agent
+    plan.rule_navigation 이고 후보 전 → rule_agent
     plan.data 이고 조회 전 → data_agent
     근거가 모이면 → answer_agent → verification_agent → 판정에 따라
         supported 종료 / unsupported·conflicting 답변 재생성 / insufficient 재검색 / 그 밖 보류
@@ -79,6 +80,9 @@ def pending_work(state: TradeState) -> SupervisorUpdate | None:
 
     if plan["graph"] and state.get("graph") is None:                                                                                                                                       # 그래프 탐색이 계획됐고 아직 상태가 없을 때만 Graph Agent 배정
         return send("graph_agent", f"관계 탐색이 필요함: {', '.join(plan['graph'])}")                                                                                                              # 계획에 든 고정 그래프 탐색을 요청
+
+    if plan.get("rule_navigation") and (state.get("rule_path") is None or state.get("hs_candidates") is None):
+        return send("rule_agent", "규정 단계(류 → 주 → 호)로 후보와 갈림 질문을 만듦")                                                                                                                       # 재검색 뒤에는 앞 경로를 다시 쓰고 후보·근거만 새로 만든다
 
     if plan["data"] and state.get("tariffs") is None:                                                                                                                                      # 아직 조회 결과가 없는 경우에만 Data Agent를 배정
         return send("data_agent", "HS 후보·관세율 조회가 필요함")                                                                                                                                     # HS 후보와 관세율의 정확 조회를 요청

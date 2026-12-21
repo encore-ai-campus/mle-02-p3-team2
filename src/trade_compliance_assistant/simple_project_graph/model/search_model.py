@@ -1,6 +1,6 @@
 """검색 자료형: Neo4j 청크 행, Vector·BM25·RRF 결과, HS 후보."""
 
-from typing import TypedDict                # TypedDict 선언
+from typing import NotRequired, TypedDict   # TypedDict 선언과 선택 키
 
 
 # ==============================================================
@@ -84,3 +84,5 @@ class HsCandidate(TypedDict):
     reason: str                             # 모델이 적은 선택 이유
     basis: str                              # 후보를 만든 근거(연번 결정, 품명 검색)
     entries: list[int]                      # 후보를 뒷받침한다고 지목한 결정 연번
+    grade: NotRequired[str]                 # 근거 등급(A·B·C·보류). 규정 단계를 쓴 실행에서만 붙는다
+    grade_reason: NotRequired[str]          # 등급을 붙인 이유(쉬운 말)

@@ -66,23 +66,23 @@
 
 ```mermaid
 flowchart TB
-    subgraph LA["simple · Oracle 기본판 (노드 8, Edge 12)"]
+    subgraph LA["simple · Oracle 기본판 (노드 9, Edge 14)"]
         direction LR
-        a0(["시작"]) --> a1["planner"] --> a2["retrieval_agent"] --> a4["data_agent"] --> a5["answer_agent"] --> a6["code_check"] --> a9(["끝"])
+        a0(["시작"]) --> a1["planner"] --> a2["retrieval_agent"] --> a3["rule_agent"] --> a4["data_agent"] --> a5["answer_agent"] --> a6["code_check"] --> a9(["끝"])
     end
-    subgraph LB["simple_graph · Neo4j 기본판 (노드 9, Edge 14)"]
+    subgraph LB["simple_graph · Neo4j 기본판 (노드 10, Edge 16)"]
         direction LR
-        b0(["시작"]) --> b1["planner"] --> b2["retrieval_agent"] --> b3["graph_agent"] --> b4["data_agent"] --> b5["answer_agent"] --> b6["code_check"] --> b9(["끝"])
+        b0(["시작"]) --> b1["planner"] --> b2["retrieval_agent"] --> b3["graph_agent"] --> b7["rule_agent"] --> b4["data_agent"] --> b5["answer_agent"] --> b6["code_check"] --> b9(["끝"])
     end
-    subgraph LC["simple_project · Oracle 실전판 (노드 10, Edge 15)"]
+    subgraph LC["simple_project · Oracle 실전판 (노드 11, Edge 17)"]
         direction LR
-        c0(["시작"]) --> c7["input_guard"] --> c1["planner"] --> c2["retrieval_agent"] --> c4["data_agent"] --> c5["answer_agent"] --> c6["verification_agent"] --> c8["output_guard"] --> c9(["끝"])
+        c0(["시작"]) --> c7["input_guard"] --> c1["planner"] --> c2["retrieval_agent"] --> c3["rule_agent"] --> c4["data_agent"] --> c5["answer_agent"] --> c6["verification_agent"] --> c8["output_guard"] --> c9(["끝"])
         c6 -.->|"근거 부족: 한 번 다시 검색"| c1
         c6 -.->|"근거와 다름: 한 번 다시 쓰기"| c5
     end
-    subgraph LD["simple_project_graph · Neo4j 실전판 (노드 11, Edge 17)"]
+    subgraph LD["simple_project_graph · Neo4j 실전판 (노드 12, Edge 19)"]
         direction LR
-        d0(["시작"]) --> d7["input_guard"] --> d1["planner"] --> d2["retrieval_agent"] --> d3["graph_agent"] --> d4["data_agent"] --> d5["answer_agent"] --> d6["verification_agent"] --> d8["output_guard"] --> d9(["끝"])
+        d0(["시작"]) --> d7["input_guard"] --> d1["planner"] --> d2["retrieval_agent"] --> d3["graph_agent"] --> d10["rule_agent"] --> d4["data_agent"] --> d5["answer_agent"] --> d6["verification_agent"] --> d8["output_guard"] --> d9(["끝"])
         d6 -.->|"근거 부족: 한 번 다시 검색"| d1
         d6 -.->|"근거와 다름: 한 번 다시 쓰기"| d5
     end
@@ -94,7 +94,7 @@ flowchart TB
     classDef guard fill:#ffd6d6,stroke:#d86a6a,color:#4a1212
     class a0,a9,b0,b9,c0,c9,d0,d9 ctrl
     class a1,b1,c1,d1 sup
-    class a2,a4,a5,b2,b4,b5,c2,c4,c5,d2,d4,d5 agent
+    class a2,a3,a4,a5,b2,b7,b4,b5,c2,c3,c4,c5,d2,d10,d4,d5 agent
     class b3,d3 search
     class a6,b6,c6,c7,c8,d6,d7,d8 guard
 ```
@@ -198,6 +198,7 @@ src/trade_compliance_assistant/
 | [프로젝트 개발 가이드](01_프로젝트/프로젝트_개발_가이드.md) | **개발 정본.** 패키지별 변경 원칙, DB 중심 개발, SQL·Cypher 작성 표준, 검색·AI 판단 분리, 성능 평가 기준, AI 도구 작업 수칙 |
 | [데이터 출처 수집방법](01_프로젝트/데이터_출처_수집방법.md) | 원천 파일의 제공 기관·이용 조건·가공 |
 | [품목분류 개발범위](01_프로젝트/품목분류_개발범위.md) | 개발 방향과 업무 범위의 기준 |
+| [선택식 분류 흐름 수정 가이드](01_프로젝트/선택식_분류흐름_수정가이드.md) | 규정(류 → 주 → 호)을 따라가며 사용자에게 사실만 묻는 흐름으로 바꿀 때 그대로 둘 곳·바꿀 곳·새로 만들 곳, 작업량, 선택안, 작업 순서, 위험 (2026-12-20). 선택안 1은 네 패키지에 넣어 아카이브 `main`에 병합했고(2026-12-21), 테스트 방법은 [선택식 분류 PC 테스트](04_실행가이드/선택식_분류_PC_테스트.md) |
 | [프로젝트 개요](01_프로젝트/프로젝트_개요.md) | 목적, 지원 범위, 구현 버전별 특징, 기술 스택, 한계 |
 
 ### 02. 아키텍처
@@ -250,6 +251,7 @@ src/trade_compliance_assistant/
 |---|---|
 | [Oracle RAG 가이드](04_실행가이드/Oracle_RAG_가이드.md) | 적재·실행·정책·한계 등 기존 상세 안내(일부는 아래 안내 참고) |
 | [Oracle 신규환경 구축절차](04_실행가이드/Oracle_신규환경_구축절차.md) | 현행 SQL 로 실행할 수 있는 단계와 이전 SQL 의 대체 |
+| [선택식 분류 PC 테스트](04_실행가이드/선택식_분류_PC_테스트.md) | 네 패키지의 규정 중심 선택식 분류(규정 단계 `rule_agent`, 대화형 화면, 2026-12-21 아카이브 `main` 병합. 기본판 `e900485`, 실전판 `e5edc07`)를 시험·명령행·화면·골든셋으로 확인하는 방법 |
 
 ### 05. 평가
 
@@ -414,6 +416,8 @@ uv run streamlit run src/trade_compliance_assistant/<패키지>/view/streamlit_a
 ## 현재 상태 요약
 
 - 구현됨: 네 패키지의 Multi-Agent 실행, Oracle RAG, 독립 Neo4j GraphRAG(`simple_graph`, `simple_project_graph`), 한국 관세율 정형 조회, Guardrails·Verification(실전판).
+- 기본판 `simple`·`simple_graph`의 규정 중심 선택식 분류(2026-12-21, `e900485`): 규정 단계 `rule_agent`(류 → 부·류의 주 → 호, 갈림 질문, 근거 등급 A·B·C·보류)와 대화형 화면(이어서 답하기, 확인된 사실 사이드바). 기본 켬이며 `TRADE_RULE_NAVIGATION=0`이면 예전 기준 경로로 돈다. 확인 방법은 [선택식 분류 PC 테스트](04_실행가이드/선택식_분류_PC_테스트.md).
+- 실전판 `simple_project`·`simple_project_graph`에도 같은 선택식 분류를 옮겼다(2026-12-21, `e5edc07`). 차이: `rule_agent`가 HS 후보까지 만들고 `data_agent`는 그대로 쓴다, 다시 검색할 때 규정 경로를 다시 쓴다, 근거 등급 A(유효한 결정 사례)는 검증이 "근거와 일치"이고 출력 검사를 통과할 때만 남고 보류·차단이면 배지는 보류다. 실행 경로·검증 판정은 화면의 "자세히 보기" 안에 있다.
 - 실제 확인: Oracle와 Neo4j의 읽기 전용 일치 대조, 그래프 두 패키지의 실제 API 실행 기록([평가](05_평가/평가_검증결과.md)).
 - 미구현 또는 미검증: Oracle 보조 조회와 고급 RAG 기법(`advanced_search_service.py`)은 미구현·미연결, 외국 관세율 미지원, 같은 조건의 RAG 대 GraphRAG 비교 평가·응답 시간 반복 측정·Guardrails 정확도는 미검증이다.
 - 관세 직접 질의 정형 답변(L2)은 `960ada7`에서 실전판 두 패키지에 반영되었다. 이 커밋 기준의 실제 API 재검증은 하지 않았다.

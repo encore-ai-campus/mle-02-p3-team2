@@ -1,45 +1,95 @@
 # `simple_project_graph` LangGraph 요약 흐름도 (Neo4j 실전판)
 
-`simple_project_graph` 패키지에서 질문 한 건이 지나는 LangGraph 노드를 **대표 실행 순서대로 한 화면에** 그린 요약 흐름도다. 노드마다 하는 일, 판단 주체(LLM·DB·코드), Supervisor 조건 분기·종료·복구는 [simple_project_graph LangGraph 상세 흐름도](simple_project_graph_LangGraph_상세흐름도.md)에 있다. 기준은 2026-12-20 `main` 소스(`0a3c4e0` 이후 소스 변경 없음)다.
+`simple_project_graph` 패키지에서 질문 한 건이 지나는 LangGraph 노드를 **대표 실행 순서대로 한 화면에** 그린 요약 흐름도다. 노드마다 하는 일, 판단 주체(LLM·DB·코드), Supervisor 조건 분기·종료·복구는 [simple_project_graph LangGraph 상세 흐름도](simple_project_graph_LangGraph_상세흐름도.md)에 있다. 기준은 2026-12-21 `main` 소스(`e5edc07`, 규정 단계 `rule_agent`와 이어서 답하기를 `simple`에서 옮김)다.
 
 문서 목차: [상세 흐름도](simple_project_graph_LangGraph_상세흐름도.md) · [README](../../README.md) · [LangGraph 흐름도 종합](../LangGraph_흐름도.md) · [Multi-Agent 설계](../Multi-Agent_설계.md)
 
 같은 패키지 문서: [데이터 조회 설계 (한눈에 보기)](simple_project_graph_데이터_조회_설계.md) · [데이터 조회 상세설계 (쿼리 상세)](simple_project_graph_데이터_조회_상세설계.md) · [소스 `trade_workflow_service.py`](../../../simple_project_graph/service/trade_workflow_service.py) · [`trade_supervisor_service.py`](../../../simple_project_graph/service/trade_supervisor_service.py) · [`trade_graph_search_service.py`](../../../simple_project_graph/service/trade_graph_search_service.py)
 
-**읽는 법.** 실제 그래프는 모든 노드가 `supervisor`로 돌아오고 `supervisor`가 규칙 함수 `decide`로 다음 노드를 고르는 별(허브) 구조다. 아래 화살표 하나는 "노드 → `supervisor` → 다음 노드"를 줄인 것이고, 실선은 대표 순서, 점선은 건너뛰기·종료·복구다. 색상은 프로젝트 공통 범례([README](../../README.md#핵심-구성도))를 따른다.
+**읽는 법.** 실제 그래프는 모든 노드가 `supervisor`로 돌아오고 `supervisor`가 규칙 함수 `decide`로 다음 노드를 고르는 별(허브) 구조다. 아래 화살표 하나는 "노드 → `supervisor` → 다음 노드"를 줄인 것이고, 실선은 대표 순서, 점선은 건너뛰기·종료·복구다. 색상은 프로젝트 공통 범례([README](../../README.md#핵심-구성도))를 따른다. **주황 굵은 테두리와 "새로"는 2026-12-21에 더한 것**이다: 규정 단계 `rule_agent`, 대화형 답변 화면, 이어서 답하기 고리(사용자 답, 말 나누기·사실 붙이기).
 
 ## 1. 요약 흐름도
 
+### 1.1 대화 고리: 이어서 답하기
+
+한 상담은 **고리를 돈다.** 질문 한 번에 그래프가 끝까지 돌고(①), 답변 화면이 갈림 질문을 보여 주고(②), 사용자가 답하면(③), 그 답을 사실로 원래 질문에 붙여(④) **같은 질문으로 그래프를 처음부터 다시 돌린다.** 굵은 주황 화살표가 그 고리이고, 한 상담에 이어서 답하기는 5번까지다. 5번을 채우면 사전심사 권고와 새 상담으로 빠져나간다. 그래프는 멈췄다가 이어 가지 않는다. 그래프 안의 검증 실패 뒤 다시 하기(한 번)는 이 고리와 따로이며 1.2에 있다.
+
 ```mermaid
 flowchart LR
-    S(["시작"]) --> IG["input_guard<br/>질문 안전 검사"]
-    IG --> PL["planner<br/>질문 분석·계획"]
-    PL -->|"사례 검색이 필요하면"| RA["retrieval_agent<br/>사례·규정 검색 (묶음 조회)"]
-    PL -.->|"관세율만 물으면 검색 생략"| DA
-    RA -->|"관계를 물었으면"| GA["graph_agent<br/>결정 사이 관계 탐색 (묶음 조회)"]
-    RA -.->|"관계를 안 물었으면"| DA
-    GA --> DA["data_agent<br/>HS 후보·관세율"]
-    DA --> AN["answer_agent<br/>답변 생성"]
-    RA -.->|"관세율을 안 물었으면"| AN
-    GA -.->|"관세율을 안 물었으면"| AN
-    AN --> VE["verification_agent<br/>답변 검증"]
-    VE -->|"통과하면"| OG["output_guard<br/>최종 답변 안전 검사"]
-    OG --> E(["끝"])
-    VE -.->|"근거 부족: 한 번 다시 검색"| PL
-    VE -.->|"근거와 다름: 한 번 다시 쓰기"| AN
-    IG -.->|"위험하거나 무역 질문이 아니면"| E
-    VE -.->|"보류·차단으로 끝냄"| OG
+    Q(["사용자 질문"]) ==> G
+    G["① 그래프 한 번 실행<br/>input_guard → planner → 사례·규정 검색 → (관계 탐색)<br/>→ rule_agent 규정 단계 → data_agent → 답변<br/>→ 검증 → 출력 검사<br/>(안의 순서는 1.2)"]
+    G ==> SC["② 답변 화면 · 새로<br/>핵심 결론 · 후보 표·근거 등급<br/>사전심사 안내 · 갈림 질문<br/>(실행 경로·검증은 자세히 보기)"]
+    SC ==> LIM{"이 상담에서<br/>이어서 답하기<br/>5번 했나?"}
+    LIM ==>|"아니요"| UA["③ 사용자 답 · 새로<br/>갈림 질문 예·아니요·기타<br/>류 맞다·아니다 · 입력창 · 사실 빼기"]
+    UA ==> SP["④ 말 나누기·사실 붙이기 · 새로<br/>입력창 말 → 사실·물은 것·모르는 것<br/>원래 질문 + [사용자가 답한 사실] + [이번 차례]"]
+    SP ==>|"↻ 같은 질문으로 처음부터 다시 실행 (최대 5번)"| G
+    LIM -->|"예"| X1(["출구: 사전심사 권고<br/>새 상담 시작"])
+    SC -.->|"더 답할 것 없음 · 새 상담"| X2(["출구: 상담 끝"])
+    G -.->|"위험한 질문 · 무역 질문 아님 · 보류·차단"| X3(["답변 보류·차단<br/>근거 등급 배지는 보류"])
     classDef ctrl fill:#e8dcff,stroke:#8b6fd0,color:#231a3d
     classDef sup fill:#fff1b8,stroke:#d4a72c,color:#3a2e00
     classDef agent fill:#d2e6ff,stroke:#4a90d9,color:#0e2a47
     classDef search fill:#d3f0da,stroke:#4aa56a,color:#0f3320
     classDef guard fill:#ffd6d6,stroke:#d86a6a,color:#4a1212
-    class S,E ctrl
+    classDef newagent fill:#d2e6ff,stroke:#e8590c,stroke-width:3px,color:#0e2a47
+    classDef newctrl fill:#e8dcff,stroke:#e8590c,stroke-width:3px,color:#231a3d
+    classDef newsup fill:#fff1b8,stroke:#e8590c,stroke-width:3px,color:#3a2e00
+    class Q,X1,X2,X3 ctrl
+    class G agent
+    class SC,UA,SP newctrl
+    class LIM newsup
+    linkStyle 1,2,3,4,5 stroke:#e8590c,stroke-width:4px
+```
+
+### 1.2 그래프 한 번 실행 안의 순서
+
+위 ① 상자 안이다. 실선은 대표 순서, 점선은 건너뛰기·검증 뒤 다시 하기·종료다. 주황 테두리 `rule_agent`가 새로 생긴 노드다.
+
+```mermaid
+flowchart LR
+    IG["input_guard<br/>질문 안전 검사"]
+    PL["planner<br/>질문 분석·계획"]
+    RA["retrieval_agent<br/>사례·규정 검색 (묶음 조회)"]
+    RU["rule_agent · 새로<br/>규정 단계: 류 → 주 → 호<br/>HS 후보 · 근거 등급 · 갈림 질문"]
+    DA["data_agent<br/>후보는 그대로 · 관세율 조회"]
+    AN["answer_agent<br/>답변 쓰기"]
+    VE["verification_agent<br/>답변 검증"]
+    OG["output_guard<br/>최종 답변 안전 검사<br/>근거 등급 확정"]
+    IG --> PL
+    PL -->|"사례 검색이 필요하면"| RA
+    RA -->|"HS 번호 없이 분류·관세를 물으면"| RU
+    RA -->|"관계를 물었으면"| GA["graph_agent<br/>결정 사이 관계 탐색 (묶음 조회)"]
+    GA -->|"HS 번호 없이 분류·관세를 물으면"| RU
+    GA -.->|"번호를 적었거나 규정 단계를 끄면"| DA
+    RU --> DA
+    RA -.->|"번호를 적었거나 규정 단계를 끄면"| DA
+    PL -.->|"관세율만 물으면 검색 생략"| DA
+    DA --> AN --> VE
+    VE -->|"통과하면"| OG
+    VE -.->|"근거 부족: 한 번 다시 검색<br/>(규정 경로는 다시 씀)"| PL
+    VE -.->|"근거와 다름: 한 번 다시 쓰기"| AN
+    IG -.->|"위험하거나 무역 질문이 아니면 끝"| OG
+    classDef ctrl fill:#e8dcff,stroke:#8b6fd0,color:#231a3d
+    classDef sup fill:#fff1b8,stroke:#d4a72c,color:#3a2e00
+    classDef agent fill:#d2e6ff,stroke:#4a90d9,color:#0e2a47
+    classDef search fill:#d3f0da,stroke:#4aa56a,color:#0f3320
+    classDef guard fill:#ffd6d6,stroke:#d86a6a,color:#4a1212
+    classDef newagent fill:#d2e6ff,stroke:#e8590c,stroke-width:3px,color:#0e2a47
+    classDef newctrl fill:#e8dcff,stroke:#e8590c,stroke-width:3px,color:#231a3d
+    classDef newsup fill:#fff1b8,stroke:#e8590c,stroke-width:3px,color:#3a2e00
     class PL sup
     class RA,DA,AN agent
-    class GA search
     class IG,VE,OG guard
+    class RU newagent
+    class GA search
 ```
+
+## 2. 이번에 더한 것 (규정 단계와 이어서 답하기)
+
+- **`rule_agent` (규정 단계).** HS 번호를 모르는 분류·관세 질문이면 사례 검색(관계를 물었으면 관계 탐색) 뒤에 한 번 돈다. 관세율표의 류 이름에서 후보 류를 고르고, 부·류의 주로 빠지는 류를 거르고, 남은 류의 호 이름에서 호를 고른 뒤, 호끼리 갈리는 점을 예/아니요 사실 질문(갈림 질문)으로 만든다. 고른 호 아래 6자리와 사례 결정 번호 안에서 HS 후보를 고르고 근거 등급을 붙인다. 이 패키지에서는 `rule_agent`가 후보까지 만들고 `data_agent`는 그 후보를 그대로 쓴다(관세율을 물었으면 조회만 한다). 환경변수 `TRADE_RULE_NAVIGATION=0`이면 끄고 예전 경로와 같다. 화면과 시험 방법은 [선택식 분류 PC 테스트 10절](../../04_실행가이드/선택식_분류_PC_테스트.md#10-실전판-simple_project--simple_project_graph)에 있다.
+- **근거 등급과 검증.** 이 패키지는 후보가 지목한 결정 연번과 검증 Agent가 있어 A(유효한 결정 사례)까지 붙을 수 있다. 다만 A는 `verification_agent`가 "근거와 일치"로 판정해야 남고, 그렇지 않으면 B로 내린다. 보류·차단으로 끝나면 답변 전체 근거 등급(배지)은 보류다. 검증 모델은 질문 끝의 사용자가 답한 사실과 규정 단계 경로를 근거로 본다.
+- **다시 검색할 때.** 근거 부족으로 한 번 다시 검색하면 후보·근거가 지워지므로 Supervisor가 `rule_agent`를 다시 부른다. 이때는 앞의 규정 경로를 그대로 쓰고 후보와 주 근거만 새로 만든다(규정 단계 모델을 다시 부르지 않는다).
+- **이어서 답하기.** 사용자가 갈림 질문에 답하거나 입력창에 사실을 쓰면 그래프를 처음부터 다시 돌린다(멈췄다 이어 가는 방식이 아님). 답은 원래 질문 뒤에 `[사용자가 답한 사실]`로, 이번에 새로 말한 것은 `[이번 차례]`로 붙는다. 입력창에 쓴 말은 그래프에 들어가기 전에 사실·질문·모름으로 나눈다(입력이 있을 때만 모델 1번). 화면은 말풍선 대화형이고, 사이드바에 확인된 사실(최근 10개)과 빼기·새 상담이 있으며, 한 상담에서 이어서 답하기는 5번까지다.
 
 ---
 

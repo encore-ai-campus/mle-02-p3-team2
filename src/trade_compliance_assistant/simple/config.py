@@ -29,6 +29,15 @@ MAX_RATE_ROWS = 14                                          # 세번 하나에 �
 CASE_TEXT_LIMIT = 3000                                      # 근거에 담는 결정 원문 글자 수
 RULE_TEXT_LIMIT = 3000                                      # 답변 근거에 포함할 해석 규정 본문 길이 제한
 
+# 규정 단계 (류 → 부·류의 주 → 호, 갈림 질문). 켜고 끄기는 환경변수 TRADE_RULE_NAVIGATION (0 이면 끔, 기본 켬)
+RULE_MAX_CHAPTERS = 4                                       # 류 고르기에서 남기는 류 수 (구성품이 여럿이면 합쳐서)
+RULE_HEADING_LIMIT = 4                                      # 호 고르기에서 남기는 호 수 (구성품이 여럿이면 합쳐서)
+RULE_MAX_QUESTIONS = 3                                      # 갈림 질문 수
+RULE_MAX_FACTS = 10                                         # 다시 질문할 때 질문 뒤에 붙이는 사용자 답 사실 문장 수 (최근 답부터)
+RULE_MAX_FOLLOWUPS = 5                                      # 한 상담에서 이어서 답하기(고른 답·직접 쓴 사실·답 빼기) 횟수. 넘으면 사전심사 안내와 새 상담만 보임
+RULE_NOTE_LIMIT = 12000                                      # 주 단위 하나의 원문을 모델에 넣는 글자 수 (DB 최장 제11부 주 7,469자보다 넉넉히)
+RULE_NOTE_UNITS = 4                                         # 답변 근거에 덧붙이는 부·류의 주 단위 수 (단위마다 모든 청크를 넣는다)
+RULE_NOTE_BUDGET = 9000                                     # 답변 근거에 덧붙이는 주 원문 글자 수 합계 (류의 주 먼저, 부의 주는 남는 만큼)
 # 요청 로그와 파일 경로
 LOG_PROJECT = "trade_compliance_assistant"                  # 공용 로그에서 저장소의 다른 업무 모듈과 구분할 프로젝트 이름
 LOG_MODULE = __name__.split(".")[-2]                        # 패키지 이름이 곧 모듈 구분

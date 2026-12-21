@@ -96,3 +96,13 @@ DATA_SOURCE_NOTICE = """
 DATA_SOURCE_TITLE = "데이터 출처 및 이용 조건"
 DATA_SOURCE_FOOTER = ("데이터 출처: 관세청(공공누리 제1유형)·외교부·국가법령정보센터 · 관세율은 한국 수입만 지원 · "
                       "상세: --sources")
+
+# 규정 단계 (류 → 부·류의 주 → 호, 갈림 질문). 켜고 끄기는 환경변수 TRADE_RULE_NAVIGATION (0 이면 끔, 기본 켬)
+RULE_MAX_CHAPTERS = 4                                        # 류 고르기에서 남기는 류 수 (구성품이 여럿이면 합쳐서)
+RULE_HEADING_LIMIT = 4                                       # 호 고르기에서 남기는 호 수 (구성품이 여럿이면 합쳐서)
+RULE_MAX_QUESTIONS = 3                                       # 갈림 질문 수
+RULE_MAX_FACTS = 10                                          # 다시 질문할 때 질문 뒤에 붙이는 사용자 답 사실 문장 수 (최근 답부터)
+RULE_MAX_FOLLOWUPS = 5                                       # 한 상담에서 이어서 답하기(고른 답·직접 쓴 사실·답 빼기) 횟수. 넘으면 사전심사 안내와 새 상담만 보임
+RULE_NOTE_LIMIT = 12000                                      # 주 단위 하나의 원문을 모델에 넣는 글자 수 (DB 최장 제11부 주 7,469자보다 넉넉히)
+RULE_NOTE_UNITS = 4                                          # 답변 근거에 덧붙이는 부·류의 주 단위 수 (단위마다 모든 청크를 넣는다)
+RULE_NOTE_BUDGET = 9000                                      # 답변 근거에 덧붙이는 주 원문 글자 수 합계 (류의 주 먼저, 부의 주는 남는 만큼)

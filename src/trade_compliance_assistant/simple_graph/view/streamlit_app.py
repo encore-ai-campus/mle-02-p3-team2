@@ -19,6 +19,9 @@ from trade_compliance_assistant.simple_graph.controller.trade_graph_controller i
     warm_up,
 )
 from trade_compliance_assistant.simple_graph.view.result_view import (                                                    # 입력 폼·결과 저장·결과 표시 함수
+    followup_request,
+    pending_request,
+    render_fact_sidebar,
     render_question_form,
     save_error,
     save_result,
@@ -40,17 +43,20 @@ except Exception as error:                                                      
     territories = None                                                                                                                       # None 이면 화면이 경고를 표시하고 모든 예시를 미지원으로 표시
 
 request = render_question_form("품목분류·관세 지원 (GraphRAG)", territories)                                                                         # 화면을 그리고 버튼이 눌린 재실행에서만 질문 요청을 받음 (아니면 None)
+render_fact_sidebar()                                                                                                                        # 지금까지 확인된 사실·지우기·새 상담
+typed = followup_request()                                                                                                                   # 맨 아래 입력창에 직접 쓴 사실
+request = request or typed or pending_request()                                                                                              # 결과 화면에서 고른 답으로 다시 질문한 경우
 
 if request is not None:                                                                                                                      # 버튼이 눌린 재실행에서만 Controller 호출 (중복 호출 방지)
 
     try:                                                                                                                                     # Controller 실패를 화면 전체 중단이 아닌 오류 결과로 변환
 
         with st.status("실행 중입니다") as status:                                                                                                 # 실행 단계를 화면 상태 표시로 감싸 완료 시 닫음
-            result = answer_trade_graph_question(request.question, search_only=request.search_only,                                          # Controller 호출: 질문·검색 전용 여부 -> 결과 dict
+            result = answer_trade_graph_question(request.question, search_only=request.search_only, choices=request.choices,                 # Controller 호출: 질문·검색 전용 여부 -> 결과 dict
                          progress=lambda step: status.update(label=step))                                                                    # 콜백: Controller 가 단계를 시작할 때 부르며 status 제목을 단계 이름으로 바꿈
             save_result(request, result)                                                                                                     # 결과에 질문·실행 시간을 덧붙여 session_state 에 저장
             status.update(label="실행 완료", state="complete")                                                                                   # 상태 컨테이너에 완료 결과 표시
     except Exception as error:                                                                                                               # 그래프·DB·모델 실행 예외
-        save_error(error)                                                                                                                    # 예외 종류만 session_state 에 저장
+        save_error(error, request)                                                                                                           # 예외 종류만 session_state 에 저장
 
 show_saved_result()                                                                                                                          # 이번 또는 이전 재실행의 결과를 화면에 표시

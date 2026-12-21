@@ -1,6 +1,6 @@
 # `simple_project_graph` LangGraph 상세 흐름도 (Neo4j 실전판)
 
-`simple_project_graph` 패키지의 LangGraph 노드마다 **하는 일, 판단 주체, Supervisor 조건 분기와 종료·복구**를 그린 상세 흐름도다. 대표 실행 순서만 보려면 [simple_project_graph LangGraph 요약 흐름도](simple_project_graph_LangGraph_요약흐름도.md)를 본다. 기준은 2026-12-20 `main` 소스(`0a3c4e0` 이후 소스 변경 없음)다.
+`simple_project_graph` 패키지의 LangGraph 노드마다 **하는 일, 판단 주체, Supervisor 조건 분기와 종료·복구**를 그린 상세 흐름도다. 대표 실행 순서만 보려면 [simple_project_graph LangGraph 요약 흐름도](simple_project_graph_LangGraph_요약흐름도.md)를 본다. 기준은 2026-12-21 `main` 소스(`e5edc07`, 규정 단계 `rule_agent`와 이어서 답하기를 `simple`에서 옮김)다.
 
 문서 목차: [요약 흐름도](simple_project_graph_LangGraph_요약흐름도.md) · [README](../../README.md) · [LangGraph 흐름도 종합](../LangGraph_흐름도.md) · [Multi-Agent 설계](../Multi-Agent_설계.md)
 
@@ -18,6 +18,8 @@
 - 예를 들어 "처음 들어온 질문인가? (질문 분석 전)"는 질문 분석을 할지 말지 고르는 것이 아니다. 질문 분석은 질문마다 한 번 꼭 한다. 이 확인은 분석이 끝난 뒤 `supervisor`가 다시 불렸을 때 분석을 또 하지 않게 하는 것이다.
 - 단계 앞 꼬리표는 누가 판단하는지다: **[LLM]** 채팅 모델(`gpt-6-luna`, 안전 검사 NeMo Guardrails 포함), **[DB]** 읽기 전용 SQL·Cypher 조회, **[코드]** Python 규칙·계산, **[임베딩]** 검색문을 벡터로 바꾸기(판단 없음).
 - 끝나는 상태: **답변 완료**(`ANSWERED`), **답변 보류**(`WITHHELD`, 근거 부족·업무 범위 밖·검사 실패 등), **차단**(`BLOCKED`, 위험한 요청·자료·답변), **근거만 반환**(`SEARCH_ONLY`).
+- 규정 단계(`rule_agent`)는 환경변수 `TRADE_RULE_NAVIGATION`이 `0`이 아니면 켜져 있다(기본 켬). 끄면 `rule_agent`를 건너뛰고 예전 경로와 같다.
+- 사용자가 갈림 질문에 답하거나 입력창에 사실을 쓰면 **그래프를 처음부터 다시 돌린다.** 멈췄다가 이어 가지 않는다. 그래서 그림 맨 위에 "그래프에 들어가기 전" 단계가 있다.
 - 색상은 프로젝트 공통 범례([README](../../README.md#핵심-구성도))를 따른다.
 
 ## 1. 상세 흐름도
@@ -27,7 +29,17 @@
 ```mermaid
 flowchart TD
     N0["supervisor는 노드 하나가 끝날 때마다 다시 불려<br/>아래 마름모를 위에서부터 다시 확인한다.<br/>이미 끝난 일은 '아니요'로 건너뛴다."]
-    S(["시작<br/>질문이 들어옴"]) --> I1["[LLM] input_guard: 질문 안전 검사"]
+    S(["시작<br/>질문이 들어옴<br/>(이어서 답하면 사용자 답도 함께)"]) --> Q1
+    subgraph PRE["그래프에 들어가기 전 (Workflow.run)"]
+        Q1{"입력창에 직접 쓴 말이 있나?"}
+        Q2["[LLM] 쓴 말을 사실·질문·모름으로 나누기<br/>입력이 있을 때만 1번, 실패하면 [코드] 끝말로 나눔"]
+        Q3["[코드] 답 정리<br/>같은 답은 한 번, 반대 답은 최근 것만, 사실은 최근 10개"]
+        Q4["[코드] 원래 질문 뒤에 붙이기<br/>[사용자가 답한 사실] · [이번 차례]"]
+        Q1 -->|"예"| Q2 --> Q3
+        Q1 -->|"아니요"| Q3
+        Q3 --> Q4
+    end
+    Q4 --> I1["[LLM] input_guard: 질문 안전 검사"]
     I1 -->|"위험 · 무역과 무관 · 검사 못 함"| XI(["종료 또는 오류<br/>simple_project와 같음"])
     I1 -->|"통과"| D0{"supervisor<br/>배정을 12번 넘게 했나?<br/>(무한 반복 방지)"}
     D0 -->|"예"| W0["끝내기로 결정: 보류<br/>반복 한도 초과"]
@@ -61,12 +73,27 @@ flowchart TD
         G2 -->|"예"| G3 --> G4
     end
     G2 -->|"아니요"| GR["관계 탐색 안 함<br/>안내 문구만 남김"]
-    G4 --> D4
-    GR --> D4
-    DG -->|"아니요"| D4{"HS 후보·관세율 조회가 필요한데<br/>아직 안 했나?"}
+    G4 --> DR
+    GR --> DR
+    DG -->|"아니요"| DR
+    DR{"규정 단계가 필요한데<br/>아직 안 했나?<br/>(경로나 후보가 없음)"}
+    DR -->|"예"| U0
+    subgraph RUL["rule_agent: 규정 단계 (류 → 주 → 호)"]
+        U0{"다시 검색 뒤라<br/>앞의 경로가 있나?"}
+        U1["[LLM] 류 고르기<br/>류 이름 97개에서 2~3개<br/>아니라고 한 류는 빼고, 맞다고 한 류만 따라감"]
+        U2["[LLM] 한 번에 묻기<br/>부·류의 주로 빠지는 류 거르기 · 호 고르기 · 갈림 질문<br/>주가 다른 류로 옮기면 한 번만 다시 묻기"]
+        U5["[코드] 목록에 없는 류·호, 주 원문에 없는 제외 근거 버리기<br/>모델이 실패하면 품명 검색 상위 번호의 류로 대신"]
+        U6["[LLM] HS 6자리 후보 고르기<br/>고른 호 아래 6자리 + 사례 결정 번호 안에서만"]
+        U7["[코드] 근거 등급 붙이기 (유효 결정 사례 A · 사례 번호 B · 규정만 C · 사실 부족 보류)<br/>갈림 지점 · 읽은 주 원문을 근거에 더하기"]
+        U0 -->|"아니요"| U1 --> U2 --> U5 --> U6
+        U0 -->|"예: 경로 재사용, 모델 호출 없음"| U6
+        U6 --> U7
+    end
+    DR -->|"아니요"| D4
+    U7 --> D4{"HS 후보·관세율 조회가 필요한데<br/>아직 안 했나?"}
     D4 -->|"예"| T1
     subgraph DAT["data_agent: HS 후보·관세율"]
-        T1["[LLM] HS 6자리 후보 고르기<br/>HS 코드를 못 얻었을 때만"]
+        T1["[LLM] HS 6자리 후보 고르기<br/>HS 코드를 못 얻었을 때만<br/>규정 단계가 후보를 만들었으면 다시 고르지 않음"]
         T2["[DB] 관세율 JSON 읽기"]
         T3["[코드] JSON에서 기준일 세율 고르기 · 표 · 빠진 자료 안내"]
         T1 --> T2 --> T3
@@ -78,8 +105,8 @@ flowchart TD
     D6 -->|"없음 · 사용 제한 때문은 아님 · 다시 찾기 전"| RP["planner: 다시 검색<br/>[LLM] 검색문을 새로 쓰고 범위를 넓힘<br/>관계 탐색도 다시 함"]
     RP --> R1
     D6 -->|"없음 · 그 밖"| W3["끝내기로 결정: 보류"]
-    D6 -->|"있음"| A1["answer_agent: 답변 작성<br/>[LLM] 자료 안전 검사 → [코드] 정형 답변 또는 [LLM] 답변<br/>결정 사이 관계도 함께 넣음"]
-    A1 --> V1["verification_agent: 답변 검증<br/>[코드] ①~④ 검사 → [LLM] ⑤ 의미 검증"]
+    D6 -->|"있음"| A1["answer_agent: 답변 작성<br/>[LLM] 자료 안전 검사 → [코드] 정형 답변 또는 [LLM] 답변<br/>결정 사이 관계도 함께 넣음<br/>규정 단계를 썼으면 경로·근거 등급·갈림 지점, 이어서 답하는 차례면 새 사실·물은 것을 첫 줄에"]
+    A1 --> V1["verification_agent: 답변 검증<br/>[코드] ①~④ 검사 → [LLM] ⑤ 의미 검증<br/>사용자가 답한 사실·규정 단계도 근거로 봄"]
     V1 --> VR{"검증 판정에 따라"}
     VR -->|"맞음"| W5["끝내기로 결정: 답변 완료"]
     VR -->|"사용 정책 위반"| W6["끝내기로 결정: 차단"]
@@ -98,7 +125,7 @@ flowchart TD
     O0{"output_guard<br/>답변 완료인가?"}
     O0 -->|"아니요"| XE1(["종료: 보류·차단 안내문"])
     O0 -->|"예"| O1["[LLM] 최종 답변 안전 검사"]
-    O1 -->|"통과"| XE3(["종료: 답변 완료<br/>안내 문구 + 재변경 후보 유의 문구"])
+    O1 -->|"통과"| XE3(["종료: 답변 완료<br/>안내 문구 + 재변경 후보 유의 문구<br/>규정 단계를 썼으면 근거 등급(검증 반영)·사전심사 안내"])
     O1 -->|"위험"| XE2(["종료: 차단"])
     classDef ctrl fill:#e8dcff,stroke:#8b6fd0,color:#231a3d
     classDef sup fill:#fff1b8,stroke:#d4a72c,color:#3a2e00
@@ -106,9 +133,9 @@ flowchart TD
     classDef search fill:#d3f0da,stroke:#4aa56a,color:#0f3320
     classDef guard fill:#ffd6d6,stroke:#d86a6a,color:#4a1212
     classDef note fill:#ffffff,stroke:#b8b8b8,stroke-dasharray:4 3,color:#333333
-    class S,XI,XE1,XE2,XE3 ctrl
-    class D0,D1,D2,D3,DG,D4,D5,D6,P1,P2,P3,RP,W0,W1,W2,W3,W5,W6,W7,W8,VR sup
-    class R1,R2,T1,T2,T3,A1 agent
+    class S,XI,XE1,XE2,XE3,Q1,Q2,Q3,Q4 ctrl
+    class D0,D1,D2,D3,DG,DR,D4,D5,D6,P1,P2,P3,RP,W0,W1,W2,W3,W5,W6,W7,W8,VR sup
+    class R1,R2,U0,U1,U2,U5,U6,U7,T1,T2,T3,A1 agent
     class G1,G2,G3,G4,GR search
     class I1,V1,O0,O1 guard
     class N0 note
@@ -131,10 +158,14 @@ flowchart TD
 | `planner` | 질문 분석·실행 계획, 다시 검색할 때 계획 | 질문 분석, 다시 검색할 검색문 쓰기 | 묶음 A(`select_plan_bundle`) | 간단한 질문의 규칙 분석, 실행 계획(`make_plan`), 관계 탐색 종류 고르기(`graph_traversals`) |
 | `retrieval_agent` | 사례·규정 검색 | | 묶음 B(`select_search_bundle`), 비교·재검색은 `select_fused_chunks`·`select_decisions` | 키워드 후보(BM25), 규정 고르기 |
 | `graph_agent` | 결정 사이 관계 탐색 | | 묶음 D(`select_graph_bundle`) | 시작 결정 정하기, 탐색 조건 만들기, 경로 정리 |
-| `data_agent` | HS 후보·관세율 | HS 6자리 후보 고르기 | 관세율 JSON 읽기(`select_rate_codes`) | JSON에서 기준일 세율 고르기 |
+| (그래프 밖) `Workflow.run` | 이어서 답할 때 사용자 답을 정리해 질문 뒤에 붙이기 | 입력창에 쓴 말을 사실·질문·모름으로 나누기(입력이 있을 때만) | | 답 정리(`tidy_choices`), 질문에 붙이기(`question_with_facts`) |
+| `rule_agent` | 규정 단계: 류 → 주 → 호, 갈림 질문, HS 후보와 근거 등급 | 류 고르기, 주·호·갈림 질문 한 번에(류를 옮기면 한 번 더), HS 6자리 후보 고르기. 다시 검색 뒤에는 후보 고르기만 | 없음(이미 읽어 둔 품명 행·규정 청크를 씀) | 목록 밖 류·호와 근거 없는 제외 버리기, 근거 등급(A~C·보류), 갈림 지점, 주 원문을 근거에 더하기 |
+| `data_agent` | HS 후보·관세율 | HS 6자리 후보 고르기(규정 단계가 후보를 안 만들었을 때) | 관세율 JSON 읽기(`select_rate_codes`) | JSON에서 기준일 세율 고르기 |
 | `answer_agent` | 답변 작성 | 검색 자료 안전 검사, 답변 쓰기 | | 간단한 관세율 질문의 정해진 문장 답변(정형 답변) |
 | `verification_agent` | 답변이 근거와 맞는지 판정 | 의미 검증(⑤) | | ①~④ 코드 검사 |
 | `output_guard` | 최종 답변이 안전한지 검사 | 출력 안전 검사(NeMo) | | 안내 문구, 재변경 후보 유의 문구 |
+
+규정 단계 안의 모델 호출은 류 고르기와 한 번에 묻기 2번(류를 옮기면 3번)에 HS 후보 고르기 1번이다. 이 패키지는 예전에도 `data_agent`에서 HS 후보를 골랐으므로 2~3번 는다. 다시 검색 뒤에는 앞의 경로를 쓰므로 후보 고르기 1번만 다시 한다. 입력창에 쓴 말이 있으면 그래프 밖에서 1번 더 부른다. 검증 모델은 질문 끝의 `[사용자가 답한 사실]`·`[이번 차례]`와 `[규정 단계]`를 근거로 본다. 근거 등급 A는 검증이 "근거와 일치"일 때만 남고, 보류·차단이면 답변 전체 근거 등급은 보류다.
 
 ## 3. 관련 문서
 
