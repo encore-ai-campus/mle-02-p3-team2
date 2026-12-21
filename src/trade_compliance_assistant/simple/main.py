@@ -38,11 +38,14 @@ def print_result(result: TradeResult) -> None:
     for problem in result["problems"]:                                                                     # 실행 중 확인된 추가 검증 문제를 각각 표시
         print(f"보류 사유: {problem}")                                                                         # 여러 문제가 있을 때 한 항목씩 출력
 
+    print_rule_path(result)                                                                                # 규정 단계 경로·등급·갈림 질문(규정 단계를 쓴 실행만)
+
     if result["hs_candidates"]:                                                                            # 구성품 단위 HS 후보가 있을 때 후보 목록 섹션을 표시
         print("\n[구성품별 HS 후보 - 확정 아님]")                                                                    # 후보와 법적 확정 분류를 혼동하지 않도록 제목에 구분
 
         for item in result["hs_candidates"]:                                                               # 각 구성품에 대해 검색된 후보와 판단 근거를 순회
-            print(f"  {item['component']}: {item['hs6']} {item['name']} ({item['basis']})")                # 코드·품명·후보 근거를 한 줄로 표시
+            grade = f" [근거 등급 {item['grade']}]" if item.get("grade") else ""                               # 규정 단계를 쓴 실행이면 등급 표시
+            print(f"  {item['component']}: {item['hs6']} {item['name']} ({item['basis']}){grade}")         # 코드·품명·후보 근거를 한 줄로 표시
     tariffs = [doc for doc in result["documents"] if doc["kind"] == "tariff"]                              # Controller 결과에서 Oracle 정확 조회 문서만 추림
 
     if tariffs:                                                                                            # 정확한 Oracle SQL 조회 결과가 존재하는 경우에만 표시
@@ -55,8 +58,10 @@ def print_result(result: TradeResult) -> None:
     if searched:                                                                                           # 관세율 외에 검색으로 확보한 사례·규정 근거가 있을 때 표시
         print("\n[RAG 근거]")                                                                                # 검색 근거와 SQL 관세율 섹션을 나누는 제목
 
-        for doc in searched:                                                                               # 각 문서의 원천 유형과 위치 정보를 순회
-            print(f"  {source_label(doc)} [{doc['id']}] {doc['title']} - {doc['locator']}")                # 출처명·식별자·제목·인용 위치를 함께 출력
+        for title, group in grouped(searched):                                                             # 같은 주의 여러 청크는 한 줄로 묶음
+            doc = group[0]
+            ids = ", ".join(item["id"] for item in group)
+            print(f"  {source_label(doc)} [{ids}] {title} - {doc['locator']}")                             # 출처명·식별자·제목·인용 위치를 함께 출력
 
     if result["chunk_hits"]:                                                                               # 내부 검색에서 반환한 청크 진단 정보가 있을 때만 표시
         print("\n[검색 청크 - 상위 5개]")                                                                         # 사용자 답변 근거와 검색 후보 진단을 구분하는 제목
@@ -77,6 +82,40 @@ def print_result(result: TradeResult) -> None:
 
 
 # ==============================================================
+# 근거 문서를 제목별로 묶음: 규정은 같은 주 단위의 청크를 한 묶음으로, 나머지는 문서 하나씩 (순서 유지)
+# ==============================================================
+def grouped(documents: list) -> list[tuple[str, list]]:
+    groups: dict[str, list] = {}                                                                           # {묶음 키: 문서 목록}
+
+    for doc in documents:
+        groups.setdefault(doc["title"] if doc["kind"] == "rule" else doc["id"], []).append(doc)
+    return [(items[0]["title"], items) for items in groups.values()]
+
+
+# ==============================================================
+# 규정 단계 경로와 다시 물을 때 쓸 옵션을 출력
+# ==============================================================
+def print_rule_path(result: TradeResult) -> None:
+    path = result.get("rule_path")                                                                         # 규정 단계를 안 쓴 실행이면 None
+
+    if not path:
+        return
+    print(f"\n[분류 경로 - 관세율표 규정 단계] 근거 등급 {result.get('badge') or '보류'}")                                   # 제목과 답변 전체 배지
+
+    for row in path["chapters"]:                                                                           # 류와 주 판단
+        quote = f" / 주: {row['note_quote']}" if row["note_quote"] else ""
+        print(f"  제{int(row['chapter'])}류 {row['name']} [{row['status']}] {row['reason']}{quote}")
+
+    for row in path["headings"]:                                                                           # 고른 호
+        print(f"  {row['heading']}호 {row['name']} ({row['component'] or '물품'}) {row['reason']}")
+
+    for row in path["questions"]:                                                                          # 갈림 질문과 다시 묻는 방법
+        print(f"  {row['id']} {row['question']}")
+        print(f"     예 → --fact \"{row['yes_fact']}\"   아니요 → --fact \"{row['no_fact']}\"")
+    print("  류가 틀리면 --reject-chapter 류2자리, 맞으면 --confirm-chapter 류2자리 를 붙여 같은 질문을 다시 실행하세요.")
+
+
+# ==============================================================
 # CLI 인자를 해석하고 로그 설정 후 질문 한 건을 Controller에 전달
 # --search-only는 답변 생성 생략, --verbose는 조회·실행 로그 출력 제어다.
 # 업무 처리는 Controller에서 수행하고 CLI는 결과 포맷과 출력만 담당한다.
@@ -88,6 +127,9 @@ def main() -> None:
     parser.add_argument("--sources", action="store_true", help="데이터 출처·이용 조건·지원 범위 출력")                    # API·DB 호출 없이 안내만 출력
     parser.add_argument("--search-only", action="store_true", help="답변 생성 없이 검색 결과만")                      # 플래그가 있으면 답변 생성 단계를 생략하는 불리언 옵션
     parser.add_argument("--verbose", action="store_true", help="외부 라이브러리 포함 DEBUG 로그 출력")                  # 상세 단계 로그를 켜는 불리언 옵션
+    parser.add_argument("--confirm-chapter", action="append", default=[], help="맞다고 고른 류 2자리(여러 번 가능)")    # 규정 단계 류 확정
+    parser.add_argument("--reject-chapter", action="append", default=[], help="아니라고 고른 류 2자리(여러 번 가능)")    # 규정 단계 류 제외
+    parser.add_argument("--fact", action="append", default=[], help="갈림 질문에 답한 사실 문장(여러 번 가능)")            # 사용자 답 사실
     args = parser.parse_args()                                                                             # 위치 인자와 플래그를 실행 옵션으로 확정
 
     if args.sources:                                                                                       # 출처 확인 요청
@@ -99,7 +141,8 @@ def main() -> None:
 
     load_project_environment()                                                                             # 저장소 루트와 사용자 환경에서 프로젝트 설정을 읽음
     configure_terminal_logging(APP_LOGGERS, default="DEBUG" if args.verbose else "INFO")                   # 옵션에 따라 출력 수준을 바꾸고 공통 로그 형식을 적용
-    print_result(answer_trade_question(args.question, search_only=args.search_only))                       # 키워드 인자로 검색 전용 여부를 넘기고 반환 결과를 포맷
+    choices = {"confirmed_chapters": args.confirm_chapter, "rejected_chapters": args.reject_chapter, "facts": args.fact}  # 앞 결과를 보고 고른 답(없으면 빈 목록)
+    print_result(answer_trade_question(args.question, search_only=args.search_only, choices=choices))      # 키워드 인자로 검색 전용 여부를 넘기고 반환 결과를 포맷
     print(f"\n{DATA_SOURCE_FOOTER}")                                                                       # 결과 뒤에 출처 표시
 
 

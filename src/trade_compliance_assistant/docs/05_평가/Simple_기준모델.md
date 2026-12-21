@@ -2,6 +2,8 @@
 
 확정일 2026-12-16. 기준 코드는 커밋 `78abe51` 이다. 추가 기능 개발은 보류하고, 비교 평가의 기준으로 둔다.
 
+> 2026-12-21 갱신: 사용자 요청으로 `simple`·`simple_graph`에 규정 중심 선택식 분류(규정 단계 `rule_agent`, 대화형 화면)가 들어갔다(아카이브 `main` `e900485`). 기본으로 켜져 있으므로, 이 문서의 기준 경로로 돌리려면 환경변수 `TRADE_RULE_NAVIGATION=0`을 둔다. 바뀐 흐름은 [simple LangGraph 요약 흐름도](../02_아키텍처/simple/simple_LangGraph_요약흐름도.md), 비교 방법은 [선택식 분류 PC 테스트 6절](../04_실행가이드/선택식_분류_PC_테스트.md#6-골든셋으로-비교하기-유료-api)에 있다. 아래 내용은 확정일 기준 그대로 둔다.
+
 ## 1. 기능
 
 단일 질문의 품목분류·관세 질의에 답한다. 진입점은 `simple/main.py`(CLI), `simple/view/streamlit_app.py`(화면)이며 둘 다 `controller.trade_controller.answer_trade_question()` 을 부른다.

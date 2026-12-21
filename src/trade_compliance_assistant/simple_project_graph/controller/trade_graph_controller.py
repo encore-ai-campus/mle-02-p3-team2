@@ -24,6 +24,7 @@ from common.query_log_config import load_project_environment, log_request, logge
 
 from ..config import LOG_MODULE, LOG_PROJECT, trace_log_path                                                              # 업무·실행 모듈 이름 및 로컬 요청·쿼리 기록 위치
 from ..tracing import OpenAI, describe_request, get_client, record_text, trace_request                                    # 추적 설정별 OpenAI 구현, Trace 메타데이터 기록 함수, 요청 Trace 데코레이터
+from ..model.rule_model import ChoiceAnswers                                                                              # 결과 화면에서 사용자가 고른 답
 from ..model.agent_state_model import TradeState                                                                          # Workflow 최종 State 자료형
 from ..performance import finish_performance, log_request_start, new_work_id, prepare_log_files, start_performance        # 날짜별 로그 파일 준비와 요청 성능 기록
 from ..model.trade_result_model import TradeResult                                                                        # 화면·CLI 에 돌려주는 결과 자료형
@@ -154,7 +155,8 @@ class TradeGraphController:
     # 고급 RAG 기법은 새 검색 계층에 연결되지 않았다. Trace 메타데이터에는 technique=None 으로 기록한다.
     # endregion
     # ==============================================================
-    def answer(self, question: str, *, search_only: bool = False, technique: str | None = None) -> TradeResult:
+    def answer(self, question: str, *, search_only: bool = False, technique: str | None = None,
+               choices: ChoiceAnswers | None = None) -> TradeResult:
         if technique:                                                                                                     # 고급 검색 보조 코드가 현재 Workflow에 연결되지 않아 요청을 거절
             raise NotImplementedError(TECHNIQUE_MESSAGE)                                                                  # 미연결 기능 요청은 Neo4j·LLM 자원을 만들기 전에 호출자에게 알림
 
@@ -186,7 +188,7 @@ class TradeGraphController:
                 workflow = self.create_workflow(client, repository, search)                                               # Agent Service를 조립한 Workflow 생성
                 performance.stages["setup"] = perf_counter() - started                                                    # Controller 초기화(자원·Workflow 조립) 시간
                 workflow_started = perf_counter()                                                                         # Workflow 실행 시간 측정 시작
-                state: TradeState = workflow.run(question, search_only)                                                   # Agent 실행과 분기는 조립한 Workflow에 위임
+                state: TradeState = workflow.run(question, search_only, choices=choices)                                  # Agent 실행과 분기는 조립한 Workflow에 위임
                 performance.stages["workflow"] = perf_counter() - workflow_started                                        # Agent 실행 전체 시간
                 performance.agents = [{"agent": entry["agent"], "seconds": entry["seconds"]} for entry in state.get("agent_log", [])]  # Agent별 실행 시간
                 result_started = perf_counter()                                                                           # 결과 조립·정책 재확인 시간 측정 시작
@@ -287,9 +289,13 @@ class TradeGraphController:
                    "agent_log": state.get("agent_log", []), "llm_usage": state.get("llm_usage"),
                    "recovery": state.get("recovery"), "graph": None if hidden else state.get("graph"),
                    "verification_history": state.get("verification_history", [])}                                         # 그래프 추적·Supervisor 이력·Verification 이력을 응답 계약에 병합
+        result |= {"rule_path": None if hidden else state.get("rule_path"), "badge": None if hidden else state.get("badge"),  # 규정 단계 경로·근거 등급
+                   "branch_points": [] if hidden else state.get("branch_points") or [], "choices": state.get("choices") or {}}  # 갈림 지점과 이번 실행에 받은 사용자 답
+
         if repository.load_policy().signature != search.policy.signature:                                                 # 처리 중 정책 변경 시 이전 정책으로 마련한 그래프·근거를 포함해 응답을 정리
             result |= SEARCH_RESULT_EMPTY | {"status": "WITHHELD", "withheld_reason": "POLICY_CHANGED",
                                              "answer": POLICY_CHANGED_ANSWER, "notices": [], "verification": None,
+                                             "rule_path": None, "badge": None, "branch_points": [],
                                              "graph": None, "verification_history": []}                                   # 정책 변경 시 검색 결과·그래프·검증 기록을 모두 폐기
         get_client().update_current_span(metadata={                                                                       # 상태·종료 사유·복구·사용량을 요청의 외부 추적 메타데이터에 추가
             "status": result["status"], "end_reason": result.get("withheld_reason") or result.get("blocked_reason"),
@@ -303,8 +309,9 @@ class TradeGraphController:
 # ==============================================================
 @logged_request(LOG_PROJECT, LOG_MODULE, TradeGraphController.MODE)
 @trace_request
-def answer_trade_graph_question(question: str, *, search_only: bool = False, technique: str | None = None) -> TradeResult:
-    result: TradeResult = TradeGraphController().answer(question, search_only=search_only, technique=technique)           # Controller가 요청 단위 자원·Workflow·최종 정책 검사를 수행
+def answer_trade_graph_question(question: str, *, search_only: bool = False, technique: str | None = None,
+                                choices: ChoiceAnswers | None = None) -> TradeResult:
+    result: TradeResult = TradeGraphController().answer(question, search_only=search_only, technique=technique, choices=choices)  # Controller가 요청 단위 자원·Workflow·최종 정책 검사를 수행
     result["cited_ids"] = (list(dict.fromkeys(CITATION.findall(result["answer"])))
                            if result["status"] == "ANSWERED" else [])                                                     # 답변 상태일 때만 인용 ID를 첫 등장 순서대로 추출
     write_trace(question.strip(), result)                                                                                 # 질문과 결과를 로컬 검증 기록에 함께 남김

@@ -333,12 +333,14 @@ Planner가 하는 일을 조금 더 나누면 다음과 같다.
 
 | 항목 | 기본판 (`simple`, `simple_graph`) | 실전판 (`simple_project`, `simple_project_graph`) |
 |---|---|---|
-| 노드 | `supervisor`, `planner`, `retrieval_agent`, (`graph_agent`), `data_agent`, `answer_agent`, `code_check` | `input_guard`, `supervisor`, `planner`, `retrieval_agent`, (`graph_agent`), `data_agent`, `answer_agent`, `verification_agent`, `output_guard` |
+| 노드 | `supervisor`, `planner`, `retrieval_agent`, (`graph_agent`), `rule_agent`, `data_agent`, `answer_agent`, `code_check` | `input_guard`, `supervisor`, `planner`, `retrieval_agent`, (`graph_agent`), `rule_agent`, `data_agent`, `answer_agent`, `verification_agent`, `output_guard` |
 | 종료 | `code_check`가 `ANSWERED` 또는 보류(`CHECK_FAILED`)로 종료 후 `END` | Verification 판정 → 출력 검사 → `END` |
 | 검사 | `check_answer`(인용·세율·번호), `check_stance_wording`을 코드로만 수행 | 코드 검사 + LLM 검증 + NeMo Guardrails 3단계 |
 | 복구 | 없음. 실패하면 보류하고 다시 만들지 않음 | 요청당 1회 |
 | 단계 상한 | 없음(각 Agent가 State 값이 없을 때만 한 번 실행) | Supervisor 12회, `recursion_limit` 50 |
 | 보류 사유 표기 | 대문자(`OUT_OF_SCOPE`, `NO_EVIDENCE`, `CHECK_FAILED`) | 소문자(`out_of_scope`, `insufficient_evidence` 등) |
+| 규정 단계 (2026-12-21, 기본판 `e900485`·실전판 `e5edc07`) | `rule_agent`: HS 번호 없는 분류·관세 질문에서 검색(·관계 탐색) 뒤, 관세율 조회 전에 한 번. 류 → 부·류의 주 → 호로 후보를 좁히고 갈림 질문·근거 등급을 만든다. `decide`에 `plan.rule_navigation`이고 `rule_path`가 없으면 배정하는 규칙 한 줄, State에 `choices`·`rule_path`·`badge`·`branch_points`가 더해졌다. 기본 켬, `TRADE_RULE_NAVIGATION=0`이면 끔 | 있음(같은 위치). `rule_agent`가 HS 후보까지 만들고 `data_agent`는 그 후보를 그대로 쓴다. `decide`는 `rule_path`나 `hs_candidates`가 없으면 배정하므로, 다시 검색해 후보가 지워지면 앞의 경로로 후보만 다시 만든다(규정 단계 모델 재호출 없음). `AGENT_STATE`에 `rule_agent`의 읽기·쓰기 키가 선언돼 있다. 근거 등급 A는 `output_guard`가 검증 판정 "근거와 일치"와 출력 검사 통과를 확인한 뒤에만 남긴다 |
+| 이어서 답하기 | 사용자 답(`choices`)을 원래 질문 뒤에 붙여 그래프를 처음부터 다시 돌린다(멈춤·재개 없음). 입력창에 쓴 말은 `Workflow.run`이 그래프 전에 사실·질문·모름으로 나눈다 | 같음. 검증 모델은 질문 끝의 `[사용자가 답한 사실]`·`[이번 차례]`와 `[규정 단계]`를 근거로 본다 |
 
 기본판 소스: [simple](../../simple/service/trade_workflow_service.py), [simple_graph](../../simple_graph/service/trade_workflow_service.py), 각 [supervisor](../../simple/service/trade_supervisor_service.py).
 

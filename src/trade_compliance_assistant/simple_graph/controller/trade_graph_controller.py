@@ -25,6 +25,7 @@ from ..service.trade_search_service import TradeSearchService                   
 from ..service.trade_workflow_service import TradeWorkflowService, ignore_progress                                                           # Agent 노드와 Supervisor 분기를 실행
 from ..model.agent_state_model import ProgressCallback, TradeState                                                                           # Workflow 최종 State 와 진행 콜백 자료형
 from ..model.trade_result_model import TradeResult                                                                                           # 화면·CLI 에 돌려주는 결과 자료형
+from ..model.rule_model import ChoiceAnswers                                                                                                 # 결과 화면에서 사용자가 고른 답
 from ..performance import add_stage, finish_performance, log_request_start, new_work_id, prepare_log_files, start_performance                # 날짜별 로그 파일 준비와 요청 성능 기록
 
 logger = logging.getLogger(__name__)                                                                                                         # 요청 단계와 실패 사유를 기록하는 모듈 Logger
@@ -108,7 +109,8 @@ def withheld(result: TradeResult, reason: str, answer: str) -> TradeResult:
 def policy_changed(result: TradeResult) -> TradeResult:
     """처리 중에 정책이 바뀐 요청은 이전 정책으로 모은 자료와 답을 모두 버린다."""
     cleared = {"documents": [], "chunk_hits": [], "hs_candidates": [], "code_names": {}, "gaps": [],                                         # 이전 정책으로 수집한 원문·검색·그래프·답변 보조 자료를 모두 비움
-               "restrictions": [], "graph_documents": [], "graph": None, "usage_notices": [], "notices": [], "problems": []}
+               "restrictions": [], "graph_documents": [], "graph": None, "usage_notices": [], "notices": [], "problems": [],
+               "rule_path": None, "badge": None, "branch_points": []}
     return withheld(result | cleared, "POLICY_CHANGED", POLICY_CHANGED_ANSWER)                                                               # 복사한 결과에서 민감 결과를 비우고 변경 사유를 표시
 
 
@@ -143,7 +145,8 @@ class TradeGraphController:
     # 보류 사유는 정책 변경·제한, 범위 밖, 근거 부족, 모델 보류, 검사 실패로 구분한다.
     # endregion
     # ==============================================================
-    def run(self, question: str, search_only: bool = False, progress: ProgressCallback = ignore_progress) -> TradeResult:
+    def run(self, question: str, search_only: bool = False, progress: ProgressCallback = ignore_progress,
+            choices: ChoiceAnswers | None = None) -> TradeResult:
         question = question.strip()                                                                                                          # 앞뒤 공백을 제거한 값으로 입력을 확인하고 검색
 
         if not question:                                                                                                                     # 공백 제거 뒤에도 질문 내용이 남았는지 확인
@@ -156,7 +159,7 @@ class TradeGraphController:
             search: TradeSearchService = TradeSearchService(client, repository)                                                              # 요청 정책과 검색 문서 색인을 가진 검색 Service
             respond_started = perf_counter()                                                                                                 # Agent 실행·결과 조립 시간 측정 시작
             result = self.respond(search, TradeGraphSearchService(repository), client, question,                                      # 검색과 Graph 탐색 Service를 같은 요청 자원에 연결
-                                  search_only, progress)
+                                  search_only, progress, choices)
 
             # 돌려주기 직전에 정책을 다시 읽는다. 읽지 못하면 예외로 끝나 결과를 내지 않는다.
             add_stage("respond", perf_counter() - respond_started)                                                                           # Agent 실행과 결과 조립 시간
@@ -170,12 +173,14 @@ class TradeGraphController:
     # SQL·검색·그래프·답변 Service가 연결된 Workflow를 실행해 최종 State를 화면 반환값으로 변환
     # ==============================================================
     def respond(self, search: TradeSearchService, graph_search: TradeGraphSearchService, client: OpenAI,
-                question: str, search_only: bool, progress: ProgressCallback) -> TradeResult:
+                question: str, search_only: bool, progress: ProgressCallback,
+                choices: ChoiceAnswers | None = None) -> TradeResult:
         workflow: TradeWorkflowService = TradeWorkflowService(TradePlannerService(client, search), search, graph_search,                     # Controller가 준비한 검색·그래프·답변 객체를 Workflow에 조립
                                         TradeAnswerService(client), progress)
-        state: TradeState = workflow.run(question, search_only)                                                                              # 질문과 검색 전용 플래그를 시작 State로 전달
+        state: TradeState = workflow.run(question, search_only, choices)                                                                     # 질문과 검색 전용 플래그를 시작 State로 전달
         result: TradeResult = {key: state.get(key) or empty() for key, empty in RESULT_LISTS.items()}                                        # 키가 없거나 값이 비어 있으면 함수로 새 기본 목록이나 사전을 생성
-        result |= {key: state.get(key) for key in ("analysis", "reference", "withheld_reason", "graph")}                                     # 옵션 상태 및 그래프 추적 정보를 결과에 병합
+        result |= {key: state.get(key) for key in ("analysis", "reference", "withheld_reason", "graph", "rule_path", "badge")}               # 옵션 상태 및 그래프 추적 정보를 결과에 병합
+        result |= {"branch_points": state.get("branch_points") or [], "choices": state.get("choices") or {}}                                 # 갈림 지점과 이번 실행에 받은 사용자 답
         result["status"] = state["status"]                                                                                                   # 화면 분기에서 반드시 필요한 상태를 복사
 
         if state["status"] != "SEARCH_ONLY":                                                                                                 # 검색만 실행한 결과는 answer 키를 만들지 않음
@@ -192,7 +197,8 @@ class TradeGraphController:
 # 검색 전용과 보류에는 인용 ID를 비우고 정상 답변에서는 정규식으로 추출한다.
 # ==============================================================
 @logged_request(LOG_PROJECT, LOG_MODULE, "GraphRAG")
-def answer_trade_graph_question(question: str, *, search_only: bool = False, progress: ProgressCallback = ignore_progress) -> TradeResult:
+def answer_trade_graph_question(question: str, *, search_only: bool = False, progress: ProgressCallback = ignore_progress,
+                                choices: ChoiceAnswers | None = None) -> TradeResult:
 
     with log_request(LOG_PROJECT, LOG_MODULE, "GraphRAG") as request:                                                                        # 이미 시작한 요청 로그를 이어받아 요청 ID를 읽는다
         prepare_log_files(request)                                                                                                           # 날짜가 바뀌었으면 오늘 폴더의 로그 파일로 옮김
@@ -202,7 +208,7 @@ def answer_trade_graph_question(question: str, *, search_only: bool = False, pro
         failure: BaseException | None = None                                                                                                 # 성능 기록에 남길 실패 예외(성공 시 None)
 
         try:
-            result: TradeResult = TradeGraphController().run(question, search_only, progress)                                                # 요청 전용 Controller 가 자원 확보부터 정책 재확인까지 수행
+            result: TradeResult = TradeGraphController().run(question, search_only, progress, choices)                                       # 요청 전용 Controller 가 자원 확보부터 정책 재확인까지 수행
             performance.agents = [{"agent": entry["agent"], "seconds": entry["seconds"]} for entry in result.get("agent_log", [])]           # Agent별 실행 시간
             result_status = result["status"]                                                                                                 # 성능 기록에 남길 응답 상태
             performance.verification = result.get("verification_history", [])                                                                # 터미널 요약에 쓸 검증 이력

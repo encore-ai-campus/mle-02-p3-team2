@@ -6,6 +6,7 @@ from typing import Annotated, Literal, NotRequired, TypedDict                   
 
 from .evidence_model import CaseDocument, EvidenceDocument, RagDocument, TariffDocument  # 근거 문서 자료형
 from .search_model import ChunkHitView, HsCandidate                                      # 검색 청크·HS 후보 자료형
+from .rule_model import ChoiceAnswers, RulePath                                          # 규정 단계 결과와 사용자 답
 
 
 # ==============================================================
@@ -20,6 +21,7 @@ class SearchPlan(TypedDict):
     search: bool                                                                         # 결정 사례·해석 규정 검색이 필요한가
     data: bool                                                                           # HS 후보·관세율 SQL 조회가 필요한가
     tariff: bool                                                                         # 관세율 조회를 묻는 질문인가
+    rule_navigation: NotRequired[bool]                                                   # 규정 단계(류 → 주 → 호)로 후보와 갈림 질문을 만들 것인가
     hs_selection: bool                                                                   # 모델이 HS 6자리 후보를 골라야 하는가
     rule_first: bool                                                                     # 해석 규정 근거를 사례보다 앞에 두는가
     queries: list[str]                                                                   # 검색에 쓸 문장 목록(비교 대상 포함)
@@ -127,6 +129,7 @@ class GuardResult(TypedDict, total=False):
 class TradeState(TypedDict, total=False):
     question: str                                                                        # 모든 Agent가 참조하는 원 질문
     search_only: bool                                                                    # 답변 생성 없이 검색 결과만 반환하는 요청인지
+    choices: ChoiceAnswers                                                               # 앞 결과 화면에서 사용자가 고른 답(류 맞다·아니다, 갈림 질문 답, 입력창 말)
     # Supervisor가 기록하고 다음 노드를 정하는 State
     next_agent: str                                                                      # Supervisor가 다음으로 보낼 Agent 이름
     route_reason: str                                                                    # 해당 Agent를 선택한 규칙 기반 이유
@@ -150,6 +153,10 @@ class TradeState(TypedDict, total=False):
     evidence: list[RagDocument]                                                          # 결정 사례·해석 규정 문서
     chunk_hits: list[ChunkHitView]                                                       # 청크 검색 방식별 점수·순위
     target_candidates: dict[str, list[str]]                                              # 비교 대상 → 해당 품명의 결정 사례 ID
+    # Rule Agent (규정 단계)
+    rule_path: RulePath                                                                  # 류 → 주 → 호 경로와 갈림 질문
+    badge: str                                                                           # 답변 전체 근거 등급(A·B·C·보류)
+    branch_points: list[str]                                                             # 분류가 갈리는 지점 문장
     # Data Agent가 선택한 HS 코드와 정확 조회 결과
     target_evidence: dict[str, list[str]]                                                # 비교 대상 → 품목·코드가 함께 맞는 사례 ID
     hs_candidates: list[HsCandidate]                                                     # 구성품별 검토 대상 HS 코드 후보

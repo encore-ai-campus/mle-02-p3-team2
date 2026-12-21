@@ -1,7 +1,7 @@
 """워크플로 Service: Supervisor 가 State 를 보고 Agent 를 골라 실행하는 LangGraph StateGraph 입니다.
 
     START → input_guard ──(위험·무역과 무관)──→ END
-                └→ supervisor ⇄ planner / retrieval_agent / data_agent / answer_agent / verification_agent
+                └→ supervisor ⇄ planner / retrieval_agent / rule_agent / data_agent / answer_agent / verification_agent
                        └──(종료)──→ output_guard → END
 질문과 실행 결과에 따라 거치는 Agent 가 다릅니다. Agent 가 읽고 쓰는 State 항목은 AGENT_STATE 에 있고,
 선언하지 않은 항목을 쓰면 실행을 중단합니다. 객체는 요청마다 새로 만들므로 요청 사이에 상태가 섞이지 않습니다.
@@ -30,6 +30,11 @@ from .trade_guard_service import BLOCKED_ANSWER, TradeGuardService              
 from .trade_planner_service import TradePlannerService                                                                    # 질문 분석과 검색 계획 수립
 from .trade_search_service import TradeSearchService                                                                      # 문서·HS 코드·관세 자료 검색
 from .trade_verification_service import TradeVerificationService                                                          # 생성 답변의 근거와 정책 검증
+from .trade_evidence_grade_service import ADVANCE_RULING, GRADE_LABELS, answer_badge, branch_points, final_grades, grade_candidates  # 근거 등급·갈림 지점·사전심사 안내
+from .trade_rule_navigation_service import RuleNavigator, question_with_facts, tidy_choices, with_said                    # 규정 단계(류 → 주 → 호)와 사용자 답 붙이기
+from ..config import HS_NAME_TOP_K, RULE_NOTE_BUDGET, RULE_NOTE_UNITS                                                     # 품명 검색·규정 문서 상한
+from ..model.rule_model import ChoiceAnswers, RulePath                                                                    # 사용자 답과 규정 단계 결과
+from ..model.evidence_model import RuleDocument                                                                           # 규정 단계가 덧붙이는 부·류의 주 문서
 
 logger = logging.getLogger(__name__)                                                                                      # Supervisor 배정과 단계 오류를 기록
 
@@ -54,11 +59,13 @@ AGENT_STATE = {
                 ("analysis", "reference", "plan", "restrictions", "replan")),
     "retrieval_agent": (("question", "analysis", "plan"),
                         ("evidence", "code_names", "chunk_hits", "target_candidates")),
-    "data_agent": (("question", "analysis", "plan", "reference", "restrictions", "evidence", "code_names",
+    "rule_agent": (("question", "analysis", "evidence", "choices", "rule_path"),
+                   ("rule_path", "hs_candidates", "evidence", "badge", "branch_points")),
+    "data_agent": (("question", "analysis", "plan", "reference", "restrictions", "evidence", "code_names", "hs_candidates",
                     "target_candidates"),
                    ("hs_candidates", "code_names", "tariffs", "gaps", "target_evidence")),
     "answer_agent": (("question", "analysis", "documents", "hs_candidates", "code_names", "gaps", "restrictions",
-                      "recovery", "previous_problems", "plan", "target_evidence"),
+                      "rule_path", "badge", "branch_points", "recovery", "previous_problems", "plan", "target_evidence"),
                      ("answer", "grounds", "status", "blocked_reason", "answer_mode")),
     "verification_agent": (("question", "answer", "grounds", "documents", "hs_candidates", "restrictions",
                             "analysis", "plan", "reference", "target_evidence"),
@@ -150,11 +157,21 @@ class TradeWorkflowService:
     #   technique: 고급 RAG 기법은 새 검색 계층에 연결되지 않아 읽지 않는다. Controller 와 호출 시그니처를 맞추려고 유지한다.
     #   반환: 최종 State에 이 요청의 LLM 호출·토큰 합계를 추가한 dict
     # ==============================================================
-    def run(self, question: str, search_only: bool = False, technique: str | None = None) -> TradeState:
+    def run(self, question: str, search_only: bool = False, technique: str | None = None,
+            choices: ChoiceAnswers | None = None) -> TradeState:
+        if choices and choices.get("said"):                                                                               # 입력창에 직접 쓴 말이 있으면 사실·질문·모름으로 나눔 (모델 1번)
+            choices = with_said(self.planner.client, choices)
+        choices = tidy_choices(choices) if choices else {}                                                                # 같은 답 한 번·반대 답 정리·최근 상한
+
+        if choices:                                                                                                       # 이어서 답하는 차례면 무엇이 붙었는지 한 줄 (PC 로그로 입력창 말 나누기가 돌았는지 확인)
+            logger.info("이어서 답하기: 쌓인 사실 %d · 이번 차례 사실 %d · 물은 것 %d · 모르는 것 %d · 류 맞다 %d · 류 아니다 %d",
+                        len(choices["facts"]), len(choices.get("turn_facts") or []), len(choices.get("turn_questions") or []),
+                        len(choices.get("turn_unknowns") or []), len(choices["confirmed_chapters"]), len(choices["rejected_chapters"]))
+        question = question_with_facts(question, choices)                                                                 # 사용자가 답한 사실은 질문 뒤에 붙여 질문에 적힌 사실로 읽힘
         compile_started = perf_counter()                                                                                  # StateGraph 조립·compile 시간 측정 시작
         graph: CompiledStateGraph = self.build()                                                                          # 요청마다 새로 조립해 compile(재사용하지 않음)
         add_stage("compile", perf_counter() - compile_started)                                                            # compile 시간(workflow 단계 시간 안에 포함됨)
-        state = graph.invoke({"question": question, "search_only": search_only},                                          # 시작 State에는 외부 입력만 넣음
+        state = graph.invoke({"question": question, "search_only": search_only, "choices": choices},                      # 시작 State에는 외부 입력만 넣음
                              config={"callbacks": [self.usage], "recursion_limit": RECURSION_LIMIT})                      # callback과 최종 순환 상한을 실행 설정으로 전달
         return {**state, "llm_usage": self.usage.totals}                                                                  # **state 복사 뒤 사용량 결과 키를 덧붙임
 
@@ -172,7 +189,7 @@ class TradeWorkflowService:
         builder: StateGraph = StateGraph(TradeState)                                                                      # 노드가 공유하는 State 스키마로 그래프 생성
         builder.add_node("input_guard", self.input_guard_node)                                                            # 첫 질문 안전 검사를 담당하는 Node 등록
         builder.add_node("supervisor", self.supervisor_node)                                                              # 다음 Agent를 정하는 규칙 Node 등록
-        agents: dict[str, AgentWork] = {"planner": self.plan_work, "retrieval_agent": self.retrieval_work, "data_agent": self.data_work,
+        agents: dict[str, AgentWork] = {"planner": self.plan_work, "retrieval_agent": self.retrieval_work, "rule_agent": self.rule_work, "data_agent": self.data_work,
                                         "answer_agent": self.answer_work, "verification_agent": self.verification_work}   # 이름과 각 업무 Node 함수 대응
 
         for name, work in agents.items():                                                                                 # 선언된 Agent별로 실행 래퍼와 왕복 Edge를 같은 방식으로 등록
@@ -328,14 +345,74 @@ class TradeWorkflowService:
                                          plan["rule_first"], plan["wider"], plan["targets"])                              # **는 분석 dict 키를 QuestionAnalysis 생성자 인자로 전달
 
     # ==============================================================
+    # 규정 단계: 류 → 부·류의 주 → 호로 후보 호를 좁히고 갈림 질문을 만든 뒤
+    # 그 호 아래 번호와 사례 결정 번호에서 HS 후보를 고르고 근거 등급(검증 전)을 붙인다.
+    # 재검색으로 후보·근거가 지워진 뒤에는 앞의 경로를 다시 쓰고 후보·주 근거만 새로 만든다(규정 단계 모델 호출 없음).
+    # ==============================================================
+    def rule_work(self, state: TradeState) -> TradeState:
+        analysis: QuestionAnalysis = QuestionAnalysis(**state["analysis"])                                                # 분석 dict를 검증된 모델로 복원
+        evidence: list = state.get("evidence") or []                                                                      # 근거 검색 결과(사례·규정)
+        cases: list[CaseDocument] = [doc for doc in evidence if doc["kind"] == "case"]                                    # 후보 풀에 붙일 결정 사례
+        corpus = self.search.corpus                                                                                       # 요청이 쓰는 품명 행·청크 색인
+        navigator = RuleNavigator(self.search.client, corpus.headings, corpus.chunks,
+                                  lambda query: corpus.search_headings(query, HS_NAME_TOP_K))                             # 모델 실패 때 쓸 품명 검색(질문 → HS6 목록)
+        path: RulePath = state.get("rule_path") or navigator.navigate(state["question"], analysis, state.get("choices"))  # 질문·분석·사용자 답 → 류·호·갈림 질문
+        judgment = judge(analysis)                                                                                        # 확정 상태(등급 판정에 씀)
+        candidates: list[HsCandidate] = grade_candidates(
+            self.search.hs_candidates(state["question"], analysis, cases, path), cases, judgment, set(corpus.heading_by_code))  # 규정 호 아래 번호 + 사례 번호 → 후보 → 등급
+        notes: list[RuleDocument] = self.note_documents(evidence, path, navigator)                                        # 답변 근거로 덧붙일 부·류의 주 원문
+        logger.info("Agent rule_agent: %s", {"chapters": [f"{row['chapter']}:{row['status']}" for row in path["chapters"]],
+                                             "headings": [row["heading"] for row in path["headings"]], "questions": len(path["questions"]),
+                                             "answered_facts": len(path["answered_facts"]), "llm_calls": navigator.calls,
+                                             "reused": "rule_path" in state and state["rule_path"] is not None,
+                                             "fallback": path["fallback"], "candidates": [item["hs6"] for item in candidates]})
+        return {"rule_path": path, "hs_candidates": candidates, "evidence": [*evidence, *notes],
+                "badge": answer_badge(candidates, judgment), "branch_points": branch_points(candidates, path)}
+
+    # ==============================================================
+    # 규정 단계가 읽은 부·류의 주를 답변 근거 문서로 덧붙인다 (단위마다 모든 청크)
+    # 류의 주를 먼저(주로 제외된 류 → 고른 호의 류 순서), 그다음 부의 주를 넣는다. 단위는 RULE_NOTE_UNITS 까지이고,
+    # 글자 수 합계가 RULE_NOTE_BUDGET 을 넘는 단위는 통째로 뺀다(첫 단위는 길어도 넣는다). 청크를 반만 넣지 않는다.
+    # 이미 근거에 있는 청크는 빼고 글자 수에도 세지 않는다.
+    # ==============================================================
+    def note_documents(self, evidence: list, path: RulePath, navigator: RuleNavigator) -> list[RuleDocument]:
+        known: set[str] = {doc["id"] for doc in evidence}                                                                 # 이미 근거에 있는 문서 ID
+        chapters: list[str] = [row["chapter"] for row in path["chapters"] if row["note_quote"]]                           # 주 인용이 있는 류 먼저
+        chapters += [row["chapter"] for row in path["headings"]]                                                          # 고른 호의 류
+        ordered: list[str] = list(dict.fromkeys(chapters))                                                                # 중복 없는 류 순서
+        units: list[str] = [navigator.note_units(chapter)[-1] for chapter in ordered]                                     # 류의 주 먼저
+        units += [unit for chapter in ordered for unit in navigator.note_units(chapter)[:-1]]                             # 부의 주는 뒤에
+        found: list[RuleDocument] = []                                                                                    # 덧붙일 규정 문서
+        used: int = 0                                                                                                     # 넣은 단위 수
+        length: int = 0                                                                                                   # 넣은 원문 글자 수 합계
+
+        for unit in dict.fromkeys(unit for unit in units if navigator.note_chunks(unit)):                                 # 적재된 주만, 같은 부의 주는 한 번만
+            documents = [document for chunk in navigator.note_chunks(unit)
+                         if (document := self.search.rule_document(chunk))["id"] not in known]                            # 단위의 새 청크 → 규정 문서
+            size: int = sum(len(document["text"]) for document in documents)                                              # 이 단위가 더할 글자 수
+
+            if not documents:                                                                                             # 청크가 모두 이미 근거에 있음
+                continue
+
+            if used >= RULE_NOTE_UNITS or (found and length + size > RULE_NOTE_BUDGET):                                   # 단위 수·예산을 넘으면 통째로 뺌
+                logger.info("규정 단계 근거에서 뺀 주: %s (%d자)", unit, size)                                                       # 뺀 단위를 요청 로그에 남김
+                continue
+            found += documents
+            known.update(document["id"] for document in documents)
+            used += 1
+            length += size
+        return found
+
+
+    # ==============================================================
     # 선택된 HS 후보와 정책 허용 관세율을 조회해 Data Agent 결과를 구성
     # ==============================================================
     def data_work(self, state: TradeState) -> TradeState:
         plan = state["plan"]                                                                                              # Planner가 세운 검색 계획
         analysis: QuestionAnalysis = QuestionAnalysis(**state["analysis"])                                                # dict 분석을 검증된 객체로 복원
         cases: list[CaseDocument] = [doc for doc in state.get("evidence") or [] if doc["kind"] == "case"]                 # 규정 문서는 빼고 결정 사례만 선택
-        candidates: list[HsCandidate] = (self.search.hs_candidates(state["question"], analysis, cases)                    # 계획에서 고른 경우에만 HS 후보 요청
-                                         if plan["hs_selection"] else [])
+        candidates: list[HsCandidate] = (state["hs_candidates"] if state.get("hs_candidates") is not None                 # 규정 단계가 만든 후보가 있으면 그대로 씀
+                                         else self.search.hs_candidates(state["question"], analysis, cases) if plan["hs_selection"] else [])
         names: dict[str, str] = dict(state.get("code_names") or {})                                                       # 이전 단계의 코드명을 복사해 필요한 이름을 추가
 
         if plan["search"]:                                                                                                # 질문에 적힌 코드의 품목명
@@ -365,7 +442,9 @@ class TradeWorkflowService:
         concept = state["plan"]["concept"]                                                                                # 개념 질문 여부에 따라 HS 번호 정보를 차단
         messages: list[BaseMessage] = self.answer.build_prompt(state["question"], state["documents"], state.get("hs_candidates") or [],
                                                                gaps, {} if concept else state.get("code_names") or {}, concept,
-                                                               state.get("target_evidence"), judgment=judge(QuestionAnalysis(**state["analysis"])))  # 질문·문서·대상별 근거 ID를 프롬프트에 전달
+                                                               state.get("target_evidence"), judgment=judge(QuestionAnalysis(**state["analysis"])),
+                                                               rule_path=state.get("rule_path"), badge=state.get("badge"),
+                                                               branches=state.get("branch_points"))                       # 질문·문서·대상별 근거 ID를 프롬프트에 전달
         grounds = messages[1].content                                                                                     # 사용자 메시지 본문을 Verification에도 동일하게 전달
         direct: str | None = None                                                                                         # 정형 답변이 만들어지면 그 문장
 
@@ -409,12 +488,24 @@ class TradeWorkflowService:
         self.stage = "output_guard"                                                                                       # 오류 로그에서 최종 출력 검사를 식별
         finished = {"steps": ["output_guard"]}                                                                            # 이 노드가 실행됐음을 결과에 기록
 
+        if state.get("rule_path"):                                                                                        # 검증 판정을 반영한 최종 등급(A8)과 배지
+            verdict: str | None = ((state.get("verification") or {}).get("verdict") if state.get("status") == "ANSWERED"
+                                   else "not_answered")                                                                   # 보류·차단이면 배지도 보류
+            candidates: list[HsCandidate] = final_grades(state.get("hs_candidates") or [], verdict)
+            finished |= {"hs_candidates": candidates,
+                         "badge": answer_badge(candidates, judge(QuestionAnalysis(**state["analysis"])), verdict)}
+
         if state.get("status") != "ANSWERED":
             get_client().update_current_span(metadata={"end_reason": state.get("route_reason")})                          # 보류·차단 사유만 trace에 남김
             return finished                                                                                               # 답변이 아닌 상태는 출력 검사·안내 생성을 하지 않음
         blocked: GuardResult = self.guard.check_output(state["question"], state["answer"])                                # 최종 답변을 사용자에게 내보내기 전에 검사
+
+        if blocked and "badge" in finished:                                                                               # 출력 검사에서 막힌 답에는 A 를 남기지 않고 배지는 보류
+            finished |= {"hs_candidates": final_grades(finished["hs_candidates"], "output_blocked"), "badge": "보류"}
         notices: list[str] = [] if blocked else [*state.get("usage_notices", []),
                                                  *build_notices(state["documents"], state.get("hs_candidates") or [],
-                                                                state.get("reference"))]                                  # 차단되지 않은 답에만 자료 사용·HS 안내 추가
+                                                                state.get("reference")),
+                                                 *([f"근거 등급: {finished['badge']} ({GRADE_LABELS[finished['badge']]})", ADVANCE_RULING]
+                                                   if "badge" in finished else [])]                                       # 차단되지 않은 답에만 자료 사용·HS 안내 추가
         get_client().update_current_span(metadata={"end_reason": "output_blocked" if blocked else "answered"})            # trace에는 종료 유형만 남김
         return {**finished, **blocked, "notices": notices}                                                                # 상태 갱신값과 화면 안내를 결과에 병합

@@ -1,7 +1,8 @@
 """Supervisor: State 를 보고 다음에 일할 Agent 를 규칙으로 고릅니다 (LLM 호출 없음).
 
     계획 없음 → planner
-    plan.search 이고 근거 없음 → retrieval_agent        plan.data 이고 조회 전 → data_agent
+    plan.search 이고 근거 없음 → retrieval_agent        plan.rule_navigation 이고 후보 전 → rule_agent
+    plan.data 이고 조회 전 → data_agent
     근거가 모이면 → answer_agent → verification_agent → 판정에 따라
         supported 종료 / unsupported·conflicting 답변 재생성 / insufficient 재검색 / 그 밖 보류
 복구(재생성 또는 재검색)는 요청당 1회, Supervisor 배정은 12회까지입니다.
@@ -58,6 +59,9 @@ def pending_work(state: TradeState) -> SupervisorUpdate | None:
         return send("planner", "근거가 부족해 검색 계획을 다시 세움")                                                                                                         # 재검색 전에 Planner가 질의 계획을 갱신
     if plan["search"] and state.get("evidence") is None:                                                                                                       # 검색 완료 후 evidence가 빈 목록이어도 여기서는 다시 실행하지 않음
         return send("retrieval_agent", "결정 사례·해석 규정 근거가 필요함")                                                                                                  # None은 아직 미실행이므로 사례·규정 검색 Agent를 배정
+    if plan.get("rule_navigation") and (state.get("rule_path") is None or state.get("hs_candidates") is None):
+        return send("rule_agent", "규정 단계(류 → 주 → 호)로 후보와 갈림 질문을 만듦")                                                                                           # 재검색 뒤에는 앞 경로를 다시 쓰고 후보·근거만 새로 만든다
+
     if plan["data"] and state.get("tariffs") is None:                                                                                                          # 아직 조회 결과가 없는 경우에만 Data Agent를 배정
         return send("data_agent", "HS 후보·관세율 조회가 필요함")                                                                                                         # HS 후보와 관세율의 정확 조회를 요청
     return None                                                                                                                                                # 계획된 작업이 모두 수행됨

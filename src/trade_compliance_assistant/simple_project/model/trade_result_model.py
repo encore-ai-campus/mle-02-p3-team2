@@ -5,6 +5,7 @@ from typing import NotRequired, TypedDict                                       
 from .agent_state_model import AgentLogEntry, DataRestriction, LlmUsage, QuestionReference, SearchPlan, VerificationReport  # Agent 공유 자료형
 from .evidence_model import EvidenceDocument                                                                                # 근거 문서 자료형
 from .search_model import ChunkHitView, HsCandidate                                                                         # 검색 청크·HS 후보 자료형
+from .rule_model import ChoiceAnswers, RulePath                                                                             # 규정 단계 결과와 사용자 답
 
 
 # ==============================================================
@@ -30,6 +31,10 @@ class TradeResult(TypedDict, total=False):
     answer: str                                                                                                             # 사용자에게 반환할 답변. 검색 전용이면 없다
     verification: VerificationReport | None                                                                                 # 최종 검증 판정
     withheld_reason: str | None                                                                                             # 보류 사유 코드
+    rule_path: NotRequired[RulePath | None]                                                                                 # 규정 단계 경로(류·주·호·갈림 질문). 규정 단계를 안 쓰면 None
+    badge: NotRequired[str | None]                                                                                          # 답변 전체 근거 등급(A·B·C·보류)
+    branch_points: NotRequired[list[str]]                                                                                   # 분류가 갈리는 지점 문장
+    choices: NotRequired[ChoiceAnswers]                                                                                     # 이번 실행에 넘어온 사용자 답
     blocked_reason: str | None                                                                                              # 차단 사유 코드
     hs_candidates: list[HsCandidate]                                                                                        # 구성품별 HS 후보
     code_names: dict[str, str]                                                                                              # HS 코드 → 품명

@@ -281,7 +281,7 @@ ORDER BY hs_code                                                                
 
 **실제 실행 결과.** [실측 12-19] 5,613행, 약 2.0~2.4초.
 
-**다음 단계로 넘기는 값.** 품명 BM25 색인과 `heading_by_code`. `data_agent`의 `hs_candidates`(구성품 이름으로 BM25 상위 8개 품명 → HS 후보 풀), `code_names`, `edition_notices`가 쓴다.
+**다음 단계로 넘기는 값.** 품명 BM25 색인과 `heading_by_code`. `data_agent`의 `hs_candidates`(구성품 이름으로 BM25 상위 8개 품명 → HS 후보 풀), 규정 단계 `rule_agent`의 호 이름 목록(4자리 호 이름)과 고른 호 아래 6자리 후보 풀(규정 단계가 켜져 있으면 품명 BM25는 호를 하나도 못 골랐을 때만), `code_names`, `edition_notices`가 쓴다.
 
 ### 3.2 주 경로 쿼리 (실행 순서대로)
 

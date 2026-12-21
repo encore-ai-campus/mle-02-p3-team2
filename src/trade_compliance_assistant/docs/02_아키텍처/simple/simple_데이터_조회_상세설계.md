@@ -179,7 +179,7 @@ LEFT JOIN TRADE_COMPLIANCE_ASSISTANT.TCA_SOURCE_TERMS T                         
 | 언제 | 코퍼스 캐시 `CORPUS["oracle"]`이 없거나 키(정책 서명, 조회 당일)가 다를 때만. 보통 프로세스 시작(화면 `warm_up`) 또는 첫 질문에 한 번이고, 날짜가 바뀌거나 정책이 바뀌면 다시 실행된다. 이후 요청은 캐시를 쓴다 |
 | 목적 | 정책이 허용한 결정 사례·해석 규정 청크를 **전부** 읽어 Python이 BM25 색인을 만들게 한다. 순위를 매기지 않고 색인 재료만 준다. 청크가 속한 최상위 단위(연번·통칙·주)와 그 결정 ID를 함께 읽는다 |
 | 호출 경로 | `shared_resources()` → `TradeSearchService.corpus` → `TradeRepository.load_chunks(policy)` → `select("select_chunks")` |
-| 결과를 쓰는 곳 | `Corpus(chunks, headings)`가 `unit_locator + chunk_body`를 Kiwi로 토큰화해 BM25 색인을 만들고 `by_id`(청크 ID → 행) 사전을 보관한다. R-5의 키워드 검색(`search_chunks`), 벡터 결과의 청크 행 복원, 해석 규정 근거 찾기(`find_rule`), 결정 ID 수집(`case_documents`)이 이 데이터를 쓴다. `retrieval_agent`가 사용한다. |
+| 결과를 쓰는 곳 | `Corpus(chunks, headings)`가 `unit_locator + chunk_body`를 Kiwi로 토큰화해 BM25 색인을 만들고 `by_id`(청크 ID → 행) 사전을 보관한다. R-5의 키워드 검색(`search_chunks`), 벡터 결과의 청크 행 복원, 해석 규정 근거 찾기(`find_rule`), 결정 ID 수집(`case_documents`)이 이 데이터를 쓴다. `retrieval_agent`가 사용한다. 규정 단계 `rule_agent`도 여기서 부·류의 주 청크(`CLASSIFICATION_RULE`)를 단위 이름으로 골라 모델 입력과 답변 근거(`RULE:`)로 쓴다(새 SQL 없음). |
 
 **입력 값**
 
@@ -253,7 +253,7 @@ ORDER BY C.DOC_ID, C.SEM_CHUNK_NO                                               
 | 언제 | I-5와 같은 코퍼스 캐시를 만들 때만. 기준일은 **조회 당일**이다(코퍼스를 만드는 시점의 `today_text()`, 질문의 기준일이 아님) |
 | 목적 | 기준일에 유효한 한국 HSK 판본 **하나**를 골라, 허용 원천에 근거가 있는 6자리 소호의 품명과 4자리 상위 호 품명을 모두 읽는다. 품명 BM25의 색인 재료다 |
 | 호출 경로 | `TradeSearchService.corpus` → `TradeRepository.load_hs_headings(policy)` → `select("select_hs_headings")` |
-| 결과를 쓰는 곳 | `Corpus`가 `heading_name_ko + name_ko + name_en`으로 품명 BM25 색인과 `heading_by_code`(코드 → 행)를 만든다. `data_agent`의 `hs_candidates`(구성품 이름으로 BM25 상위 8개 품명 → HS 후보 풀), `retrieval_agent`의 `code_names`(결정 HS6의 품명 표시), `edition_notices`(판본 기간 안내)가 쓴다. |
+| 결과를 쓰는 곳 | `Corpus`가 `heading_name_ko + name_ko + name_en`으로 품명 BM25 색인과 `heading_by_code`(코드 → 행)를 만든다. `data_agent`의 `hs_candidates`(구성품 이름으로 BM25 상위 8개 품명 → HS 후보 풀), 규정 단계 `rule_agent`의 호 이름 목록(4자리 호 이름)과 고른 호 아래 6자리 후보 풀(5.4절), `retrieval_agent`의 `code_names`(결정 HS6의 품명 표시), `edition_notices`(판본 기간 안내)가 쓴다. |
 
 **입력 값**
 
@@ -567,7 +567,7 @@ WHERE  D.CLSF_DCSN_ID IN (                                                      
 | 언제 | R-7을 실행하면 항상 바로 뒤에 실행한다(R-7이 0행이어도 빈 목록으로 실행). 캐시 없음 |
 | 목적 | 결정이 낸 HS 번호를 읽는다. 변경 전(`PREVIOUS`)과 결정(`DECIDED`) 번호가 함께 온다 |
 | 호출 경로 | `TradeRepository.decision_documents` (R-7과 같은 메서드 안) → `select("select_decision_items")` |
-| 결과를 쓰는 곳 | 결정별 품목 목록이 `CASE:` 근거 문서의 "변경 전/변경 후 번호" 줄과 `decision.decided_hs6`(역할이 `DECIDED`인 HS6)가 된다. `decided_hs6`은 `data_agent`의 HS 후보 풀(`hs_candidates`)과 `code_names`, 이후 관세율 조회(R-9)의 HS6 입력이 된다. |
+| 결과를 쓰는 곳 | 결정별 품목 목록이 `CASE:` 근거 문서의 "변경 전/변경 후 번호" 줄과 `decision.decided_hs6`(역할이 `DECIDED`인 HS6)가 된다. `decided_hs6`은 `rule_agent` 또는 `data_agent`의 HS 후보 풀(`hs_candidates`)과 근거 등급(사례 결정 번호면 B), `code_names`, 이후 관세율 조회(R-9)의 HS6 입력이 된다. |
 
 **입력 값**
 
@@ -798,7 +798,9 @@ ORDER BY E.NATIONAL_CD_RAW, E.AGREEMENT_LABEL NULLS FIRST,                      
 |---|---|---|
 | 질문에 적힌 6자리 이상 번호 | 앞 6자리를 `:HS6_JSON`에 바인드. 10자리(HSK)이면 **SQL은 6자리로 읽고**, Python `tariff_document`가 `NATIONAL_CD_RAW`가 입력 번호로 시작하는 세번만 남긴다. 일치하는 세번이 없으면 6자리 전체를 보인다 | SQL + Python |
 | 번호가 없고 물품만 있는 질문 | 후보 풀 = ① 근거 결정 사례의 `DECIDED` HS6(`select_decision_items`) + ② 구성품 이름 BM25 상위 8개 품명(`select_hs_headings`의 6자리). 후보에 현행 HS 품명이 있어야 한다 | SQL 결과 + Python BM25 |
+| 규정 단계를 쓴 질문 (2026-12-21 `e900485`, 기본 켬) | 후보 풀 = ① 근거 결정 사례의 `DECIDED` HS6 + ② `rule_agent`가 고른 4자리 호 아래의 6자리 전부(`select_hs_headings` 행 중 앞 4자리가 같은 것). 품명 BM25는 규정 단계가 호를 하나도 못 골랐을 때만 쓴다. 이 후보를 `rule_agent`가 만들고 `data_agent`는 다시 고르지 않는다. 사용자가 답한 사실은 질문 뒤에 붙어 후보 고르기 입력에 들어간다 | SQL 결과 + Python |
 | 후보에서 최종 선택 | LLM이 **후보 풀 안에서만** 최대 8개를 고른다. 풀 밖 번호는 버린다(자유 생성 아님). 관세율 조회는 HS6 최대 4개(`MAX_HS_CODES`) | LLM(선택만) |
+| 근거 등급 (규정 단계를 쓴 질문만) | 사례 결정 번호에 있는 후보는 B, 규정 단계·품명 검색으로만 나온 후보는 C, 사실이 부족하거나 후보가 없으면 보류. 이 패키지는 후보와 사례를 잇는 연번과 검증 Agent가 없어 A는 붙지 않는다([근거 등급 설계](../품목분류_근거등급_설계.md)) | Python |
 
 ### 5.5 관세율 근거 문서 구성
 
@@ -871,7 +873,7 @@ ORDER BY D.PUBLISHED_ON DESC, D.NOTICE_ENTRY_NO                                 
 | 실행 쿼리 | 3.8 `select_chunks_by_vector`(결정 사례·해석 규정, `LIMIT_COUNT = 20`), 3.9~3.11 결정 조회. BM25·RRF는 Python |
 | 조회 대상 | `TCA_DOC_SEM_CHUNK`(+ `TCA_DOC`, `TCA_DOC_LOC`, `TCA_CLSF_DCSN_EVD`, `TCA_CLSF_DCSN`, `TCA_CLSF_DCSN_ITEM`) |
 
-**답변 근거로 쓰이는 방식:** 결정 사례의 `DECIDED` HS6(연번 592의 8518.30 계열)와 품명 BM25 결과가 HS 후보 풀이 되고, LLM이 풀 안에서만 고른다. 근거 ID(`CASE:592` 등)를 답변이 인용하며 인용 ID가 근거에 있는지는 코드가 검사한다. 분류는 후보이며 확정 분류가 아니라는 안내가 함께 나온다.
+**답변 근거로 쓰이는 방식:** 결정 사례의 `DECIDED` HS6(연번 592의 8518.30 계열)와 품명 BM25 결과가 HS 후보 풀이 되고(기록 당시. 지금은 규정 단계가 켜져 있으면 품명 BM25 대신 고른 호 아래 6자리가 들어간다, 5.4절), LLM이 풀 안에서만 고른다. 근거 ID(`CASE:592` 등)를 답변이 인용하며 인용 ID가 근거에 있는지는 코드가 검사한다. 분류는 후보이며 확정 분류가 아니라는 안내가 함께 나온다.
 
 ## 7. 현재 구현의 한계
 
