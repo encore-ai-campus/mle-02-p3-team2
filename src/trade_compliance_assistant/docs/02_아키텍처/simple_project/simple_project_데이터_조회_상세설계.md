@@ -356,7 +356,7 @@ ORDER BY C.HS_CD                                                                
 
 **실제 실행 결과.** [로그 12-17](같은 문장) **5,613행**. [실측 12-19] 약 2.2~2.7초. 결정 품목 번호와 품명 번호를 이어 줄 때 **판본을 하나만 쓴다**(신규·기존 판본을 섞지 않는다).
 
-**다음 단계로 넘기는 값.** `Corpus`가 `heading_name_ko + name_ko + name_en`으로 품명 BM25 색인과 `heading_by_code`(코드 → 행)를 만든다. `data_agent`의 `hs_candidates`(구성품 이름으로 BM25 상위 8개 품명 → HS 후보 풀), `retrieval_agent`의 `code_names`(결정 HS6의 품명 표시), `edition_notices`(판본 기간 안내)가 쓴다.
+**다음 단계로 넘기는 값.** `Corpus`가 `heading_name_ko + name_ko + name_en`으로 품명 BM25 색인과 `heading_by_code`(코드 → 행)를 만든다. `data_agent`의 `hs_candidates`(구성품 이름으로 BM25 상위 8개 품명 → HS 후보 풀), 규정 단계 `rule_agent`의 호 이름 목록(4자리 호 이름)과 고른 호 아래 6자리 후보 풀, `retrieval_agent`의 `code_names`(결정 HS6의 품명 표시), `edition_notices`(판본 기간 안내)가 쓴다.
 
 ### 3.2 주 경로 쿼리 (실행 순서대로)
 
@@ -1831,7 +1831,7 @@ ORDER BY D.PUBLISHED_ON DESC, D.NOTICE_ENTRY_NO                                 
 | 실행 쿼리 | 당시(12-11)는 분리 조회였다. 현재 `simple_project`는 검색어 1개이면 3.2.2 `select_search_bundle`(결정 사례·해석 규정, `SEARCH_COUNT = 20`, `FUSED_COUNT = 12`, 근거 결정 고르기와 결정 원문 포함)을, 비교 질문이면 3.3.1 `select_fused_chunks`와 3.3.2·3.3.3 결정 조회를 쓴다. BM25는 Python |
 | 조회 대상 | `TCA_DOC_SEM_CHUNK`(+ `TCA_DOC`, `TCA_DOC_LOC`, `TCA_CLSF_DCSN_EVD`, `TCA_CLSF_DCSN`, `TCA_CLSF_DCSN_ITEM`) |
 
-**답변 근거로 쓰이는 방식:** 결정 사례의 `DECIDED` HS6(연번 592의 8518.30 계열)와 품명 BM25 결과가 HS 후보 풀이 되고, LLM이 풀 안에서만 고른다. 근거 ID(`CASE:592` 등)를 답변이 인용하며 인용 ID가 근거에 있는지는 `verification_agent`가 검사한다. 분류는 후보이며 확정 분류가 아니라는 안내가 함께 나온다.
+**답변 근거로 쓰이는 방식:** 결정 사례의 `DECIDED` HS6(연번 592의 8518.30 계열)와 품명 BM25 결과가 HS 후보 풀이 되고(기록 당시. 규정 단계가 켜져 있으면 품명 BM25 대신 `rule_agent`가 고른 호 아래 6자리가 들어가고 `data_agent`는 그 후보를 다시 고르지 않는다), LLM이 풀 안에서만 고른다. 근거 ID(`CASE:592` 등)를 답변이 인용하며 인용 ID가 근거에 있는지는 `verification_agent`가 검사한다. 분류는 후보이며 확정 분류가 아니라는 안내가 함께 나온다.
 
 ## 7. 현재 구현의 한계
 

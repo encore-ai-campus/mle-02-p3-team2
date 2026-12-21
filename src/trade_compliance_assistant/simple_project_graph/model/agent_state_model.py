@@ -6,6 +6,7 @@ from typing import Annotated, Literal, NotRequired, TypedDict                   
 
 from .evidence_model import CaseDocument, EvidenceDocument, RagDocument, TariffDocument  # 근거 문서 자료형
 from .search_model import ChunkHitView, HsCandidate                                      # 검색 청크·HS 후보 자료형
+from .rule_model import ChoiceAnswers, RulePath                                          # 규정 단계 결과와 사용자 답
 from .graph_model import GraphTrace                                                      # 그래프 탐색 결과 자료형
 
 
@@ -22,6 +23,7 @@ class SearchPlan(TypedDict):
     data: bool                                                                           # HS 후보·관세율 SQL 조회가 필요한가
     tariff: bool                                                                         # 관세율 조회를 묻는 질문인가
     hs_selection: bool                                                                   # 모델이 HS 6자리 후보를 골라야 하는가
+    rule_navigation: NotRequired[bool]                                                   # 규정 단계(류 → 주 → 호)로 후보와 갈림 질문을 만들 것인가
     rule_first: bool                                                                     # 해석 규정 근거를 사례보다 앞에 두는가
     queries: list[str]                                                                   # 검색에 쓸 문장 목록(비교 대상 포함)
     wider: bool                                                                          # 재검색이라 검색 범위를 넓히는가
@@ -136,6 +138,7 @@ class GuardResult(TypedDict, total=False):
 class TradeState(TypedDict, total=False):
     question: str                                                                        # 입력 경로에서 전달된 원 질문
     search_only: bool                                                                    # 답변 생성과 검증 전에 근거만 반환할 요청인지 여부
+    choices: ChoiceAnswers                                                               # 앞 결과 화면에서 사용자가 고른 답(류 맞다·아니다, 갈림 질문 답, 입력창 말)
     # Supervisor
     next_agent: str                                                                      # Supervisor 분기 함수가 돌려줄 다음 노드 이름
     route_reason: str                                                                    # Agent 배정 이유와 종료 사유 문구
@@ -162,6 +165,10 @@ class TradeState(TypedDict, total=False):
     # Graph Agent
     graph: GraphTrace                                                                    # 탐색 추적 (시작·중간·경로·근거 ID)
     graph_documents: list[CaseDocument]                                                  # 탐색으로 새로 찾아 Oracle 에서 읽은 결정
+    # Rule Agent (규정 단계)
+    rule_path: RulePath                                                                  # 류 → 주 → 호 경로와 갈림 질문
+    badge: str                                                                           # 답변 전체 근거 등급(A·B·C·보류)
+    branch_points: list[str]                                                             # 분류가 갈리는 지점 문장
     # Data Agent
     target_evidence: dict[str, list[str]]                                                # 비교 대상 → 재질·용도까지 맞다고 고른 사례
     hs_candidates: list[HsCandidate]                                                     # 구성품별 검토할 HS 코드와 연결 근거

@@ -13,6 +13,7 @@ from .question_analysis_service import QuestionAnalysis, QuestionAnalysisService
 from ..model.agent_state_model import DataRestriction, SearchPlan, TradeState                                                 # 계획·State·제한 자료형
 from ..repository.trade_repository import today_text                                                                          # 한국 시간 기준 오늘 날짜 조회
 from .trade_search_service import TradeSearchService                                                                          # Planner 가 정책·제한 조회에 쓰는 검색 서비스
+from .trade_rule_navigation_service import rule_navigation_enabled                                                            # 규정 단계 켜기·끄기
 
 OUT_OF_SCOPE_GAP = "품목분류·관세에 관한 질문이 아니어서 검색하지 않았습니다."                                                                         # 범위 밖 질문을 근거 누락으로 오해하지 않게 하는 안내문
 
@@ -62,7 +63,9 @@ def make_plan(analysis: QuestionAnalysis, restricted: int, question: str = "") -
         search = True                                                                                                         # 명시 코드만으로 시작할 수 없는 그래프 탐색은 먼저 결정 원문 검색을 요구
     return {"search": search, "tariff": tariff, "graph": graph,                                                               # Supervisor가 조건 분기할 검색·세율·그래프 실행 계획 반환
             # HS 후보는 관세율을 조회할 번호를 고르는 단계다. 분류만 물으면 사례의 번호로 바로 답한다
-            "hs_selection": search and tariff and not analysis.hs_codes}
+            "hs_selection": search and tariff and not analysis.hs_codes,
+                                                                                                                              # 규정 단계: 번호를 모르는 분류·관세 질문이면 류 → 주 → 호로 후보를 만든다(TRADE_RULE_NAVIGATION=0 이면 끔)
+            "rule_navigation": rule_navigation_enabled() and search and not analysis.hs_codes and bool(topics & {"classification", "tariff"})}
 
 
 # ==============================================================

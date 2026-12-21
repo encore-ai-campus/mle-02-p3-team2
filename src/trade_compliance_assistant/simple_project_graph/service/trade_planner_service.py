@@ -14,6 +14,7 @@ from pydantic import BaseModel, Field                                           
 from ..config import MAX_COUNTRIES                                                                                        # 한 질문에서 세율을 확인할 최대 관세 영역 수
 from ..model.agent_state_model import DataRestriction, SearchPlan, TradeState                                             # 계획·State·제한 자료형
 from .question_analysis_service import QuestionAnalysis, QuestionAnalysisService, direct_tariff_analysis, direct_tariff_query, ask_structured, reference_in_question  # 질문 분석 스키마·호출과 기준일 해석을 사용
+from .trade_rule_navigation_service import rule_navigation_enabled                                                        # 규정 단계 켜기·끄기
 from ..repository.trade_repository import today_text                                                                      # Oracle 조회 기준과 같은 형식의 오늘 날짜 문자열 제공
 from .trade_search_service import TradeSearchService                                                                      # Planner 가 정책·제한 조회에 쓰는 검색 서비스
 
@@ -85,10 +86,14 @@ def make_plan(question: str, analysis: QuestionAnalysis, restricted: bool) -> Se
     queries += targets                                                                                                    # 대상별 비교 검색 질의를 본 질문 뒤에 이어 붙임
     if len(analysis.components) > 1 and any(word in question for word in COMPARE_WORDS):                                  # 여러 구성 요소를 비교하는 표현이면 요소별 검색어도 추가
         queries += analysis.components                                                                                    # 비교 질문은 대상마다 따로도 찾는다
+    # 규정 단계: 번호를 모르는 물품의 분류·관세 질문이면 류 → 주 → 호로 후보를 만든다(TRADE_RULE_NAVIGATION=0 이면 끔)
+    rule_navigation: bool = (rule_navigation_enabled() and search and not concept and not analysis.hs_codes
+                             and bool(analysis.components or analysis.goods) and bool(topics & {"classification", "tariff"}))
+    hs_selection = hs_selection or rule_navigation                                                                        # 규정 단계를 쓰면 HS 후보 표도 만든다
     return {"search": search, "graph": graph, "data": "tariff" in topics or hs_selection or bool(analysis.hs_codes),      # Supervisor의 Retrieval·Graph·Data Agent 배정을 위한 실행 플래그
             "tariff": "tariff" in topics, "hs_selection": hs_selection, "rule_first": "rule" in topics,
             "queries": list(dict.fromkeys(queries)), "wider": False,
-            "guidance_only": blocked, "concept": concept, "targets": targets}                                             # 제한 안내·개념 질문·비교 대상도 후속 Node에서 쓰도록 함께 반환
+            "guidance_only": blocked, "concept": concept, "targets": targets, "rule_navigation": rule_navigation}         # 제한 안내·개념 질문·비교 대상도 후속 Node에서 쓰도록 함께 반환
 
 
 # ==============================================================

@@ -21,6 +21,7 @@ flowchart TD
     SV["supervisor.decide<br/>다음 Agent 선택 (규칙)"]:::sup
     PL["planner<br/>TradePlannerService.plan"]:::sup
     RA["retrieval_agent<br/>TradeSearchService.find_evidence"]:::agent
+    RU["rule_agent<br/>규정 단계 · DB 조회 없음<br/>(읽어 둔 품명 행·규정 청크 재사용)"]:::agent
     DA["data_agent<br/>hs_candidates · tariffs"]:::agent
     AN["answer_agent · code_check<br/>DB 조회 없음"]:::agent
     RP["TradeRepository<br/>select(name, 바인드)"]:::search
@@ -30,6 +31,7 @@ flowchart TD
     CT --> SV
     SV --> PL
     SV --> RA
+    SV --> RU
     SV --> DA
     SV --> AN
     PL -->|"select_usage_policy · select_tariff_artifacts<br/>(조건) select_rates"| RP
@@ -69,6 +71,7 @@ flowchart TD
 | R-10 | 요청별 | `select_usage_policy` | 질문마다 (처리 중 정책이 바뀌었는지 서명 비교) | [3.4](simple_데이터_조회_상세설계.md#34-select_usage_policy-원천-파일별-사용-판정) |
 
 - **요청당 `select_usage_policy`는 3회**(R-1, R-2, R-10)다 [소스]. 같은 요청을 실행한 `simple`의 기록은 없다(**미확인**). [로그 12-17]은 당시 `simple_project`의 Controller라 2회였다.
+- 규정 단계 `rule_agent`(2026-12-21 `e900485`, 환경변수 `TRADE_RULE_NAVIGATION=0`이면 끔)는 **새 SQL이 없다.** 호 이름은 I-6 `select_hs_headings`로 읽어 둔 품명 행에서, 부·류의 주 원문은 I-5 `select_chunks`로 읽어 둔 규정 청크에서 가져온다. 그래서 위 표의 순서·횟수는 규정 단계를 켜도 같다. 후보 풀이 바뀌는 점은 [상세설계 5.4](simple_데이터_조회_상세설계.md#54-hs-후보-풀과-관세율-대상)에 있다.
 - `answer_agent`·`code_check`는 DB를 조회하지 않는다. 출처 표시(`repository.source()`)와 영역 이름(`repository.territories`)은 I-2·I-3 캐시를 쓴다.
 - 계획에 따라 거치는 Agent가 다르다. 관세율만 묻는 HS 번호 질문은 R-5~R-8이 없고, 분류만 묻는 질문은 R-4·R-9가 없다.
 
@@ -136,7 +139,7 @@ flowchart LR
 |---|---|
 | 조회 패턴 | Oracle **분리 SQL** 기반 RAG(기준 모델) |
 | 진입점 | 화면 [`view/streamlit_app.py`](../../../simple/view/streamlit_app.py), CLI [`main.py`](../../../simple/main.py) → `answer_trade_question()` → `TradeController.run` |
-| Agent 순서 | `supervisor` ⇄ `planner` → `retrieval_agent` → `data_agent` → `answer_agent` → `code_check` (질문에 따라 일부만 실행, 각 Agent는 요청당 많아야 1회) |
+| Agent 순서 | `supervisor` ⇄ `planner` → `retrieval_agent` → `rule_agent` → `data_agent` → `answer_agent` → `code_check` (질문에 따라 일부만 실행, 각 Agent는 요청당 많아야 1회. `rule_agent`는 HS 번호 없는 분류·관세 질문에서만) |
 | DB 세션 | `TradeRepository` 하나를 프로세스가 공유한다(`create_resources()`의 `lru_cache`). Common `OracleDbSession`, `read_only=True`, `ADMIN` 거부, 접속 계정 확인 |
 | 키워드 검색(BM25) | **Python 메모리**(`Corpus`, Kiwi + `BM25Okapi`). SQL은 색인 재료(`select_chunks`, `select_hs_headings`)만 읽는다 |
 | 벡터 검색 | **Oracle SQL** `VECTOR_DISTANCE(..., COSINE)` (`select_chunks_by_vector`, 문서 종류마다 1회) |
@@ -144,7 +147,7 @@ flowchart LR
 | 결정 원문·품목 | SQL 2회(`select_decisions`, `select_decision_items`) |
 | 관세율 | SQL `select_rates`(JOIN, 날짜·협정 조건은 `WHERE`) |
 | 결정 사이 관계 탐색 | **없음** |
-| LLM 역할 | 질문 분석, HS 후보 선택(후보 풀 안에서만), 답변 작성. **LLM은 SQL을 만들지 않고** 고정 문장에 값만 바인드한다 |
+| LLM 역할 | 질문 분석, 규정 단계(류 고르기, 주·호·갈림 질문), HS 후보 선택(후보 풀 안에서만), 답변 작성, 이어서 답할 때 입력창 말 나누기(입력이 있을 때만). **LLM은 SQL을 만들지 않고** 고정 문장에 값만 바인드한다 |
 
 ### 2.1 사용 테이블과 역할
 

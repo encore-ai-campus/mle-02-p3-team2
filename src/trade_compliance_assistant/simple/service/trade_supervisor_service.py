@@ -1,7 +1,8 @@
 """Supervisor: State 를 보고 다음에 일할 Agent 를 규칙으로 고릅니다 (LLM 호출 없음).
 
     계획 없음 → planner
-    plan.search 이고 근거 없음 → retrieval_agent        plan.tariff 이고 조회 전 → data_agent
+    plan.search 이고 근거 없음 → retrieval_agent        plan.rule_navigation 이고 규정 단계 전 → rule_agent
+    plan.tariff 이고 조회 전 → data_agent
     근거가 있으면 → answer_agent → code_check → 종료
 검증에 실패해도 다시 검색하거나 다시 생성하지 않습니다. 한 요청에서 각 Agent 는 많아야 한 번 실행합니다.
 """
@@ -50,6 +51,9 @@ def decide(state: TradeState) -> SupervisorUpdate:
 
     if plan["search"] and state.get("evidence") is None:                                                   # 검색 완료 후 evidence가 빈 목록이어도 여기서는 다시 실행하지 않음
         return send("retrieval_agent", "결정 사례·해석 규정 근거가 필요함")                                              # None은 아직 미실행이므로 사례·규정 검색 Agent를 배정
+
+    if plan.get("rule_navigation") and state.get("rule_path") is None:                                     # 근거 검색 뒤, 후보 번호를 만들기 전에 규정 단계를 한 번 실행
+        return send("rule_agent", "규정 단계(류 → 주 → 호)로 후보와 갈림 질문을 만듦")                                       # 사례가 없어도 관세율표 규정으로 후보를 좁힌다
 
     if plan["tariff"] and state.get("tariffs") is None:                                                    # 계획에 관세율이 있고 조회 결과가 아직 저장되지 않은 경우
         return send("data_agent", "HS 후보·관세율 조회가 필요함" if plan["hs_selection"] else "관세율 조회가 필요함")          # HS 선택 플래그에 따라 같은 데이터 Agent의 배정 사유를 구분

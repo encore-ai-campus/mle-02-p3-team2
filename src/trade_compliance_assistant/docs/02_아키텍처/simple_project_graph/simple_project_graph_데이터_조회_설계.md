@@ -51,6 +51,7 @@
 - 질문이 "HS 번호 + 품명" 직접 관세율 형식이면 `direct_analysis`가 묶음 A를 `["KOR"]`로 먼저 읽고 `select_rate_codes`도 그 자리에서 한 번 실행한다. 이어서 같은 조건의 세율 조회는 `_last_rates`를 재사용한다.
 - 묶음 A에 없는 관세 영역만 `select_tariff_artifacts`로 보충한다.
 - 비교 질문과 넓힌 재검색이 묶음 B를 쓰지 않는 이유는 `simple_project`와 같다(검색어별 순위 재결합과 비교 대상 품명 대조가 Python에 있다).
+- 규정 단계 `rule_agent`(2026-12-21 `main` `e5edc07`, 환경변수 `TRADE_RULE_NAVIGATION=0`이면 끔)는 **새 Cypher가 없다.** 호 이름은 초기화 때 읽어 둔 품명 행에서, 부·류의 주 원문은 읽어 둔 규정 청크에서 가져온다. 그래서 위 표의 순서·횟수는 규정 단계를 켜도 같다. 후보 풀이 바뀌는 점은 [상세설계](simple_project_graph_데이터_조회_상세설계.md)의 품명 행 절을 본다.
 - `input_guard`·`output_guard`·`answer_agent`·`verification_agent`는 DB를 조회하지 않는다. 관계 탐색 경로 텍스트와 관계 설명은 Python이 묶음 D 결과로 만든다(5.4절).
 
 ### 1.3 호출 구조
@@ -64,6 +65,7 @@ flowchart TD
     PL["planner<br/>TradePlannerService.plan · graph_traversals · replan"]:::sup
     RA["retrieval_agent<br/>TradeSearchService.find_evidence"]:::agent
     GA["graph_agent<br/>TradeGraphSearchService.explore"]:::agent
+    RU["rule_agent<br/>규정 단계 · DB 조회 없음<br/>(읽어 둔 품명 행·규정 청크 재사용)"]:::agent
     DA["data_agent<br/>hs_candidates · tariffs"]:::agent
     AN["answer_agent · verification_agent<br/>DB 조회 없음"]:::agent
     RP["TradeRepository<br/>select · graph_bundle · execute_read"]:::search
@@ -75,6 +77,7 @@ flowchart TD
     SV --> PL
     SV --> RA
     SV --> GA
+    SV --> RU
     SV --> DA
     SV --> AN
     PL -->|"select_plan_bundle (묶음 A)<br/>정책 + 관세율 원천"| RP
@@ -245,7 +248,7 @@ flowchart LR
 |---|---|
 | 조회 패턴 | Neo4j **통합 Cypher** 기반 GraphRAG(실전형) |
 | 진입점 | 화면 [`view/streamlit_app.py`](../../../simple_project_graph/view/streamlit_app.py), CLI [`main.py`](../../../simple_project_graph/main.py) → `answer_trade_graph_question()` → `TradeGraphController.answer` |
-| Agent 순서 | `input_guard` → `supervisor` ⇄ `planner` → `retrieval_agent` → `graph_agent` → `data_agent` → `answer_agent` → `verification_agent` → `output_guard`. 질문에 따라 일부만 실행하며, 근거가 부족하면 `planner`부터 한 번 다시 찾는다(1.4절 R-11) |
+| Agent 순서 | `input_guard` → `supervisor` ⇄ `planner` → `retrieval_agent` → `graph_agent` → `rule_agent` → `data_agent` → `answer_agent` → `verification_agent` → `output_guard`. 질문에 따라 일부만 실행하며(`rule_agent`는 HS 번호 없는 분류·관세 질문에서만, 다시 검색 뒤에는 앞의 경로를 재사용), 근거가 부족하면 `planner`부터 한 번 다시 찾는다(1.4절 R-11) |
 | DB 연결 | `TradeRepository` 하나를 프로세스가 공유한다(`create_resources()`의 `lru_cache`). Neo4j Driver(연결 풀), 모든 조회는 `READ` 접근 모드의 `execute_read` |
 | 키워드 검색(BM25) | **Python 메모리**. 순위(청크 ID 목록)만 만들어 목록 바인드로 통합 Cypher에 넘긴다 |
 | 벡터 검색·RRF·상위 후보 | **Neo4j Cypher 한 문장** `select_fused_chunks`(검색어마다 1회, 벡터 인덱스 `TCA_CHUNK_EMBEDDING`, 결정 사례·해석 규정을 함께 처리) |
@@ -253,7 +256,7 @@ flowchart LR
 | 관계 탐색 | **고정 관계 탐색 4종**(`reclassification`, `same_hs6`, `same_rule`, `hs_hierarchy`)을 `select_graph_bundle` 한 문장의 `UNION ALL` 갈래로 묶었다(`TradeRepository.graph_bundle`). 계획에 없는 탐색은 0행이다 |
 | 관세율 | Cypher `select_rate_codes`가 JSON 속성을 읽고 **Python**이 날짜·협정 조건을 판정 |
 | 검증 | `verification_agent`와 입출력 Guardrails는 DB를 조회하지 않는다 |
-| LLM 역할 | 질문 분석, 재검색 검색어 작성, HS 후보 선택(후보 풀 안에서만), 답변 작성·검증. **LLM은 Cypher를 만들지 않고** 고정 문장에 값만 넣는다. 관계 탐색의 시작 노드도 코드 규칙이 정한다 |
+| LLM 역할 | 질문 분석, 재검색 검색어 작성, 규정 단계(류 고르기, 주·호·갈림 질문), HS 후보 선택(후보 풀 안에서만), 답변 작성·검증, 이어서 답할 때 입력창 말 나누기(입력이 있을 때만). **LLM은 Cypher를 만들지 않고** 고정 문장에 값만 넣는다. 관계 탐색의 시작 노드도 코드 규칙이 정한다 |
 | 연결되지 않은 코드 | `advanced_search_service.py`는 질문 처리 경로에 연결되지 않았다 |
 
 ### 2.1 노드 Label과 역할

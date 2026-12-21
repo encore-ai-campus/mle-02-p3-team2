@@ -197,7 +197,7 @@ def test_answer_reuses_shared_resources_across_requests_and_creates_them_once(pa
     class Workflow:
         stage = "done"
 
-        def run(self, question, search_only):
+        def run(self, question, search_only, choices=None):                                        # 선택식 분류의 사용자 답(choices)도 받음
             return {"agent_log": []}
 
     monkeypatch.setattr(controller, "create_workflow", lambda *args: Workflow(), raising=False)
