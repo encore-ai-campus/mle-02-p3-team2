@@ -1,7 +1,7 @@
 # ATaR 단계별 골든셋 v2 (90건) 요약
 
 > Contains public sector information licensed under the Open Government Licence v3.0 (https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/)
-> 물품 설명은 ATaR 원문을 한국어로 옮긴 것(번역), 정답은 우리 자료(HSK 2026·관세율 자료·관세청 분류 고시(「수출입물품 등에 대한 품목분류 변경고시」, 관세청고시 제2026-55호 별표 685건))입니다. 영국 HMRC가 이 자료를 보증하지 않습니다(adapted, not endorsed by HMRC).
+> 물품 설명은 ATaR 원문을 한국어로 옮긴 것(번역), 정답은 우리 자료(HSK 2026·관세율 자료·관세청 품목분류 고시(「수출입물품 등에 대한 품목분류 변경고시」, 관세청고시 제2026-55호 별표 685건))입니다. 영국 HMRC가 이 자료를 보증하지 않습니다(adapted, not endorsed by HMRC).
 > **AI 검토 완료, 사람 검토 예정**
 
 ## 파일

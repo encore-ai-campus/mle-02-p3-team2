@@ -162,7 +162,7 @@ WHERE  T.RAG_ALLOWED = 1 OR T.SQL_ALLOWED = 1                                   
 
 **실제 실행 결과.** [로그 12-17](묶음 전) **11행**(결정 조회 뒤 첫 근거 문서를 만들 때 호출됨).
 
-**다음 단계로 넘기는 값.** `{출처 키: {title, provider, url, notice}}` 사전. `repository.source(key, url)`이 관세청 분류 고시(`CASE:`)·해석 규정(`RULE:`)·관세율(`TARIFF:`) 근거 문서의 `source` 항목을 만들어요.
+**다음 단계로 넘기는 값.** `{출처 키: {title, provider, url, notice}}` 사전. `repository.source(key, url)`이 관세청 품목분류 고시(`CASE:`)·해석 규정(`RULE:`)·관세율(`TARIFF:`) 근거 문서의 `source` 항목을 만들어요.
 
 #### 3.1.4 `select_chunks`: BM25 색인용 청크 전체 읽기
 
@@ -171,13 +171,13 @@ WHERE  T.RAG_ALLOWED = 1 OR T.SQL_ALLOWED = 1                                   
 | 실행 순서 | I-5 (초기화) |
 | 실행 시점·조건 | 코퍼스 캐시 `CORPUS["oracle"]`이 없거나 키(정책 서명, 조회 당일)가 다를 때만. 보통 프로세스 시작(화면 `warm_up`) 또는 첫 질문의 첫 검색에서 한 번이고, 날짜가 바뀌거나 정책이 바뀌면 다시 실행돼요. 이후 요청은 캐시를 써요 |
 | 호출 클래스·메서드 | 화면 `warm_up()` 또는 요청 중 첫 접근(`search_fused`, `hs_candidates` 등) → `TradeSearchService.corpus` → `TradeRepository.load_chunks(policy)` → `select("select_chunks")` |
-| 조회 목적 | 정책이 허용한 관세청 분류 고시(「수출입물품 등에 대한 품목분류 변경고시」, 관세청고시 제2026-55호 별표 685건)·해석 규정 청크를 **전부** 읽어 Python이 BM25 색인을 만들게 해요. 순위를 매기지 않고 색인 재료만 줘요. 청크가 속한 최상위 단위(연번·통칙·주)와 그 결정 ID를 함께 읽어요 |
+| 조회 목적 | 정책이 허용한 관세청 품목분류 고시(「수출입물품 등에 대한 품목분류 변경고시」, 관세청고시 제2026-55호 별표 685건)·해석 규정 청크를 **전부** 읽어 Python이 BM25 색인을 만들게 해요. 순위를 매기지 않고 색인 재료만 줘요. 청크가 속한 최상위 단위(연번·통칙·주)와 그 결정 ID를 함께 읽어요 |
 
 **입력 파라미터**
 
 | 바인드 | 한글 설명 | 값을 만드는 코드 | 값의 형태 |
 |---|---|---|---|
-| `:CASE_IDS_JSON` | 이용 정책이 허용한 **관세청 분류 고시** 원천 파일 ID | `id_list(policy.allowed(CLSF_DECISION, RAG_PATH))` | JSON 배열 문자열(예: `["20261211_000017"]`) |
+| `:CASE_IDS_JSON` | 이용 정책이 허용한 **관세청 품목분류 고시** 원천 파일 ID | `id_list(policy.allowed(CLSF_DECISION, RAG_PATH))` | JSON 배열 문자열(예: `["20261211_000017"]`) |
 | `:RULE_IDS_JSON` | 이용 정책이 허용한 **해석 규정** 원천 파일 ID | `id_list(policy.allowed(RULE_DOC, RAG_PATH))` | JSON 배열 문자열(예: `["20261211_000018"]`) |
 
 **파라미터 SQL 원문**
@@ -186,8 +186,8 @@ WHERE  T.RAG_ALLOWED = 1 OR T.SQL_ALLOWED = 1                                   
 ```sql
 -- ============================================================================
 -- 조회명 : select_chunks (BM25 색인용 청크 전체 읽기)
--- 목적   : 허용 원천의 관세청 분류 고시·해석 규정 청크와 청크가 속한 연번·통칙 단위를 읽는다
--- 입력   : :CASE_IDS_JSON (허용 관세청 분류 고시 원천 ID 배열), :RULE_IDS_JSON (허용 규정 원천 ID 배열)
+-- 목적   : 허용 원천의 관세청 품목분류 고시·해석 규정 청크와 청크가 속한 연번·통칙 단위를 읽는다
+-- 입력   : :CASE_IDS_JSON (허용 관세청 품목분류 고시 원천 ID 배열), :RULE_IDS_JSON (허용 규정 원천 ID 배열)
 -- 반환   : 청크 ID·번호·문서 종류·출처·URL·본문·첫/끝/단위 위치·결정 ID·원천 파일 ID (887행)
 -- 구분   : 현재 구현 [소스] simple_project/repository/trade_repository.sql (name: select_chunks)
 -- ============================================================================
@@ -220,8 +220,8 @@ LEFT JOIN TRADE_COMPLIANCE_ASSISTANT.TCA_CLSF_DCSN_EVD E                        
        ON E.DOC_ID = U.DOC_ID                                                   -- 최상위 단위와 같은 문서
       AND E.LOC_NO = U.LOC_NO                                                   -- 같은 위치
       AND E.EVD_ROLE = 'DECISION_TEXT'                                          -- 결정 본문 근거만
-WHERE  (D.DOC_KIND = 'CLASSIFICATION_DECISION'                                  -- 관세청 분류 고시 문서이면서
-        AND F.SOURCE_ARTIFACT_ID IN (                                           -- 허용된 관세청 분류 고시 원천 파일일 때
+WHERE  (D.DOC_KIND = 'CLASSIFICATION_DECISION'                                  -- 관세청 품목분류 고시 문서이면서
+        AND F.SOURCE_ARTIFACT_ID IN (                                           -- 허용된 관세청 품목분류 고시 원천 파일일 때
               SELECT Z.ID
               FROM   JSON_TABLE(:CASE_IDS_JSON, '$[*]'
                                 COLUMNS (ID VARCHAR2(20) PATH '$')) Z))
@@ -243,7 +243,7 @@ ORDER BY C.DOC_ID, C.SEM_CHUNK_NO                                               
 |---|---|
 | `CHUNK_ID` | 청크 ID(`DOC_ID:SEM_CHUNK_NO`). 이후 BM25·벡터·RRF가 공통으로 쓰는 키 |
 | `CHUNK_NO` | 청크 번호(해석 규정 근거 ID `RULE:<번호>`에 쓰임) |
-| `DOCUMENT_KIND` | 문서 종류(`CLASSIFICATION_DECISION` 관세청 분류 고시, `CLASSIFICATION_RULE` 해석 규정) |
+| `DOCUMENT_KIND` | 문서 종류(`CLASSIFICATION_DECISION` 관세청 품목분류 고시, `CLASSIFICATION_RULE` 해석 규정) |
 | `SOURCE_KEY` | 출처 키 |
 | `CANONICAL_URL` | 원문 URL |
 | `CHUNK_BODY` | 청크 본문 |
@@ -471,7 +471,7 @@ WHERE T.TERRITORY_CD IN (SELECT X.CODE FROM JSON_TABLE('["KOR"]', '$[*]' COLUMNS
 |---|---|:---:|:---:|
 | `ROW_TYPE` | 행 종류 | `USAGE` | `TARIFF_ARTIFACT` |
 | `SOURCE_ARTIFACT_ID` | 원천 파일 ID | 판정 대상 원천 | 그 영역에 관세율이 적재된 원천 |
-| `DATA_KIND_CD` | 데이터 종류(관세청 분류 고시, 해석 규정, HS 코드, 관세율 등) | 값 | `NULL` |
+| `DATA_KIND_CD` | 데이터 종류(관세청 품목분류 고시, 해석 규정, HS 코드, 관세율 등) | 값 | `NULL` |
 | `USAGE_NO` | 판정 순번(클수록 최신) | 값 | `NULL` |
 | `LOAD_STATE_CD` | 적재 상태 | 값 | `NULL` |
 | `DATA_USAGE_CD` | 사용 판정(`ALLOWED`·`CONDITIONAL`·`REVIEW` 등) | 값 | `NULL` |
@@ -795,14 +795,14 @@ ORDER BY 1, 2, 8, 9
 
 | 행 종류 | 값이 있는 컬럼 (한글 설명) | 행 수 |
 |---|---|---|
-| `CHUNK` | `DOCUMENT_KIND` 문서 종류(`CLASSIFICATION_DECISION` 관세청 분류 고시·`CLASSIFICATION_RULE` 해석 규정), `CHUNK_ID` 청크 ID(`문서ID:청크번호`), `VECTOR_RANK` 벡터 순위(상위 20 밖이면 `NULL`), `KEYWORD_RANK` 키워드 순위(없으면 `NULL`), `SIMILARITY` `1 - 코사인 거리`, `RRF_SCORE` RRF 점수, `FINAL_RANK` 종류별 최종 순위 | 종류별 최대 `FUSED_COUNT`(12)행 |
+| `CHUNK` | `DOCUMENT_KIND` 문서 종류(`CLASSIFICATION_DECISION` 관세청 품목분류 고시·`CLASSIFICATION_RULE` 해석 규정), `CHUNK_ID` 청크 ID(`문서ID:청크번호`), `VECTOR_RANK` 벡터 순위(상위 20 밖이면 `NULL`), `KEYWORD_RANK` 키워드 순위(없으면 `NULL`), `SIMILARITY` `1 - 코사인 거리`, `RRF_SCORE` RRF 점수, `FINAL_RANK` 종류별 최종 순위 | 종류별 최대 `FUSED_COUNT`(12)행 |
 | `DECISION` | `PICK_ORDER` 고른 순서, 그리고 3.3.3 `select_decisions`와 같은 결정 컬럼: `CLASSIFICATION_DECISION_ID` 결정 ID, `NOTICE_ENTRY_NO` 고시 연번, `ITEM_NAME` 품목명, `DECISION_REF_NO` 결정 고시 번호, `PUBLISHED_ON` 공표일, `MEETING_LABEL` 회의 표기, `AGENCY_NAME` 기관명, `DECISION_STATUS_CODE` 결정 상태, `STATUS_CHANGED_ON` 상태 변경일, `SUCCESSOR_ENTRY_RAW` 후속 연번 원문, `HEADING_RESULT_CODE` 호 결과 코드, `REVIEW_STATE` 검토 상태, `GOODS_DESCRIPTION` 물품 설명, `DECISION_REASON` 결정 이유, `SOURCE_LOCATOR` 원문 위치 표기, `LOCATION_BODY` 결정 원문(최대 32,000자), `SOURCE_KEY` 출처 키, `CANONICAL_URL` 원문 URL, `ITEMS_JSON` 번호 항목 배열(CLOB JSON, 키 `CODE_ROLE_CODE`·`HS_CODE_RAW`·`HS6_CODE`·`CURRENT_MATCH_CODE`) | 최대 `MAX_CASES`(5)행 |
 
 근거 결정을 고르는 규칙(`CASE_PICK`): 질문에 적힌 연번의 결정을 1그룹, 상위 사례 청크가 속한 결정을 순위대로 2그룹으로 놓고, 같은 결정은 앞의 것 하나만 남긴 뒤 앞에서 `MAX_CASES`건에 `PICK_ORDER`를 붙여요. 묶음 전 Python `case_documents`가 하던 것과 같은 순서예요.
 
 Python 분리 방식: `TradeRepository.search_bundle`이 `row_type = 'CHUNK'` 행은 `fused_rows`로 `{종류: [순위 행]}`을 만들고, `'DECISION'` 행은 `pick_order` 순으로 정렬해 돌려줘요.
 
-**실제 실행 결과.** **[실행 12-20]** 2026-12-20 사용자가 위 복사 실행용 쿼리를 읽기 전용으로 실행한 결과예요. **29행**(`CHUNK` 24행 = 관세청 분류 고시 12 + 해석 규정 12, `DECISION` 5행). 종류별 12행, 결정 5건으로 기대와 같았고 연번 563의 결정이 `PICK_ORDER` 1이었어요.
+**실제 실행 결과.** **[실행 12-20]** 2026-12-20 사용자가 위 복사 실행용 쿼리를 읽기 전용으로 실행한 결과예요. **29행**(`CHUNK` 24행 = 관세청 품목분류 고시 12 + 해석 규정 12, `DECISION` 5행). 종류별 12행, 결정 5건으로 기대와 같았고 연번 563의 결정이 `PICK_ORDER` 1이었어요.
 
 > [!IMPORTANT]
 > **아래 두 표는 원래 하나의 결과예요.** 묶음 B는 `UNION ALL`로 **한 번에 29행(컬럼 28개)** 을 돌려줘요.
@@ -1306,7 +1306,7 @@ LEFT JOIN TRADE_COMPLIANCE_ASSISTANT.TCA_SOURCE_TERMS T                         
 | 컬럼 | 한글 설명 |
 |---|---|
 | `SOURCE_ARTIFACT_ID` | 원천 파일 ID(예: `20261211_000017`) |
-| `DATA_KIND_CD` | 데이터 종류(관세청 분류 고시, 해석 규정, HS 코드, 관세율 등) |
+| `DATA_KIND_CD` | 데이터 종류(관세청 품목분류 고시, 해석 규정, HS 코드, 관세율 등) |
 | `USAGE_NO` | 판정 순번(클수록 최신) |
 | `LOAD_STATE_CD` | 적재 상태 |
 | `DATA_USAGE_CD` | 사용 판정 |
@@ -1329,16 +1329,16 @@ LEFT JOIN TRADE_COMPLIANCE_ASSISTANT.TCA_SOURCE_TERMS T                         
 | 실행 순서 | R-5 (조건부, 검색어마다 1회. **비교 질문·검색어 여럿·넓힌 재검색일 때만**. 일반 질문은 묶음 B(R-4)가 같은 검색을 해요). R-9 넓힌 재검색에서 다시 실행 |
 | 실행 시점·조건 | `plan.search`가 참일 때. 검색어(`plan.queries`)마다 임베딩(`text-embedding-3-small`, 1,536차원)을 한 번 만들고, 같은 검색어의 Kiwi+BM25 순위(사례·규정 각 최대 20)를 먼저 계산한 뒤 이 SQL을 1회 실행해요. 캐시 없음 |
 | 호출 클래스·메서드 | `retrieval_agent` → `TradeWorkflowService.retrieval_work` → `TradeSearchService.find_evidence` → `search_fused(query, vector, top)` → `TradeRepository.fused_chunks` → `select("select_fused_chunks")` |
-| 조회 목적 | 관세청 분류 고시와 해석 규정 두 종류의 **벡터 순위**와 Python이 전달한 **키워드(BM25) 순위**를 RRF로 합치고, 종류별 상위 후보를 **한 번의 호출**로 골라요. 순위·점수를 결과 열로 남겨 중간 검색 결과를 추적할 수 있어요 |
+| 조회 목적 | 관세청 품목분류 고시와 해석 규정 두 종류의 **벡터 순위**와 Python이 전달한 **키워드(BM25) 순위**를 RRF로 합치고, 종류별 상위 후보를 **한 번의 호출**로 골라요. 순위·점수를 결과 열로 남겨 중간 검색 결과를 추적할 수 있어요 |
 
 **입력 파라미터**
 
 | 바인드 | 한글 설명 | 값을 만드는 코드 | 값의 형태 |
 |---|---|---|---|
 | `:QUERY_VECTOR` | 질문(검색어) 임베딩 | `array("f", embed(query))` | 1,536차원 실수 벡터 |
-| `:CASE_KEYWORD_JSON` | 관세청 분류 고시 BM25 순위. **배열 순서가 순위**(1부터) | `json.dumps(corpus.search_chunks(query, CASE_KIND, SEARCH_TOP_K))` | 청크 ID(`문서ID:청크번호`) JSON 문자열 배열, 최대 20 |
+| `:CASE_KEYWORD_JSON` | 관세청 품목분류 고시 BM25 순위. **배열 순서가 순위**(1부터) | `json.dumps(corpus.search_chunks(query, CASE_KIND, SEARCH_TOP_K))` | 청크 ID(`문서ID:청크번호`) JSON 문자열 배열, 최대 20 |
 | `:RULE_KEYWORD_JSON` | 해석 규정 BM25 순위 | `json.dumps(corpus.search_chunks(query, RULE_KIND, SEARCH_TOP_K))` | 위와 같음 |
-| `:CASE_ARTIFACT_IDS_JSON` | 관세청 분류 고시 허용 원천 파일 ID | `id_list(policy.allowed(CLSF_DECISION, RAG_PATH, EMBEDDING_PATH))` | JSON 문자열 배열 |
+| `:CASE_ARTIFACT_IDS_JSON` | 관세청 품목분류 고시 허용 원천 파일 ID | `id_list(policy.allowed(CLSF_DECISION, RAG_PATH, EMBEDDING_PATH))` | JSON 문자열 배열 |
 | `:RULE_ARTIFACT_IDS_JSON` | 해석 규정 허용 원천 파일 ID | `id_list(policy.allowed(RULE_DOC, RAG_PATH, EMBEDDING_PATH))` | JSON 문자열 배열 |
 | `:SEARCH_COUNT` | 종류별 벡터 상위 개수 | `SEARCH_TOP_K` | 20 |
 | `:RRF_C` | RRF 상수 | `RRF_C` | 60 |
@@ -1350,7 +1350,7 @@ LEFT JOIN TRADE_COMPLIANCE_ASSISTANT.TCA_SOURCE_TERMS T                         
 ```sql
 -- name: select_fused_chunks
 -- 통합 검색: 키워드(BM25 순위, Python 전달) + 벡터(코사인) 순위를 RRF 로 합쳐 종류별 상위 후보를 한 번에 낸다.
--- 단계: KEYWORD_SEARCH -> VECTOR_SEARCH -> RRF_RANKING -> TOP_CANDIDATES. 관세청 분류 고시와 해석 규정을 한 문장으로 처리한다.
+-- 단계: KEYWORD_SEARCH -> VECTOR_SEARCH -> RRF_RANKING -> TOP_CANDIDATES. 관세청 품목분류 고시와 해석 규정을 한 문장으로 처리한다.
 -- RRF 점수 = 1 / (:RRF_C + 순위) 의 합 (BINARY_DOUBLE 로 Python 과 같은 배정밀도 계산). 동점은 청크 ID 순서다.
 -- 허용 원천은 거리 계산 전에 거른다. 키워드 순위는 Python 이 이미 허용 코퍼스에서 만든 목록이다.
 WITH KEYWORD_SEARCH AS (
@@ -1416,7 +1416,7 @@ ORDER BY DOCUMENT_KIND, FINAL_RANK
 
 **실제 실행 결과.** [실측 12-19 통합 후] 44문항 × 종류 2, 고정 프록시 벡터로 1차 통합 전 분리 방식(`search()`)과 비교해 **청크 순서·벡터 순위·키워드 순위·유사도(1e-12)·최종 순위 불일치 0**이었어요([전후 비교 2절](../../05_평가/검색_성능_비교/통합쿼리_전후_비교.md#2-동등성-측정)). 묶음 B의 `CHUNK` 행은 이 문장과 같은 계산이며, 2026-12-20 44문항 비교에서 fused 청크 순서가 44/44 일치했어요. 이 문장 단독의 행 단위 결과는 문서에 싣지 않아요.
 
-**다음 단계로 넘기는 값.** Python `fused_rows`가 `Decimal`·`NULL`을 정수·실수·`None`으로 바꿔 `{종류: [순위 행]}`을 돌려주고, `search_fused`가 코퍼스의 청크 행과 합쳐 `ChunkHit` 목록을 만들어요. 검색어가 여럿이면 `merge_hits`가 검색어별 순위를 다시 RRF로 합쳐요(비교 대상 전용 검색어는 제외, [5.3절](#53-rrf-결합-소스통합)). 비교 대상 검색 결과는 `matching_hits`가, 관세청 분류 고시 청크의 결정 ID는 3.3.3 `select_decisions`가 써요.
+**다음 단계로 넘기는 값.** Python `fused_rows`가 `Decimal`·`NULL`을 정수·실수·`None`으로 바꿔 `{종류: [순위 행]}`을 돌려주고, `search_fused`가 코퍼스의 청크 행과 합쳐 `ChunkHit` 목록을 만들어요. 검색어가 여럿이면 `merge_hits`가 검색어별 순위를 다시 RRF로 합쳐요(비교 대상 전용 검색어는 제외, [5.3절](#53-rrf-결합-소스통합)). 비교 대상 검색 결과는 `matching_hits`가, 관세청 품목분류 고시 청크의 결정 ID는 3.3.3 `select_decisions`가 써요.
 
 #### 3.3.2 `select_decision_ids_by_entry`: 질문 연번 → 결정 ID
 
@@ -1432,7 +1432,7 @@ ORDER BY DOCUMENT_KIND, FINAL_RANK
 | 바인드 | 한글 설명 | 값을 만드는 코드 | 값의 형태 |
 |---|---|---|---|
 | `:ENTRIES_JSON` | 질문이 지정한 고시 연번 | `json.dumps(entries)` | JSON 숫자 배열(예: `[563]`) |
-| `:ARTIFACT_IDS_JSON` | 허용된 관세청 분류 고시 원천 파일 ID | `id_list(policy.allowed(CLSF_DECISION, RAG_PATH))` | JSON 문자열 배열 |
+| `:ARTIFACT_IDS_JSON` | 허용된 관세청 품목분류 고시 원천 파일 ID | `id_list(policy.allowed(CLSF_DECISION, RAG_PATH))` | JSON 문자열 배열 |
 
 **파라미터 SQL 원문**
 
@@ -1446,7 +1446,7 @@ ORDER BY DOCUMENT_KIND, FINAL_RANK
 -- 구분   : 현재 구현 [소스] simple_project/repository/trade_repository.sql (name: select_decision_ids_by_entry)
 -- ============================================================================
 SELECT D.CLSF_DCSN_ID AS CLASSIFICATION_DECISION_ID, D.NOTICE_ENTRY_NO          -- 결정 ID, 고시 연번
-FROM   TRADE_COMPLIANCE_ASSISTANT.TCA_CLSF_DCSN D                               -- 관세청 분류 고시
+FROM   TRADE_COMPLIANCE_ASSISTANT.TCA_CLSF_DCSN D                               -- 관세청 품목분류 고시
 WHERE  D.NOTICE_ENTRY_NO IN (                                                   -- 질문이 지정한 연번
            SELECT X.NO
            FROM   JSON_TABLE(:ENTRIES_JSON, '$[*]'
@@ -1496,7 +1496,7 @@ ORDER BY D.NOTICE_ENTRY_NO                                                      
 | 바인드 | 한글 설명 | 값을 만드는 코드 | 값의 형태 |
 |---|---|---|---|
 | `:IDS_JSON` | 읽을 결정 ID | R-7: `case_documents`가 연번 결정 → 대상 확인 결정 → 검색 청크 결정 순으로 모아 중복 제거·상한 적용한 목록. R-5: 대상 검색 순위의 결정 ID(중복 제거) | JSON 문자열 배열(예: `["20261211_000376", …]`) |
-| `:ARTIFACT_IDS_JSON` | 허용된 관세청 분류 고시 원천 파일 ID | `id_list(policy.allowed(CLSF_DECISION, RAG_PATH))` | JSON 문자열 배열 |
+| `:ARTIFACT_IDS_JSON` | 허용된 관세청 품목분류 고시 원천 파일 ID | `id_list(policy.allowed(CLSF_DECISION, RAG_PATH))` | JSON 문자열 배열 |
 
 **파라미터 SQL 원문**
 
@@ -1903,7 +1903,7 @@ ORDER BY HS_CD, LAW_NM, AGENCY_NM
 | 바인드 | 문장 | 값 |
 |---|---|---|
 | `QUERY_VECTOR` | `select_search_bundle`, `select_fused_chunks` | 검색어 임베딩 1,536개 실수. [로그 12-17](1차 통합 전 `select_chunks_by_vector`)의 앞부분 예 `[0.00725555419921875, -0.00846099853515625, -0.05401611328125, ...]` |
-| `CASE_ARTIFACT_IDS_JSON`, `RULE_ARTIFACT_IDS_JSON` | 〃 | 관세청 분류 고시 `["20261211_000017"]`, 해석 규정 `["20261211_000018"]` ([로그 12-17]의 종류별 `ARTIFACT_IDS_JSON` 값) |
+| `CASE_ARTIFACT_IDS_JSON`, `RULE_ARTIFACT_IDS_JSON` | 〃 | 관세청 품목분류 고시 `["20261211_000017"]`, 해석 규정 `["20261211_000018"]` ([로그 12-17]의 종류별 `ARTIFACT_IDS_JSON` 값) |
 | `CASE_KEYWORD_JSON`, `RULE_KEYWORD_JSON` | 〃 | Python BM25 순위(청크 ID 목록). 질문별 값은 기록하지 않았어요(묶음 B 실행 예시 값은 3.2.2절) |
 | `SEARCH_COUNT`, `RRF_C`, `FUSED_COUNT` | 〃 | `20`, `60`, `12`(넓힌 재검색 `24`) [소스] |
 | `ENTRIES_JSON`, `MAX_CASES` | `select_search_bundle` | 질문의 고시 연번 배열(없으면 `[]`), `5` [소스] |
@@ -1921,7 +1921,7 @@ ORDER BY HS_CD, LAW_NM, AGENCY_NM
 | 항목 | 내용 |
 |---|---|
 | 실행 위치 | **Python 메모리**(`Corpus`, [소스](../../../simple_project/service/trade_search_service.py)). Oracle은 색인 입력만 주고, Python이 만든 순위를 통합 SQL이 받아요 |
-| 대상 1: 청크 | `select_chunks`가 읽은 청크 887행. 문서 한 건은 `unit_locator`(예: 연번·통칙 위치) + `chunk_body`를 이어 붙인 문자열이에요. 관세청 분류 고시와 해석 규정을 `document_kind`로 나눠 검색해요 |
+| 대상 1: 청크 | `select_chunks`가 읽은 청크 887행. 문서 한 건은 `unit_locator`(예: 연번·통칙 위치) + `chunk_body`를 이어 붙인 문자열이에요. 관세청 품목분류 고시와 해석 규정을 `document_kind`로 나눠 검색해요 |
 | 대상 2: 품명 | `select_hs_headings`가 읽은 HS6 5,613행. 한 건은 `heading_name_ko`(상위 호 품명) + `name_ko` + `name_en`이에요 |
 | 형태소 | Kiwi. 명사(`N*`)·동사(`V*`)와 외래어·숫자·한자·어근(`SL`,`SN`,`SH`,`XR`) 토큰의 표면형만 남기고, 질문에서는 일반어 불용어(관세, 세율, 수입, 품목, 번호 등)를 빼요 |
 | 점수 | `rank_bm25`의 `BM25Okapi`. 매개변수를 지정하지 않아 라이브러리 기본값(k1 1.5, b 0.75, epsilon 0.25)이에요. 점수가 0 이하이면 결과에서 빼요 |
@@ -1936,10 +1936,10 @@ ORDER BY HS_CD, LAW_NM, AGENCY_NM
 | 위치 | 계산 | 대상 |
 |---|---|---|
 | **Oracle SQL** 묶음 B·`select_fused_chunks`의 `RRF_RANKING` | 한 검색어의 벡터 순위와 BM25 순위를 `1/(RRF_C + 순위)`로 더해요(`RRF_C = 60`, `BINARY_DOUBLE`) | 검색어마다, 종류별 |
-| **Python** `merge_hits` | 검색어가 둘 이상일 때 검색어별 최종 순위 목록을 다시 RRF로 합쳐 상위 `FUSED_TOP_K`(넓힌 재검색 24)를 골라요 | 관세청 분류 고시(비교 대상 전용 검색어 제외), 해석 규정(모든 검색어) |
+| **Python** `merge_hits` | 검색어가 둘 이상일 때 검색어별 최종 순위 목록을 다시 RRF로 합쳐 상위 `FUSED_TOP_K`(넓힌 재검색 24)를 골라요 | 관세청 품목분류 고시(비교 대상 전용 검색어 제외), 해석 규정(모든 검색어) |
 
 - 비교 대상 전용 검색어는 짧아 벡터 순위가 흔들리므로 합친 순위에 섞지 않고, `matching_hits`가 원문에 대상 품명이 있는 결정만 따로 골라요(3.3.3절).
-- 관세청 분류 고시는 최대 `MAX_CASES = 5`(넓힌 재검색 8) + 비교 대상 수, 해석 규정은 `MAX_RULES = 3`(규정 우선 질문이나 넓힌 재검색은 5)까지 근거로 써요. 해석 규정은 질문·결정 원문이 인용한 통칙·주를 코퍼스에서 먼저 찾고(`find_rule`, DB 조회 없음) 검색 결과를 뒤에 붙여요.
+- 관세청 품목분류 고시는 최대 `MAX_CASES = 5`(넓힌 재검색 8) + 비교 대상 수, 해석 규정은 `MAX_RULES = 3`(규정 우선 질문이나 넓힌 재검색은 5)까지 근거로 써요. 해석 규정은 질문·결정 원문이 인용한 통칙·주를 코퍼스에서 먼저 찾고(`find_rule`, DB 조회 없음) 검색 결과를 뒤에 붙여요.
 
 **[계산] RRF 산술 예.** [기록 12-11]의 블루투스 이어폰 질문에서 청크별 (벡터 순위, 키워드 순위)는 연번 592 (1, 1), 연번 480 (2, 14), 연번 406 (3, 4), 연번 405 (4, 11)이었어요. 묶음 B와 `select_fused_chunks`의 `RRF_RANKING`은 같은 식으로 계산해요.
 
@@ -1959,7 +1959,7 @@ ORDER BY HS_CD, LAW_NM, AGENCY_NM
 | 경우 | 데이터 | 실행 위치 |
 |---|---|---|
 | 질문에 적힌 6자리 이상 번호 | 앞 6자리를 `:HS6_JSON`에 바인드. 10자리(HSK)이면 **SQL은 6자리로 읽고**, Python `tariff_document`가 `NATIONAL_CD_RAW`가 입력 번호로 시작하는 세번만 남겨요. 일치하는 세번이 없으면 6자리 전체를 보여요 | SQL + Python |
-| 번호가 없고 물품만 있는 질문 | 후보 풀 = ① 근거 관세청 분류 고시의 `DECIDED` HS6(묶음 B 또는 `select_decisions`의 `ITEMS_JSON`) + ② 구성품 이름 BM25 상위 8개 품명(`select_hs_headings`의 6자리). 후보에 현행 HS 품명이 있어야 해요 | SQL 결과 + Python BM25 |
+| 번호가 없고 물품만 있는 질문 | 후보 풀 = ① 근거 관세청 품목분류 고시의 `DECIDED` HS6(묶음 B 또는 `select_decisions`의 `ITEMS_JSON`) + ② 구성품 이름 BM25 상위 8개 품명(`select_hs_headings`의 6자리). 후보에 현행 HS 품명이 있어야 해요 | SQL 결과 + Python BM25 |
 | 후보에서 최종 선택 | LLM이 **후보 풀 안에서만** 최대 8개를 골라요. 풀 밖 번호는 버려요(자유 생성 아님). 관세율 조회는 HS6 최대 4개(`MAX_HS_CODES`) | LLM(선택만) |
 
 ### 5.5 관세율 근거 문서 구성
@@ -2021,7 +2021,7 @@ flowchart LR
 
 | 항목 | 내용 |
 |---|---|
-| 사용자 질문 | "연번 563 스마트폰 앞면 강화유리 결정과 같은 번호로 결정된 다른 관세청 분류 고시가 있나요?" (E1-G-02) |
+| 사용자 질문 | "연번 563 스마트폰 앞면 강화유리 결정과 같은 번호로 결정된 다른 관세청 품목분류 고시가 있나요?" (E1-G-02) |
 | 조회 목적 | 연번 563이 결정된 HS6와 **같은 HS6로 결정된 다른 사례**를 찾아요(관계 탐색) |
 | `simple_project`의 처리 | 묶음 B(`ENTRIES_JSON = [563]`)가 **연번 563 자신**을 `PICK_ORDER` 1로 읽어요([실행 12-20], 3.2.2절). 같은 HS6의 다른 결정은 벡터·BM25 검색에 우연히 올라온 청크일 때만 근거가 되며 보장이 없어요. 관계를 따라가는 SQL이 없어요 |
 
@@ -2046,11 +2046,11 @@ JOIN   TRADE_COMPLIANCE_ASSISTANT.TCA_CLSF_DCSN_ITEM B                          
        ON B.HS6_CD = A.HS6_CD                                                   -- 같은 HS 6자리
       AND B.CD_ROLE_CD = 'DECIDED'                                              -- 결정된 번호만
       AND B.CLSF_DCSN_ID <> A.CLSF_DCSN_ID                                      -- 시작 결정 자신은 제외
-JOIN   TRADE_COMPLIANCE_ASSISTANT.TCA_CLSF_DCSN D                               -- 관세청 분류 고시 (도착 결정)
+JOIN   TRADE_COMPLIANCE_ASSISTANT.TCA_CLSF_DCSN D                               -- 관세청 품목분류 고시 (도착 결정)
        ON D.CLSF_DCSN_ID = B.CLSF_DCSN_ID                                       -- 도착 품목의 결정
 WHERE  A.CLSF_DCSN_ID IN (                                                      -- 시작 연번의 결정
            SELECT C.CLSF_DCSN_ID
-           FROM   TRADE_COMPLIANCE_ASSISTANT.TCA_CLSF_DCSN C                    -- 관세청 분류 고시 (시작 결정)
+           FROM   TRADE_COMPLIANCE_ASSISTANT.TCA_CLSF_DCSN C                    -- 관세청 품목분류 고시 (시작 결정)
            WHERE  C.NOTICE_ENTRY_NO = :ENTRY
        )
   AND  A.CD_ROLE_CD = 'DECIDED'                                                 -- 시작 결정도 결정된 번호만
@@ -2065,11 +2065,11 @@ ORDER BY D.PUBLISHED_ON DESC, D.NOTICE_ENTRY_NO                                 
 | 항목 | 내용 |
 |---|---|
 | 사용자 질문 | "마이크 달린 블루투스 이어폰을 미국과 인도에 수출할 때 관세율을 비교해 주세요." [기록 12-11] |
-| 조회 목적 | 같은 물품의 **분류 근거 사례**(관세청 분류 고시·해석 규정)를 검색해요 |
-| 실행 쿼리 | 당시(12-11)는 분리 조회였어요. 현재 `simple_project`는 검색어 1개이면 3.2.2 `select_search_bundle`(관세청 분류 고시·해석 규정, `SEARCH_COUNT = 20`, `FUSED_COUNT = 12`, 근거 결정 고르기와 결정 원문 포함)을, 비교 질문이면 3.3.1 `select_fused_chunks`와 3.3.2·3.3.3 결정 조회를 써요. BM25는 Python |
+| 조회 목적 | 같은 물품의 **분류 근거 사례**(관세청 품목분류 고시·해석 규정)를 검색해요 |
+| 실행 쿼리 | 당시(12-11)는 분리 조회였어요. 현재 `simple_project`는 검색어 1개이면 3.2.2 `select_search_bundle`(관세청 품목분류 고시·해석 규정, `SEARCH_COUNT = 20`, `FUSED_COUNT = 12`, 근거 결정 고르기와 결정 원문 포함)을, 비교 질문이면 3.3.1 `select_fused_chunks`와 3.3.2·3.3.3 결정 조회를 써요. BM25는 Python |
 | 조회 대상 | `TCA_DOC_SEM_CHUNK`(+ `TCA_DOC`, `TCA_DOC_LOC`, `TCA_CLSF_DCSN_EVD`, `TCA_CLSF_DCSN`, `TCA_CLSF_DCSN_ITEM`) |
 
-**답변 근거로 쓰이는 방식:** 관세청 분류 고시의 `DECIDED` HS6(연번 592의 8518.30 계열)와 품명 BM25 결과가 HS 후보 풀이 되고(기록 당시. 규정 단계가 켜져 있으면 품명 BM25 대신 `rule_agent`가 고른 호 아래 6자리가 들어가고 `data_agent`는 그 후보를 다시 고르지 않아요), LLM이 풀 안에서만 골라요. 근거 ID(`CASE:592` 등)를 답변이 인용하며 인용 ID가 근거에 있는지는 `verification_agent`가 검사해요. 분류는 후보이며 확정 분류가 아니라는 안내가 함께 나와요.
+**답변 근거로 쓰이는 방식:** 관세청 품목분류 고시의 `DECIDED` HS6(연번 592의 8518.30 계열)와 품명 BM25 결과가 HS 후보 풀이 되고(기록 당시. 규정 단계가 켜져 있으면 품명 BM25 대신 `rule_agent`가 고른 호 아래 6자리가 들어가고 `data_agent`는 그 후보를 다시 고르지 않아요), LLM이 풀 안에서만 골라요. 근거 ID(`CASE:592` 등)를 답변이 인용하며 인용 ID가 근거에 있는지는 `verification_agent`가 검사해요. 분류는 후보이며 확정 분류가 아니라는 안내가 함께 나와요.
 
 ## 7. 현재 구현의 한계
 

@@ -3,7 +3,7 @@
  "as_of": "20261221",
  "snapshot": "database/oracle/trade_compliance_assistant/question_set_export/data/20261221",
  "snapshot_manifest_sha256": "cad0b3f020006999d8e0028e372a73ec410b5f53def3a126062f5b587c72f5b9",
- "seed_sha256": "2953b1666db57956bec39c7ff4146b2dc0985c50e63a90491c7243c7c75c5c94",
+ "seed_sha256": "1b867cae2f926480deaf35de2613f94d12d20754498bf96768746873bedc786f",
  "golden_v2_question_set_sha256": "a4e3c3b54b85ecd6fb5fd837c3e8864c8d5e84389b235a2103c99b14ea571e7b",
  "snapshot_rows_checked": [
   "01_clsf_dcsn.csv",
@@ -139,7 +139,7 @@
  "outputs_sha256": {
   "KIND_QUESTION_SET.json": "f3da27c8495df240127022f16a3c4f4ac8b394fcaf4482ea23e1f1a7c976919a",
   "KIND_SCENARIOS.json": "f9793adcd98472cceb7c343f2fef5655c9b254e86f872134094aa47cee009326",
-  "SCREEN_QUESTION_KINDS.json": "18dc79a5c6ea2536a9c23d905e85f467e8ca6616ad082748d8406984e2905ba4"
+  "SCREEN_QUESTION_KINDS.json": "32e4e456f280e28b8118ab02220644be7ed69c7d8f590d842b5d8b108bb5d928"
  },
  "rules": [
   "정답 HS·연번·근거 위치·규정 원문은 스냅샷 CSV 에서 계산한다.",

@@ -202,7 +202,7 @@ class TradeWorkflowService:
     # 분석된 검색 문장으로 결정 사례·해석 규정을 찾고 검색 조건을 기록
     # ==============================================================
     def retrieval_work(self, state: TradeState) -> tuple[TradeState, AgentConditions]:
-        self.progress("관세청 분류 고시 검색 중")                                                                                # 공식 분류 사례 검색 단계를 UI에 알림
+        self.progress("관세청 품목분류 고시 검색 중")                                                                               # 공식 분류 사례 검색 단계를 UI에 알림
         analysis: QuestionAnalysis = QuestionAnalysis(**state["analysis"])                                              # 분석 dict의 키를 이름 있는 인자로 펼쳐 검증된 모델로 복원
         found: TradeState = self.search.find_evidence(state["question"], analysis)                                      # 정규화된 질문 분석을 검색 Service에 전달해 원문 근거 취득
         return found, {"search_query": analysis.search_query, "vector_top_k": SEARCH_TOP_K,                             # 실행 조건 로그에 검색 문장과 각 검색 후보 상한을 기록
