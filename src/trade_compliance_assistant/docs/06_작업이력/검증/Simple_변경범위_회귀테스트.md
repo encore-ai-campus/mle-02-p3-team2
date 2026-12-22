@@ -1,10 +1,10 @@
 # simple 변경 범위·회귀 테스트·커밋 구분
 
-작성일 2026-12-15 · 커밋·푸시는 하지 않았다. 관련 결과 문서: [Simple_현행DB_복구결과.md](Simple_현행DB_복구결과.md), [Simple_유효기간_고지_개선결과.md](Simple_유효기간_고지_개선결과.md).
+작성일 2026-12-15 · 커밋·푸시는 하지 않았어요. 관련 결과 문서: [Simple_현행DB_복구결과.md](Simple_현행DB_복구결과.md), [Simple_유효기간_고지_개선결과.md](Simple_유효기간_고지_개선결과.md).
 
 ## 1. 변경 범위 (복구 단계 vs 유효기간 고지 개선)
 
-복구 직후 상태를 별도 보관해 두고 비교했다(변경 줄 수 = 삭제+추가 합).
+복구 직후 상태를 별도 보관해 두고 비교했어요(변경 줄 수 = 삭제+추가 합).
 
 | 파일 | 복구(HEAD→복구) | 개선(복구→현재) | 비고 |
 |---|---|---|---|
@@ -20,7 +20,7 @@
 | `tests/trade_oracle/test_trade_tca_database.py` | 0 | 공식 명칭 문구 1줄 | 복구 이후 정정 |
 | `tests/trade_oracle/test_trade_tca_simple_period.py` | — | 신규(단위 9 + 통합 3) | 개선만 |
 
-DB 구조·데이터 변경은 없다. 한 파일 안에서 복구와 개선이 섞인 4개 파일은 hunk 단위 분리 커밋이 가능하지만 위험 대비 이득이 작아 **simple 코드 변경을 한 커밋으로 묶는 안**을 권장한다.
+DB 구조·데이터 변경은 없어요. 한 파일 안에서 복구와 개선이 섞인 4개 파일은 hunk 단위 분리 커밋이 가능하지만 위험 대비 이득이 작아 **simple 코드 변경을 한 커밋으로 묶는 안**을 권장해요.
 
 ## 2. 회귀 테스트 결과
 
@@ -33,12 +33,12 @@ DB 구조·데이터 변경은 없다. 한 파일 안에서 복구와 개선이 
 
 ### 건너뛴 테스트 3건
 
-`tests/trade_oracle/test_trade_tca_simple_period.py` 의 Oracle 통합 테스트 3건이다.
+`tests/trade_oracle/test_trade_tca_simple_period.py` 의 Oracle 통합 테스트 3건이에요.
 - `test_..._source_as_of_and_keep_unknown_start` (베트남: `SOURCE_AS_OF=20251231`, 시작일 미확인 행 유지)
 - `test_..._requested_date_for_korea` (한국: 요청 기준일로 걸러짐)
 - `test_..._end_date_boundary_is_inclusive` (종료일 경계 포함)
 
-사유: 환경변수 `TRADE_TCA_INTEGRATION=1` 일 때만 실제 Oracle 을 조회하도록 한 사용자 환경 가드(Mock 금지 정책에 따라 가짜 대체 없음). 가드 켠 실행에서는 3건 모두 통과했다(위 28건에 포함).
+사유: 환경변수 `TRADE_TCA_INTEGRATION=1` 일 때만 실제 Oracle 을 조회하도록 한 사용자 환경 가드(Mock 금지 정책에 따라 가짜 대체 없음). 가드 켠 실행에서는 3건 모두 통과했어요(위 28건에 포함).
 
 ## 3. WITHHELD 원인 추적 개선 검토
 
@@ -47,10 +47,10 @@ DB 구조·데이터 변경은 없다. 한 파일 안에서 복구와 개선이 
 2. LLM 이 보류 표식을 낸 경우
 3. 코드 점검 실패 (`problems`)
 
-세 번째 경로만 `logger.warning("응답 보류: %s\n보류한 답변:\n%s")` 로 사유와 답변 원문을 남긴다. CLI 기본 로그 수준에서는 이 경고가 화면에 나오지 않아 이번 CLI 실행의 보류 사유가 남지 않았다.
+세 번째 경로만 `logger.warning("응답 보류: %s\n보류한 답변:\n%s")` 로 사유와 답변 원문을 남겨요. CLI 기본 로그 수준에서는 이 경고가 화면에 나오지 않아 이번 CLI 실행의 보류 사유가 남지 않았어요.
 
 제안 (구현은 승인 후):
-- 세 경로 모두 `result["withheld_reason"] = {"path": NO_EVIDENCE|LLM_WITHHOLD|CHECK_FAILED, "problems": [...]}` 를 담고 동일한 로그 한 줄을 남긴다.
+- 세 경로 모두 `result["withheld_reason"] = {"path": NO_EVIDENCE|LLM_WITHHOLD|CHECK_FAILED, "problems": [...]}` 를 담고 동일한 로그 한 줄을 남겨요.
 - 보류 시 `logs/` 의 실행 기록에 질문 해시·경로·점검 항목·소요 시간을 누적한다 (덮어쓰기 금지, 질문 원문은 사용자 로그 정책에 따름).
 - 화면(Streamlit)은 보류 사유 경로를 짧게 보여 준다 ("답변 점검에서 걸러짐: …").
 - 비결정성 확인용으로 같은 질문의 보류/정상 비율을 기록하는 반복 실행 검증 스크립트를 둔다 (소수 대표 질문, 실제 API).

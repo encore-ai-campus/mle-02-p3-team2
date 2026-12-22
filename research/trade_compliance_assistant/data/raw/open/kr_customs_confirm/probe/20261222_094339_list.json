@@ -1,0 +1,17 @@
+{
+  "step": "probe",
+  "at": "2026-12-22T09:43:39+09:00",
+  "params": {
+    "imexTpcd": "2",
+    "numOfRows": 1000,
+    "pageNo": 1
+  },
+  "result_code": "99",
+  "message": "필수 요청변수가 누락되었습니다.",
+  "total": null,
+  "rows": 0,
+  "distinct_hs": 0,
+  "tags": [],
+  "sample": [],
+  "mapped": []
+}

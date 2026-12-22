@@ -1,6 +1,6 @@
 # simple_graph 데이터 조회 설계 (Neo4j 기본형 GraphRAG)
 
-`simple_graph` 패키지의 데이터 조회를 **한눈에** 보는 문서다. 호출 구조, 실행 순서 전체 표, 초기화와 캐시, 조회 흐름 그림, 사용하는 테이블·그래프 모형을 담았다. 쿼리마다 언제·목적·입력 값·원문은 [simple_graph 데이터 조회 상세설계](simple_graph_데이터_조회_상세설계.md)에 있다.
+`simple_graph` 패키지의 데이터 조회를 **한눈에** 보는 문서예요. 호출 구조, 실행 순서 전체 표, 초기화와 캐시, 조회 흐름 그림, 사용하는 테이블·그래프 모형을 담았어요. 쿼리마다 언제·목적·입력 값·원문은 [simple_graph 데이터 조회 상세설계](simple_graph_데이터_조회_상세설계.md)에 있어요.
 
 문서 목차: [쿼리 상세 (상세설계)](simple_graph_데이터_조회_상세설계.md) · [종합 안내](../데이터_조회_상세설계.md) · [simple_graph LangGraph 요약 흐름도](simple_graph_LangGraph_요약흐름도.md) · [LangGraph 상세 흐름도](simple_graph_LangGraph_상세흐름도.md) · [실제 값 실행 쿼리 파일](실행쿼리/) · [README](../../README.md) · [Neo4j GraphRAG 설계](../Neo4j_GraphRAG_설계.md) · [Multi-Agent 설계](../Multi-Agent_설계.md) · [평가 검증결과](../../05_평가/평가_검증결과.md)
 
@@ -50,7 +50,7 @@ flowchart TD
 
 ### 1.2 실행 순서 전체 표
 
-[소스] 기준의 호출 순서다. **구분**은 초기화(프로세스에서 한 번 또는 캐시가 무효일 때), 화면(Streamlit 화면을 그릴 때), 요청별(질문마다 항상), 조건부(질문 내용에 따라)로 나눴다. Neo4j는 세션을 열 때 확인 쿼리가 없다(Driver만 만든다).
+[소스] 기준의 호출 순서예요. **구분**은 초기화(프로세스에서 한 번 또는 캐시가 무효일 때), 화면(Streamlit 화면을 그릴 때), 요청별(질문마다 항상), 조건부(질문 내용에 따라)로 나눴어요. Neo4j는 세션을 열 때 확인 쿼리가 없어요(Driver만 만들어요).
 
 | 순서 | 구분 | 쿼리 | 실행 조건 | 상세 |
 | --- | --- | --- | --- | --- |
@@ -75,9 +75,9 @@ flowchart TD
 | R-12 | 조건부 | `select_tariff_artifacts` → `select_rate_codes` | `plan.tariff`이고 수입국·HS 대상이 있으며 제한되지 않은 영역이 있을 때 | [3.6](simple_graph_데이터_조회_상세설계.md#36-select_tariff_artifacts-영역별-관세율-원천-파일), [3.15](simple_graph_데이터_조회_상세설계.md#315-select_rate_codes-관세율-json-읽기) |
 | R-13 | 요청별 | `select_usage_policy` | 질문마다 (정책 서명 비교) | [3.3](simple_graph_데이터_조회_상세설계.md#33-select_usage_policy-원천-파일별-사용-판정) |
 
-- **요청당 `select_usage_policy`는 3회**(R-1, R-2, R-13)다 [소스]. `simple_graph`의 Cypher별 호출 기록은 없다(**미확인**). [기록 12-18]의 `simple_project_graph`는 질문당 Cypher 호출 5~11회였으나 호출 이름별 내역은 없다.
-- 규정 단계 `rule_agent`(2026-12-21 `e900485`, 환경변수 `TRADE_RULE_NAVIGATION=0`이면 끔)는 **새 Cypher가 없다.** 호 이름은 `select_hs_headings`로 읽어 둔 품명 행에서, 부·류의 주 원문은 `select_chunks`로 읽어 둔 규정 청크에서 가져온다. 그래서 위 표의 순서·횟수는 규정 단계를 켜도 같다. 후보 풀은 고른 호 아래 6자리와 사례 결정 번호(관계 탐색으로 새로 찾은 결정 포함)다.
-- `answer_agent`·`code_check`는 DB를 조회하지 않는다. 관계 탐색 경로 텍스트·관계 설명은 Python이 Cypher 결과로 만든다(5.4절).
+- **요청당 `select_usage_policy`는 3회**(R-1, R-2, R-13)다 [소스]. `simple_graph`의 Cypher별 호출 기록은 없어요(**미확인**). [기록 12-18]의 `simple_project_graph`는 질문당 Cypher 호출 5~11회였으나 호출 이름별 내역은 없어요.
+- 규정 단계 `rule_agent`(2026-12-21 `e900485`, 환경변수 `TRADE_RULE_NAVIGATION=0`이면 끔)는 **새 Cypher가 없어요.** 호 이름은 `select_hs_headings`로 읽어 둔 품명 행에서, 부·류의 주 원문은 `select_chunks`로 읽어 둔 규정 청크에서 가져와요. 그래서 위 표의 순서·횟수는 규정 단계를 켜도 같아요. 후보 풀은 고른 호 아래 6자리와 사례 결정 번호(관계 탐색으로 새로 찾은 결정 포함)이에요.
+- `answer_agent`·`code_check`는 DB를 조회하지 않아요. 관계 탐색 경로 텍스트·관계 설명은 Python이 Cypher 결과로 만들어요(5.4절).
 
 ### 1.3 초기화와 캐시
 
@@ -87,12 +87,12 @@ flowchart TD
 | Neo4j Driver·Mapper | `TradeRepository._session` (`Neo4jDbSession`) | 없음(Driver 생성) | `close()` 전까지 |
 | 관세 영역 이름 | `TradeRepository.territories` `@cached_property` | `select_territories` | 프로세스 수명(무효화 없음) |
 | 출처 표시 정보 | `TradeRepository.sources` `@cached_property` | `select_sources` | 프로세스 수명(무효화 없음) |
-| 검색 코퍼스(청크·품명·BM25 색인 2개) | 모듈 변수 `CORPUS["oracle"]` | `select_chunks`, `select_hs_headings` | 키 (정책 서명, 조회 당일)가 바뀌면 다시 만든다 |
+| 검색 코퍼스(청크·품명·BM25 색인 2개) | 모듈 변수 `CORPUS["oracle"]` | `select_chunks`, `select_hs_headings` | 키 (정책 서명, 조회 당일)가 바뀌면 다시 만들어요 |
 | 이용 정책 | `TradeSearchService._policy` | `select_usage_policy` | 요청 하나 |
 | 관세율 조회 결과 | `TradeSearchService._last_rates` | `select_tariff_artifacts` + `select_rate_codes` | 요청 하나. 정책 서명·영역·HS·기준일이 같을 때만 재사용 |
 
-- 화면 앱은 시작할 때 `warm_up()`이 백그라운드 스레드에서 `shared_resources()`를 실행해 I-1~I-5를 미리 한다. CLI는 첫 질문의 `shared_resources()`에서 한다.
-- `graph_agent`는 `retrieval_agent`가 만든 관세청 분류 고시(`evidence`)와 요청의 정책 객체를 그대로 쓴다. 탐색 결과 결정의 원문은 같은 Neo4j에서 현재 정책으로 다시 읽는다(R-10·R-11).
+- 화면 앱은 시작할 때 `warm_up()`이 백그라운드 스레드에서 `shared_resources()`를 실행해 I-1~I-5를 미리 해요. CLI는 첫 질문의 `shared_resources()`에서 해요.
+- `graph_agent`는 `retrieval_agent`가 만든 관세청 분류 고시(`evidence`)와 요청의 정책 객체를 그대로 써요. 탐색 결과 결정의 원문은 같은 Neo4j에서 현재 정책으로 다시 읽어요(R-10·R-11).
 
 ### 1.4 조회 흐름 그림
 
@@ -140,7 +140,7 @@ flowchart LR
 
 #### 그림 색상 범례와 hop
 
-그림의 색상 의미는 프로젝트 문서 공통이다([README 범례](../../README.md#핵심-구성도)): 보라 Controller·화면 / 노랑 Supervisor·Planner / 파랑 업무 Agent / 초록 검색 기술·Repository / 남색 데이터베이스(노드) / 회색 외부 서비스·도구. 점선은 조건부·선택이다. 관계 탐색 그림(3.11~3.14)에는 **hop 거리 색상**을 추가로 쓴다.
+그림의 색상 의미는 프로젝트 문서 공통이에요([README 범례](../../README.md#핵심-구성도)): 보라 Controller·화면 / 노랑 Supervisor·Planner / 파랑 업무 Agent / 초록 검색 기술·Repository / 남색 데이터베이스(노드) / 회색 외부 서비스·도구. 점선은 조건부·선택이에요. 관계 탐색 그림(3.11~3.14)에는 **hop 거리 색상**을 추가로 써요.
 
 ```mermaid
 flowchart LR
@@ -153,9 +153,9 @@ flowchart LR
 
 | 용어 | 이 문서의 뜻 |
 |---|---|
-| **hop** | **관계(relationship) 하나를 통과하는 것**. `(A)-[:R1]->(B)`는 1-hop, `(A)-[:R1]->(B)<-[:R1]-(C)`는 2-hop이다. 실제 구현된 Cypher의 관계 경로로만 센다 |
-| **검색 단계** | 질문 처리의 순서(임베딩, 벡터 검색, BM25, RRF, 원문 조회, 세율 조회 등). 벡터 인덱스 조회(`db.index.vector.queryNodes`)와 BM25, RRF는 관계를 따라가지 않으므로 hop이 아니다 |
-| **BM25·RRF 실행 위치** | **Python 메모리**. Cypher가 BM25·RRF를 계산하지 않는다 |
+| **hop** | **관계(relationship) 하나를 통과하는 것**. `(A)-[:R1]->(B)`는 1-hop, `(A)-[:R1]->(B)<-[:R1]-(C)`는 2-hop이에요. 실제 구현된 Cypher의 관계 경로로만 세요 |
+| **검색 단계** | 질문 처리의 순서(임베딩, 벡터 검색, BM25, RRF, 원문 조회, 세율 조회 등). 벡터 인덱스 조회(`db.index.vector.queryNodes`)와 BM25, RRF는 관계를 따라가지 않으므로 hop이 아니에요 |
+| **BM25·RRF 실행 위치** | **Python 메모리**. Cypher가 BM25·RRF를 계산하지 않아요 |
 
 ## 2. 패키지 개요와 그래프 모형
 
@@ -164,18 +164,18 @@ flowchart LR
 | 조회 패턴 | Neo4j **분리 Cypher** 기반 GraphRAG(기준 모델) |
 | 진입점 | 화면 [`view/streamlit_app.py`](../../../simple_graph/view/streamlit_app.py), CLI [`main.py`](../../../simple_graph/main.py) → `answer_trade_graph_question()` → `TradeGraphController.run` |
 | Agent 순서 | `supervisor` ⇄ `planner` → `retrieval_agent` → `graph_agent` → `rule_agent` → `data_agent` → `answer_agent` → `code_check` (질문에 따라 일부만 실행, 각 Agent는 요청당 많아야 1회. `rule_agent`는 HS 번호 없는 분류·관세 질문에서만) |
-| DB 연결 | `TradeRepository` 하나를 프로세스가 공유한다(`create_resources()`의 `lru_cache`). Neo4j Driver(연결 풀), 모든 조회는 `READ` 접근 모드의 `execute_read` |
-| 키워드 검색(BM25) | **Python 메모리**. Cypher는 색인 재료(`select_chunks`, `select_hs_headings`)만 읽는다 |
+| DB 연결 | `TradeRepository` 하나를 프로세스가 공유해요(`create_resources()`의 `lru_cache`). Neo4j Driver(연결 풀), 모든 조회는 `READ` 접근 모드의 `execute_read` |
+| 키워드 검색(BM25) | **Python 메모리**. Cypher는 색인 재료(`select_chunks`, `select_hs_headings`)만 읽어요 |
 | 벡터 검색 | **Neo4j** 벡터 인덱스 `TCA_CHUNK_EMBEDDING`(`select_chunks_by_vector`, 문서 종류마다 1회) |
 | 순위 결합(RRF) | **Python 메모리**(`rrf_fusion`) |
 | 결정 원문·품목 | Cypher 2회(`select_decisions`, `select_decision_items`) |
 | 관계 탐색 | **고정 Cypher 4종**(`reclassification`, `same_hs6`, `same_rule`, `hs_hierarchy`), 질문 표현에 맞는 것만 각각 따로 호출 |
 | 관세율 | Cypher `select_rate_codes`가 JSON 속성을 읽고 **Python**이 날짜·협정 조건을 판정 |
-| LLM 역할 | 질문 분석, 규정 단계(류 고르기, 주·호·갈림 질문), HS 후보 선택(후보 풀 안에서만), 답변 작성, 이어서 답할 때 입력창 말 나누기(입력이 있을 때만). **LLM은 Cypher를 만들지 않고** 고정 문장에 값만 넣는다. 관계 탐색의 시작 노드도 코드 규칙이 정한다 |
+| LLM 역할 | 질문 분석, 규정 단계(류 고르기, 주·호·갈림 질문), HS 후보 선택(후보 풀 안에서만), 답변 작성, 이어서 답할 때 입력창 말 나누기(입력이 있을 때만). **LLM은 Cypher를 만들지 않고** 고정 문장에 값만 넣어요. 관계 탐색의 시작 노드도 코드 규칙이 정해요 |
 
 ### 2.1 노드 Label과 역할
 
-Label 17개와 보조 Label이 있다. 각 Label에는 키 속성의 `NODE KEY` 제약이 있다([`build_tca_graph.py`](../../../tools/data_pipeline/build_tca_graph.py)의 `NODE_KEYS`). Oracle 컬럼은 소문자 속성이 되고(예: `NOTICE_ENTRY_NO` → `notice_entry_no`) 감사 컬럼은 싣지 않는다.
+Label 17개와 보조 Label이 있어요. 각 Label에는 키 속성의 `NODE KEY` 제약이 있어요([`build_tca_graph.py`](../../../tools/data_pipeline/build_tca_graph.py)의 `NODE_KEYS`). Oracle 컬럼은 소문자 속성이 되고(예: `NOTICE_ENTRY_NO` → `notice_entry_no`) 감사 컬럼은 싣지 않아요.
 
 | Label | 한글 역할 | 키 속성 | 질의가 쓰는 주요 속성 |
 |---|---|---|---|
@@ -185,7 +185,7 @@ Label 17개와 보조 Label이 있다. 각 Label에는 키 속성의 `NODE KEY` 
 | `TCA_HS_CODE` | HS·HSK 코드(4·5·6·10자리 계층) | `hs_code_key` | `hs_code`, `level`, `scheme_cd`, `nm_ko`, `nm_en`, `source_artifact_id` |
 | `TCA_HS_EDITION` | HS 판본 | `edition_ref` | `scheme_cd`, `edition_label`, `valid_start_date`, `valid_end_date` |
 | `TCA_PRIOR_REF` | 종전공문 번호 | `ref_key` | `ref_key` |
-| `TCA_LOC` (+ `TCA_RULE`) | 문서 위치. 해석 규정 위치에는 보조 Label `TCA_RULE`이 붙는다 | `location_key` | `doc_id`, `loc_kind`, `parent_loc_no`, `start_offset`, `end_offset`, `source_locator`, `source_artifact_id`, `body` |
+| `TCA_LOC` (+ `TCA_RULE`) | 문서 위치. 해석 규정 위치에는 보조 Label `TCA_RULE`이 붙어요 | `location_key` | `doc_id`, `loc_kind`, `parent_loc_no`, `start_offset`, `end_offset`, `source_locator`, `source_artifact_id`, `body` |
 | `TCA_DOC` | 문서 | `doc_id` | `doc_kind`, `canonical_url` |
 | `TCA_CHUNK` | **검색 청크와 임베딩** | `chunk_id` | `doc_id`, `sem_chunk_no`, `start_offset`, `chunk_body`, `embedding` |
 | `TCA_PAGE` | 문서 쪽 | `page_key` | (질의 미사용) |
@@ -197,11 +197,11 @@ Label 17개와 보조 Label이 있다. 각 Label에는 키 속성의 `NODE KEY` 
 | `TCA_USAGE` | 원천 파일 사용 판정 | `usage_key` | `data_kind_cd`, `usage_no`, `load_state_cd`, `data_usage_cd`, `is_latest` |
 | `TCA_SOURCE` | 데이터 출처·이용 조건 | `data_source_id` | `source_key`, `source_title`, `provider_nm`, `source_url`, `sql_allowed`, `rag_allowed`, `embedding_allowed`, `graph_allowed`, `attribution_text`, `display_notice` |
 
-모든 노드에는 공통 Label `TCA_NODE`와 `model_version`·`load_batch` 속성이 있다. 세율은 세율 한 줄마다 노드를 만들지 않고 `TCA_TARIFF_CODE.rates_json`(JSON 문자열)에 모았다.
+모든 노드에는 공통 Label `TCA_NODE`와 `model_version`·`load_batch` 속성이 있어요. 세율은 세율 한 줄마다 노드를 만들지 않고 `TCA_TARIFF_CODE.rates_json`(JSON 문자열)에 모았어요.
 
 ### 2.2 관계 Type과 방향
 
-관계 Type 25종 중 **질의가 쓰는 것은 15종**이다. 방향은 `(시작)-[관계]->(끝)`이다.
+관계 Type 25종 중 **질의가 쓰는 것은 15종**이에요. 방향은 `(시작)-[관계]->(끝)`이에요.
 
 | 관계 | 시작 → 끝 | 의미 | 쓰는 Cypher |
 |---|---|---|---|
@@ -213,7 +213,7 @@ Label 17개와 보조 Label이 있다. 각 Label에는 키 속성의 `NODE KEY` 
 | `TCA_CITES_PRIOR` | `TCA_DECISION` → `TCA_PRIOR_REF` | 결정이 인용한 종전공문 | `reclassification` |
 | `TCA_REPLACED_BY` | `TCA_DECISION` → `TCA_DECISION` | 원천에 기록된 후속 결정 | `reclassification` |
 | `TCA_CITES_RULE` | `TCA_DECISION` → `TCA_LOC`(`TCA_RULE`) | 결정이 인용한 통칙·주 | `same_rule` |
-| `TCA_EVIDENCED_BY` | `TCA_DECISION` → `TCA_LOC` | 결정 원문 위치. 원천 파일 확인에 쓴다 | 대부분의 결정 조회·탐색 |
+| `TCA_EVIDENCED_BY` | `TCA_DECISION` → `TCA_LOC` | 결정 원문 위치. 원천 파일 확인에 써요 | 대부분의 결정 조회·탐색 |
 | `TCA_OF_DOC` | `TCA_CHUNK` → `TCA_DOC` (`TCA_LOC`·`TCA_PAGE`도 같은 Type) | 청크가 속한 문서 | `select_chunks`, `select_chunks_by_vector` |
 | `TCA_CHUNK_STARTS_AT`, `TCA_CHUNK_ENDS_AT` | `TCA_CHUNK` → `TCA_LOC` | 청크의 첫·끝 위치 | `select_chunks`, `select_chunks_by_vector` |
 | `TCA_IN_EDITION` | `TCA_HS_CODE` → `TCA_HS_EDITION` | 코드가 속한 판본 | `select_hs_headings` |
@@ -221,9 +221,9 @@ Label 17개와 보조 Label이 있다. 각 Label에는 키 속성의 `NODE KEY` 
 | `TCA_HAS_USAGE` | `TCA_ARTIFACT` → `TCA_USAGE` | 원천 파일의 사용 판정 | `select_usage_policy`, `select_tariff_artifacts` |
 | `TCA_FROM_SOURCE` | `TCA_ARTIFACT`·`TCA_DOC`·`TCA_DECISION` → `TCA_SOURCE` | 제공 출처 | 여러 문장 |
 
-**적재만 하고 현재 질의가 쓰지 않는 관계 10종:** `TCA_CONTAINED_IN`, `TCA_HAS_COUNTRY`, `TCA_EDITION_OF`, `TCA_FROM_ARTIFACT`, `TCA_IN_TARIFF_SET`, `TCA_IMPORT_INTO`, `TCA_PREVIOUSLY_AS`, `TCA_DECIDED_IN`, `TCA_ON_PAGE`, `TCA_PART_OF`. 예를 들어 세율 조회는 `TCA_IN_TARIFF_SET` 관계를 따라가지 않고 `tariff_set_key` 속성으로 `TCA_TARIFF_CODE`를 매칭한다.
+**적재만 하고 현재 질의가 쓰지 않는 관계 10종:** `TCA_CONTAINED_IN`, `TCA_HAS_COUNTRY`, `TCA_EDITION_OF`, `TCA_FROM_ARTIFACT`, `TCA_IN_TARIFF_SET`, `TCA_IMPORT_INTO`, `TCA_PREVIOUSLY_AS`, `TCA_DECIDED_IN`, `TCA_ON_PAGE`, `TCA_PART_OF`. 예를 들어 세율 조회는 `TCA_IN_TARIFF_SET` 관계를 따라가지 않고 `tariff_set_key` 속성으로 `TCA_TARIFF_CODE`를 매칭해요.
 
-**건수 기록:** 2026-12-18 적재·점검 기록 기준 `TCA_CITES_PRIOR` 1,761건, `TCA_REPLACED_BY` 5건, `TCA_CITES_RULE` 29건이다. 연결이 적다는 것이 탐색 결과의 한계로 나타난다.
+**건수 기록:** 2026-12-18 적재·점검 기록 기준 `TCA_CITES_PRIOR` 1,761건, `TCA_REPLACED_BY` 5건, `TCA_CITES_RULE` 29건이에요. 연결이 적다는 것이 탐색 결과의 한계로 나타나요.
 
 ### 2.3 데이터 모형 그림
 

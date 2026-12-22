@@ -1,12 +1,12 @@
 # 무역 업무 지원 (`trade_compliance_assistant`)
 
-물품의 **품목분류(HS 번호)와 관세율**을 공식 관세청 분류 고시, 관세율표 해석 규정, HS 품명, 관세율표에서 찾아 출처가 붙은 답으로 알려 주는 질의응답 프로젝트다. 같은 업무를 **Oracle 관계형 DB 기반 RAG**와 **Neo4j 그래프 DB 기반 GraphRAG**로, 각각 기본판과 실전판(Multi-Agent·Guardrails·Verification)으로 구현한 **독립 패키지 네 개**를 비교할 수 있다. 기준은 `main` 커밋 `960ada7`(2026-12-18)이며, 관세율은 한국만 지원한다.
+물품의 **품목분류(HS 번호)와 관세율**을 공식 관세청 분류 고시, 관세율표 해석 규정, HS 품명, 관세율표에서 찾아 출처가 붙은 답으로 알려 주는 질의응답 프로젝트예요. 같은 업무를 **Oracle 관계형 DB 기반 RAG**와 **Neo4j 그래프 DB 기반 GraphRAG**로, 각각 기본판과 실전판(Multi-Agent·Guardrails·Verification)으로 구현한 **독립 패키지 네 개**를 비교할 수 있어요. 기준은 `main` 커밋 `960ada7`(2026-12-18)이며, 관세율은 한국만 지원해요.
 
-- **RAG**(Retrieval-Augmented Generation, 검색 증강 생성): 질문에 답하기 전에 공식 자료에서 근거를 먼저 찾고 그 근거로만 답하게 하는 방식이다.
+- **RAG**(Retrieval-Augmented Generation, 검색 증강 생성): 질문에 답하기 전에 공식 자료에서 근거를 먼저 찾고 그 근거로만 답하게 하는 방식이에요.
 - **GraphRAG**: 관세청 분류 고시·HS 번호·규정을 노드와 관계로 저장하고 연결을 따라가 관련 근거를 찾는 RAG다.
-- **Multi-Agent**: 질문 분석, 검색, 정형 조회, 답변, 검증을 역할별 단계(Agent)로 나누고 규칙 기반 Supervisor가 질문에 맞게 배정하는 구조다.
+- **Multi-Agent**: 질문 분석, 검색, 정형 조회, 답변, 검증을 역할별 단계(Agent)로 나누고 규칙 기반 Supervisor가 질문에 맞게 배정하는 구조예요.
 
-정확해야 하는 값(HS 번호, 관세율, 기준일·유효기간, 사용 정책)은 SQL·Cypher·Python이 조회·판정하고, LLM은 질문 분석, HS 후보 선택, 답변 작성, 설명 검증에만 쓴다. LLM이 Cypher나 세율 숫자를 만들지 않는다.
+정확해야 하는 값(HS 번호, 관세율, 기준일·유효기간, 사용 정책)은 SQL·Cypher·Python이 조회·판정하고, LLM은 질문 분석, HS 후보 선택, 답변 작성, 설명 검증에만 써요. LLM이 Cypher나 세율 숫자를 만들지 않아요.
 
 ## 빠르게 찾기
 
@@ -31,7 +31,7 @@
 | 결정 사이의 관계(그래프 패키지) | 재변경 후보, 같은 HS 번호·같은 통칙 결정, HS 계층을 고정 Cypher로 탐색 |
 | 안전·검증(실전판) | 입력·문서·출력 안전 검사, 답변과 근거 대조, 보류·복구 |
 
-기술 스택: Python 3.12+, LangGraph/LangChain, OpenAI API(`gpt-6-luna`, `text-embedding-3-small`), Oracle(SQL·Vector Search), Neo4j(Cypher·벡터 인덱스), Kiwi + `rank_bm25`, NeMo Guardrails, Langfuse, Streamlit, RAGAS. 자세한 내용은 [프로젝트 개요](01_프로젝트/프로젝트_개요.md)에 있다.
+기술 스택: Python 3.12+, LangGraph/LangChain, OpenAI API(`gpt-6-luna`, `text-embedding-3-small`), Oracle(SQL·Vector Search), Neo4j(Cypher·벡터 인덱스), Kiwi + `rank_bm25`, NeMo Guardrails, Langfuse, Streamlit, RAGAS. 자세한 내용은 [프로젝트 개요](01_프로젝트/프로젝트_개요.md)에 있어요.
 
 ## 네 패키지 비교
 
@@ -42,11 +42,11 @@
 | [`simple_graph`](../simple_graph/) | Neo4j | 경량 Multi-Agent | 없음 | 코드 검사, 복구 없음 | 고정 Cypher 4종 |
 | [`simple_project_graph`](../simple_project_graph/) | Neo4j | 실전 Multi-Agent | 있음 | Verification Agent, 복구 1회 | 고정 Cypher 4종 |
 
-네 패키지는 서로 import하지 않는다. 두 그래프 패키지는 실행 중 Oracle에 접속하지 않으며, Oracle 보조 조회는 **미구현인 향후 선택 기능**이다.
+네 패키지는 서로 import하지 않아요. 두 그래프 패키지는 실행 중 Oracle에 접속하지 않으며, Oracle 보조 조회는 **미구현인 향후 선택 기능**이에요.
 
 ### 패키지별 설계 문서 바로가기
 
-패키지마다 네 칸이 모두 서로 다른 문서로 열린다.
+패키지마다 네 칸이 모두 서로 다른 문서로 열려요.
 
 - **데이터 조회 설계**: 호출 구조, 실행 순서 전체 표, 조회 흐름 그림, 사용 테이블 (`<패키지>_데이터_조회_설계.md`)
 - **데이터 조회 상세설계**: 쿼리마다 언제·목적·입력 값·원문 (`<패키지>_데이터_조회_상세설계.md`)
@@ -63,7 +63,7 @@
 
 ### LangGraph 흐름 한눈에 보기
 
-네 패키지가 질문 하나를 처리할 때 지나는 LangGraph 노드를 대표 순서로 놓았다. 실제 그래프는 노드가 일을 마칠 때마다 `supervisor`로 돌아오고, `supervisor`가 코드 규칙으로 다음에 할 일을 고르는 구조다. 필요 없는 노드는 건너뛴다. 패키지별 요약·상세 흐름도는 [위 표](#패키지별-설계-문서-바로가기)의 패키지 폴더 문서에, 비교 표와 소스에서 뽑은 노드·Edge 수는 [LangGraph 흐름도 종합](02_아키텍처/LangGraph_흐름도.md)에 있다.
+네 패키지가 질문 하나를 처리할 때 지나는 LangGraph 노드를 대표 순서로 놓았어요. 실제 그래프는 노드가 일을 마칠 때마다 `supervisor`로 돌아오고, `supervisor`가 코드 규칙으로 다음에 할 일을 고르는 구조예요. 필요 없는 노드는 건너뛰어요. 패키지별 요약·상세 흐름도는 [위 표](#패키지별-설계-문서-바로가기)의 패키지 폴더 문서에, 비교 표와 소스에서 뽑은 노드·Edge 수는 [LangGraph 흐름도 종합](02_아키텍처/LangGraph_흐름도.md)에 있어요.
 
 ```mermaid
 flowchart TB
@@ -102,9 +102,9 @@ flowchart TB
 
 ## 핵심 구성도
 
-간략한 전체 구성도다. 세부 구성도는 [아키텍처](02_아키텍처/시스템_아키텍처.md), Multi-Agent 흐름은 [LangGraph 흐름도](02_아키텍처/LangGraph_흐름도.md)·[Multi-Agent 설계](02_아키텍처/Multi-Agent_설계.md), 검색 흐름은 [RAG 설계](02_아키텍처/Oracle_RAG_설계.md)·[GraphRAG 설계](02_아키텍처/Neo4j_GraphRAG_설계.md), 실제 조회 SQL·Cypher는 [데이터 조회 상세 설계](02_아키텍처/데이터_조회_상세설계.md)(패키지별 4개 문서로 안내)에 있다.
+간략한 전체 구성도다. 세부 구성도는 [아키텍처](02_아키텍처/시스템_아키텍처.md), Multi-Agent 흐름은 [LangGraph 흐름도](02_아키텍처/LangGraph_흐름도.md)·[Multi-Agent 설계](02_아키텍처/Multi-Agent_설계.md), 검색 흐름은 [RAG 설계](02_아키텍처/Oracle_RAG_설계.md)·[GraphRAG 설계](02_아키텍처/Neo4j_GraphRAG_설계.md), 실제 조회 SQL·Cypher는 [데이터 조회 상세 설계](02_아키텍처/데이터_조회_상세설계.md)(패키지별 4개 문서로 안내)에 있어요.
 
-**범례** (모든 문서의 색상 의미는 같다): 보라 Controller·Workflow·화면 / 노랑 Supervisor·Planner / 파랑 업무 Agent / 초록 검색 기술·GraphRAG·Repository / 빨강 Guardrails·Verification / 남색 데이터베이스 / 회색 외부 서비스·관측·도구. 실선은 호출·데이터 흐름, 점선은 조건부·선택·미구현, 마름모는 분기, 원통은 DB, 둥근 양끝은 START/END다.
+**범례** (모든 문서의 색상 의미는 같아요): 보라 Controller·Workflow·화면 / 노랑 Supervisor·Planner / 파랑 업무 Agent / 초록 검색 기술·GraphRAG·Repository / 빨강 Guardrails·Verification / 남색 데이터베이스 / 회색 외부 서비스·관측·도구. 실선은 호출·데이터 흐름, 점선은 조건부·선택·미구현, 마름모는 분기, 원통은 DB, 둥근 양끝은 START/END예요.
 
 ```mermaid
 flowchart LR
@@ -161,7 +161,7 @@ flowchart TD
 
 ## 디렉터리 구조
 
-네 패키지는 같은 계층 구조(MVC에 가까운 Controller·Service·Repository)를 갖고 서로 import하지 않는다. 아래는 현재 소스에서 확인한 구조다.
+네 패키지는 같은 계층 구조(MVC에 가까운 Controller·Service·Repository)를 갖고 서로 import하지 않아요. 아래는 현재 소스에서 확인한 구조예요.
 
 ```text
 src/trade_compliance_assistant/
@@ -184,11 +184,11 @@ src/trade_compliance_assistant/
 └─ docs/                    01_프로젝트 ~ 06_작업이력 문서, 평가·화면 입력 JSON
 ```
 
-패키지별 파일 목록의 차이는 [아키텍처 2절](02_아키텍처/시스템_아키텍처.md#2-네-패키지-비교)을 본다. `simple`·`simple_graph`에는 `client/`(외부 관세 조회 클라이언트)가 있고 `simple_project*`에는 `tracing.py`와 `guardrails_config/`가 있다.
+패키지별 파일 목록의 차이는 [아키텍처 2절](02_아키텍처/시스템_아키텍처.md#2-네-패키지-비교)을 봐요. `simple`·`simple_graph`에는 `client/`(외부 관세 조회 클라이언트)가 있고 `simple_project*`에는 `tracing.py`와 `guardrails_config/`가 있어요.
 
 ## 문서 목차
 
-문서는 분류별 폴더에 있다. 01~05는 현재 시스템을 설명하고, 06은 과거 이력을 보관하며, 07은 발표 자료(현재는 구성안)다. 발표 바로가기: [07. 발표자료](07_발표자료/README.md) · [발표 구성안](07_발표자료/발표_구성안.md)
+문서는 분류별 폴더에 있어요. 01~05는 현재 시스템을 설명하고, 06은 과거 이력을 보관하며, 07은 발표 자료(현재는 구성안)이에요. 발표 바로가기: [07. 발표자료](07_발표자료/README.md) · [발표 구성안](07_발표자료/발표_구성안.md)
 
 ### 01. 프로젝트
 
@@ -204,13 +204,13 @@ src/trade_compliance_assistant/
 
 ### 02. 아키텍처
 
-현재 시스템의 구조와 처리 흐름. 여러 패키지에 걸친 공통 문서는 `02_아키텍처/` 바로 아래에, 패키지 하나에만 해당하는 문서는 [패키지별 폴더](#패키지별-폴더)에 있다.
+현재 시스템의 구조와 처리 흐름. 여러 패키지에 걸친 공통 문서는 `02_아키텍처/` 바로 아래에, 패키지 하나에만 해당하는 문서는 [패키지별 폴더](#패키지별-폴더)에 있어요.
 
 | 문서 | 내용 |
 |---|---|
 | [Guardrails Verification 설계](02_아키텍처/Guardrails_Verification_설계.md) | 입력·문서·출력 안전 검사, 답변 근거 검증, 보류·차단·복구 정책 |
 | [품목분류 판별 설계](02_아키텍처/품목분류_판별_설계.md) | 단품·세트·복합 판별 규칙, LLM 사실 추출, HS 후보 선정, 통칙 검색, 조건부 답변, 한계 |
-| [품목분류 근거 등급 설계](02_아키텍처/품목분류_근거등급_설계.md) | 답변에 점수(%) 대신 붙일 근거 등급(A 강함·B 보통·C 약함·보류)의 판정 기준, 갈림 지점 표시, 등급별 화면 문구, 사전심사 안내, 코드 반영안(미반영) |
+| [품목분류 근거 등급 설계](02_아키텍처/품목분류_근거등급_설계.md) | 답변에 점수(%) 대신 붙이는 근거 등급의 판정 기준, 갈림 지점 표시, 화면 배지(고시 일치·고시 유사·관세율표 기준·확인 필요, 내부 값 A·B·C·보류), 사전심사 안내. 네 패키지에 구현됨 |
 | [Multi-Agent 설계](02_아키텍처/Multi-Agent_설계.md) | LangGraph `StateGraph`·공유 State, 규칙 기반 Supervisor의 배정·종료·복구, 각 Agent의 실제 구현 |
 | [LangGraph 흐름도 종합](02_아키텍처/LangGraph_흐름도.md) | 네 패키지 LangGraph 비교: 대표 실행 순서 비교 그림, Supervisor 허브 구조, 차이 표, 패키지별 흐름도 문서 목록, 소스에서 뽑은 노드·Edge 수 |
 | [데이터 조회 상세 설계](02_아키텍처/데이터_조회_상세설계.md) | 종합 안내: 네 패키지의 조회 위치 비교, 쿼리 색인, 갱신 절차, 읽기 전용 실측 비교(1차 통합 전 기준값), 문서 분리·초안 통합 검증 |
@@ -223,7 +223,7 @@ src/trade_compliance_assistant/
 
 #### 패키지별 폴더
 
-패키지 하나에만 해당하는 설계 문서와 실행 쿼리는 `02_아키텍처/<패키지>/` 폴더에 있다. 문서는 패키지마다 4개다: LangGraph 요약 흐름도(대표 실행 순서), LangGraph 상세 흐름도(노드별 작업·판단 주체·분기·복구), 데이터 조회 설계(호출 구조·실행 순서 표·조회 흐름 그림·테이블), 데이터 조회 상세설계(쿼리마다 언제·목적·입력 값·원문).
+패키지 하나에만 해당하는 설계 문서와 실행 쿼리는 `02_아키텍처/<패키지>/` 폴더에 있어요. 문서는 패키지마다 4개예요: LangGraph 요약 흐름도(대표 실행 순서), LangGraph 상세 흐름도(노드별 작업·판단 주체·분기·복구), 데이터 조회 설계(호출 구조·실행 순서 표·조회 흐름 그림·테이블), 데이터 조회 상세설계(쿼리마다 언제·목적·입력 값·원문).
 
 | 폴더 | 구분 | LangGraph 흐름도 (요약 · 상세) | 데이터 조회 (설계 · 상세설계) | 실제 값 쿼리·결과 |
 |---|---|---|---|---|
@@ -234,7 +234,7 @@ src/trade_compliance_assistant/
 
 ### 03. 데이터베이스
 
-현행 Oracle 물리 구조. 전환 전 설명이 함께 있는 문서는 본문의 기준 시점 안내를 따른다.
+현행 Oracle 물리 구조. 전환 전 설명이 함께 있는 문서는 본문의 기준 시점 안내를 따라요.
 
 | 문서 | 내용 |
 |---|---|
@@ -269,7 +269,8 @@ src/trade_compliance_assistant/
 | [발표 최종질문 실행검증](05_평가/발표_최종질문_실행검증.md) | 답변, 검색 근거, 관세율 SQL 결과 |
 | [검색 성능 비교](05_평가/검색_성능_비교/README.md) | 최적화 전 기준성능(BM25·프록시 벡터·RRF·DB 호출·시간), 통합 쿼리 전후 비교 |
 | [공통 골든셋](05_평가/골든셋/README.md) | 네 패키지 공통 골든셋 구축 도구·설계·정답 검증 결과. 문항 8유형 60개 목표, 정답은 Oracle·Neo4j에서 계산 |
-| [ATaR 단계별 골든셋 초안](05_평가/골든셋/ATaR_단계별_초안/ATaR_단계별_골든셋_초안_요약.md) | 영국 HMRC 사전 관세 결정(OGL v3.0)에서 물품 사실만 빌려 한국어로 만든 단계별 질문 20건 초안. 네 패키지 화면의 예시 질문으로 쓴다. v2(약 90건)는 작업 중이며 나오면 CSV 하나만 바꾼다 (2026-12-22) |
+| [ATaR 단계별 골든셋 v2](05_평가/골든셋/ATaR_단계별_v2/ATaR_단계별_골든셋_v2_요약.md) | 영국 HMRC 사전 관세 결정(OGL v3.0)의 물품 설명을 한국어로 옮긴 단계별 질문 90건(일반 36·Multi-hop 36·근거부족 18, 세율 질문 30). 정답은 HSK 2026·관세율 자료·관세청 분류 고시. AI 검토 완료, 사람 검토 예정. 네 패키지 화면의 예시 질문이 이 파일을 읽어요 (2026-12-22) |
+| [ATaR 단계별 골든셋 초안](05_평가/골든셋/ATaR_단계별_초안/ATaR_단계별_골든셋_초안_요약.md) | 처음 만든 20건 초안(2026-12-22). v2 에 같은 ID 로 다시 들어 있어요 |
 | [종류별 질문 세트](05_평가/종류별_질문세트/README.md) | 2026-12-21 Oracle 스냅샷으로 정답을 계산한 7종 72문항(단답형·연속형 대화·사례 없는 호·류 갈림·개념·분류+관세율·실사용 대화), 결정 상태·데이터 사용 조건 처리 방침, 네 화면의 종류별 예시·자동 답 (사람 검토 전, 평가 미실행) |
 | [평가 검증결과](05_평가/평가_검증결과.md) | 실측·계산값·추정·미검증 구분, Oracle 대조 결과, 실제 API 검증 기록 |
 | [평가 질문세트](05_평가/평가_질문세트.md) | 질문 40개와 예상 탐색 경로 |
@@ -277,7 +278,7 @@ src/trade_compliance_assistant/
 
 ### 06. 작업이력
 
-**과거 기록.** 당시 시점의 설계·작업·검증이며 현재 시스템 설명이 아니다.
+**과거 기록.** 당시 시점의 설계·작업·검증이며 현재 시스템 설명이 아니에요.
 
 | 문서 | 내용 |
 |---|---|
@@ -355,13 +356,13 @@ src/trade_compliance_assistant/
 | [업무개체 테이블 설계](06_작업이력/설계/업무개체_테이블_설계.md) | 27개 테이블 구성, 품목분류 결정·관세율 모델 |
 | [원천데이터 분석](06_작업이력/설계/원천데이터_분석.md) | 보유 자료, 품목분류 결정 원천의 이용 조건·추출 가능성·세율 연결, 통칙·주 확보 |
 
-Oracle 표준 적용 매핑과 실행 지시문은 내부 작업 계획 문서이며 이 폴더에 포함되지 않는다.
+Oracle 표준 적용 매핑과 실행 지시문은 내부 작업 계획 문서이며 이 폴더에 포함되지 않아요.
 
-평가·화면이 직접 읽는 파일은 `docs/` 바로 아래에 둔다: [QUESTION_SET.json](QUESTION_SET.json), [QUESTION_SET_E1.json](QUESTION_SET_E1.json), [MODEL_ANSWERS.json](MODEL_ANSWERS.json), [SCREEN_EXAMPLES.json](SCREEN_EXAMPLES.json), [SCREEN_QUESTION_KINDS.json](SCREEN_QUESTION_KINDS.json)(종류별 예시 질문, `tools/kind_question_set.py` 가 작성). `QUESTION_SET.json` 의 `actual_answer` 에 적힌 `FINAL_QUESTIONS_RUN.md`·`PRESENTATION_ANSWERS.md` 는 각각 [발표 최종질문 실행검증](05_평가/발표_최종질문_실행검증.md)·[발표 대표답변 검증](05_평가/발표_대표답변_검증.md)이다(평가 데이터는 바꾸지 않았다).
+평가·화면이 직접 읽는 파일은 `docs/` 바로 아래에 둬요: [QUESTION_SET.json](QUESTION_SET.json), [QUESTION_SET_E1.json](QUESTION_SET_E1.json), [MODEL_ANSWERS.json](MODEL_ANSWERS.json), [SCREEN_EXAMPLES.json](SCREEN_EXAMPLES.json), [SCREEN_QUESTION_KINDS.json](SCREEN_QUESTION_KINDS.json)(종류별 예시 질문, `tools/kind_question_set.py` 가 작성). `QUESTION_SET.json` 의 `actual_answer` 에 적힌 `FINAL_QUESTIONS_RUN.md`·`PRESENTATION_ANSWERS.md` 는 각각 [발표 최종질문 실행검증](05_평가/발표_최종질문_실행검증.md)·[발표 대표답변 검증](05_평가/발표_대표답변_검증.md)이에요(평가 데이터는 바꾸지 않았어요).
 
 ### 07. 발표자료
 
-발표 구성안. PPT는 구성안 검토 후 만든다.
+발표 구성안. PPT는 구성안 검토 후 만들어요.
 
 | 문서 | 내용 |
 |---|---|
@@ -373,14 +374,14 @@ Oracle 표준 적용 매핑과 실행 지시문은 내부 작업 계획 문서�
 
 ## 권장 읽기와 소스 분석 순서
 
-문서는 위에서 아래로 읽으면 전체에서 세부로 내려가도록 이어져 있다.
+문서는 위에서 아래로 읽으면 전체에서 세부로 내려가도록 이어져 있어요.
 
 1. [프로젝트 개요](01_프로젝트/프로젝트_개요.md) → [아키텍처](02_아키텍처/시스템_아키텍처.md): 무엇을 하는지, 어떤 계층으로 이어지는지.
 2. [LangGraph 흐름도](02_아키텍처/LangGraph_흐름도.md) → [Multi-Agent 설계](02_아키텍처/Multi-Agent_설계.md): 질문 한 건이 Agent를 거쳐 가는 과정(그림 먼저, 규칙·State는 다음).
 3. [RAG 설계](02_아키텍처/Oracle_RAG_설계.md) → [GraphRAG 설계](02_아키텍처/Neo4j_GraphRAG_설계.md): 검색 알고리즘과 데이터 조회의 차이.
 4. [Guardrails 설계](02_아키텍처/Guardrails_Verification_설계.md) → [평가](05_평가/평가_검증결과.md) → [개발 이력](06_작업이력/개발_이력.md): 안전·검증, 측정 결과와 한계, 변천.
 
-소스는 기능이 가장 많은 `simple_project_graph`부터 같은 순서로 읽는 것을 권한다(대응하는 `simple_project`와 비교하면 Oracle 쪽 차이를 알 수 있다).
+소스는 기능이 가장 많은 `simple_project_graph`부터 같은 순서로 읽는 것을 권해요(대응하는 `simple_project`와 비교하면 Oracle 쪽 차이를 알 수 있어요).
 
 | 순서 | 소스 | 볼 것 |
 |---|---|---|
@@ -393,17 +394,17 @@ Oracle 표준 적용 매핑과 실행 지시문은 내부 작업 계획 문서�
 | 7 | [`trade_repository.py`](../simple_project_graph/repository/trade_repository.py), [`trade_repository.cypher`](../simple_project_graph/repository/trade_repository.cypher) | 고정 Cypher, 관세율 `rates_for` |
 | 8 | [`trade_answer_service.py`](../simple_project_graph/service/trade_answer_service.py), [`trade_verification_service.py`](../simple_project_graph/service/trade_verification_service.py), [`trade_guard_service.py`](../simple_project_graph/service/trade_guard_service.py) | 답변 생성, 근거 검증, 안전 검사 |
 
-> **기존 문서와 현재 구조가 다른 곳.** [Oracle_RAG_가이드.md](04_실행가이드/Oracle_RAG_가이드.md) 1.2·1.3절 일부와 7.2·7.5절의 `trade_graph_repository.*` 경로, 그리고 [Neo4j_초기_그래프_설계.md](06_작업이력/설계/Neo4j_초기_그래프_설계.md)(세율·원문·벡터를 싣지 않던 2026-12-16 설계)는 그래프 패키지를 Neo4j 단독으로 전환하기 전(2026-12-18 이전)의 설명이다. 현재 구조는 위 [GraphRAG 설계](02_아키텍처/Neo4j_GraphRAG_설계.md)와 소스(`repository/trade_repository.py`·`trade_repository.cypher`)를 따른다. 기존 문서는 바꾸지 않았다.
+> **기존 문서와 현재 구조가 다른 곳.** [Oracle_RAG_가이드.md](04_실행가이드/Oracle_RAG_가이드.md) 1.2·1.3절 일부와 7.2·7.5절의 `trade_graph_repository.*` 경로, 그리고 [Neo4j_초기_그래프_설계.md](06_작업이력/설계/Neo4j_초기_그래프_설계.md)(세율·원문·벡터를 싣지 않던 2026-12-16 설계)는 그래프 패키지를 Neo4j 단독으로 전환하기 전(2026-12-18 이전)의 설명이에요. 현재 구조는 위 [GraphRAG 설계](02_아키텍처/Neo4j_GraphRAG_설계.md)와 소스(`repository/trade_repository.py`·`trade_repository.cypher`)를 따라요. 기존 문서는 바꾸지 않았어요.
 
 ## 실행
 
-공통 준비: 프로젝트 루트에서 `uv sync --locked`로 환경을 만든다. `.env`와 Oracle Wallet은 Git에 넣지 않으며 프로젝트 안으로 복사하지 않는다. 접속 설정은 `.env`에 둔다.
+공통 준비: 프로젝트 루트에서 `uv sync --locked`로 환경을 만들어요. `.env`와 Oracle Wallet은 Git에 넣지 않으며 프로젝트 안으로 복사하지 않아요. 접속 설정은 `.env`에 둬요.
 
 | 패키지 | 필요한 설정 |
 |---|---|
 | `simple`, `simple_project` | `ORACLE_*`(Wallet, `ACADEMY_USER` 읽기 전용), `OPENAI_API_KEY` |
 | `simple_graph`, `simple_project_graph` | `NEO4J_*` 또는 `TRADE_NEO4J_*`(`URI`·`USERNAME`·`PASSWORD`·`DATABASE`), `OPENAI_API_KEY` (Oracle 불필요) |
-| `simple_project`, `simple_project_graph`(선택) | Langfuse 설정. 없으면 추적만 건너뛴다 |
+| `simple_project`, `simple_project_graph`(선택) | Langfuse 설정. 없으면 추적만 건너뛰어요 |
 
 ```bash
 # 질문 한 건 실행 (<패키지>: simple, simple_project, simple_graph, simple_project_graph)
@@ -414,42 +415,42 @@ uv run python -m trade_compliance_assistant.<패키지>.main "질문" --search-o
 uv run streamlit run src/trade_compliance_assistant/<패키지>/view/streamlit_app.py
 ```
 
-- 질문 한 건마다 OpenAI API 호출 비용이 든다(검색 전용에서도 질문 분석·안전 검사·임베딩은 호출한다). 평가·검증의 유료 호출 규모는 [평가](05_평가/평가_검증결과.md)를 본다.
-- `--verbose`(SQL 로그 출력)는 `simple`·`simple_graph`에 있다. 요청 로그는 `logs/trade_compliance_assistant/<패키지>/<날짜>/`에 `REQUEST_ID`로 연결되어 쌓이며 Git에서 제외된다.
-- 위 실행 명령과 필요 설정은 각 패키지 `main.py`·`config.py`와 [Oracle_RAG_가이드 7.1절](04_실행가이드/Oracle_RAG_가이드.md)의 안내를 확인한 것이며, 이 문서를 쓰면서 실행하지는 않았다.
+- 질문 한 건마다 OpenAI API 호출 비용이 들어요(검색 전용에서도 질문 분석·안전 검사·임베딩은 호출해요). 평가·검증의 유료 호출 규모는 [평가](05_평가/평가_검증결과.md)를 봐요.
+- `--verbose`(SQL 로그 출력)는 `simple`·`simple_graph`에 있어요. 요청 로그는 `logs/trade_compliance_assistant/<패키지>/<날짜>/`에 `REQUEST_ID`로 연결되어 쌓이며 Git에서 제외돼요.
+- 위 실행 명령과 필요 설정은 각 패키지 `main.py`·`config.py`와 [Oracle_RAG_가이드 7.1절](04_실행가이드/Oracle_RAG_가이드.md)의 안내를 확인한 것이며, 이 문서를 쓰면서 실행하지는 않았어요.
 
-문서 기준: 소스는 `main` 커밋 `960ada7`이다. 작업 트리에서 진행 중인 로그·접속 설정 개선(`common/`, 각 `config.py`)은 커밋·확인 전이라 반영하지 않았고, 완료 후 반영한다.
+문서 기준: 소스는 `main` 커밋 `960ada7`이에요. 작업 트리에서 진행 중인 로그·접속 설정 개선(`common/`, 각 `config.py`)은 커밋·확인 전이라 반영하지 않았고, 완료 후 반영해요.
 
 ## 현재 상태 요약
 
 - 구현됨: 네 패키지의 Multi-Agent 실행, Oracle RAG, 독립 Neo4j GraphRAG(`simple_graph`, `simple_project_graph`), 한국 관세율 정형 조회, Guardrails·Verification(실전판).
-- 기본판 `simple`·`simple_graph`의 규정 중심 선택식 분류(2026-12-21, `e900485`): 규정 단계 `rule_agent`(류 → 부·류의 주 → 호, 갈림 질문, 근거 등급 A·B·C·보류)와 대화형 화면(이어서 답하기, 확인된 사실 사이드바). 기본 켬이며 `TRADE_RULE_NAVIGATION=0`이면 예전 기준 경로로 돈다. 확인 방법은 [선택식 분류 PC 테스트](04_실행가이드/선택식_분류_PC_테스트.md).
-- 실전판 `simple_project`·`simple_project_graph`에도 같은 선택식 분류를 옮겼다(2026-12-21, `e5edc07`). 차이: `rule_agent`가 HS 후보까지 만들고 `data_agent`는 그대로 쓴다, 다시 검색할 때 규정 경로를 다시 쓴다, 근거 등급 A(유효한 관세청 분류 고시)는 검증이 "근거와 일치"이고 출력 검사를 통과할 때만 남고 보류·차단이면 배지는 보류다. 실행 경로·검증 판정은 화면의 "자세히 보기" 안에 있다.
+- 기본판 `simple`·`simple_graph`의 규정 중심 선택식 분류(2026-12-21, `e900485`): 규정 단계 `rule_agent`(류 → 부·류의 주 → 호, 갈림 질문, 근거 등급 배지 고시 일치·고시 유사·관세율표 기준·확인 필요)와 대화형 화면(이어서 답하기, 확인된 사실 사이드바). 기본 켬이며 `TRADE_RULE_NAVIGATION=0`이면 예전 기준 경로로 돌아요. 확인 방법은 [선택식 분류 PC 테스트](04_실행가이드/선택식_분류_PC_테스트.md).
+- 실전판 `simple_project`·`simple_project_graph`에도 같은 선택식 분류를 옮겼어요(2026-12-21, `e5edc07`). 차이: `rule_agent`가 HS 후보까지 만들고 `data_agent`는 그대로 쓴다, 다시 검색할 때 규정 경로를 다시 쓴다, 근거 등급 A(유효한 관세청 분류 고시)는 검증이 "근거와 일치"이고 출력 검사를 통과할 때만 남고 보류·차단이면 배지는 보류예요. 실행 경로·검증 판정은 화면의 "자세히 보기" 안에 있어요.
 - 실제 확인: Oracle와 Neo4j의 읽기 전용 일치 대조, 그래프 두 패키지의 실제 API 실행 기록([평가](05_평가/평가_검증결과.md)).
-- 미구현 또는 미검증: Oracle 보조 조회와 고급 RAG 기법(`advanced_search_service.py`)은 미구현·미연결, 외국 관세율 미지원, 같은 조건의 RAG 대 GraphRAG 비교 평가·응답 시간 반복 측정·Guardrails 정확도는 미검증이다.
-- 2026-12-22 화면 구성(아카이브 `9ab4ae0`, 팀 PR #27): 네 패키지가 같은 화면과 같은 규정 단계를 쓴다. 후보마다 근거 출처 줄([관세청 분류 고시] 초록, [관세율표] 회색), 6자리만 정해지면 `8482.10-□□□□ · 세번 N개` 와 10자리 고르기 질문, 6자리 질문, 다 정해지면 마무리 카드(검증 보류면 주의 칸), 단계별 진행 상자, 세율 칸 `번호: 세율`, 수입 요건 줄. 규정 단계는 정해진 류를 다시 묻지 않고, 앞 답과 다른 답은 이번 답을 따른다. 예시 질문은 골든셋 초안 20건. `simple`·`simple_graph` 화면에서 소개 카드·발표용 대표 질문 버튼·나라별 관세율 비교 표는 빠졌다. LangGraph 노드·간선·종료 조건은 그대로다([LangGraph 흐름도](02_아키텍처/LangGraph_흐름도.md)).
-- 관세 직접 질의 정형 답변(L2)은 `960ada7`에서 실전판 두 패키지에 반영되었다. 이 커밋 기준의 실제 API 재검증은 하지 않았다.
+- 미구현 또는 미검증: Oracle 보조 조회와 고급 RAG 기법(`advanced_search_service.py`)은 미구현·미연결, 외국 관세율 미지원, 같은 조건의 RAG 대 GraphRAG 비교 평가·응답 시간 반복 측정·Guardrails 정확도는 미검증이에요.
+- 2026-12-22 화면 구성(아카이브 `9ab4ae0`, 팀 PR #27): 네 패키지가 같은 화면과 같은 규정 단계를 써요. 후보마다 근거 출처 줄([관세청 분류 고시] 초록, [관세율표] 회색), 6자리만 정해지면 `8482.10-□□□□ · 세번 N개` 와 10자리 고르기 질문, 6자리 질문, 다 정해지면 마무리 카드(검증 보류면 주의 칸), 단계별 진행 상자, 세율 칸 `번호: 세율`, 수입 요건 줄. 규정 단계는 정해진 류를 다시 묻지 않고, 앞 답과 다른 답은 이번 답을 따라요. 예시 질문은 골든셋 v2 90건. `simple`·`simple_graph` 화면에서 소개 카드·발표용 대표 질문 버튼·나라별 관세율 비교 표는 빠졌어요. LangGraph 노드·간선·종료 조건은 그대로예요([LangGraph 흐름도](02_아키텍처/LangGraph_흐름도.md)).
+- 관세 직접 질의 정형 답변(L2)은 `960ada7`에서 실전판 두 패키지에 반영되었어요. 이 커밋 기준의 실제 API 재검증은 하지 않았어요.
 
 ## 적용 이력 참고
 
 Oracle 설계 문서의 내용은 2026-12-11 에 Oracle 에 적용했습니다 (`database/oracle/trade_compliance_assistant/10 → 11 → 09`).
 설계 문서의 "설계안", "아직 실행하지 않았다"는 표현은 적용 전 시점의 것입니다. 적용 결과는 [가이드 4절](04_실행가이드/Oracle_RAG_가이드.md)에 있습니다.
-그래프 전용 Oracle 테이블 5개는 2026-12-11 에 삭제했습니다. 그래프(GraphRAG)는 Neo4j 적재 때 Oracle 업무 테이블에서 만들며 아직 구현하지 않았습니다. **(2026-12-18 갱신: 이후 Neo4j M3 그래프로 구현·적재했다. 현재 구조는 [GraphRAG 설계](02_아키텍처/Neo4j_GraphRAG_설계.md)를 따른다.)**
+그래프 전용 Oracle 테이블 5개는 2026-12-11 에 삭제했습니다. 그래프(GraphRAG)는 Neo4j 적재 때 Oracle 업무 테이블에서 만들며 아직 구현하지 않았습니다. **(2026-12-18 갱신: 이후 Neo4j M3 그래프로 구현·적재했어요. 현재 구조는 [GraphRAG 설계](02_아키텍처/Neo4j_GraphRAG_설계.md)를 따라요.)**
 
-이중 청킹 적용 결과는 [Oracle 이관 결과](06_작업이력/마이그레이션/Oracle_이중청킹_이관결과.md)를 참조한다.
+이중 청킹 적용 결과는 [Oracle 이관 결과](06_작업이력/마이그레이션/Oracle_이중청킹_이관결과.md)를 참조해요.
 
-문서 위치 테이블의 유지 근거와 중복 제거 후보는 [Oracle 문서 위치 단순화 검토](06_작업이력/구조개선/Oracle_문서위치_단순화_검토.md)에 기록했다.
+문서 위치 테이블의 유지 근거와 중복 제거 후보는 [Oracle 문서 위치 단순화 검토](06_작업이력/구조개선/Oracle_문서위치_단순화_검토.md)에 기록했어요.
 
-문서 위치 카탈로그의 적용 구조와 검증은 [Oracle 경량화 결과](06_작업이력/구조개선/Oracle_문서위치_컬럼경량화_결과.md)를 참조한다.
+문서 위치 카탈로그의 적용 구조와 검증은 [Oracle 경량화 결과](06_작업이력/구조개선/Oracle_문서위치_컬럼경량화_결과.md)를 참조해요.
 
-관세 영역 구성 관계의 공식 근거와 적재는 [Oracle 적용 결과](06_작업이력/데이터적재/Oracle_국가_관세영역_관계_반영결과.md)를 참조한다.
+관세 영역 구성 관계의 공식 근거와 적재는 [Oracle 적용 결과](06_작업이력/데이터적재/Oracle_국가_관세영역_관계_반영결과.md)를 참조해요.
 
-관세 영역 관계의 기간과 이력 키 분리는 [Oracle 적용 결과](06_작업이력/구조개선/Oracle_관세영역_이력키_기간분리_결과.md)를 참조한다.
+관세 영역 관계의 기간과 이력 키 분리는 [Oracle 적용 결과](06_작업이력/구조개선/Oracle_관세영역_이력키_기간분리_결과.md)를 참조해요.
 
 ## 미해결 과제 (2026-12-15)
 
-- **신규 환경 시드 91·99·100번 (대체 SQL 작성, 미실행):** 현행 절차는 [구축 절차](04_실행가이드/Oracle_신규환경_구축절차.md) 에 정리했고 99번의 대체인 117번과 60번의 대체인 123번을 만들었다. 데이터 적재 프로그램이 현행 스키마와 맞지 않는 문제는 남아 있다.
-- (원래 기록) `database/oracle/trade_compliance_assistant/` 의 91·99·100번 SQL 은 이전 테이블 이름(`TCA_CUSTOMS_TERRITORY_COUNTRY` 등)을 참조해 현행 스키마에서 실행되지 않는다(ORA-00942). 같은 폴더 README 는 신규 환경에서 99번을 쓰라고 안내하지만 지금은 맞지 않는다. 현행 이름의 시드와 안내 정정이 필요하다. [과제 Q5](../../../../research/trade_compliance_assistant/VALID_TIME_DATA_QUALITY_TASKS.md)
-- 그 밖의 유효기간 데이터 품질 과제 Q1~Q4 도 같은 문서에 있다.
+- **신규 환경 시드 91·99·100번 (대체 SQL 작성, 미실행):** 현행 절차는 [구축 절차](04_실행가이드/Oracle_신규환경_구축절차.md) 에 정리했고 99번의 대체인 117번과 60번의 대체인 123번을 만들었어요. 데이터 적재 프로그램이 현행 스키마와 맞지 않는 문제는 남아 있어요.
+- (원래 기록) `database/oracle/trade_compliance_assistant/` 의 91·99·100번 SQL 은 이전 테이블 이름(`TCA_CUSTOMS_TERRITORY_COUNTRY` 등)을 참조해 현행 스키마에서 실행되지 않아요(ORA-00942). 같은 폴더 README 는 신규 환경에서 99번을 쓰라고 안내하지만 지금은 맞지 않아요. 현행 이름의 시드와 안내 정정이 필요해요. [과제 Q5](../../../../research/trade_compliance_assistant/VALID_TIME_DATA_QUALITY_TASKS.md)
+- 그 밖의 유효기간 데이터 품질 과제 Q1~Q4 도 같은 문서에 있어요.
 
 - [Oracle_채번표준화_조사_실행.md](06_작업이력/DB표준화/Oracle_채번표준화_조사_실행.md): PK·공통 채번 함수 표준화 조사, 실행 결과, DB 구조 동결 (2026-12-15)

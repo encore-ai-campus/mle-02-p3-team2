@@ -1,6 +1,6 @@
 # Oracle 이중 청킹 이관 결과
 
-TRADE_COMPLIANCE_ASSISTANT에 ACADEMY_USER로 적용했다. 업무 테이블 26 → 29. 기존 청크 테이블은 ARCH_TCA_DOC_CHUNK_DUAL로 보존했다. 기존 TEMP_ 6개는 제외했다.
+TRADE_COMPLIANCE_ASSISTANT에 ACADEMY_USER로 적용했어요. 업무 테이블 26 → 29. 기존 청크 테이블은 ARCH_TCA_DOC_CHUNK_DUAL로 보존했어요. 기존 TEMP_ 6개는 제외했어요.
 
 | 검증 | 결과 |
 |---|---:|
@@ -13,6 +13,6 @@ TRADE_COMPLIANCE_ASSISTANT에 ACADEMY_USER로 적용했다. 업무 테이블 26 
 | 물리 FK / 업무 CHECK | 0 / 0 |
 | 업무 인덱스 VALID | 73 |
 
-기존 25개 비청크 업무 테이블의 건수 전후 일치. PDF는 DB에 저장된 전문 슬라이스와 전 페이지 일치했다. 의미 청크는 원본과 대응 행의 본문·해시·좌표·벡터·일시가 일치했다. 벡터 887개 모두 1536차원이며 전후 벡터 바이트 SHA-256은 `853806bf60aa3a1e76dea55b51355a30d118b3438fc0ebb54afd1e7c2251accc`이다. 원문 근거와 논리 관계 50개 및 신규 연결에서 고아 0건. 의미 청크 정확·근사 코사인 검색 거리는 각각 0이었다. 빈 고전 청크에도 코사인 HNSW 인덱스 생성이 성공했다. 적재 전이므로 고전 청크에서 반환 행은 검증 대상이 아니다.
+기존 25개 비청크 업무 테이블의 건수 전후 일치. PDF는 DB에 저장된 전문 슬라이스와 전 페이지 일치했어요. 의미 청크는 원본과 대응 행의 본문·해시·좌표·벡터·일시가 일치했어요. 벡터 887개 모두 1536차원이며 전후 벡터 바이트 SHA-256은 `853806bf60aa3a1e76dea55b51355a30d118b3438fc0ebb54afd1e7c2251accc`이에요. 원문 근거와 논리 관계 50개 및 신규 연결에서 고아 0건. 의미 청크 정확·근사 코사인 검색 거리는 각각 0이었어요. 빈 고전 청크에도 코사인 HNSW 인덱스 생성이 성공했어요. 적재 전이므로 고전 청크에서 반환 행은 검증 대상이 아니에요.
 
-실행 SQL은 `database/oracle/trade_compliance_assistant/93_oracle_doc_dual_chunk_migration.sql`이다. 첫 페이지 비교의 중복 열 이름으로 ORA-00960이 발생해 INSERT 트랜잭션을 되돌린 뒤, 정렬을 열 위치로 명시해 재실행했다. 원본을 보존한 상태에서 이관 검증 후 이름을 전환했다. 애플리케이션 변경, 신규 청크 생성, 외부 AI API 호출은 모두 0건이다.
+실행 SQL은 `database/oracle/trade_compliance_assistant/93_oracle_doc_dual_chunk_migration.sql`이에요. 첫 페이지 비교의 중복 열 이름으로 ORA-00960이 발생해 INSERT 트랜잭션을 되돌린 뒤, 정렬을 열 위치로 명시해 재실행했어요. 원본을 보존한 상태에서 이관 검증 후 이름을 전환했어요. 애플리케이션 변경, 신규 청크 생성, 외부 AI API 호출은 모두 0건이에요.

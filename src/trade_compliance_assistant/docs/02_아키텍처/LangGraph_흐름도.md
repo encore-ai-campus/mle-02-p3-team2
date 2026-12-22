@@ -1,6 +1,6 @@
 # LangGraph 흐름도 종합 (네 패키지)
 
-질문 한 건이 LangGraph 워크플로에서 어떤 노드를 어떤 순서로 지나는지 네 패키지(`simple`, `simple_graph`, `simple_project`, `simple_project_graph`)를 비교하는 종합 문서다. 패키지마다 **요약 흐름도**(한 화면에 보이는 대표 순서)와 **상세 흐름도**(노드마다 하는 일, 누가 판단하는지, 조건 분기)는 패키지 폴더의 별도 문서에 있다([2절](#2-패키지별-langgraph-흐름도)). 기준은 `main` 커밋 `0a3c4e0`(2026-12-20)의 소스이고, 규정 단계 `rule_agent`를 더한 뒤로는 기본판 `simple`·`simple_graph`가 `e900485`, 실전판 `simple_project`·`simple_project_graph`가 `e5edc07`(모두 2026-12-21)의 소스다.
+질문 한 건이 LangGraph 워크플로에서 어떤 노드를 어떤 순서로 지나는지 네 패키지(`simple`, `simple_graph`, `simple_project`, `simple_project_graph`)를 비교하는 종합 문서예요. 패키지마다 **요약 흐름도**(한 화면에 보이는 대표 순서)와 **상세 흐름도**(노드마다 하는 일, 누가 판단하는지, 조건 분기)는 패키지 폴더의 별도 문서에 있어요([2절](#2-패키지별-langgraph-흐름도)). 기준은 `main` 커밋 `0a3c4e0`(2026-12-20)의 소스이고, 규정 단계 `rule_agent`를 더한 뒤로는 기본판 `simple`·`simple_graph`가 `e900485`, 실전판 `simple_project`·`simple_project_graph`가 `e5edc07`(모두 2026-12-21)의 소스예요.
 
 문서 목차: [README](../README.md) · [Multi-Agent 설계](Multi-Agent_설계.md) · [데이터 조회 상세설계](데이터_조회_상세설계.md) · [Guardrails 설계](Guardrails_Verification_설계.md) · [아키텍처](시스템_아키텍처.md)
 
@@ -14,18 +14,18 @@
 
 ## 0. 읽는 법
 
-- **실제 그래프 모양은 별(허브) 구조다.** 노드 하나가 일을 마치면 항상 `supervisor`로 돌아오고(`add_edge(name, "supervisor")`), `supervisor`가 다음에 할 일이나 끝낼지를 고른다(`add_conditional_edges`). 패키지별 요약·상세 흐름도는 이 허브를 펼쳐서 **실제로 실행되는 순서**대로 그렸다. 흐름도의 화살표 하나는 "노드 → `supervisor` → 다음 노드"를 줄인 것이다.
-- **`supervisor`는 LLM이 아니라 코드 규칙(`decide`)으로 고른다.** 상세 흐름도의 마름모는 "아직 안 한 일이 있나?"를 위에서부터 순서대로 묻는 확인 질문이다. `supervisor`는 노드가 끝날 때마다 다시 불려 처음부터 다시 확인하고, 이미 끝난 일은 '아니요'로 건너뛴다. 예를 들어 "처음 들어온 질문인가? (질문 분석 전)"는 분석을 할지 말지 고르는 것이 아니라, 분석을 두 번 하지 않게 막는 확인이다.
-- **판단 주체 표시**: 패키지별 상세 흐름도의 각 단계 앞에 붙인 꼬리표다.
+- **실제 그래프 모양은 별(허브) 구조예요.** 노드 하나가 일을 마치면 항상 `supervisor`로 돌아오고(`add_edge(name, "supervisor")`), `supervisor`가 다음에 할 일이나 끝낼지를 골라요(`add_conditional_edges`). 패키지별 요약·상세 흐름도는 이 허브를 펼쳐서 **실제로 실행되는 순서**대로 그렸어요. 흐름도의 화살표 하나는 "노드 → `supervisor` → 다음 노드"를 줄인 것이에요.
+- **`supervisor`는 LLM이 아니라 코드 규칙(`decide`)으로 골라요.** 상세 흐름도의 마름모는 "아직 안 한 일이 있나?"를 위에서부터 순서대로 묻는 확인 질문이에요. `supervisor`는 노드가 끝날 때마다 다시 불려 처음부터 다시 확인하고, 이미 끝난 일은 '아니요'로 건너뛰어요. 예를 들어 "처음 들어온 질문인가? (질문 분석 전)"는 분석을 할지 말지 고르는 것이 아니라, 분석을 두 번 하지 않게 막는 확인이에요.
+- **판단 주체 표시**: 패키지별 상세 흐름도의 각 단계 앞에 붙인 꼬리표예요.
 
 | 꼬리표 | 뜻 |
 |---|---|
-| `[LLM]` | OpenAI 채팅 모델(`gpt-6-luna`)이 판단·작성한다. NeMo Guardrails 검사도 같은 모델을 쓴다 |
-| `[DB]` | Oracle SQL 또는 Neo4j Cypher로 조회한다(읽기 전용). 쿼리 이름은 [데이터 조회 상세설계](데이터_조회_상세설계.md)와 같다 |
-| `[코드]` | Python 규칙·계산(정규식, BM25, RRF, 세율 판정, 답변 검사 등)이 판단한다 |
-| `[임베딩]` | OpenAI 임베딩(`text-embedding-3-small`)으로 검색문을 벡터로 바꾼다. 판단은 하지 않는다 |
+| `[LLM]` | OpenAI 채팅 모델(`gpt-6-luna`)이 판단·작성해요. NeMo Guardrails 검사도 같은 모델을 써요 |
+| `[DB]` | Oracle SQL 또는 Neo4j Cypher로 조회해요(읽기 전용). 쿼리 이름은 [데이터 조회 상세설계](데이터_조회_상세설계.md)와 같아요 |
+| `[코드]` | Python 규칙·계산(정규식, BM25, RRF, 세율 판정, 답변 검사 등)이 판단해요 |
+| `[임베딩]` | OpenAI 임베딩(`text-embedding-3-small`)으로 검색문을 벡터로 바꿔요. 판단은 하지 않아요 |
 
-**범례** (모든 문서의 색상 의미는 같다): 보라 Controller·Workflow·화면 / 노랑 Supervisor·Planner / 파랑 업무 Agent / 초록 검색 기술·GraphRAG·Repository / 빨강 Guardrails·Verification / 남색 데이터베이스 / 회색 외부 서비스·관측·도구. 실선은 호출·데이터 흐름, 점선은 조건부·선택·미구현, 마름모는 분기, 원통은 DB, 둥근 양끝은 시작·끝이다.
+**범례** (모든 문서의 색상 의미는 같아요): 보라 Controller·Workflow·화면 / 노랑 Supervisor·Planner / 파랑 업무 Agent / 초록 검색 기술·GraphRAG·Repository / 빨강 Guardrails·Verification / 남색 데이터베이스 / 회색 외부 서비스·관측·도구. 실선은 호출·데이터 흐름, 점선은 조건부·선택·미구현, 마름모는 분기, 원통은 DB, 둥근 양끝은 시작·끝이에요.
 
 ```mermaid
 flowchart LR
@@ -47,7 +47,7 @@ flowchart LR
 
 ### 1.1 대표 실행 순서 비교
 
-네 패키지가 질문 하나를 처리할 때 지나는 노드를 한 줄씩 놓았다. 실선은 대표 순서, 점선은 검증 뒤 복구(실전판만)다. 검색이 필요 없는 질문은 `retrieval_agent`를, 관세율이 필요 없는 질문은 `data_agent`를, 관계를 묻지 않는 질문은 `graph_agent`를, HS 번호를 적었거나 규정 단계를 끈(`TRADE_RULE_NAVIGATION=0`) 질문은 `rule_agent`를 건너뛴다([2절](#2-패키지별-langgraph-흐름도)의 패키지별 요약 흐름도 참고).
+네 패키지가 질문 하나를 처리할 때 지나는 노드를 한 줄씩 놓았어요. 실선은 대표 순서, 점선은 검증 뒤 복구(실전판만)이에요. 검색이 필요 없는 질문은 `retrieval_agent`를, 관세율이 필요 없는 질문은 `data_agent`를, 관계를 묻지 않는 질문은 `graph_agent`를, HS 번호를 적었거나 규정 단계를 끈(`TRADE_RULE_NAVIGATION=0`) 질문은 `rule_agent`를 건너뛰어요([2절](#2-패키지별-langgraph-흐름도)의 패키지별 요약 흐름도 참고).
 
 ```mermaid
 flowchart TB
@@ -84,11 +84,11 @@ flowchart TB
     class a6,b6,c6,c7,c8,d6,d7,d8 guard
 ```
 
-`graph_agent`는 업무 Agent이지만 그래프 패키지에만 있는 노드라 이 그림에서만 초록(GraphRAG)으로 칠했다. `rule_agent`는 관세율표의 류 → 부·류의 주 → 호 순서로 후보를 좁히고 갈림 질문을 만드는 규정 단계이며, 네 패키지 모두에 있다([`simple` 요약 흐름도 2절](simple/simple_LangGraph_요약흐름도.md#2-이번에-더한-것-규정-단계와-이어서-답하기), [`simple_project` 요약 흐름도 2절](simple_project/simple_project_LangGraph_요약흐름도.md#2-이번에-더한-것-규정-단계와-이어서-답하기)). 실전판은 다시 검색할 때 앞의 규정 경로를 다시 쓰고 후보만 새로 만든다.
+`graph_agent`는 업무 Agent이지만 그래프 패키지에만 있는 노드라 이 그림에서만 초록(GraphRAG)으로 칠했어요. `rule_agent`는 관세율표의 류 → 부·류의 주 → 호 순서로 후보를 좁히고 갈림 질문을 만드는 규정 단계이며, 네 패키지 모두에 있어요([`simple` 요약 흐름도 2절](simple/simple_LangGraph_요약흐름도.md#2-이번에-더한-것-규정-단계와-이어서-답하기), [`simple_project` 요약 흐름도 2절](simple_project/simple_project_LangGraph_요약흐름도.md#2-이번에-더한-것-규정-단계와-이어서-답하기)). 실전판은 다시 검색할 때 앞의 규정 경로를 다시 쓰고 후보만 새로 만들어요.
 
 ### 1.2 공통 뼈대: Supervisor 허브
 
-네 패키지 모두 아래 모양을 공유한다. 기본판은 `input_guard`·`output_guard`가 없어 `START → supervisor`, `supervisor → END`로 바로 이어진다.
+네 패키지 모두 아래 모양을 공유해요. 기본판은 `input_guard`·`output_guard`가 없어 `START → supervisor`, `supervisor → END`로 바로 이어져요.
 
 ```mermaid
 flowchart LR
@@ -127,11 +127,11 @@ flowchart LR
 | 그래프 밖 화면용 조회 (결과 정리) | 수입 요건·10자리 세번·호 아래 6자리를 Oracle 에서 읽음 | 같은 내용을 Neo4j 에서 읽음 | Oracle | Neo4j |
 | 화면의 질문 (2026-12-22, 네 패키지 같은 화면) | 갈림 질문·류 고르기 + 6자리 질문(다시 실행) + 10자리 질문(화면만) | 같음 | 같음 | 같음 |
 
-2026-12-22 화면 구성 변경 뒤에도 네 패키지 모두 **노드·간선·끝내는 조건은 바뀌지 않았다.** 새 로직(류 재질문 막기, 앞 답과 다른 답 처리, 6자리 질문, 10자리 질문·마무리 카드, 진행 칸)이 어디에 들어갔는지는 각 패키지 요약 흐름도 2절에 있다.
+2026-12-22 화면 구성 변경 뒤에도 네 패키지 모두 **노드·간선·끝내는 조건은 바뀌지 않았어요.** 새 로직(류 재질문 막기, 앞 답과 다른 답 처리, 6자리 질문, 10자리 질문·마무리 카드, 진행 칸)이 어디에 들어갔는지는 각 패키지 요약 흐름도 2절에 있어요.
 
 ## 2. 패키지별 LangGraph 흐름도
 
-패키지마다 요약 흐름도 문서(`<패키지>_LangGraph_요약흐름도.md`)와 상세 흐름도 문서(`<패키지>_LangGraph_상세흐름도.md`, 노드별 판단 주체 표 포함)를 따로 두었다. 같은 폴더에 그 패키지의 데이터 조회 설계·상세설계와 실행 쿼리가 있다.
+패키지마다 요약 흐름도 문서(`<패키지>_LangGraph_요약흐름도.md`)와 상세 흐름도 문서(`<패키지>_LangGraph_상세흐름도.md`, 노드별 판단 주체 표 포함)를 따로 두었어요. 같은 폴더에 그 패키지의 데이터 조회 설계·상세설계와 실행 쿼리가 있어요.
 
 | 패키지 | 구분 | 요약 | 상세 | 판단 주체 | 같은 폴더의 조회 문서 |
 |---|---|---|---|---|---|
@@ -144,7 +144,7 @@ flowchart LR
 
 ### 3.1 확인 방법 (2026-12-20)
 
-- **노드·Edge**: `main` `0a3c4e0`의 네 `TradeWorkflowService.build()`를 서비스 객체를 빈 대역(`unittest.mock.MagicMock`)으로 채워 컴파일하고 `get_graph()`로 노드·Edge를 뽑았다. 질문을 실행하지 않으므로 API·Oracle·Neo4j에 접속하지 않는다. 결과는 아래와 같고, 1.1 그림의 노드 수·Edge 수와 같다. 2026-12-21에 기본판 두 개는 `e900485`, 실전판 두 개는 `e5edc07`에서 같은 방법으로 다시 뽑았다(패키지마다 `rule_agent` 노드 1개와 `rule_agent ⇄ supervisor` Edge 2개가 늘었다).
+- **노드·Edge**: `main` `0a3c4e0`의 네 `TradeWorkflowService.build()`를 서비스 객체를 빈 대역(`unittest.mock.MagicMock`)으로 채워 컴파일하고 `get_graph()`로 노드·Edge를 뽑았어요. 질문을 실행하지 않으므로 API·Oracle·Neo4j에 접속하지 않아요. 결과는 아래와 같고, 1.1 그림의 노드 수·Edge 수와 같아요. 2026-12-21에 기본판 두 개는 `e900485`, 실전판 두 개는 `e5edc07`에서 같은 방법으로 다시 뽑았어요(패키지마다 `rule_agent` 노드 1개와 `rule_agent ⇄ supervisor` Edge 2개가 늘었어요).
 
 | 패키지 | 노드 (START·END 포함) | Edge | 조건부 Edge |
 |---|---|---|---|
@@ -153,15 +153,15 @@ flowchart LR
 | `simple_project` | 11 (같은 날 10) | 17 (같은 날 15) | `input_guard →` 2개, `supervisor →` 7개 |
 | `simple_project_graph` | 12 (같은 날 11) | 19 (같은 날 17) | `input_guard →` 2개, `supervisor →` 8개 |
 
-- **분기 조건과 노드 안의 단계**: 각 패키지의 `trade_supervisor_service.decide`·`after_verification`, `trade_workflow_service`의 노드 함수, `trade_planner_service`, `trade_search_service`, `trade_graph_search_service`, `trade_verification_service`, `trade_guard_service`를 읽어 그렸다.
-- **문법**: 이 문서와 패키지별 흐름도 문서의 Mermaid 블록을 `mermaid` 파서로 모두 검사했다.
+- **분기 조건과 노드 안의 단계**: 각 패키지의 `trade_supervisor_service.decide`·`after_verification`, `trade_workflow_service`의 노드 함수, `trade_planner_service`, `trade_search_service`, `trade_graph_search_service`, `trade_verification_service`, `trade_guard_service`를 읽어 그렸어요.
+- **문법**: 이 문서와 패키지별 흐름도 문서의 Mermaid 블록을 `mermaid` 파서로 모두 검사했어요.
 
 ### 3.2 기존 문서와의 관계·차이
 
-- [Multi-Agent 설계 2절](Multi-Agent_설계.md#2-workflow-그래프-tradeworkflowservicebuild)의 실전판 추출 그래프(노드 11·10, Edge 17·15)는 지금 소스와 같다. 그 문서는 `960ada7` 기준이지만 그래프 구조는 바뀌지 않았다.
-- 기본판(`simple`, `simple_graph`)의 LangGraph 그림은 기존 문서에 없었다(Multi-Agent 설계 6절 표로만 설명). [`simple`](simple/simple_LangGraph_요약흐름도.md)·[`simple_graph`](simple_graph/simple_graph_LangGraph_요약흐름도.md) 흐름도 문서가 처음이다.
-- [Multi-Agent 설계 4.1절](Multi-Agent_설계.md#41-검증-판정-뒤의-종료와-복구-after_verification) 그림에는 정형 답변 실패 때 모델 답변으로 바꾸는 분기(`template_fallback`)가 빠져 있다. 내용은 같은 문서 8절에 글로 있고, 소스(`after_verification`)에도 있다. [`simple_project` 상세 흐름도](simple_project/simple_project_LangGraph_상세흐름도.md)에는 넣었다.
-- [데이터 조회 상세설계](데이터_조회_상세설계.md)의 그림은 쿼리 호출 구조와 조회 흐름이고, LangGraph 흐름도 문서는 노드 흐름이다. 노드 안 `[DB]` 단계의 쿼리 이름은 그 문서와 같다.
+- [Multi-Agent 설계 2절](Multi-Agent_설계.md#2-workflow-그래프-tradeworkflowservicebuild)의 실전판 추출 그래프(노드 11·10, Edge 17·15)는 지금 소스와 같아요. 그 문서는 `960ada7` 기준이지만 그래프 구조는 바뀌지 않았어요.
+- 기본판(`simple`, `simple_graph`)의 LangGraph 그림은 기존 문서에 없었어요(Multi-Agent 설계 6절 표로만 설명). [`simple`](simple/simple_LangGraph_요약흐름도.md)·[`simple_graph`](simple_graph/simple_graph_LangGraph_요약흐름도.md) 흐름도 문서가 처음이에요.
+- [Multi-Agent 설계 4.1절](Multi-Agent_설계.md#41-검증-판정-뒤의-종료와-복구-after_verification) 그림에는 정형 답변 실패 때 모델 답변으로 바꾸는 분기(`template_fallback`)가 빠져 있어요. 내용은 같은 문서 8절에 글로 있고, 소스(`after_verification`)에도 있어요. [`simple_project` 상세 흐름도](simple_project/simple_project_LangGraph_상세흐름도.md)에는 넣었어요.
+- [데이터 조회 상세설계](데이터_조회_상세설계.md)의 그림은 쿼리 호출 구조와 조회 흐름이고, LangGraph 흐름도 문서는 노드 흐름이에요. 노드 안 `[DB]` 단계의 쿼리 이름은 그 문서와 같아요.
 
 ## 4. 관련 문서
 
