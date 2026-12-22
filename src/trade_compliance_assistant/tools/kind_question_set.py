@@ -408,7 +408,7 @@ def screen_answer(record: dict) -> str:
         return f"근거: {record['rules'][0]}"
     codes = record.get("expected_codes") or record.get("expected_final", {}).get("codes", [])                                                 # 한 차례 또는 시나리오 정답
     entries = record.get("decision_entries", [])                                                                                              # 근거 결정 연번
-    where = f" · 관세청 분류 고시 연번 {', '.join(map(str, entries))}" if entries else " · 관세청 분류 고시 없음 (호 용어로 판단)"                                              # 근거 종류
+    where = f" · 관세청 품목분류 고시 연번 {', '.join(map(str, entries))}" if entries else " · 관세청 품목분류 고시 없음 (호 용어로 판단)"                                # 근거 종류
     return "정답: " + ", ".join(f"HS {dotted(code)}" for code in codes) + where
 
 

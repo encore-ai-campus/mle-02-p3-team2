@@ -225,7 +225,7 @@ flowchart LR
 | Agent 순서 | `input_guard` → `supervisor` ⇄ `planner` → `retrieval_agent` → `rule_agent` → `data_agent` → `answer_agent` → `verification_agent` → `output_guard`. 질문에 따라 일부만 실행하며(`rule_agent`는 HS 번호 없는 분류·관세 질문에서만, 다시 검색 뒤에는 앞의 경로를 재사용), 근거가 부족하면 `planner`부터 한 번 다시 찾아요(1.4절 R-9) |
 | DB 세션 | `TradeRepository` 하나를 프로세스가 공유해요(`create_resources()`의 `lru_cache`). Common `OracleDbSession`, `read_only=True`, `ADMIN` 거부, 접속 계정 확인 |
 | 키워드 검색(BM25) | **Python 메모리**(`Corpus`, Kiwi + `BM25Okapi`). 순위(청크 ID 목록)만 만들어 JSON 바인드로 통합 SQL에 넘겨요 |
-| 벡터 검색·RRF·상위 후보 | **Oracle SQL 한 문장** `select_fused_chunks`(검색어마다 1회, 관세청 분류 고시(「수출입물품 등에 대한 품목분류 변경고시」, 관세청고시 제2026-55호 별표 685건)·해석 규정을 함께 처리) |
+| 벡터 검색·RRF·상위 후보 | **Oracle SQL 한 문장** `select_fused_chunks`(검색어마다 1회, 관세청 품목분류 고시(「수출입물품 등에 대한 품목분류 변경고시」, 관세청고시 제2026-55호 별표 685건)·해석 규정을 함께 처리) |
 | 결정 원문·품목 | **Oracle SQL 한 문장** `select_decisions`(번호 항목을 `JSON_ARRAYAGG`로 같은 행에 반환). 비교 질문의 후보 확인(`matching_hits`)도 이 문장을 대상당 1회 써요 |
 | 관세율 | SQL `select_rates`(JOIN, 날짜·협정 조건은 `WHERE`) |
 | 결정 사이 관계 탐색 | **없음** |
@@ -242,7 +242,7 @@ flowchart LR
 | `TCA_DOC` | 문서(결정 고시 전문, 관세율표 해석 규정) | `DOC_ID` | `DOC_KIND`(`CLASSIFICATION_DECISION`·`CLASSIFICATION_RULE`), `DATA_SOURCE_ID`, `CANONICAL_URL`, `EXTRACTED_BODY`(CLOB) |
 | `TCA_DOC_LOC` | 문서 안의 위치(연번·조문 단위) | `DOC_ID, LOC_NO` | `LOC_KIND`, `PARENT_LOC_NO`, `START_OFFSET`, `END_OFFSET`, `SOURCE_LOCATOR`, `SOURCE_ARTIFACT_ID` |
 | `TCA_DOC_SEM_CHUNK` | **검색 단위 청크와 임베딩** | `DOC_ID, SEM_CHUNK_NO` | `FIRST_LOC_NO`, `LAST_LOC_NO`, `START_OFFSET`, `CHUNK_BODY`, `EMBEDDING`(VECTOR 1536, FLOAT32) |
-| `TCA_CLSF_DCSN` | 관세청 분류 고시 | `CLSF_DCSN_ID` | `NOTICE_ENTRY_NO`(고시 연번), `ITEM_NM`, `DCSN_REF_NO`, `PUBLISHED_ON`, `DCSN_STATUS_CD`, `SUCCESSOR_ENTRY_RAW`, `GOODS_DESC`, `DCSN_REASON`, `REVIEW_STATE` |
+| `TCA_CLSF_DCSN` | 관세청 품목분류 고시 | `CLSF_DCSN_ID` | `NOTICE_ENTRY_NO`(고시 연번), `ITEM_NM`, `DCSN_REF_NO`, `PUBLISHED_ON`, `DCSN_STATUS_CD`, `SUCCESSOR_ENTRY_RAW`, `GOODS_DESC`, `DCSN_REASON`, `REVIEW_STATE` |
 | `TCA_CLSF_DCSN_EVD` | 결정과 근거 위치의 연결 | `CLSF_DCSN_ID, EVD_NO` | `DOC_ID`, `LOC_NO`, `EVD_ROLE`(`DECISION_TEXT`) |
 | `TCA_CLSF_DCSN_ITEM` | 결정 품목과 HS 번호 | `CLSF_DCSN_ID, ITEM_NO` | `CD_ROLE_CD`(`PREVIOUS`·`DECIDED`), `HS_CD_RAW`, `HS6_CD`, `CURRENT_MATCH_CD` |
 | `TCA_DATA_SOURCE` | 데이터 제공 출처 | `DATA_SOURCE_ID` | `SOURCE_KEY`, `SOURCE_TITLE`, `PROVIDER_NM`, `SOURCE_URL` |

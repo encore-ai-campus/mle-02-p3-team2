@@ -28,7 +28,7 @@ SCREENS = tuple(PACKAGES)                                                       
 # 보기 글에서 후보 이름(번호)을 꾸민 색 표시(simple_project)를 빼고 글만 비교한다
 # ==============================================================
 def plain(options: list[str]) -> list[str]:
-    options = [re.sub(r" :(?:green|gray)\[\*\*\\\[(?:관세청 분류 고시|관세율표)\\\]\*\*\]", "", option) for option in options]  # 근거 표시 빼기
+    options = [re.sub(r" :(?:green|gray)\[\*\*\\\[(?:관세청 품목분류 고시|관세율표)\\\]\*\*\]", "", option) for option in options]  # 근거 표시 빼기
     return [re.sub(r":blue\[\*\*(.*?)\*\*\]", r"\1", option) for option in options]
 HS_CSV = Path(__file__).resolve().parents[2] / "research" / "trade_compliance_assistant" / "data" / "processed" / "hs_codes.csv"
 
@@ -1293,8 +1293,8 @@ def test_text_tree_shows_where_each_answer_leads(project, tmp_path):
     assert row["picked"] == f"아니요 → 영상기록용이나 재생용 기기(8521.90) 쪽 후보{tag}" and len(row["options"]) == 4 and row["color"] == "red"
 
 
-# (simple_project, 2026-12-22 사용자 결정) 후보마다 근거 출처 한 줄: 관세청 분류 고시면 초록(고시 번호·연번·물품), 아니면 관세율표 규정 회색.
-# 질문 칸 보기에는 고시가 있는 후보 뒤에 초록 [관세청 분류 고시], 없으면 회색 [관세율표]. 고시 값은 검색된 사례 문서에서만 가져온다
+# (simple_project, 2026-12-22 사용자 결정) 후보마다 근거 출처 한 줄: 관세청 품목분류 고시면 초록(고시 번호·연번·물품), 아니면 관세율표 규정 회색.
+# 질문 칸 보기에는 고시가 있는 후보 뒤에 초록 [관세청 품목분류 고시], 없으면 회색 [관세율표]. 고시 값은 검색된 사례 문서에서만 가져온다
 def test_candidate_basis_line_and_notice_tag():
     view = importlib.import_module(f"{BASE}.simple_project.view.result_view")
     case = {"kind": "case", "id": "CASE:57", "text": "품목분류 변경고시 연번 57: 볼 스플라인\n고시 품목분류2과-123 · 공표일 2026-09-14",
@@ -1304,15 +1304,15 @@ def test_candidate_basis_line_and_notice_tag():
               "hs_candidates": [{"component": "기기", "hs6": "848210", "name": "볼베어링", "entries": [57], "grade": "B", "basis": "", "reason": ""},
                                 {"component": "기기", "hs6": "848310", "name": "전동축", "entries": [], "grade": "C", "basis": "", "reason": ""}]}
     notice, schedule = (view.basis_line(result, item) for item in result["hs_candidates"])
-    assert notice.startswith(":green[8482.10 근거\\: 관세청 분류 고시 연번 57 ") and "품목분류2과-123" in notice and "비슷한 물품" in notice
-    assert schedule == ":gray[8483.10 근거: 관세율표 제8483호 규정 \\(관세청 분류 고시 없음\\)]"                         # 삭제된 고시는 근거로 치지 않음
+    assert notice.startswith(":green[8482.10 근거\\: 관세청 품목분류 고시 연번 57 ") and "품목분류2과-123" in notice and "비슷한 물품" in notice
+    assert schedule == ":gray[8483.10 근거: 관세율표 제8483호 규정 \\(관세청 품목분류 고시 없음\\)]"                              # 삭제된 고시는 근거로 치지 않음
     case["decision"]["ref_no"] = "품목분류1과-9"                                                                 # 새 결과는 고시 번호를 따로 받음
     assert "품목분류1과-9" in view.basis_line(result, result["hs_candidates"][0] | {"grade": "A"}) and \
         "같은 물품" in view.basis_line(result, result["hs_candidates"][0] | {"grade": "A"})
     path = {"headings": [{"heading": "8482", "name": "구름베어링", "chapter": "84"}, {"heading": "8483", "name": "전동축", "chapter": "84"}]}
     labels = view.fact_labels({"yes_heading": "8482", "no_heading": "8483"}, view.target_names(result, path), view.backed_headings(result, path))
-    assert labels["예"] == "예 → 볼베어링(8482.10) 쪽 후보 [관세청 분류 고시]" and labels["아니요"] == "아니요 → 전동축(8483.10) 쪽 후보 [관세율표]"
-    assert view.lead_label(labels["예"]) == "예 → :blue[**볼베어링(8482.10)**] 쪽 후보 :green[**\\[관세청 분류 고시\\]**]"
+    assert labels["예"] == "예 → 볼베어링(8482.10) 쪽 후보 [관세청 품목분류 고시]" and labels["아니요"] == "아니요 → 전동축(8483.10) 쪽 후보 [관세율표]"
+    assert view.lead_label(labels["예"]) == "예 → :blue[**볼베어링(8482.10)**] 쪽 후보 :green[**\\[관세청 품목분류 고시\\]**]"
     assert view.lead_label(labels["아니요"]) == "아니요 → :blue[**전동축(8483.10)**] 쪽 후보 :gray[**\\[관세율표\\]**]"
 
 
@@ -1899,9 +1899,9 @@ def test_ten_digit_question_lists_every_code_and_fills_the_blank():
     assert view.single_six(result) == "190420"
     options = view.national_options(result, "190420")
     assert list(options) == ["1904209000", "1904201000", view.NATIONAL_UNKNOWN]                                # 고시가 정한 번호를 맨 앞에
-    assert options["1904209000"] == "기타 (다른 번호의 조건에 해당하지 않는 것) → 1904.20-9000 쪽 · 기본세율 5.4% [관세청 분류 고시]"
+    assert options["1904209000"] == "기타 (다른 번호의 조건에 해당하지 않는 것) → 1904.20-9000 쪽 · 기본세율 5.4% [관세청 품목분류 고시]"
     assert options["1904201000"] == "볶지 않은 곡물 플레이크를 주로 한 것 → 1904.20-1000 쪽 · 기본세율 45% [관세율표]"
-    assert view.national_label(options["1904209000"]).endswith("→ :blue[**1904.20-9000**] 쪽 · 기본세율 5.4% :green[**\\[관세청 분류 고시\\]**]")
+    assert view.national_label(options["1904209000"]).endswith("→ :blue[**1904.20-9000**] 쪽 · 기본세율 5.4% :green[**\\[관세청 품목분류 고시\\]**]")
     assert view.notice_national(result, "190420")[0] == "1904209000"
     assert view.six_label(result, "190420") == "1904.20-□□□□ · 세번 2개"
     assert view.conclusion_rate_line(result).split("\n")[1].endswith("10자리 번호마다 달라요")
@@ -1951,10 +1951,10 @@ def test_chapter_question_shows_the_same_notice_tag_as_fact_questions():
     path = {"headings": [{"heading": "1904", "chapter": "19", "name": "곡물 조제품"}, {"heading": "1901", "chapter": "19", "name": "맥아 추출물"}]}
     targets = {"1904": "볶지 않은 곡물 플레이크(1904.20-□□□□ · 세번 2개)", "1901": "맥아 추출물(제1901호)"}
     assert view.chapter_targets("19", path, targets, {"1904"}) == (
-        " → 볶지 않은 곡물 플레이크(1904.20-□□□□ · 세번 2개) · 맥아 추출물(제1901호) 쪽 후보 [관세청 분류 고시]")
+        " → 볶지 않은 곡물 플레이크(1904.20-□□□□ · 세번 2개) · 맥아 추출물(제1901호) 쪽 후보 [관세청 품목분류 고시]")
     one = {"headings": path["headings"][:1]}
     lead = view.chapter_targets("19", one, targets, {"1904"})
-    assert view.lead_label(f"예{lead}").endswith(":green[**\\[관세청 분류 고시\\]**]")                                          # 사실 질문 보기와 같은 초록 표시
+    assert view.lead_label(f"예{lead}").endswith(":green[**\\[관세청 품목분류 고시\\]**]")                             # 사실 질문 보기와 같은 초록 표시
     assert view.chapter_targets("19", one, targets) == " → 볶지 않은 곡물 플레이크(1904.20-□□□□ · 세번 2개) 쪽 후보 [관세율표]"
     assert view.lead_label(f"예{view.chapter_targets('19', one, targets)}").endswith(":gray[**\\[관세율표\\]**]")
 
@@ -1967,7 +1967,7 @@ def test_ten_digit_box_waits_for_open_questions_then_final_card(tmp_path):
     assert view.final_lines(result) == []                                                                     # 10자리를 아직 안 고름
     picked = result | {"national_picks": {"190420": "1904209000"}}
     assert view.final_lines(picked) == [
-        "✓ **좁힌 번호: 1904.20-9000 기타**", "근거: :green[**\\[관세청 분류 고시\\]**] 연번 148 · 비슷한 물품",
+        "✓ **좁힌 번호: 1904.20-9000 기타**", "근거: :green[**\\[관세청 품목분류 고시\\]**] 연번 148 · 비슷한 물품",
         "세율: 기본세율 5.4% · WTO협정세율 5.4%", "수입 요건: 없음 (DB 기준, 세관장 확인 대상이 아님)", f"다음 단계: {view.FINAL_NEXT}"]
     other = result | {"national_picks": {"190420": "1904201000"}}
     assert view.final_lines(other)[3] == "수입 요건: 있음 · 식품위생법(식약처)"                                       # 고른 10자리의 요건 줄만

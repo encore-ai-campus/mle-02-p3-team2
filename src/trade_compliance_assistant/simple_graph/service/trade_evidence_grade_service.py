@@ -41,8 +41,8 @@ def candidate_grade(candidate: HsCandidate, cases: list[CaseDocument], judgment:
         return "B", reason
 
     if "규정 단계" in candidate["basis"]:                                                      # 규정 단계 호 아래에서 고른 번호
-        return "C", "관세청 분류 고시 없이 관세율표의 류·호 이름과 주로 좁힌 번호입니다."
-    return "C", "관세청 분류 고시 없이 품명 검색으로 고른 번호입니다."
+        return "C", "관세청 품목분류 고시 없이 관세율표의 류·호 이름과 주로 좁힌 번호입니다."
+    return "C", "관세청 품목분류 고시 없이 품명 검색으로 고른 번호입니다."
 
 
 # ==============================================================

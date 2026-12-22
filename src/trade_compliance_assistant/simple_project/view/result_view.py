@@ -403,14 +403,14 @@ def render_candidate_summary(result: ScreenResult) -> None:
                           candidates)                                                                                       # 보류 결론 카드에 이미 사전심사 안내
 
 # ==============================================================
-# 후보의 근거 출처 한 줄: 이 번호로 결정한 관세청 분류 고시(검색된 사례 문서)가 있으면 초록, 없으면 관세율표 규정 회색.
+# 후보의 근거 출처 한 줄: 이 번호로 결정한 관세청 품목분류 고시(검색된 사례 문서)가 있으면 초록, 없으면 관세율표 규정 회색.
 #   색은 근거 등급 배지와 같다(고시 일치 초록·관세율표 기준 회색). 고시 번호·연번·품명은 검색된 사례 값만 쓴다
 # ==============================================================
 BASIS_COLORS = {"notice": "green", "schedule": "gray"}                                                                      # 근거 출처별 색
 
 
 # ==============================================================
-# 후보 6자리를 결정한 관세청 분류 고시 문서 목록 (삭제된 고시는 빼고, 후보가 지목한 연번을 앞에)
+# 후보 6자리를 결정한 관세청 품목분류 고시 문서 목록 (삭제된 고시는 빼고, 후보가 지목한 연번을 앞에)
 #   입력: 결과, 후보. 반환: 사례 문서 목록
 # ==============================================================
 def deciding_cases(result: ScreenResult, item: HsCandidate) -> list:
@@ -437,18 +437,18 @@ def case_ref_no(case: dict) -> str:
 def basis_line(result: ScreenResult, item: HsCandidate) -> str:
     cases: list = deciding_cases(result, item)                                                                              # 이 후보 번호를 결정한 고시 목록
     if not cases:                                                                                                           # 고시가 없으면
-        return f":{BASIS_COLORS['schedule']}[{dotted(item['hs6'])} 근거: 관세율표 제{item['hs6'][:4]}호 규정 \\(관세청 분류 고시 없음\\)]"     # 회색 관세율표 근거 줄
+        return f":{BASIS_COLORS['schedule']}[{dotted(item['hs6'])} 근거: 관세율표 제{item['hs6'][:4]}호 규정 \\(관세청 품목분류 고시 없음\\)]"   # 회색 관세율표 근거 줄
     first: dict = cases[0]["decision"]                                                                                      # 첫 고시의 구조화 값
     same: str = "같은 물품" if item.get("grade") == "A" else "비슷한 물품"                                                           # 고시 일치(A)만 같은 물품
     parts: list[str] = [f"고시 {case_ref_no(cases[0])}"] if case_ref_no(cases[0]) else []                                     # 고시 번호가 있으면 괄호 안 첫 항목
     parts.append(f"{same}: {' '.join(str(first.get('item_name') or '').split())}")                                          # 같은/비슷한 물품과 고시 품명
     more: str = f" 외 {len(cases) - 1}건" if len(cases) > 1 else ""                                                           # 고시가 더 있으면 "외 N건"
-    text: str = f"{dotted(item['hs6'])} 근거: 관세청 분류 고시 연번 {first['entry_no']}{more} ({', '.join(parts)})"                    # "8482.10 근거: 관세청 분류 고시 연번 N (…)"
+    text: str = f"{dotted(item['hs6'])} 근거: 관세청 품목분류 고시 연번 {first['entry_no']}{more} ({', '.join(parts)})"                  # "8482.10 근거: 관세청 품목분류 고시 연번 N (…)"
     return f":{BASIS_COLORS['notice']}[{markdown_text(text)}]"                                                              # 초록 근거 줄 (Markdown 문법 글자는 막음)
 
 
 # ==============================================================
-# 질문 칸 보기에 [관세청 분류 고시] 표시를 붙일 호(나머지는 [관세율표]): 그 호의 후보(보기에 보이는 6자리, 없으면 호 전체)를 결정한 고시가 검색됐는지
+# 질문 칸 보기에 [관세청 품목분류 고시] 표시를 붙일 호(나머지는 [관세율표]): 그 호의 후보(보기에 보이는 6자리, 없으면 호 전체)를 결정한 고시가 검색됐는지
 # ==============================================================
 def backed_headings(result: ScreenResult, path: RulePath) -> set[str]:
     decided: set[str] = {code for doc in result.get("documents") or [] if doc.get("kind") == "case"                         # 검색된 유효 고시가 결정한 6자리 모음
@@ -460,7 +460,7 @@ def backed_headings(result: ScreenResult, path: RulePath) -> set[str]:
         codes: list[str] = [code for code in six if code.startswith(row["heading"])]                                        # target_names 와 같은 6자리
         shown: list[str] = codes if len(codes) == 1 else [code for code in decided if code.startswith(row["heading"])]      # 보기에 6자리가 보이면 그 번호, 아니면 그 호를 정한 고시 번호
         if any(code in decided for code in shown):                                                                          # 그 번호를 정한 고시가 있으면
-            backed.add(row["heading"])                                                                                      # [관세청 분류 고시] 표시를 붙일 호
+            backed.add(row["heading"])                                                                                      # [관세청 품목분류 고시] 표시를 붙일 호
     return backed                                                                                                           # 고시가 있는 호 4자리 집합
 
 
@@ -719,7 +719,7 @@ def ten_digit_names(result: ScreenResult, hs6: str, limit: int = 6) -> str:
 # 10자리(HSK) 질문 (2026-12-22 사용자 요청): 후보가 6자리 하나로 좁혀졌는데 그 아래 10자리가 여럿이면
 # 10자리마다 품명·번호를 보기로 모두 내놓는다(+ 잘 모르겠음). 고르면 모델을 다시 부르지 않고 화면에서 바로
 # □□□□ 를 채우고 세율을 그 번호 한 줄로 보인다. 고른 번호는 상담이 끝날 때까지(같은 6자리면) 유지한다.
-# 같은 6자리를 정한 관세청 분류 고시가 10자리까지 적었으면 그 보기를 맨 앞에 [관세청 분류 고시]로 표시한다(자동으로 고르지는 않음)
+# 같은 6자리를 정한 관세청 품목분류 고시가 10자리까지 적었으면 그 보기를 맨 앞에 [관세청 품목분류 고시]로 표시한다(자동으로 고르지는 않음)
 # ==============================================================
 NATIONAL_UNKNOWN = "잘 모르겠음"                                                                                                 # 10자리 질문의 모름 보기 (고른 값으로도 저장)
 NATIONAL_PICKS = "national_picks"                                                                                           # session_state 키 {6자리: 고른 10자리 또는 NATIONAL_UNKNOWN}
@@ -780,7 +780,7 @@ def national_options(result: ScreenResult, hs6: str) -> dict[str, str]:
         if GENERIC_NAME.match(name) and len(rows) > 1:                                                                      # "기타"는 위 번호들에 해당하지 않는 것
             name = f"{name} (다른 번호의 조건에 해당하지 않는 것)"                                                                         # 기타는 뜻을 풀어 씀
         rate: str = f" · 기본세율 {rates[row['code']]['A']}" if rates.get(row["code"], {}).get("A") else ""                     # 기본세율이 있으면 덧붙임
-        tag: str = f" {source_tag(bool(noticed) and noticed[0] == row['code'])}"                                            # 고시가 정한 번호면 [관세청 분류 고시], 아니면 [관세율표]
+        tag: str = f" {source_tag(bool(noticed) and noticed[0] == row['code'])}"                                            # 고시가 정한 번호면 [관세청 품목분류 고시], 아니면 [관세율표]
         options[row["code"]] = f"{name} → {full_code(row['code'])} 쪽{rate}{tag}"                                            # "품명 → 8482.10-1000 쪽 · 기본세율 [근거]"
     return options | {NATIONAL_UNKNOWN: f"{NATIONAL_UNKNOWN} → 번호마다 품명 조건이 달라요"}                                            # 맨 끝에 잘 모르겠음
 
@@ -854,7 +854,7 @@ def national_box(result: ScreenResult, hs6: str) -> None:
                  help=ten_digit_tip(result, [hs6]) or None)                                                                 # 고르면 바로 위 결론·표가 그 번호로 바뀜
         if noticed := notice_national(result, hs6):                                                                         # 고시가 10자리까지 정했으면
             case: dict = noticed[1]                                                                                         # 그 고시 문서
-            st.caption(f":{BASIS_COLORS['notice']}[관세청 분류 고시 연번 {case['decision']['entry_no']}은 "                           # 초록 안내 (자동으로 고르지 않음)
+            st.caption(f":{BASIS_COLORS['notice']}[관세청 품목분류 고시 연번 {case['decision']['entry_no']}은 "                         # 초록 안내 (자동으로 고르지 않음)
                        f"비슷한 물품을 {full_code(noticed[0])}으로 정했어요. 내 물건이 같은지는 따로 확인하세요.]")
         if current == NATIONAL_UNKNOWN:                                                                                     # 잘 모르겠음을 골랐으면
             st.caption("보기의 품명 조건(크기·성분·용도 등)을 제품 사양서나 원재료표로 확인하고, 확정이 필요하면 품목분류 사전심사를 받으세요.")                              # 확인할 방법 안내
@@ -1267,7 +1267,7 @@ def choice_box(result: ScreenResult, path: RulePath, chapters: list) -> None:
     total: int = (1 if chapters else 0) + len(path["questions"])                                                            # 화면에 보일 질문 수
 
     targets: dict[str, str] = target_names(result, path)                                                                    # 후보 호마다 "이름(번호)"
-    backed: set[str] = backed_headings(result, path)                                                                        # 관세청 분류 고시가 있는 호 ([관세청 분류 고시] 표시)
+    backed: set[str] = backed_headings(result, path)                                                                        # 관세청 품목분류 고시가 있는 호 ([관세청 품목분류 고시] 표시)
 
     with st.container(border=True, key=f"choice_tree_{run}"):                                                               # 이 칸 안의 보기에만 가지 선
         st.markdown(TREE_STYLE, unsafe_allow_html=True)
@@ -1335,7 +1335,7 @@ def choice_box(result: ScreenResult, path: RulePath, chapters: list) -> None:
 # 6자리 질문 (2026-12-22 사용자 시험: 호 안에 6자리가 여럿인데 묻지 않고 하나로 정하던 문제)
 #   류·사실 질문이 다 끝나 후보가 호 하나로 모였는데 그 호 아래 6자리가 둘 이상이고 아직 묻지 않았으면,
 #   6자리마다 이름(번호)을 보기로 내놓는다(+ 잘 모르겠음). 고르면 사실로 붙여 이어서 답한다(모델 다시 부름).
-#   같은 물품 관세청 분류 고시(근거 등급 A)가 6자리를 정한 후보면 묻지 않는다. 한 번 답하면(모름 포함) 다시 묻지 않는다.
+#   같은 물품 관세청 품목분류 고시(근거 등급 A)가 6자리를 정한 후보면 묻지 않는다. 한 번 답하면(모름 포함) 다시 묻지 않는다.
 # ==============================================================
 SIX_UNKNOWN = "잘 모르겠음"                                                                                                      # 6자리 질문의 모름 보기
 
@@ -1367,7 +1367,7 @@ def six_text(row: dict) -> str:
 
 
 # ==============================================================
-# 6자리 질문 보기 {6자리: 보기 글}: 이름(번호) · 고시가 있으면 [관세청 분류 고시], 맨 끝에 잘 모르겠음
+# 6자리 질문 보기 {6자리: 보기 글}: 이름(번호) · 고시가 있으면 [관세청 품목분류 고시], 맨 끝에 잘 모르겠음
 # ==============================================================
 def six_options(result: ScreenResult, heading: str) -> dict[str, str]:
     options: dict[str, str] = {}                                                                                            # 보기 (지역 변수)
@@ -1502,13 +1502,13 @@ TREE_STYLE = """<style>
 [class*="st-key-choice_tree"] [role="radiogroup"] > div:last-child label::before { content: "└"; }
 </style>"""                                                                                                                 # 질문 칸 안의 라디오 보기에만 가지 선
 UNKNOWN_LEAD = f"{UNKNOWN} → 확인할 자료를 알려 드려요"                                                                                # 모름 보기 글(모르면 결론 아래 확인할 자료 칸이 뜸)
-NOTICE_TAG = "[관세청 분류 고시]"                                                                                                  # 보기 글 끝의 관세청 분류 고시 표시
+NOTICE_TAG = "[관세청 품목분류 고시]"                                                                                                # 보기 글 끝의 관세청 품목분류 고시 표시
 SCHEDULE_TAG = "[관세율표]"                                                                                                     # 고시 없이 관세율표 규정으로 좁힌 후보 (2026-12-22 사용자 요청: 두 근거를 이름으로 구분)
-TAG_PATTERN = r"( \[(?:관세청 분류 고시|관세율표)\])?"                                                                                 # 보기 글 끝의 근거 표시
+TAG_PATTERN = r"( \[(?:관세청 품목분류 고시|관세율표)\])?"                                                                               # 보기 글 끝의 근거 표시
 
 
 # ==============================================================
-# 후보의 근거 표시 글: 고시가 있으면 [관세청 분류 고시], 없으면 [관세율표]
+# 후보의 근거 표시 글: 고시가 있으면 [관세청 품목분류 고시], 없으면 [관세율표]
 # ==============================================================
 def source_tag(backed: bool) -> str:
     return NOTICE_TAG if backed else SCHEDULE_TAG                                                                           # 후보 번호를 정한 고시가 검색됐는지로만 정함
@@ -1635,7 +1635,7 @@ def fact_labels(row: dict, targets: dict[str, str], backed: set[str] | frozenset
 
     for answer, key in (("예", "yes_heading"), ("아니요", "no_heading")):
         code: str = row.get(key) or ""
-        tag: str = f" {source_tag(code in backed)}"                                                                         # 고시가 있으면 [관세청 분류 고시], 없으면 [관세율표]
+        tag: str = f" {source_tag(code in backed)}"                                                                         # 고시가 있으면 [관세청 품목분류 고시], 없으면 [관세율표]
         labels[answer] = f"{answer} → {targets[code]} 쪽 후보{tag}" if code in targets else answer                             # 답이 가리키는 호 이름(번호)과 근거 표시
     return labels | {DIRECT_INPUT: f"{DIRECT_INPUT} (아래 칸에 써 주세요)", UNKNOWN: UNKNOWN_LEAD}
 
