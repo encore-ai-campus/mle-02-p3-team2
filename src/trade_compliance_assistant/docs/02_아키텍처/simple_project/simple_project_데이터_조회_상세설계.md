@@ -1628,6 +1628,244 @@ SQL 파일에는 분리 방식 문장 두 개가 남아 있으나 **질문 처�
 
 두 문장의 전체 SQL·바인드·반환 컬럼은 같은 문장을 실제로 실행하는 기본형 [simple 상세설계 3.8절](../simple/simple_데이터_조회_상세설계.md#38-select_chunks_by_vector-코사인-벡터-검색)·[3.11절](../simple/simple_데이터_조회_상세설계.md#311-select_decision_items-결정-품목hs-번호)에 있다.
 
+### 3.5 화면 보조 조회 (2026-12-22 추가)
+
+> **2026-12-22 추가.** 답변이 끝난 뒤 컨트롤러가 화면에 보일 값을 따로 읽는 조회다. LangGraph 노드 밖에서 돌고, 실패해도 답변은 그대로 둔다(빈 값 → 화면은 6자리 표기 유지·6자리 질문 없음·수입 요건 `확인 필요`). 네 패키지가 같은 화면을 쓰게 되면서 네 패키지에 모두 들어갔다. 이 환경에서는 실제 DB 실행 기록이 없고 시험은 가짜 저장소로만 했다.
+
+#### 3.5.1 `select_national_codes`: HS 6자리 아래 한국 10자리 세번
+
+| 항목 | 내용 |
+|---|---|
+| 실행 순서 | 응답 조립 끝 (화면 보조, LangGraph 실행 뒤) |
+| 실행 시점·조건 | 결과 조립 때 후보 HS6 또는 답변·질문 칸에 이름이 나온 6자리가 있을 때만. 차단·업무 범위 밖이면 건너뜀. 캐시 없음 |
+| 호출 클래스·메서드 | `TradeController.build_result` → `national_codes` → `TradeRepository.national_codes` → `select("select_national_codes")` |
+| 조회 목적 | 후보 6자리 아래 한국 HSK 10자리 세번과 품명을 읽는다. 화면의 `8482.10-□□□□ · 세번 N개` 표기, 6자리가 하나로 정해졌을 때의 10자리 보기 질문, 세율 칸의 `번호: 세율` 에 쓴다 |
+
+**입력 파라미터**
+
+| 바인드 | 한글 설명 | 값을 만드는 코드 | 값의 형태 |
+|---|---|---|---|
+| `:ARTIFACT_IDS_JSON` | HS_CODE 정책이 허용한 원천 파일 ID | `id_list(policy.allowed(HS_CODE, SQL_PATH, RAG_PATH))` | JSON 문자열 배열 |
+| `:HS6_JSON` | 조회할 HS 6자리 | `json.dumps(codes)` (6자리만, 중복 제거) | JSON 문자열 배열(예: `["848210"]`) |
+| `:AS_OF_DATE` | 질문 기준일 | `result.reference.evaluated_date`, 없으면 오늘 | `YYYYMMDD` |
+
+**파라미터 SQL 원문**
+
+<!-- query-source: sql simple_project select_national_codes -->
+```sql
+-- name: select_national_codes
+-- HS 6자리 아래 한국 10자리 세번과 품명 (화면에서 6자리까지만 좁혀진 후보를 "8482.10-□□□□ · 세번 3개"로 보이고, 하나뿐이면 10자리로 쓰려고).
+-- 판본은 select_hs_headings 와 같게 하나만 쓴다: 기준일을 포함하는 판본, 없으면 가장 최근 판본. HS_CODE 정책이 허용한 원천 파일의 행만.
+WITH USABLE AS (
+    SELECT DISTINCT V.TERRITORY_KIND_CD, V.TERRITORY_ID, V.HS_EDITION_ID, V.HS_CD
+    FROM TRADE_COMPLIANCE_ASSISTANT.TCA_HS_CD_EVD V
+    WHERE V.SOURCE_ARTIFACT_ID IN (SELECT Z.ID FROM JSON_TABLE(:ARTIFACT_IDS_JSON, '$[*]' COLUMNS (ID VARCHAR2(20) PATH '$')) Z)
+), EDITION AS (
+    SELECT X.TERRITORY_KIND_CD, X.TERRITORY_ID, X.HS_EDITION_ID
+    FROM TRADE_COMPLIANCE_ASSISTANT.TCA_HS_EDITION X
+    WHERE X.SCHEME_CD = 'KOREAN_HSK'
+      AND EXISTS (SELECT 1 FROM USABLE U WHERE U.TERRITORY_KIND_CD = X.TERRITORY_KIND_CD
+                  AND U.TERRITORY_ID = X.TERRITORY_ID AND U.HS_EDITION_ID = X.HS_EDITION_ID)
+    ORDER BY CASE WHEN :AS_OF_DATE BETWEEN X.VALID_START_DATE AND X.VALID_END_DATE THEN 0 ELSE 1 END,
+             X.VALID_START_DATE DESC
+    FETCH FIRST 1 ROWS ONLY
+)
+SELECT SUBSTR(C.HS_CD, 1, 6) AS HS6, C.HS_CD AS HS_CODE, C.NM_KO AS NAME_KO
+FROM EDITION E
+JOIN USABLE U
+  ON U.TERRITORY_KIND_CD = E.TERRITORY_KIND_CD AND U.TERRITORY_ID = E.TERRITORY_ID AND U.HS_EDITION_ID = E.HS_EDITION_ID
+JOIN TRADE_COMPLIANCE_ASSISTANT.TCA_HS_CD C
+  ON C.TERRITORY_KIND_CD = U.TERRITORY_KIND_CD AND C.TERRITORY_ID = U.TERRITORY_ID
+ AND C.HS_EDITION_ID = U.HS_EDITION_ID AND C.HS_CD = U.HS_CD
+WHERE LENGTH(C.HS_CD) = 10
+  AND SUBSTR(C.HS_CD, 1, 6) IN (SELECT Y.CODE FROM JSON_TABLE(:HS6_JSON, '$[*]' COLUMNS (CODE VARCHAR2(6) PATH '$')) Y)
+ORDER BY C.HS_CD
+```
+
+**반환 구조.** | 컬럼 | 한글 설명 |
+|---|---|
+| `HS6` | HS 6자리 |
+| `HS_CODE` | 10자리 세번 |
+| `NAME_KO` | 한국어 품명 |
+
+**실제 실행 결과.** 이 환경에서 실행한 기록은 없다(시험은 가짜 저장소).
+
+**다음 단계로 넘기는 값.** `{6자리: [{code, name}]}`. 표에 없는 6자리는 빈 목록이고, 화면은 6자리 표기를 그대로 둔다. 조회가 실패하면 빈 dict 로 두고 답변은 막지 않는다.
+
+#### 3.5.2 `select_heading_sixes`: 호(4자리) 아래 6자리와 5자리 묶음 이름
+
+| 항목 | 내용 |
+|---|---|
+| 실행 순서 | 응답 조립 끝 (화면 보조, LangGraph 실행 뒤) |
+| 실행 시점·조건 | 결과 조립 때 후보 HS6 가 있을 때만(호 = 앞 4자리). 차단·업무 범위 밖이면 건너뜀. 캐시 없음 |
+| 호출 클래스·메서드 | `TradeController.build_result` → `heading_sixes` → `TradeRepository.heading_sixes` → `select("select_heading_sixes")` |
+| 조회 목적 | 후보 호 아래 한국 HSK 6자리 소호, 품명, 바로 위 5자리 묶음 이름을 읽는다. 화면의 6자리 질문 보기(`기타`만으로는 어느 묶음인지 몰라 묶음 이름을 함께 보인다)에 쓴다 |
+
+**입력 파라미터**
+
+| 바인드 | 한글 설명 | 값을 만드는 코드 | 값의 형태 |
+|---|---|---|---|
+| `:ARTIFACT_IDS_JSON` | HS_CODE 정책이 허용한 원천 파일 ID | `id_list(policy.allowed(HS_CODE, SQL_PATH, RAG_PATH))` | JSON 문자열 배열 |
+| `:HEADINGS_JSON` | 조회할 호 4자리 | `json.dumps(codes)` (4자리만, 중복 제거) | JSON 문자열 배열(예: `["8482"]`) |
+| `:AS_OF_DATE` | 질문 기준일 | `result.reference.evaluated_date`, 없으면 오늘 | `YYYYMMDD` |
+
+**파라미터 SQL 원문**
+
+<!-- query-source: sql simple_project select_heading_sixes -->
+```sql
+-- name: select_heading_sixes
+-- 호(4자리) 아래 한국 HSK 6자리 소호와 품명, 바로 위 5자리 묶음 이름 (화면의 6자리 질문 보기용. "기타"만으로는 어느 묶음인지 몰라서 묶음 이름을 함께 읽는다).
+-- 판본은 select_national_codes 와 같게 하나만 쓴다: 기준일을 포함하는 판본, 없으면 가장 최근 판본. HS_CODE 정책이 허용한 원천 파일의 행만.
+WITH USABLE AS (
+    SELECT DISTINCT V.TERRITORY_KIND_CD, V.TERRITORY_ID, V.HS_EDITION_ID, V.HS_CD
+    FROM TRADE_COMPLIANCE_ASSISTANT.TCA_HS_CD_EVD V
+    WHERE V.SOURCE_ARTIFACT_ID IN (SELECT Z.ID FROM JSON_TABLE(:ARTIFACT_IDS_JSON, '$[*]' COLUMNS (ID VARCHAR2(20) PATH '$')) Z)
+), EDITION AS (
+    SELECT X.TERRITORY_KIND_CD, X.TERRITORY_ID, X.HS_EDITION_ID
+    FROM TRADE_COMPLIANCE_ASSISTANT.TCA_HS_EDITION X
+    WHERE X.SCHEME_CD = 'KOREAN_HSK'
+      AND EXISTS (SELECT 1 FROM USABLE U WHERE U.TERRITORY_KIND_CD = X.TERRITORY_KIND_CD
+                  AND U.TERRITORY_ID = X.TERRITORY_ID AND U.HS_EDITION_ID = X.HS_EDITION_ID)
+    ORDER BY CASE WHEN :AS_OF_DATE BETWEEN X.VALID_START_DATE AND X.VALID_END_DATE THEN 0 ELSE 1 END,
+             X.VALID_START_DATE DESC
+    FETCH FIRST 1 ROWS ONLY
+)
+SELECT SUBSTR(C.HS_CD, 1, 4) AS HEADING, C.HS_CD AS HS6, C.NM_KO AS NAME_KO,
+       CASE WHEN LENGTH(P.HS_CD) = 5 THEN P.NM_KO END AS GROUP_NAME_KO                    -- 5자리 묶음 이름 (바로 위가 호면 비움)
+FROM EDITION E
+JOIN USABLE U
+  ON U.TERRITORY_KIND_CD = E.TERRITORY_KIND_CD AND U.TERRITORY_ID = E.TERRITORY_ID AND U.HS_EDITION_ID = E.HS_EDITION_ID
+JOIN TRADE_COMPLIANCE_ASSISTANT.TCA_HS_CD C
+  ON C.TERRITORY_KIND_CD = U.TERRITORY_KIND_CD AND C.TERRITORY_ID = U.TERRITORY_ID
+ AND C.HS_EDITION_ID = U.HS_EDITION_ID AND C.HS_CD = U.HS_CD
+LEFT JOIN TRADE_COMPLIANCE_ASSISTANT.TCA_HS_CD P
+  ON P.TERRITORY_KIND_CD = C.TERRITORY_KIND_CD AND P.TERRITORY_ID = C.TERRITORY_ID
+ AND P.HS_EDITION_ID = C.HS_EDITION_ID AND P.HS_CD = C.PARENT_HS_CD
+WHERE LENGTH(C.HS_CD) = 6
+  AND SUBSTR(C.HS_CD, 1, 4) IN (SELECT Y.CODE FROM JSON_TABLE(:HEADINGS_JSON, '$[*]' COLUMNS (CODE VARCHAR2(4) PATH '$')) Y)
+ORDER BY C.HS_CD
+```
+
+**반환 구조.** | 컬럼 | 한글 설명 |
+|---|---|
+| `HEADING` | 호 4자리 |
+| `HS6` | 6자리 소호 |
+| `NAME_KO` | 한국어 품명 |
+| `GROUP_NAME_KO` | 바로 위 5자리 묶음 이름(바로 위가 호면 비움) |
+
+**실제 실행 결과.** 이 환경에서 실행한 기록은 없다(시험은 가짜 저장소).
+
+**다음 단계로 넘기는 값.** `{호: [{code, name, group}]}`. 규정 단계의 6자리 질문(`six_picks`)이 이 목록을 보기로 쓴다. 조회가 실패하면 빈 dict 로 두고 6자리 질문을 띄우지 않는다.
+
+#### 3.5.3 `select_customs_confirm_checks`: 수입 요건 조회 기록 수
+
+| 항목 | 내용 |
+|---|---|
+| 실행 순서 | 응답 조립 끝 (화면 보조, LangGraph 실행 뒤) |
+| 실행 시점·조건 | 결과 조립 때 후보 HS6 가 있을 때만. 차단·업무 범위 밖이면 건너뜀. 캐시 없음 |
+| 호출 클래스·메서드 | `TradeController.build_result` → `customs_requirements` → `TradeRepository.customs_confirm` → `select("select_customs_confirm_checks")` |
+| 조회 목적 | HS 6자리마다 수입 요건(세관장 확인 대상)을 정상 조회한 10자리 번호 수와, 같은 판본 품목 코드 표의 10자리 번호 수를 센다. 일부만 조회됐으면 화면은 `확인 필요(10자리 N개 중 M개)` 로 보인다 |
+
+**입력 파라미터**
+
+| 바인드 | 한글 설명 | 값을 만드는 코드 | 값의 형태 |
+|---|---|---|---|
+| `:HS6_JSON` | 조회할 HS 6자리 | `json.dumps(list(dict.fromkeys(hs6_codes)))` | JSON 문자열 배열 |
+| `:IMEX_CD` | 수출입 구분 | 기본값 `"2"`(수입) | 문자 1자리 |
+| `:AS_OF_DATE` | 판본 기준일 | 오늘(`today_text()`) | `YYYYMMDD` |
+
+**파라미터 SQL 원문**
+
+<!-- query-source: sql simple_project select_customs_confirm_checks -->
+```sql
+-- name: select_customs_confirm_checks
+-- 세관장 확인 대상(수입 요건) 조회 기록: HS 6자리마다 정상 조회한 10자리 번호 수 (요건 0건 번호 포함). 한국 관세 영역·기준일에 유효한 한국 HSK 판본만.
+-- TOTAL 은 같은 판본 품목 코드 표(TCA_HS_CD)에 있는 그 6자리 아래 10자리 번호 수. CHECKED 가 TOTAL 보다 적으면 수집이 덜 된 번호다.
+-- 테이블: TCA_CSTM_CFRM_CHK (DDL 150, 적재 tools/data_pipeline/load_customs_confirm.py). 0건이면 화면은 "확인 필요"
+SELECT C.HS6_CD AS HS6, COUNT(*) AS CHECKED,
+       (SELECT COUNT(*) FROM TRADE_COMPLIANCE_ASSISTANT.TCA_HS_CD H
+         WHERE H.TERRITORY_KIND_CD = C.TERRITORY_KIND_CD AND H.TERRITORY_ID = C.TERRITORY_ID AND H.HS_EDITION_ID = C.HS_EDITION_ID
+           AND LENGTH(H.HS_CD) = 10 AND H.HS_CD LIKE C.HS6_CD || '%') AS TOTAL
+FROM TRADE_COMPLIANCE_ASSISTANT.TCA_CSTM_CFRM_CHK C
+JOIN TRADE_COMPLIANCE_ASSISTANT.TCA_TERRITORY T
+  ON T.TERRITORY_KIND_CD = C.TERRITORY_KIND_CD AND T.TERRITORY_ID = C.TERRITORY_ID AND T.TERRITORY_CD = 'KOR'
+JOIN TRADE_COMPLIANCE_ASSISTANT.TCA_HS_EDITION E
+  ON E.TERRITORY_KIND_CD = C.TERRITORY_KIND_CD AND E.TERRITORY_ID = C.TERRITORY_ID AND E.HS_EDITION_ID = C.HS_EDITION_ID
+ AND E.SCHEME_CD = 'KOREAN_HSK' AND NVL(E.VALID_START_DATE, '00000101') <= :AS_OF_DATE AND NVL(E.VALID_END_DATE, '99991231') >= :AS_OF_DATE
+WHERE C.IMEX_CD = :IMEX_CD AND C.RESULT_CD = 'OK'
+  AND C.HS6_CD IN (SELECT X.CODE FROM JSON_TABLE(:HS6_JSON, '$[*]' COLUMNS (CODE VARCHAR2(6) PATH '$')) X)
+GROUP BY C.TERRITORY_KIND_CD, C.TERRITORY_ID, C.HS_EDITION_ID, C.HS6_CD
+```
+
+**반환 구조.** | 컬럼 | 한글 설명 |
+|---|---|
+| `HS6` | HS 6자리 |
+| `CHECKED` | 정상 조회한 10자리 번호 수(요건 0건 번호 포함) |
+| `TOTAL` | 같은 판본 품목 코드 표의 10자리 번호 수 |
+
+**실제 실행 결과.** 이 환경에서 실행한 기록은 없다(시험은 가짜 저장소).
+
+**다음 단계로 넘기는 값.** `{6자리: {checked, total, items}}` 의 `checked`·`total`. 테이블이 아직 없거나 조회가 실패하면 `None` 이고 화면은 `확인 필요`.
+
+#### 3.5.4 `select_customs_confirm_items`: 수입 요건 줄
+
+| 항목 | 내용 |
+|---|---|
+| 실행 순서 | 응답 조립 끝 (화면 보조, LangGraph 실행 뒤) |
+| 실행 시점·조건 | `select_customs_confirm_checks` 바로 뒤에 같은 입력으로 |
+| 호출 클래스·메서드 | `TradeController.build_result` → `customs_requirements` → `TradeRepository.customs_confirm` → `select("select_customs_confirm_items")` |
+| 조회 목적 | 10자리 번호와 요건 기준의 연결(`TCA_CSTM_CFRM_LINK`)에서 확인 법령·요건 승인 기관(공통코드 이름)·확인 서류·적용 시작일을 읽는다. 같은 번호·법령·기관이 시작일만 다르면 가장 늦은 줄만 쓴다 |
+
+**입력 파라미터**
+
+| 바인드 | 한글 설명 | 값을 만드는 코드 | 값의 형태 |
+|---|---|---|---|
+| `:HS6_JSON` | 조회할 HS 6자리 | `json.dumps(list(dict.fromkeys(hs6_codes)))` | JSON 문자열 배열 |
+| `:IMEX_CD` | 수출입 구분 | 기본값 `"2"`(수입) | 문자 1자리 |
+| `:AS_OF_DATE` | 기준일 | 오늘(`today_text()`) | `YYYYMMDD` |
+
+**파라미터 SQL 원문**
+
+<!-- query-source: sql simple_project select_customs_confirm_items -->
+```sql
+-- name: select_customs_confirm_items
+-- 세관장 확인 요건: 10자리 번호와 요건 기준의 연결(TCA_CSTM_CFRM_LINK) → 기준(TCA_CSTM_CFRM)의 확인 법령·요건 승인 기관
+-- (이름은 공통코드 CFRM_LAW·CFRM_AGNC)·확인 서류, 연결의 적용 시작일. 기준일에 유효한 연결만.
+-- 같은 번호에 법령·기관이 같은 요건이 시작일만 달리 여러 줄이면 시작일이 가장 늦은 줄만 쓴다.
+SELECT HS6, HS_CD, LAW_CD, LAW_NM, AGENCY_CD, AGENCY_NM, DOC_NM, START_DATE
+FROM (
+    SELECT L.HS6_CD AS HS6, L.HS_CD, C.CFRM_LAW_CD AS LAW_CD, N.CMN_CD_NM AS LAW_NM, C.APRV_AGNC_CD AS AGENCY_CD,
+           A.CMN_CD_NM AS AGENCY_NM, C.CFRM_DOC_NM AS DOC_NM, L.VALID_START_DATE AS START_DATE,
+           ROW_NUMBER() OVER (PARTITION BY L.HS_CD, C.CFRM_LAW_CD, C.APRV_AGNC_CD ORDER BY L.VALID_START_DATE DESC) AS RN
+    FROM TRADE_COMPLIANCE_ASSISTANT.TCA_CSTM_CFRM_LINK L
+    JOIN TRADE_COMPLIANCE_ASSISTANT.TCA_CSTM_CFRM C ON C.CSTM_CFRM_ID = L.CSTM_CFRM_ID
+    JOIN TRADE_COMPLIANCE_ASSISTANT.TCA_TERRITORY T
+      ON T.TERRITORY_KIND_CD = L.TERRITORY_KIND_CD AND T.TERRITORY_ID = L.TERRITORY_ID AND T.TERRITORY_CD = 'KOR'
+    JOIN TRADE_COMPLIANCE_ASSISTANT.TCA_HS_EDITION E
+      ON E.TERRITORY_KIND_CD = L.TERRITORY_KIND_CD AND E.TERRITORY_ID = L.TERRITORY_ID AND E.HS_EDITION_ID = L.HS_EDITION_ID
+     AND E.SCHEME_CD = 'KOREAN_HSK' AND NVL(E.VALID_START_DATE, '00000101') <= :AS_OF_DATE AND NVL(E.VALID_END_DATE, '99991231') >= :AS_OF_DATE
+    LEFT JOIN TRADE_COMPLIANCE_ASSISTANT.TCA_CMN_CD N ON N.CMN_CD_GRP_ID = 'CFRM_LAW' AND N.CMN_CD = C.CFRM_LAW_CD
+    LEFT JOIN TRADE_COMPLIANCE_ASSISTANT.TCA_CMN_CD A ON A.CMN_CD_GRP_ID = 'CFRM_AGNC' AND A.CMN_CD = C.APRV_AGNC_CD
+    WHERE C.IMEX_CD = :IMEX_CD AND L.VALID_START_DATE <= :AS_OF_DATE AND L.VALID_END_DATE >= :AS_OF_DATE
+      AND L.HS6_CD IN (SELECT X.CODE FROM JSON_TABLE(:HS6_JSON, '$[*]' COLUMNS (CODE VARCHAR2(6) PATH '$')) X)
+)
+WHERE RN = 1
+ORDER BY HS_CD, LAW_NM, AGENCY_NM
+```
+
+**반환 구조.** | 컬럼 | 한글 설명 |
+|---|---|
+| `HS6` | HS 6자리 |
+| `HS_CD` | 10자리 번호 |
+| `LAW_CD·LAW_NM` | 확인 법령 코드·이름 |
+| `AGENCY_CD·AGENCY_NM` | 요건 승인 기관 코드·이름 |
+| `DOC_NM` | 확인 서류 |
+| `START_DATE` | 연결의 적용 시작일 |
+
+**실제 실행 결과.** 이 환경에서 실행한 기록은 없다(시험은 가짜 저장소).
+
+**다음 단계로 넘기는 값.** `{6자리: {..., items: [{hs_cd, law_cd, law_nm, agency_cd, agency_nm, doc_nm, start_date}]}}`. 화면의 수입 요건 줄과 자세히 보기가 쓴다.
+
 ## 4. 실제 값을 넣은 실행 쿼리
 
 바인드 자리에 실제 값을 넣은 쿼리 파일이다. 그대로 복사해 읽기 전용 세션에서 실행할 수 있다. 파일 이름 앞 번호는 1.1절의 실행 순서이고, 실행 경로에 따라 폴더를 나눴다. 질문 벡터가 들어가는 문장은 실제 벡터를 넣은 것(조건부 10번)과 저장 청크 임베딩을 서브쿼리로 읽는 것(주 경로 07번)이 있으며, 어느 쪽인지 파일 머리 주석과 3장의 **복사 실행용 쿼리** 항목에 적었다.
