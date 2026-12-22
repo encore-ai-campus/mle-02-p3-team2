@@ -146,7 +146,7 @@ ORDER BY source_artifact_id, data_kind_cd, usage_no                             
 |---|---|
 | 실행 순서 | I-4 (초기화) |
 | 언제 | 코퍼스 캐시가 없거나 키(정책 서명, 조회 당일)가 다를 때만. 보통 프로세스 시작 또는 첫 질문에 한 번 |
-| 목적 | 정책이 허용한 결정 사례·해석 규정 청크를 **전부** 읽어 Python이 BM25 색인을 만들게 한다. 청크 시작 위치를 포함하는 최상위 단위(결정·규정)와 그 결정 ID를 함께 읽는다. 순위 계산은 없다 |
+| 목적 | 정책이 허용한 관세청 분류 고시·해석 규정 청크를 **전부** 읽어 Python이 BM25 색인을 만들게 한다. 청크 시작 위치를 포함하는 최상위 단위(결정·규정)와 그 결정 ID를 함께 읽는다. 순위 계산은 없다 |
 | 호출 경로 | `shared_resources()` → `TradeSearchService.corpus` → `TradeRepository.load_chunks(policy)` → `select("select_chunks")` |
 | 결과를 쓰는 곳 | `Corpus`가 BM25 색인과 `by_id` 사전을 만든다. R-5의 키워드 검색, 벡터 결과의 청크 행 복원, 해석 규정 근거 찾기(`find_rule`), 결정 ID 수집이 쓴다. 규정 단계 `rule_agent`도 여기서 부·류의 주 청크를 단위 이름으로 골라 모델 입력과 답변 근거(`RULE:`)로 쓴다(새 Cypher 없음). |
 
@@ -154,7 +154,7 @@ ORDER BY source_artifact_id, data_kind_cd, usage_no                             
 
 | 파라미터 | 한글 설명 | 값을 만드는 코드 | 값의 형태 |
 |---|---|---|---|
-| `$case_ids` | 허용 결정 사례 원천 파일 ID | `policy.allowed(CLSF_DECISION, RAG_PATH)` | 문자열 목록 |
+| `$case_ids` | 허용 관세청 분류 고시 원천 파일 ID | `policy.allowed(CLSF_DECISION, RAG_PATH)` | 문자열 목록 |
 | `$rule_ids` | 허용 해석 규정 원천 파일 ID | `policy.allowed(RULE_DOC, RAG_PATH)` | 문자열 목록 |
 
 **원문 Cypher**
@@ -163,7 +163,7 @@ ORDER BY source_artifact_id, data_kind_cd, usage_no                             
 ```cypher
 // ============================================================================
 // 조회명   : select_chunks (BM25 색인용 청크 전체 읽기)
-// 목적     : 허용 원천의 결정 사례·해석 규정 청크와 청크가 속한 연번·통칙 단위를 읽는다
+// 목적     : 허용 원천의 관세청 분류 고시·해석 규정 청크와 청크가 속한 연번·통칙 단위를 읽는다
 // 시작점   : TCA_CHUNK (모든 청크에서 허용 원천만 남김)
 // 탐색 관계 : TCA_OF_DOC, TCA_CHUNK_STARTS_AT, TCA_CHUNK_ENDS_AT, TCA_FROM_SOURCE (모두 값을 읽는 매칭)
 // 입력     : $case_ids, $rule_ids
@@ -176,8 +176,8 @@ MATCH (c:TCA_CHUNK)                                                             
 MATCH (c)                                                                       // 같은 청크
       -[:TCA_CHUNK_STARTS_AT]->                                                 // 청크 → 첫 위치
       (f:TCA_LOC)                                                               // 문서 위치 (청크의 첫 위치)
-WHERE (d.doc_kind = 'CLASSIFICATION_DECISION'                                   // 결정 사례 문서이면서
-       AND f.source_artifact_id IN $case_ids)                                   // 허용된 결정 사례 원천일 때
+WHERE (d.doc_kind = 'CLASSIFICATION_DECISION'                                   // 관세청 분류 고시 문서이면서
+       AND f.source_artifact_id IN $case_ids)                                   // 허용된 관세청 분류 고시 원천일 때
    OR (d.doc_kind = 'CLASSIFICATION_RULE'                                       // 또는 해석 규정 문서이면서
        AND f.source_artifact_id IN $rule_ids)                                   // 허용된 해석 규정 원천일 때
 MATCH (c)                                                                       // 같은 청크
@@ -194,7 +194,7 @@ WHERE u.loc_kind IN ['SECTION', 'ARTICLE']                                      
 OPTIONAL MATCH (e:TCA_DECISION)                                                 // 그 단위가 결정 연번이면 그 결정 (없어도 청크는 나옴)
                -[:TCA_EVIDENCED_BY]->                                           // 결정 → 결정 원문 위치
                (u)                                                              // 최상위 단위 위치
-WHERE d.doc_kind = 'CLASSIFICATION_DECISION'                                    // 결정 사례 문서일 때만
+WHERE d.doc_kind = 'CLASSIFICATION_DECISION'                                    // 관세청 분류 고시 문서일 때만
 RETURN c.chunk_id AS chunk_id, c.sem_chunk_no AS chunk_no,                      // 청크 ID, 청크 번호
        d.doc_kind AS document_kind, s.source_key AS source_key,                 // 문서 종류, 출처 키
        d.canonical_url AS canonical_url, c.chunk_body AS chunk_body,            // 원문 URL, 청크 본문
@@ -323,11 +323,11 @@ RETURN t.territory_cd AS territory_code,                                        
 
 | 항목 | 내용 |
 |---|---|
-| 실행 순서 | R-5 (조건부, 한 요청에 2회: 결정 사례 → 해석 규정) |
+| 실행 순서 | R-5 (조건부, 한 요청에 2회: 관세청 분류 고시 → 해석 규정) |
 | 언제 | `plan.search`가 참일 때. 질문 임베딩을 한 번 만든 뒤 종류마다 1회씩. 캐시 없음 |
 | 목적 | 질문 임베딩과 가까운 청크를 **벡터 인덱스**로 찾아, 문서 종류·허용 원천으로 거른 상위 N개의 `(청크 ID, 점수)`를 돌려준다 |
 | 호출 경로 | `retrieval_agent` → `TradeWorkflowService.retrieval_work` → `TradeSearchService.find_evidence` → `search(query, vector, 종류)` → `TradeRepository.search_chunks_by_vector` → `select("select_chunks_by_vector")` |
-| 결과를 쓰는 곳 | `[(청크 ID, 코사인 유사도)]`. Python `search()`가 BM25 순위와 `rrf_fusion`으로 합쳐 상위 12개 청크를 만든다(5.3절). 결정 사례 청크의 결정 ID는 R-6·R-7로, 앞 3건의 결정은 관계 탐색의 기본 시작 연번(5.4절)이 된다. |
+| 결과를 쓰는 곳 | `[(청크 ID, 코사인 유사도)]`. Python `search()`가 BM25 순위와 `rrf_fusion`으로 합쳐 상위 12개 청크를 만든다(5.3절). 관세청 분류 고시 청크의 결정 ID는 R-6·R-7로, 앞 3건의 결정은 관계 탐색의 기본 시작 연번(5.4절)이 된다. |
 
 **입력 값**
 
@@ -388,7 +388,7 @@ LIMIT $limit_count                                                              
 | 파라미터 | 한글 설명 | 값을 만드는 코드 | 값의 형태 |
 |---|---|---|---|
 | `$entries` | 질문이 지정한 고시 연번 | `analysis.entry_numbers` | 정수 목록(예: `[563]`) |
-| `$artifact_ids` | 허용된 결정 사례 원천 파일 ID | `policy.allowed(CLSF_DECISION, RAG_PATH)` | 문자열 목록 |
+| `$artifact_ids` | 허용된 관세청 분류 고시 원천 파일 ID | `policy.allowed(CLSF_DECISION, RAG_PATH)` | 문자열 목록 |
 
 **원문 Cypher**
 
@@ -403,7 +403,7 @@ LIMIT $limit_count                                                              
 // 반환     : classification_decision_id (결정 ID), notice_entry_no (고시 연번)
 // 구분     : 현재 구현 [소스] simple_graph/repository/trade_repository.cypher (name: select_decision_ids_by_entry)
 // ============================================================================
-MATCH (d:TCA_DECISION)                                                          // 품목분류 결정 사례
+MATCH (d:TCA_DECISION)                                                          // 관세청 분류 고시
       -[:TCA_EVIDENCED_BY]->                                                    // 결정 → 결정 원문 위치
       (l:TCA_LOC)                                                               // 결정 원문 위치 (문서 위치)
 WHERE d.notice_entry_no IN $entries                                             // 질문이 지정한 연번
@@ -432,7 +432,7 @@ ORDER BY notice_entry_no                                                        
 | 파라미터 | 한글 설명 | 값을 만드는 코드 | 값의 형태 |
 |---|---|---|---|
 | `$ids` | 읽을 결정 ID | R-7 `case_documents`의 ID, R-10 탐색으로 고른 결정 ID | 문자열 목록 |
-| `$artifact_ids` | 허용된 결정 사례 원천 파일 ID | `policy.allowed(CLSF_DECISION, RAG_PATH)` | 문자열 목록 |
+| `$artifact_ids` | 허용된 관세청 분류 고시 원천 파일 ID | `policy.allowed(CLSF_DECISION, RAG_PATH)` | 문자열 목록 |
 
 **원문 Cypher**
 
@@ -447,7 +447,7 @@ ORDER BY notice_entry_no                                                        
 // 반환     : 결정 메타데이터, 위치 표기, 원문, 출처 키, 원문 URL
 // 구분     : 현재 구현 [소스] simple_graph/repository/trade_repository.cypher (name: select_decisions)
 // ============================================================================
-MATCH (d:TCA_DECISION)                                                          // 품목분류 결정 사례
+MATCH (d:TCA_DECISION)                                                          // 관세청 분류 고시
       -[:TCA_EVIDENCED_BY]->                                                    // 결정 → 결정 원문 위치
       (l:TCA_LOC)                                                               // 결정 원문 위치 (문서 위치, body 보유)
 WHERE d.decision_id IN $ids                                                     // 요청한 결정 ID
@@ -503,7 +503,7 @@ RETURN d.decision_id AS classification_decision_id,                             
 // 반환     : 결정 ID, 번호 역할, HS 번호 원문, HS6, 현행 대응 코드
 // 구분     : 현재 구현 [소스] simple_graph/repository/trade_repository.cypher (name: select_decision_items)
 // ============================================================================
-MATCH (d:TCA_DECISION)                                                          // 품목분류 결정 사례
+MATCH (d:TCA_DECISION)                                                          // 관세청 분류 고시
       -[:TCA_HAS_ITEM]->                                                        // [1-hop] 결정 → 결정 품목
       (i:TCA_DECISION_ITEM)                                                     // 결정 품목·HS 번호
 WHERE d.decision_id IN $ids                                                     // 요청한 결정 ID
@@ -569,7 +569,7 @@ flowchart LR
 // 반환     : 시작 연번·공표일, 연결 경로 이름, 공통 종전공문, 도착 결정 ID·연번·공표일, 원천 파일 목록
 // 구분     : 현재 구현 [소스] simple_graph/repository/trade_repository.cypher (name: reclassification)
 // ============================================================================
-MATCH (a:TCA_DECISION)                                                          // 시작 결정 (품목분류 결정 사례)
+MATCH (a:TCA_DECISION)                                                          // 시작 결정 (관세청 분류 고시)
       -[:TCA_EVIDENCED_BY]->                                                    // 결정 → 결정 원문 위치 (원천 파일 확인용, hop 아님)
       (la:TCA_LOC)                                                              // 시작 결정의 원문 위치 (문서 위치)
 WHERE a.notice_entry_no IN $entries                                             // 시작 연번
@@ -663,7 +663,7 @@ flowchart LR
 // 반환     : 시작 연번, HS6, 시작·도착 품목 키, 도착 결정 ID·연번·공표일, 원천 파일 목록
 // 구분     : 현재 구현 [소스] simple_graph/repository/trade_repository.cypher (name: same_hs6)
 // ============================================================================
-MATCH (a:TCA_DECISION)                                                          // 시작 결정 (품목분류 결정 사례)
+MATCH (a:TCA_DECISION)                                                          // 시작 결정 (관세청 분류 고시)
       -[:TCA_HAS_ITEM]->                                                        // [1-hop] 결정 → 결정 품목
       (i:TCA_DECISION_ITEM {cd_role_cd: 'DECIDED'})                             // 시작 결정의 결정 품목 (DECIDED만)
       -[:TCA_IN_HS6]->                                                          // [2-hop] 품목 → HS 6자리
@@ -778,7 +778,7 @@ flowchart LR
     C2["TCA_HS_CODE<br/>HS 700711"]:::hop2
     C3["TCA_HS_CODE<br/>HS 7007111000"]:::hop3
     I["TCA_DECISION_ITEM<br/>결정 품목"]:::hop3
-    B["TCA_DECISION<br/>결정 사례 (연번 646)"]:::hop3
+    B["TCA_DECISION<br/>관세청 분류 고시 (연번 646)"]:::hop3
     V["TCA_LOC<br/>결정 원문 위치<br/>원천 파일 확인"]:::ext
     T -->|"TCA_PARENT_OF (1-hop)"| C1
     C1 -->|"TCA_PARENT_OF (2-hop)"| C2
@@ -816,7 +816,7 @@ flowchart LR
 ```cypher
 // ============================================================================
 // 조회명   : hs_hierarchy (HS 계층 아래에서 결정된 사례)
-// 목적     : 시작 HS 코드와 그 하위 코드(최대 6단계)로 결정된 결정 사례를 찾는다
+// 목적     : 시작 HS 코드와 그 하위 코드(최대 6단계)로 결정된 관세청 분류 고시를 찾는다
 // 시작점   : TCA_HS_CODE (scheme_cd = 'KOREAN_HSK', hs_code IN $codes)
 // 탐색 관계 : TCA_PARENT_OF*0..6 (가변 길이), TCA_DECIDED_AS, TCA_HAS_ITEM — 2~8-hop
 // 입력     : $codes, $code_sources, $decision_sources, $limit
@@ -975,7 +975,7 @@ ORDER BY hs_code                                                                
 | 항목 | 내용 |
 |---|---|
 | 실행 위치 | **Python 메모리**(`Corpus`, [소스](../../../simple_graph/service/trade_search_service.py)). Neo4j는 색인 입력만 준다 |
-| 대상 1: 청크 | `select_chunks`가 읽은 청크 887행. `unit_locator` + `chunk_body`를 이어 붙여 한 건으로 쓴다. 결정 사례와 해석 규정을 `document_kind`로 나눠 검색한다 |
+| 대상 1: 청크 | `select_chunks`가 읽은 청크 887행. `unit_locator` + `chunk_body`를 이어 붙여 한 건으로 쓴다. 관세청 분류 고시와 해석 규정을 `document_kind`로 나눠 검색한다 |
 | 대상 2: 품명 | `select_hs_headings`가 읽은 HS6. 한 건은 `heading_name_ko` + `name_ko` + `name_en` |
 | 형태소 | Kiwi. 명사(`N*`)·동사(`V*`)와 외래어·숫자·한자·어근(`SL`,`SN`,`SH`,`XR`) 토큰의 표면형만 남기고 질문에서는 일반어 불용어를 뺀다 |
 | 점수 | `rank_bm25`의 `BM25Okapi` 기본값(k1 1.5, b 0.75, epsilon 0.25). 점수가 0 이하이면 뺀다 |
@@ -986,7 +986,7 @@ ORDER BY hs_code                                                                
 실행 위치는 **Python 메모리**(`rrf_fusion`)다. Oracle 기준 패키지와 같은 코드를 복사한 별도 파일이다.
 
 - 벡터 순위 목록과 BM25 순위 목록에서 `r`위인 청크 ID에 `1 / (RRF_C + r)`을 더한다(`RRF_C = 60`). 합이 큰 순, 같으면 ID 순이며 상위 `FUSED_TOP_K = 12`를 쓴다. 한쪽에만 있는 청크도 그 한쪽 점수로 오른다.
-- 결정 사례는 최대 `MAX_CASES = 5`, 해석 규정은 `MAX_RULES = 3`까지 근거로 쓴다.
+- 관세청 분류 고시는 최대 `MAX_CASES = 5`, 해석 규정은 `MAX_RULES = 3`까지 근거로 쓴다.
 
 **[계산] RRF 산술 예.** [기록 12-11]의 블루투스 이어폰 질문(Oracle)에서 청크별 (벡터 순위, 키워드 순위)는 연번 592 (1, 1), 480 (2, 14), 406 (3, 4), 405 (4, 11)이었다.
 
@@ -1008,7 +1008,7 @@ flowchart TD
     Q["질문·분석 결과<br/>analysis"]:::sup
     PL["graph_traversals<br/>질문 표현 정규식으로 탐색 이름 선택"]:::sup
     E1["질문에 고시 연번이 있음<br/>entry_numbers"]:::search
-    E2["질문에 연번 없음<br/>검색된 결정 사례 앞 3건의 연번"]:::search
+    E2["질문에 연번 없음<br/>검색된 관세청 분류 고시 앞 3건의 연번"]:::search
     R1["질문에 통칙·주가 적힘<br/>cited_rules → locators"]:::search
     C1["질문에 HS·HSK 코드가 있음<br/>analysis.hs_codes"]:::search
     C2["코드 없음<br/>앞선 사례의 결정 HS6 앞 4자리"]:::search
@@ -1056,7 +1056,7 @@ flowchart TD
 | `hs_hierarchy` | 코드 →PARENT_OF*0..6→ 코드 ←DECIDED_AS← 품목 ←HAS_ITEM← 결정 | **2 ~ 8** (예: 5) | 확정 |
 
 - **검색 단계와 구분:** 임베딩, 벡터 검색, BM25, RRF, 결정 원문 조회, 관세율 조회는 관계를 따라가는 탐색이 아니므로 hop에 넣지 않는다.
-- **결정 사례 → 관세율은 그래프 hop이 아니다.** 모형에는 `TCA_DECISION_ITEM -IN_HS6→ TCA_HS6 ←IN_HS6- TCA_TARIFF_CODE` 경로가 있으나 구현된 Cypher는 이를 따라가지 않는다. Python이 결정의 `decided_hs6`를 읽어 `select_rate_codes`에 HS6로 넘기는 **별도 정형 조회**다.
+- **관세청 분류 고시 → 관세율은 그래프 hop이 아니다.** 모형에는 `TCA_DECISION_ITEM -IN_HS6→ TCA_HS6 ←IN_HS6- TCA_TARIFF_CODE` 경로가 있으나 구현된 Cypher는 이를 따라가지 않는다. Python이 결정의 `decided_hs6`를 읽어 `select_rate_codes`에 HS6로 넘기는 **별도 정형 조회**다.
 - 단순 JOIN으로 되는 관계에서 GraphRAG가 더 낫다고 가정하지 않는다([개발범위 7절](../../01_프로젝트/품목분류_개발범위.md#7-비교-평가와-개발-착수-조건)). 같은 HS6 관계는 Oracle 자기 조인으로도 같은 결과가 나왔다(6.2절).
 
 ### 5.5 관세율 JSON 해석과 날짜·조건 판정
@@ -1116,7 +1116,7 @@ flowchart TD
 
 | 항목 | 내용 |
 |---|---|
-| 사용자 질문 | "연번 563 스마트폰 앞면 강화유리 결정과 같은 번호로 결정된 다른 결정 사례가 있나요?" (E1-G-02) |
+| 사용자 질문 | "연번 563 스마트폰 앞면 강화유리 결정과 같은 번호로 결정된 다른 관세청 분류 고시가 있나요?" (E1-G-02) |
 | 조회 목적 | 연번 563이 결정된 HS6와 **같은 HS6로 결정된 다른 사례**를 찾는다(관계 탐색) |
 | 실행 쿼리 | R-5 벡터 검색, R-6 `select_decision_ids_by_entry`(`$entries = [563]`), R-7·R-8 연번 563 자체의 원문, R-9 `same_hs6`(`$entries = [563]`, `$limit = 10`), R-10·R-11 경로 결정의 원문 |
 | 조회 대상 | `TCA_DECISION`·`TCA_DECISION_ITEM`·`TCA_HS6` |
@@ -1130,11 +1130,11 @@ flowchart TD
 | 항목 | 내용 |
 |---|---|
 | 사용자 질문 | "마이크가 달린 블루투스 이어폰을 한국으로 수입하려고 합니다. 2026년 12월 18일 기준으로 어떤 품목으로 분류되고 관세율은 얼마인가요?" [기록 12-18] |
-| 조회 목적 | 같은 물품의 **분류 근거 사례**(결정 사례·해석 규정)를 검색하고 관세율을 조회한다 |
+| 조회 목적 | 같은 물품의 **분류 근거 사례**(관세청 분류 고시·해석 규정)를 검색하고 관세율을 조회한다 |
 | 실행 쿼리 | R-5 `select_chunks_by_vector`(`$candidate_count = 1000`, `$limit_count = 20`), R-7·R-8 결정 조회, R-12 관세율. 관계 탐색은 계획에 들어가지 않았다(질문에 관계 표현이 없음, `graph: null`) |
 | 조회 대상 | `TCA_CHUNK` → `TCA_DOC`·`TCA_LOC` → `TCA_DECISION`·`TCA_DECISION_ITEM`, 관세율 묶음 |
 
-**규정 단계의 후보 풀 (2026-12-21 `e900485`, 기본 켬).** 이 질문처럼 HS 번호 없이 분류·관세를 물으면 지금은 관계 탐색 뒤에 `rule_agent`가 돈다. 후보 풀은 ① 근거 결정 사례(관계 탐색으로 새로 찾은 결정 포함)의 `DECIDED` HS6 + ② 고른 4자리 호 아래의 6자리 전부(`select_hs_headings` 행)이고, 품명 BM25는 호를 하나도 못 골랐을 때만 쓴다. 후보에는 근거 등급(사례 번호 B, 규정·품명으로만 고른 번호 C, 사실 부족 보류)이 붙고 `data_agent`는 후보를 다시 고르지 않는다. 새 Cypher는 없다. 위 [기록 12-18]은 규정 단계 전의 실행이다.
+**규정 단계의 후보 풀 (2026-12-21 `e900485`, 기본 켬).** 이 질문처럼 HS 번호 없이 분류·관세를 물으면 지금은 관계 탐색 뒤에 `rule_agent`가 돈다. 후보 풀은 ① 근거 관세청 분류 고시(관계 탐색으로 새로 찾은 결정 포함)의 `DECIDED` HS6 + ② 고른 4자리 호 아래의 6자리 전부(`select_hs_headings` 행)이고, 품명 BM25는 호를 하나도 못 골랐을 때만 쓴다. 후보에는 근거 등급(사례 번호 B, 규정·품명으로만 고른 번호 C, 사실 부족 보류)이 붙고 `data_agent`는 후보를 다시 고르지 않는다. 새 Cypher는 없다. 위 [기록 12-18]은 규정 단계 전의 실행이다.
 
 Oracle [기록 12-11]에서도 연번 592·480·406·405가 상위 근거였다. 실행 시점·코드·수입국이 달라 순위의 우열은 비교하지 않는다. 이 질문에서는 관계 탐색이 없어 두 방식의 조회가 사실상 같은 구조(벡터·BM25·RRF + 정형 조회)이고, 차이는 SQL과 Cypher로 읽는 저장소뿐이다.
 

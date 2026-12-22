@@ -1,6 +1,6 @@
 """규정 단계 자료형: 류 → 부·류의 주 → 호 경로, 갈림 질문, 사용자가 화면에서 고른 답."""
 
-from typing import Literal, TypedDict                              # TypedDict 선언과 고정 문자열
+from typing import Literal, NotRequired, TypedDict                 # TypedDict 선언과 고정 문자열, 없어도 되는 키
 
 
 # ==============================================================
@@ -19,6 +19,10 @@ class ChoiceAnswers(TypedDict, total=False):
     turn_questions: list[str]                                      # 이번 차례에 사용자가 물은 것
     turn_unknowns: list[str]                                       # 이번 차례에 사용자가 모른다고 한 것
     facts: list[str]                                               # 갈림 질문에 예/아니요로 답해 정해진 사실 문장
+    fact_headings: dict[str, str]                                  # {사실 문장: 그 답이 가리킨 호 4자리}. 다음 차례 후보에서 이 호를 빼지 않는다
+    fact_against: dict[str, str]                                   # {사실 문장: 반대 답이 가리킨 호 4자리}. 두 답이 서로 다른 류로 갈 때만 (그 류는 다시 묻지 않음)
+    six_picks: dict[str, str]                                      # {호 4자리: 사용자가 고른 6자리}. 잘 모르겠다고 했으면 빈 문자열 (다시 묻지 않음)
+    turn_changes: list[str]                                        # 이번 답이 앞 답과 달라 앞 답을 지운 안내 문장 (화면에 보임)
 
 
 # ==============================================================
@@ -85,5 +89,7 @@ class RulePath(TypedDict):
     notes_used: list[str]                                          # 읽은 부·류의 주 단위 이름
     answered_facts: list[str]                                      # 이번 실행에 사실로 넘어온 사용자 답
     rejected_chapters: list[str]                                   # 사용자가 아니라고 고른 류
+    lead_headings: NotRequired[list[str]]                          # 사용자가 고른 답이 가리킨 호 4자리(류·호 후보에 꼭 남김)
+    settled_chapters: NotRequired[list[str]]                       # 이미 답한 사실이 가른 류(류 확인을 다시 묻지 않음)
     fallback: str                                                  # 모델 실패 등으로 대신 쓴 방법. 없으면 빈 문자열
     llm_calls: int                                                 # 규정 단계에서 부른 모델 횟수

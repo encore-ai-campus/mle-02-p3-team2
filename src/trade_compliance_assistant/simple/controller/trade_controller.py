@@ -118,6 +118,58 @@ def policy_changed(result: TradeResult) -> TradeResult:
 # ==============================================================
 # 질문 한 건의 자원·Agent 실행과 정책 재확인을 조정
 # ==============================================================
+# 후보 HS6 의 세관장 확인 대상(수입 요건). 답변과 별개인 화면용 조회라 실패해도 답변은 그대로 두고 None(화면은 "확인 필요")
+# ==============================================================
+def customs_requirements(repository: TradeRepository, candidates: list) -> dict | None:
+    codes: list[str] = [item["hs6"] for item in candidates if item.get("hs6")]
+    if not codes:
+        return None
+    try:
+        return repository.customs_confirm(codes)
+    except Exception as error:                                                                                          # 테이블이 아직 없거나 조회가 실패해도 답변은 막지 않는다
+        logger.warning("수입 요건 조회 실패: type=%s", type(error).__name__)
+        return None
+
+# ==============================================================
+# 후보·답변에 나온 HS6 아래 한국 10자리 세번(화면에서 "8482.10-□□□□ · 세번 3개" 표기용). 실패해도 답변은 그대로 두고 빈 dict
+# ==============================================================
+def national_codes(repository: TradeRepository, policy, result: dict) -> dict:
+    codes: list[str] = [item["hs6"] for item in result.get("hs_candidates") or [] if item.get("hs6")]                   # 선정 후보의 HS 6자리 목록
+    codes += [code for code in (result.get("code_names") or {}) if len(code) == 6]                                      # 답변·질문 칸에 이름이 나온 6자리도 함께 조회
+    if not codes:                                                                                                       # 조회할 번호가 없으면
+        return {}                                                                                                       # 빈 dict (화면은 6자리 표기 그대로)
+    try:
+        return repository.national_codes(policy, codes, (result.get("reference") or {}).get("evaluated_date"))          # 정책·6자리 목록·질문 기준일 -> {hs6: [{code, name}]}
+    except Exception as error:                                                                                          # 조회가 실패하면 6자리 표기 그대로
+        logger.warning("10자리 세번 조회 실패: type=%s", type(error).__name__)                                                  # 예외 종류만 기록
+        return {}                                                                                                       # 빈 dict 로 6자리 표기 유지
+
+# ==============================================================
+# 후보 HS6 의 호(4자리) 아래 6자리 목록 (화면의 6자리 질문 보기용). 실패해도 답변은 그대로 두고 빈 dict
+# ==============================================================
+def heading_sixes(repository: TradeRepository, policy, result: dict) -> dict:
+    headings: list[str] = [item["hs6"][:4] for item in result.get("hs_candidates") or [] if item.get("hs6")]            # 후보의 호 4자리
+    if not headings:                                                                                                    # 후보가 없으면
+        return {}                                                                                                       # 빈 dict (6자리 질문 없음)
+    try:
+        return repository.heading_sixes(policy, headings, (result.get("reference") or {}).get("evaluated_date"))        # 정책·호 목록·질문 기준일 -> {호: [{code, name, group}]}
+    except Exception as error:                                                                                          # 조회가 실패하면 6자리 질문을 띄우지 않음
+        logger.warning("호 아래 6자리 조회 실패: type=%s", type(error).__name__)                                                 # 예외 종류만 기록
+        return {}                                                                                                       # 빈 dict
+
+
+# ==============================================================
+# 화면용 조회 묶음: 수입 요건·10자리 세번·호 아래 6자리 (답변과 별개라 실패해도 답변은 그대로). 범위 밖·차단이면 비움
+#   입력: Repository, 사용 정책, 조립한 결과. 반환: 결과에 더할 dict
+# ==============================================================
+def screen_lookups(repository: TradeRepository, policy, result: dict) -> dict:
+    if result.get("status") == "BLOCKED" or (result.get("withheld_reason") or "").lower() == "out_of_scope":            # 차단·범위 밖이면 조회하지 않음
+        return {"requirements": None, "national_codes": {}, "heading_sixes": {}}                                        # 빈 값
+    return {"requirements": customs_requirements(repository, result.get("hs_candidates") or []),                        # 후보의 수입 요건(DB 값)
+            "national_codes": national_codes(repository, policy, result),                                               # 후보 6자리 아래 10자리 세번
+            "heading_sixes": heading_sixes(repository, policy, result)}                                                 # 후보 호 아래 6자리 (6자리 질문 보기)
+
+# ==============================================================
 class TradeController:
 
                                                                                                                         # ==============================================================
@@ -179,6 +231,7 @@ class TradeController:
         result |= {key: state.get(key) for key in ("analysis", "reference", "withheld_reason", "rule_path", "badge")}   # 분석·평가 기준일·보류 사유 추가
         result |= {"branch_points": state.get("branch_points") or [], "choices": state.get("choices") or {}}            # 갈림 지점과 이번 실행에 받은 사용자 답
         result["status"] = state["status"]                                                                              # 화면 분기에서 반드시 필요한 상태를 복사
+        result |= screen_lookups(search.repository, search.policy, result)                                              # 화면용 조회: 수입 요건·10자리 세번·호 아래 6자리
 
         if state["status"] != "SEARCH_ONLY":                                                                            # 검색 전용이 아닐 때에만 생성된 답변을 결과에 포함
             result["answer"] = state["answer"]                                                                          # 검색 전용 결과에는 답변 키를 만들지 않음

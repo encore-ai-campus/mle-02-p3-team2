@@ -5,13 +5,13 @@
 """
 
 
-import streamlit as st                                                                                                                       # 실행 중 대기 표시(spinner)
+import streamlit as st                                                                                                                       # 단계별 진행 칸(st.status)
 from common.query_log_config import configure_terminal_logging
 
 from trade_compliance_assistant.simple_project.controller.trade_controller import answer_trade_question, warm_up          # Controller: 질문 한 건 실행 (Ctrl+클릭으로 이동)
-from trade_compliance_assistant.simple_project.view.result_view import (RUNNING_MESSAGE, render_question_form,
+from trade_compliance_assistant.simple_project.view.result_view import (PROGRESS_TITLE, StepBoard, render_question_form,
                                                                                 save_error, save_result, show_saved_result,
-                                                                                followup_request, pending_request, render_fact_sidebar)      # 입력 폼·결과 저장·결과 표시 함수
+                                                                                auto_answer_request, followup_request, pending_request, render_fact_sidebar)      # 입력 폼·결과 저장·결과 표시 함수
 
 APP_LOGGERS = ("trade_compliance_assistant",)
 configure_terminal_logging(APP_LOGGERS)                                                                                                      # 단계·조회 정보가 로거 기준에 따라 보이도록 기본 수준을 지정
@@ -24,15 +24,23 @@ warm_up()                                                                       
 request = render_question_form("품목분류·관세 지원 (Multi-Agent RAG)")                                                                                                      # 화면을 그리고 버튼이 눌린 재실행에서만 질문 요청을 받음 (아니면 None)
 render_fact_sidebar()                                                                                                                        # 지금까지 확인된 사실·지우기·새 상담
 typed = followup_request()                                                                                                                   # 맨 아래 입력창에 직접 쓴 사실이나 궁금한 점
-request = request or typed or pending_request()                                                                                              # 결과 화면에서 고른 답·뺀 답으로 다시 질문한 경우
+auto = auto_answer_request()                                                                                                                 # 사이드바 자동 답 버튼을 누른 재실행에서만 이어서 답하기 요청 (연속형·실사용 대화 예시)
+request = request or typed or auto or pending_request()                                                                                      # 결과 화면에서 고른 답·뺀 답으로 다시 질문한 경우
 
 if request is not None:                                                                                                                      # 버튼이 눌린 재실행에서만 Controller 호출 (중복 호출 방지)
 
-    try:                                                                                                                                     # Controller 실패를 화면 전체 중단이 아닌 오류 결과로 변환
-        with st.spinner(RUNNING_MESSAGE):                                                                                                    # 실행 중 대기 표시. 블록을 나가면 성공·예외와 무관하게 종료
-            result = answer_trade_question(request.question, search_only=request.search_only, choices=request.choices)                       # Controller 호출: 질문·검색 전용 여부 -> 결과 dict
+    previous: dict = st.session_state.get("result") or {}                                                                                    # 앞 결과 (같은 상담에서 이어서 답할 때만 그 검색 결과를 넘김)
+    reuse = (previous.get("search_reuse") if request.choices is not None and previous.get("question") == request.question                    # 같은 물품인지는 Workflow 가 다시 확인하고, 바뀌었으면 처음부터 찾는다
+             else None)
+    board = StepBoard(st.status(PROGRESS_TITLE, expanded=True))                                                                              # 단계별 진행 칸 (끝나면 접혀서 남음)
+
+    try:                                                                                                                                     # Controller 실패를 화면 전체 중단이 아닌 오류 표시로 바꿈
+        result = answer_trade_question(request.question, search_only=request.search_only, choices=request.choices,
+                                       reuse=reuse, progress=board)                                                                          # 단계가 바뀔 때마다 진행 칸을 고침
+        board.finish()
         save_result(request, result)                                                                                                         # 결과에 질문·실행 시간을 덧붙여 session_state 에 저장
     except Exception as error:                                                                                                               # 그래프·DB·모델 실행 예외
+        board.finish(ok=False)
         save_error(error, request)                                                                                                           # 예외 종류만 session_state 에 저장
 
 show_saved_result()                                                                                                                          # 이번 또는 이전 재실행의 결과를 화면에 표시

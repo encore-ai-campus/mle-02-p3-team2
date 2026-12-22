@@ -130,6 +130,28 @@ def heading_label(row: HsHeadingRow) -> str:
 
 
 # ==============================================================
+# 6자리 질문에서 사용자가 고른 6자리를 후보에 반영 (2026-12-22 사용자 시험: 호 안의 6자리를 묻지 않고 하나로 정하던 문제)
+#   고른 호의 후보는 고른 6자리 하나만 남기고, 모델이 그 6자리를 고르지 않았으면 그 자리에 고른 6자리를 넣는다.
+#   모르겠다(빈 문자열)거나 그 호가 이번 후보에 없으면 그대로 둔다.
+# 입력: 후보 행, {호: 고른 6자리}, {6자리: 품명 행}. 반환: 바뀐 후보 행
+# ==============================================================
+def pick_sixes(rows: list[HsCandidateRow], picks: dict[str, str], names: dict[str, HsHeadingRow]) -> list[HsCandidateRow]:
+    for heading, code in picks.items():                                                                                   # 고른 호마다
+        mine: list[HsCandidateRow] = [row for row in rows if row["hs6"][:4] == heading]                                   # 그 호의 후보
+        if not code or not mine:                                                                                          # 모름이거나 그 호가 후보에 없으면
+            continue                                                                                                      # 그대로 둠
+        kept: list[HsCandidateRow] = [row for row in mine if row["hs6"] == code][:1]                                      # 모델도 고른 6자리면 그 행
+        if not kept and (row := names.get(code)):                                                                         # 모델이 안 골랐으면 고른 6자리로 새 행
+            kept = [{"component": mine[0]["component"], "hs6": code, "name": heading_label(row),
+                     "reason": "사용자가 6자리 질문에서 고른 번호입니다.", "basis": f"사용자 답 (제{heading}호 → {code[:4]}.{code[4:]})",
+                     "entries": []}]
+        first: int = rows.index(mine[0])                                                                                  # 그 호 후보가 있던 첫 자리
+        rest: list[HsCandidateRow] = [row for row in rows if row["hs6"][:4] != heading]                                   # 다른 호의 후보
+        rows = rest[:first] + kept + rest[first:]                                                                         # 원래 순서 자리에 고른 6자리
+    return rows                                                                                                           # 바뀐 후보
+
+
+# ==============================================================
 # 검색 대상 (프로세스에 한 번 만들어 모든 요청이 읽기만 한다)
 # ==============================================================
 class Corpus:

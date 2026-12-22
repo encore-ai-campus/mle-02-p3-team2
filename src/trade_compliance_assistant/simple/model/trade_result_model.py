@@ -35,6 +35,9 @@ class TradeResult(TypedDict):
     badge: NotRequired[str | None]                                                # 답변 전체 근거 등급(A·B·C·보류)
     branch_points: NotRequired[list[str]]                                         # 분류가 갈리는 지점 문장
     choices: NotRequired[ChoiceAnswers]                                           # 이번 실행에 넘어온 사용자 답
+    requirements: NotRequired[dict | None]                                        # 후보 HS6별 세관장 확인 대상(수입 요건) 조회 결과 (화면용)
+    national_codes: NotRequired[dict[str, list[dict]]]                            # HS6별 한국 10자리 세번·품명 (화면용)
+    heading_sixes: NotRequired[dict[str, list[dict]]]                             # 호별 6자리·품명·5자리 묶음 이름 (6자리 질문 보기)
 
 
 # ==============================================================

@@ -29,7 +29,7 @@ flowchart LR
 
 ## 1. 목적과 용어
 
-- **RAG(Retrieval-Augmented Generation, 검색 증강 생성):** 질문에 답하기 전에 공식 자료에서 근거를 먼저 찾고, 그 근거만으로 답을 쓰게 하는 방식이다. 이 프로젝트의 근거는 관세청 품목분류 결정 사례, 관세율표 해석 규정(통칙·주), HS 품명, 관세율이다.
+- **RAG(Retrieval-Augmented Generation, 검색 증강 생성):** 질문에 답하기 전에 공식 자료에서 근거를 먼저 찾고, 그 근거만으로 답을 쓰게 하는 방식이다. 이 프로젝트의 근거는 관세청 분류 고시, 관세율표 해석 규정(통칙·주), HS 품명, 관세율이다.
 - **임베딩(embedding):** 문장을 의미가 비슷하면 가까워지는 숫자 벡터(여기서는 1536개 숫자)로 바꾼 것이다. 모델은 `text-embedding-3-small`이다(`config.py`의 `EMBEDDING_MODEL`, `EMBEDDING_DIMENSION`).
 - **벡터 검색(vector search):** 질문 임베딩과 가장 가까운 청크(문서 조각)를 찾는다. 거리는 **코사인 거리**(두 벡터의 방향 차이, 작을수록 비슷함)이며 Oracle의 `VECTOR_DISTANCE(..., COSINE)`로 계산한다.
 - **키워드 검색과 BM25:** 질문에 나온 단어가 청크에 얼마나 중요하게 들어 있는지를 단어 빈도와 문서 길이로 점수 매기는 방식이다. 한국어 형태소 분석기 Kiwi로 명사·동사 등을 뽑고 `rank_bm25`의 `BM25Okapi`로 계산한다.
@@ -39,7 +39,7 @@ flowchart LR
 ### 1.1 도입한 이유
 
 - 관세·품목분류 답변은 공식 근거가 없으면 쓸 수 없다. LLM이 기억으로 답하면 번호·세율이 틀려도 알아채기 어려우므로, 공식 자료 청크를 먼저 찾아 근거로 주는 RAG를 기본 구조로 삼았다.
-- 벡터 검색은 표현이 달라도 뜻이 비슷한 결정 사례를 찾고, BM25는 `HS 3304`나 "립스틱" 같은 정확한 단어를 놓치지 않는다. 한쪽만 쓰면 놓치는 근거를 다른 쪽이 보완하므로 둘을 RRF로 합친다.
+- 벡터 검색은 표현이 달라도 뜻이 비슷한 관세청 분류 고시를 찾고, BM25는 `HS 3304`나 "립스틱" 같은 정확한 단어를 놓치지 않는다. 한쪽만 쓰면 놓치는 근거를 다른 쪽이 보완하므로 둘을 RRF로 합친다.
 - 번호·기준일·관세 영역이 정해진 값(세율, 결정 원문)은 검색 순위로 찾지 않고 SQL JOIN으로 정확히 읽는다. 순위 기반 검색과 정확 조회를 나눈 것이 이 설계의 핵심이다.
 
 ## 2. 검색 방식별 사용 현황
@@ -84,7 +84,7 @@ flowchart TD
         RU["rule_documents<br/>검색 결과 + 인용된 통칙·주"]
     end
     DB[("Oracle<br/>TCA_DOC_SEM_CHUNK 등")]
-    EV["evidence<br/>CASE:… 결정 사례 · RULE:… 해석 규정"]
+    EV["evidence<br/>CASE:… 관세청 분류 고시 · RULE:… 해석 규정"]
 
     Q --> EM
     EM --> VC
@@ -108,7 +108,7 @@ flowchart TD
 
 - 벡터 검색은 Oracle 안에서, BM25는 파이썬 메모리(`Corpus`)에서 실행된다. 같은 요청에서 두 검색은 병렬로 시작한다(`ThreadPoolExecutor`).
 - `Corpus`는 `select_chunks`로 읽은 청크 전체와 HS 품명 목록으로 BM25 색인을 만들고, 정책·날짜가 바뀌면 다시 만든다. 첫 요청의 준비 시간을 줄이려고 `warm_up()`이 화면 시작 때 미리 만든다.
-- 결정 사례(`CLASSIFICATION_DECISION`)와 해석 규정(`CLASSIFICATION_RULE`)은 문서 종류별로 따로 검색한다. 결과 상한은 사례 `MAX_CASES = 5`, 규정 `MAX_RULES = 3`이다.
+- 관세청 분류 고시(`CLASSIFICATION_DECISION`)와 해석 규정(`CLASSIFICATION_RULE`)은 문서 종류별로 따로 검색한다. 결과 상한은 사례 `MAX_CASES = 5`, 규정 `MAX_RULES = 3`이다.
 - 재검색 복구(`wider=True`)에서는 결합 후 상위 수를 두 배(24)로 넓힌다.
 - **데이터 사용 정책 필터:** 모든 검색 SQL은 `DataUsagePolicy`가 허용한 원천 파일 ID(`ARTIFACT_IDS_JSON`)만 대상으로 하며 **거리 계산·정렬 전에** 거른다. 정책이 허용하지 않는 자료는 검색 후보에 오르지 않는다.
 
@@ -151,7 +151,7 @@ erDiagram
 
 ```mermaid
 flowchart TD
-    EV["evidence<br/>결정 사례 · 해석 규정"]
+    EV["evidence<br/>관세청 분류 고시 · 해석 규정"]
     DEC["결정의 decided_hs6<br/>사례가 결정한 HS 번호"]
     NM["Corpus.search_headings<br/>구성품 품명 BM25"]
     PO["후보 풀<br/>사례 번호 + 품명 검색 번호"]
@@ -183,7 +183,7 @@ flowchart TD
 ```
 
 1. 질문에 HS 코드가 있으면 그 코드로 곧바로 `tariffs`를 호출한다(검색·후보 선택 생략 가능, 질문이 한국 수입 관세율의 HS/HSK 코드 직접 질의면 분석 LLM도 생략).
-2. 코드가 없고 물품만 있으면 검색한 결정 사례의 결정 번호와 품명 BM25 결과로 후보 풀을 만든 뒤, LLM이 **풀 안에서만** HS 6자리를 고른다(풀 밖 코드는 버린다). 선택은 최대 8개, 관세율 조회는 HS 6자리 최대 4개(`MAX_HS_CODES`)·관세 영역 최대 3개(`MAX_COUNTRIES`)다.
+2. 코드가 없고 물품만 있으면 검색한 관세청 분류 고시의 결정 번호와 품명 BM25 결과로 후보 풀을 만든 뒤, LLM이 **풀 안에서만** HS 6자리를 고른다(풀 밖 코드는 버린다). 선택은 최대 8개, 관세율 조회는 HS 6자리 최대 4개(`MAX_HS_CODES`)·관세 영역 최대 3개(`MAX_COUNTRIES`)다.
 3. 관세 영역은 데이터 사용 정책으로 제한한다. 사용하지 않는 영역은 조회하지 않고 사유(`restrictions`)를 안내하며, 조회 결과가 없으면 `gaps`에 이유를 남긴다.
 4. 관세율 **수치는 SQL이 가져온 표에서만** 나온다. 답변 본문에 세율 숫자를 쓰지 않는 것이 규칙이며(`TradeVerificationService`의 `CLAIM_PROMPT`와 `check_answer`가 확인), 화면은 조회한 표를 그대로 보여 준다.
 5. 근거 문서의 ID(`CASE:`, `RULE:`, `TARIFF:`)를 답변이 인용하고, 인용 ID·HS 번호·날짜가 근거에 있는지 코드가 검사한다([Guardrails 설계 4절](Guardrails_Verification_설계.md#4-verification-답변과-근거-대조)).
@@ -215,7 +215,7 @@ sequenceDiagram
     RE->>OA: 검색문 임베딩
     RE->>OR: 벡터 검색 (VECTOR_DISTANCE 코사인, 정책 허용 원천만)
     RE->>RE: BM25 (메모리) 후 RRF 결합
-    RE->>OR: 결정 사례·규정 원문 JOIN 조회
+    RE->>OR: 관세청 분류 고시·규정 원문 JOIN 조회
     RE-->>SU: evidence (CASE, RULE)
     SU->>DA: HS 후보·관세율 필요
     DA->>DA: 근거 사례가 결정한 HS6와 품명 BM25 검색으로 후보 풀 구성

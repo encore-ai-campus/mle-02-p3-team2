@@ -17,7 +17,12 @@ from .trade_classification_service import ClassificationJudgment                
 
 Grade = Literal["A", "B", "C", "보류"]                                                       # 등급 값
 GRADE_ORDER: dict[str, int] = {"A": 3, "B": 2, "C": 1, "보류": 0}                            # 높을수록 근거가 강함
-GRADE_LABELS: dict[str, str] = {"A": "근거 강함", "B": "근거 보통", "C": "근거 약함", "보류": "확인 필요"}   # 화면 배지 이름
+GRADE_LABELS: dict[str, str] = {"A": "고시 일치", "B": "고시 유사", "C": "관세율표 기준", "보류": "확인 필요"}  # 화면 배지 이름 (A·B·C 글자는 화면에 보이지 않음)
+GRADE_NOTES: dict[str, str] = {"A": "관세청이 같은 물품을 이 번호로 정한 고시가 있어요.",
+                               "B": "비슷한 물품을 이 번호로 정한 고시가 있어요.",
+                               "C": "관세율표 문구로 좁힌 번호예요. 같은 번호의 고시는 아직 없어요.",
+                               "보류": "검증이 막혀서 다시 봐야 해요."}                                  # 배지 아래 한 줄 설명
+GRADE_COLORS: dict[str, str] = {"A": "green", "B": "blue", "C": "gray", "보류": "orange"}    # 배지 색
 ADVANCE_RULING = "이 결과는 후보이며 확정 분류가 아닙니다. 분류를 확정하려면 관세청 품목분류 사전심사(관세법 제86조)를 받으세요."        # 모든 답변에 붙는 안내
 
 
@@ -36,8 +41,8 @@ def candidate_grade(candidate: HsCandidate, cases: list[CaseDocument], judgment:
         return "B", reason
 
     if "규정 단계" in candidate["basis"]:                                                      # 규정 단계 호 아래에서 고른 번호
-        return "C", "결정사례 없이 관세율표의 류·호 이름과 주로 좁힌 번호입니다."
-    return "C", "결정사례 없이 품명 검색으로 고른 번호입니다."
+        return "C", "관세청 분류 고시 없이 관세율표의 류·호 이름과 주로 좁힌 번호입니다."
+    return "C", "관세청 분류 고시 없이 품명 검색으로 고른 번호입니다."
 
 
 # ==============================================================

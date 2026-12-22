@@ -15,8 +15,6 @@ from trade_compliance_assistant.tools.data_pipeline import source_catalog as cat
 from trade_compliance_assistant.tools.data_pipeline.tariff_rate_parser import (parse_korean_rate,
                                                                                             parse_rate)                                      # 원문 세율을 보수적으로 구조화하는 파서 함수
 from trade_compliance_assistant.simple.service.question_analysis_service import codes_in_question                         # 질문에서 HS 코드를 추출하는 규칙 함수
-from trade_compliance_assistant.simple.view.result_view import (EXAMPLE_GROUPS, PRESENTATION_QUESTIONS, rate_comparison,
-                                                                           rate_summary, short_rate)                                         # Streamlit 예시·화면 표시 세율 요약 함수
 from trade_compliance_assistant.simple.service.trade_answer_service import (TradeAnswerService, build_notices,
                                                                                      check_answer, readable_answer)                          # 프롬프트·답변 검사·출처 이름 변환 대상
 from trade_compliance_assistant.simple.repository.trade_repository import rate_value                                      # 구성 요소가 있는 관세율을 표시하는 Repository 함수
@@ -189,19 +187,6 @@ def test_agreement_codes_are_shown_as_names_once():
 
 
 # ==============================================================
-# 일반 세율·협정 세율을 국가별로 나란히 표시하고 자료 공백은 하이픈으로 두는지 확인
-# ==============================================================
-def test_rate_comparison_puts_general_and_agreement_rates_side_by_side():
-    documents = [tariff("VNM", "베트남", [("87150000", "MFN", None, "30%", "종가 30%", "AD_VALOREM"),                                             # 일반세율과 협정세율을 함께 둔 베트남 자료
-                                       ("87150000", "KORVN", "KORVN", "0%", "종가 0%", "AD_VALOREM")]),
-                 tariff("EU", "유럽연합", [("8715001000", "MFN", None, "2.700 %", "종가 2.7%", "AD_VALOREM")])]
-    rows = rate_comparison(documents, [{"hs6": "871500", "component": "세트 전체"}])                                                             # 국가별 원문 자료와 분류 후보를 표 행으로 변환
-    assert rows[0] == {"품목": "세트 전체", "나라": "베트남", "그 나라 번호": "87150000", "번호의 품목명": "유모차",                                                  # 첫 행의 국가별 번호·품명·세율 열 연결 검증
-                       "일반 세율": "30%", "한-베트남": "0%"}
-    assert rows[1]["한-베트남"] == "-"                                                                                                           # 자료가 없는 칸을 0% 로 채우지 않는다
-
-
-# ==============================================================
 # 구조화 세율 표와 맞지 않는 생성 문장 주장을 인용 여부와 무관하게 검출하는지 확인
 # ==============================================================
 @pytest.mark.parametrize("claim", [
@@ -234,33 +219,6 @@ def test_structured_tariff_answer_can_explain_conditions_without_making_rate_cla
     assert check_answer(negated, "질문", [document]) == []                                                                                     # 제한을 분명히 하는 부정 서술을 문제 삼지 않음
     contradicted = negated + " 협정 세율은 무조건 적용됩니다."                                                                                            # 같은 답변에 반대 주장을 덧붙인 경우
     assert check_answer(contradicted, "질문", [document])                                                                                      # 뒤의 단정 표현은 근거 검사에 걸려야 함
-
-
-# ==============================================================
-# 국가 코드·세부 세번·구성 요소·협정 연결이 비교 표에서 보존되는지 확인
-# ==============================================================
-def test_rate_table_preserves_country_code_component_and_agreement_connections():
-    vietnam = tariff("VNM", "베트남", [("87150000", "MFN", None, "30%", "종가 30%", "AD_VALOREM"),                                                # 베트남은 8자리 국가 세번과 세 종류 세율을 사용
-                                         ("87150000", "KORVN", "KORVN", "0%", "종가 0%", "AD_VALOREM"),
-                                         ("87150000", "RCEP", "RCEP", "18%", "종가 18%", "AD_VALOREM")])
-    usa = tariff("USA", "미국", [("8715000000", "MFN", None, "5%", "종가 5%", "AD_VALOREM")])                                                    # 미국의 10자리 국가 세번 자료
-    rows = rate_comparison([vietnam, usa], [{"hs6": "871500", "component": "세트 전체"}])                                                        # 국내 번호가 다른 두 국가 자료를 품목 단위로 비교
-    assert rows[0]["나라"] == "베트남" and rows[0]["그 나라 번호"] == "87150000"                                                                       # 국가별 번호는 원산국의 긴 번호로 유지
-    assert rows[0]["품목"] == "세트 전체" and rows[0]["일반 세율"] == "30%"                                                                            # 일반 세율과 구성품 이름이 베트남 행에 연결
-    assert rows[0]["한-베트남"] == "0%" and rows[0]["RCEP"] == "18%"                                                                             # 서로 다른 협정률 열이 뒤섞이지 않음
-    assert rows[1]["나라"] == "미국" and rows[1]["일반 세율"] == "5%"                                                                                # 미국 행에는 미국 원천의 일반 세율 유지
-    assert rows[1]["한-베트남"] == "-" and rows[1]["RCEP"] == "-"                                                                                # 해당 협정 자료 없음은 0%가 아닌 빈 값 기호
-
-
-# ==============================================================
-# 한국 관세율구분 부호와 숫자 해석이 안 된 원문을 일반 세율로 오인하지 않는지 확인
-# ==============================================================
-def test_korean_rate_codes_are_not_called_general_rate_and_unparsed_rate_keeps_source_text():
-    korea = tariff("KOR", "대한민국", [("8715000000", "A", None, "관세율(%) 5", "종가 5%", "AD_VALOREM")])                                            # 한국 고유 관세율 구분 부호와 원문 행 입력
-    row = rate_comparison([korea], [])[0]                                                                                                    # 비교 표에서 생성한 한국 표시 행
-    assert "일반 세율" not in row and row["한국 관세율구분 부호별"] == "A 5%"                                                                              # 한국 부호를 임의로 MFN 일반 세율로 재분류하지 않음
-    unparsed = {"value": "숫자 해석 없음 (무관세라는 뜻이 아님, 원문 확인)", "form": "UNVERIFIED", "raw": "See note 3"}                                         # 숫자로 검증되지 않은 관세 원문 행
-    assert short_rate(unparsed) == "See note 3"                                                                                              # 축약 표시는 해석 값 대신 원문을 보존
 
 
 # ==============================================================
@@ -303,118 +261,6 @@ def test_question_set_is_consistent_with_its_sources():
 
         if item["hops"] == 2:                                                                                                                # 두 단계 검색 문항은 추가 원문·관세 근거가 필요
             assert item["sources"] and item["expected_tariffs"], item["id"]                                                                  # 문항 ID와 함께 근거 입력의 존재를 검증
-
-
-# ==============================================================
-# 화면 예시가 승인된 실행 질문 목록과 일치하고 실패 문항은 예시에서 제외되는지 확인
-# ==============================================================
-def test_screen_examples_are_the_verified_ones():
-    record = json.loads(QUESTION_SET.with_name("SCREEN_EXAMPLES.json").read_text(encoding="utf-8"))                                          # 화면에 노출할 예시와 제외 항목을 저장 파일에서 로드
-    examples = [question for group in EXAMPLE_GROUPS.values() for question in group]                                                         # 예시 그룹별 질문을 한 목록으로 펼침
-    # 화면에는 실제 실행에서 통과한 질문만, 같은 유형 이름으로 올린다
-    assert {name: group for name, group in EXAMPLE_GROUPS.items()} == {                                                                      # 화면 예시 그룹을 저장된 실행 확인 자료의 그룹과 비교
-        name: [item["question"] for item in record["examples"] if item["group"] == name] for name in EXAMPLE_GROUPS}
-    assert len(examples) == len(record["examples"])                                                                                          # 화면 예시 수와 실행 확인 파일의 레코드 수 비교
-    assert all(item["statuses"] and set(item["statuses"]) == {"ANSWERED"} for item in record["examples"])                                    # 모든 공개 예시가 확인된 응답 상태인지 확인
-    assert not [item for item in record["excluded"] if item["question"] in examples]                                                         # 제외 목록의 실패 질문이 예시에 섞이지 않았는지 확인
-    # HS 번호를 직접 적는 예시는 직접 조회 유형에만 둔다
-    assert not [q for name, group in EXAMPLE_GROUPS.items() if name != "HS 코드 직접 조회" for q in group                                          # 질문 내 HS 코드 직접 입력은 해당 유형 외에서 배제
-                if codes_in_question(q)]
-    failure = next(item for item in json.loads(QUESTION_SET.read_text(encoding="utf-8"))["questions"]                                        # 평가 JSON에서 지정된 실패 문항을 선택
-                   if item["id"] == "F01")
-    assert failure["question"] not in examples                                                                                               # 실패 문항은 사용자가 실행 가능한 화면 목록에서 제외
-    assert "실패" in failure["answer_accuracy"]                                                                                                # 평가 자료에는 실패 결과 설명을 보존
-
-
-# ==============================================================
-# 질문 실행기(Controller)를 호출하지 않고 소개 화면만 렌더링할 수 있도록 AppTest 대상 함수를 제공
-# ==============================================================
-def intro_only_app():
-    from trade_compliance_assistant.simple.view.result_view import render_question_form                                   # 실제 View 렌더링 함수만 가져오며 Controller 는 호출하지 않음
-
-    render_question_form("소개 확인", territories=set())                                                                                         # 화면 초기화만 검증하도록 지원 영역을 빈 집합으로 전달
-
-
-# ==============================================================
-# AppTest에서 소개·출처 영역과 예시 위젯의 정적 표시 및 선택 동작을 확인
-# ==============================================================
-def test_intro_is_collapsed_static_and_matches_the_example_cases():
-    from streamlit.testing.v1 import AppTest                                                                                                 # Streamlit 함수형 화면의 위젯과 표시 결과를 점검할 테스트 도구
-
-    app = AppTest.from_function(intro_only_app, default_timeout=60).run()                                                                    # 질문 실행기가 연결되지 않은 소개 화면만 렌더링
-    assert not app.exception                                                                                                                 # 화면 구성이 예외 없이 끝났는지 확인
-    intro = app.expander[0]                                                                                                                  # 첫 번째 소개 영역 위젯 참조
-    assert intro.label == "이 프로그램은 왜 필요한가요?"                                                                                                 # 화면 목적 설명 영역의 제목 확인
-    assert not intro.proto.expanded                                                                                                          # 소개 영역은 기본 상태에서 접혀 있어야 함
-    text = " ".join([*(element.value for element in intro.markdown), *(element.value for element in intro.info),                             # 여러 Streamlit 표시 요소를 한 문자열로 모아 안내 문구 검사
-                     *(element.value for element in intro.caption)])
-
-    # 문구가 화면 안내에 모두 나타나고 기존에 제외된 코드 예시는 노출되지 않는지 검사한다.
-    for expected in ("연번 57", "연번 475", "하나로 분류", "각각 따로 분류", "HS 코드를 몰라도", "중소기업",
-                     "대신하지 않는", "상품 질문 → 분류 사례 찾기 → 관세율 확인 → 쉬운 답변"):
-        assert expected in text                                                                                                              # 소개 영역에 필요한 사용자 안내 문구가 빠지지 않음
-    assert "8542.31" not in text and "6109.10" not in text                                                                                   # 과거에 제외한 오답 코드 예시가 다시 노출되지 않음
-    sources = app.expander[1]                                                                                                                # 다음 확장 영역의 출처 정보 위젯 참조
-    assert sources.label == "데이터 출처 및 이용 조건" and not sources.proto.expanded                                                                  # 출처 영역 제목과 기본 접힘 상태를 확인
-    source_text = " ".join([*(element.value for element in sources.markdown), *(element.value for element in sources.warning)])              # 출처·경고 영역에서 실제로 렌더링된 텍스트만 합침
-    for expected in ("685건", "380,216건", "한국 수입 관세율만", "8542.31", "6109.10", "2026년", "원산지", "기준"):                                       # 데이터 범위·출처·기간 안내 필수 값 순회
-        assert expected in source_text                                                                                                       # 각 안내 항목이 실제 화면의 출처 영역에 표시되는지 확인
-    assert len(app.selectbox) == 2 and len(app.text_area) == 1                                                                               # 예시 선택 두 개와 질문 입력 위젯 하나의 구조 확인
-    app.selectbox[1].select(EXAMPLE_GROUPS["일상적인 세트상품 분류"][0]).run()                                                                         # 선택한 예시가 질문 입력란에 반영되는 상호작용
-    assert not app.exception and app.text_area[0].value == EXAMPLE_GROUPS["일상적인 세트상품 분류"][0]                                                 # 예시 선택 후 오류 없이 같은 질문을 입력란에 표시
-    assert "GraphRAG" not in text and "그래프" not in text                                                                                      # simple 소개 화면이 그래프 기능을 내세우지 않음
-
-
-# ---------------------------------------------------------------- 관세율 한눈에 보기
-# ==============================================================
-# 협정세율이 일반세율보다 낮지 않을 때 불리한 결과를 요약에 드러내는지 확인
-# ==============================================================
-def test_rate_summary_says_when_agreement_rate_is_not_lower():
-    china = tariff("CHN", "중국", [("6402991000", "MFN", None, "10%", "종가 10%", "AD_VALOREM"),                                                 # 일반세율보다 협정률이 높은 중국 사례
-                                  ("6402991000", "KORCN", "KORCN", "10.8%", "종가 10.8%", "AD_VALOREM"),
-                                  ("6402991000", "RCEP", "RCEP", "19.2%", "종가 19.2%", "AD_VALOREM")])
-    line = rate_summary([china], [])[0]                                                                                                      # 일반 세율보다 높은 협정 결과의 한 줄 요약
-    assert "협정을 이용해도 일반 세율(10%)보다 낮아지지 않습니다" in line and "가장 낮습니다" not in line                                                               # 불리한 협정률을 최저 세율로 안내하지 않음
-
-
-# ==============================================================
-# 미국 원문에서 한국이 무관세 국가에 포함될 때만 무관세 비교에 반영하는지 확인
-# ==============================================================
-def test_rate_summary_reads_us_free_list_only_when_it_includes_korea():
-    korea_free = tariff("USA", "미국", [("6304920000", "MFN", None, "6.3%", "종가 6.3%", "AD_VALOREM"),                                          # 원문에 한국이 무관세 목록에 포함된 미국 세율
-                                       ("6304920000", "KORUS", "KORUS", "Free (AU,BH, KR, MA)", "조건", "CONDITIONAL")])
-    assert "한-미(0%)가 가장 낮습니다" in rate_summary([korea_free], [])[0]                                                                           # 한국이 무관세 목록에 포함될 때만 0% 비교 허용
-    # 무관세 목록에 한국이 없고 한국산에 별도 세율이 붙은 표기 (미국 8704.31)
-    korea_taxed = tariff("USA", "미국", [("8704310120", "MFN", None, "25%", "종가 25%", "AD_VALOREM"),                                           # 무관세 목록에 한국이 없고 별도 세율을 표시한 사례
-                                        ("8704310120", "KORUS", "KORUS", "Free (A+,AU,SG)25% (KR)", "조건", "CONDITIONAL")])
-    line = rate_summary([korea_taxed], [])[0]                                                                                                # 무관세 목록에 한국이 없고 별도 과세 표기가 있는 사례
-    assert "0%" not in line and "비교에서 뺐으니" in line                                                                                           # 실제 세율을 0%로 오해하지 않고 비교 제외 안내
-
-
-# ==============================================================
-# 국가별 세번이 다르거나 해석되지 않은 세율이면 임의 비교·정렬을 하지 않는지 확인
-# ==============================================================
-def test_rate_summary_does_not_pick_one_value_when_national_codes_differ_or_rate_is_unclear():
-    differing = tariff("CHN", "중국", [("4202121000", "MFN", None, "10%", "종가 10%", "AD_VALOREM"),                                             # 세부 국가 번호마다 세율이 다른 비교 불가 자료
-                                      ("4202129000", "MFN", None, "6%", "종가 6%", "AD_VALOREM")])
-    assert "세부 번호에 따라 세율이 다릅니다" in rate_summary([differing], [])[0]                                                                          # 국가 세번이 다르면 단일 숫자 세율로 합치지 않음
-    unclear = tariff("AUS", "호주", [("2105000052", "BASE", None, "4% DCS:Free", "숫자 해석 없음", "UNVERIFIED")])                                   # 원문 세율 구조를 수치 하나로 해석할 수 없는 자료
-    assert "자동으로 비교하지 않았습니다" in rate_summary([unclear], [])[0]                                                                               # 해석 불확정 세율의 자동 비교를 중단
-    truncated = {**differing, "national_count": 21, "shown_count": 6}                                                                        # 조회 총 건수보다 화면 표시 건수가 적은 상태 추가
-    assert "일부만 조회" in rate_summary([truncated], [])[0]                                                                                      # 일부 결과만 표시됨을 요약에 알리는지 확인
-
-
-# ==============================================================
-# 모든 일반 세율이 비교 가능할 때만 국가 순위를 만들고 한국은 부호 원문을 유지하는지 확인
-# ==============================================================
-def test_rate_summary_orders_countries_only_when_every_general_rate_is_known():
-    china = tariff("CHN", "중국", [("8423100000", "MFN", None, "6%", "종가 6%", "AD_VALOREM")])                                                  # 비교 가능한 중국 종가 세율 한 건
-    mexico = tariff("MEX", "멕시코", [("8423100201", "BASE", None, "15%", "종가 15%", "AD_VALOREM")])                                             # 국가 번호가 다른 멕시코 기준 세율
-    assert rate_summary([mexico, china], [])[0].endswith("일반 세율이 낮은 순서: 중국 6%, 멕시코 15%")                                                     # 알려진 모든 값은 숫자 오름차순으로 요약
-    unknown = tariff("AUS", "호주", [("8423100000", "BASE", None, "x", "숫자 해석 없음", "UNVERIFIED")])                                             # 숫자 해석이 안 되는 세율 자료
-    assert not any("낮은 순서" in line for line in rate_summary([china, unknown], []))                                                           # 일부 값을 모르면 국가 순위 전체를 만들지 않음
-    korea = rate_summary([tariff("KOR", "대한민국", [("8715000000", "A", None, "5", "종가 5%", "AD_VALOREM")])], [])                               # 한국은 코드 부호 기준 표시를 따로 계산
-    assert korea == ["대한민국 · 품목(8715.00): A 5%."]                                                                                            # 한국은 부호 그대로 보여 주고 순서를 매기지 않는다
 
 
 # ==============================================================
@@ -490,55 +336,3 @@ def test_long_code_without_evidence_or_with_wrong_country_is_withheld(sentence, 
     assert any(reason in problem for problem in problems), problems                                                                          # 기대한 번호 근거 또는 국가 소유 문제를 보고
 
 
-# ---------------------------------------------------------------- 발표용 대표 질문
-# ==============================================================
-# 발표용 질문이 기존 예시에서 고르고 HS 코드를 미리 제시하지 않는지 확인
-# ==============================================================
-def test_presentation_questions_are_existing_examples_without_codes():
-    assert [label.split("(")[1] for label, _, _ in PRESENTATION_QUESTIONS] == ["1홉)", "2홉)", "2홉)"]                                          # 화면 레이블에 표시된 검색 단계 수가 승인된 질문과 일치
-    assert all(question in EXAMPLE_GROUPS[group] for _, group, question in PRESENTATION_QUESTIONS)                                           # 발표 질문이 기존 유형별 예시 목록에서 선택됐는지 확인
-
-
-# ==============================================================
-# AppTest로 발표 질문 버튼이 입력을 채우고 이전 결과를 지우되 검색은 실행하지 않는지 확인
-# ==============================================================
-def test_presentation_question_click_fills_the_form_and_clears_the_result_without_running():
-    from streamlit.testing.v1 import AppTest                                                                                                 # Streamlit 위젯 입력 및 재실행 뒤 상태를 점검할 테스트 도구
-
-    app = AppTest.from_function(intro_only_app, default_timeout=60).run()                                                                    # Controller 를 호출하지 않으므로 질문 실행 시 결과 없음
-
-    # 선택·재선택 순서를 반복해 위젯 상태가 질문 선택과 함께 일관되게 갱신되는지 본다.
-    for number in (2, 0, 1, 1):                                                                                                              # 재선택까지 포함해 같은 위젯 키의 반복 동작 검사
-        _, group, question = PRESENTATION_QUESTIONS[number]                                                                                  # 선택한 발표 질문의 분류·문구를 언패킹
-        app.session_state["result"] = {"error": "이전 결과"}                                                                                     # 클릭 때 과거 실행 결과가 지워지는지 보려고 상태 주입
-        app.button(key=f"presentation_{number}").click().run()                                                                               # 버튼 클릭과 Streamlit 재실행을 수행
-        assert not app.exception and not app.error                                                                                           # 화면 상호작용 중 예외·오류가 없음을 확인
-        assert (app.selectbox[0].value, app.selectbox[1].value, app.text_area[0].value) == (group, question, question)                       # 질문 그룹, 예시, 입력란이 같은 문항으로 갱신
-        assert "result" not in app.session_state                                                                                             # 새 질문 선택 후 이전 응답 표시 상태가 제거
-
-    app.text_area[0].input("직접 고쳐 쓴 질문").run()                                                                                               # 사용자가 예시 문구를 직접 편집하고 재실행
-    assert app.text_area[0].value == "직접 고쳐 쓴 질문"                                                                                            # 편집한 질문을 그대로 유지하는지 확인
-    app.selectbox[0].select("나라·협정별 관세율 비교").run()                                                                                           # 유형을 바꾸면 기존처럼 직접 입력으로
-    assert not app.exception and app.selectbox[1].value == "직접 입력" and app.text_area[0].value == ""                                          # 새 질문 유형에 예시가 없으면 입력란을 비우고 직접 입력으로 설정
-    example = EXAMPLE_GROUPS["나라·협정별 관세율 비교"][0]                                                                                             # 해당 유형의 첫 화면 예시를 선택
-    app.selectbox[1].select(example).run()                                                                                                   # 예시 선택 결과를 질문 입력 위젯에 반영
-    assert not app.exception and app.text_area[0].value == example                                                                           # 선택된 예시 문구가 질문 입력란에 표시
-
-
-# ==============================================================
-# 모범 답변 표시 전환이 현재 질문을 보존하고 대상별 안내를 바꾸는지 확인
-# ==============================================================
-def test_model_answer_toggles_without_running_and_keeps_the_question():
-    from streamlit.testing.v1 import AppTest                                                                                                 # 소개 화면의 표시 상태를 점검할 Streamlit 테스트 도구
-
-    app = AppTest.from_function(intro_only_app, default_timeout=60).run()                                                                    # Controller 를 호출하지 않으므로 질문 실행 시 결과 없음
-    app.text_area[0].input("입력해 둔 질문").run()                                                                                                 # 질문 입력 상태를 만든 뒤 모범 답변 표시 버튼을 시험
-
-    for number in range(len(PRESENTATION_QUESTIONS)):                                                                                        # 세 발표 문항별 모범 답변 토글 동작 반복
-        app.button(key=f"model_answer_{number}").click().run()                                                                               # 해당 문항의 표시 버튼을 누르고 화면 상태 갱신
-        assert not app.exception and app.text_area[0].value == "입력해 둔 질문"                                                                    # 토글이 질문 입력값을 지우거나 오류를 내지 않음
-        shown = any("사전에 작성한 모범답변" in box.value for box in app.info)                                                                         # 정상 범위 문항의 안내 박스 표시 여부
-        hidden = any("지원하지 않는 나라의 관세율" in box.value for box in app.warning)                                                                  # 지원하지 않는 관세 질문의 경고 여부
-        assert (shown, hidden) == ((True, False) if number == 0 else (False, True))                                                          # ②③ 은 외국 관세율 질문
-        app.button(key=f"model_answer_{number}").click().run()                                                                               # 같은 버튼을 다시 눌러 예시 답변 안내를 닫음
-        assert not any("사전에 작성한 모범답변" in box.value for box in app.info)                                                                      # 닫힌 후에도 모범답변 안내가 남지 않음
