@@ -24,7 +24,7 @@ from ..model.graph_model import GraphTrace                                      
 from ..model.search_model import HsCandidate                                                                                # 구성품별 HS 후보 자료형
 from ..model.rule_model import ChoiceAnswers, RulePath                                                                      # 규정 단계 결과와 사용자 답
 from ..service.trade_evidence_grade_service import ADVANCE_RULING, GRADE_COLORS, GRADE_LABELS, GRADE_NOTES                  # 근거 등급 이름과 사전심사 안내
-from ..service.trade_rule_navigation_service import chapter_checks, merged_choices, rule_navigation_enabled, tidy_choices, without_choices  # 사용자 답 잇기·빼기·류 확인 고르기
+from ..service.trade_rule_navigation_service import chapter_checks, merged_choices, rule_navigation_enabled, tidy_choices, without_choices, remember_unknowns  # 사용자 답 잇기·빼기·류 확인 고르기
 from ..model.trade_result_model import ScreenResult, TradeResult                                                            # Controller 결과와 화면 저장 결과 자료형
 from ..config import DATA_SOURCE_NOTICE, DATA_SOURCE_TITLE, RULE_MAX_FACTS, RULE_MAX_FOLLOWUPS                              # 화면에 표시할 데이터 출처·이용 조건
 from .golden_example_view import golden_groups, render_golden_hint, render_golden_source                                    # 예시 질문: 단계별 골든셋 초안 20건 (docs/05_평가/골든셋/ATaR_단계별_초안)
@@ -269,8 +269,13 @@ def render_documents(lines: list[str]) -> None:
 # ==============================================================
 # 근거 등급 줄: 색 배지(고시 일치·고시 유사·관세율표 기준·확인 필요)와 작은 회색 설명 한 줄, 그 아래 사전심사 안내
 # ==============================================================
-def render_grade_line(badge: str, ruling: bool = True) -> None:
-    st.markdown(f"근거 등급 :{GRADE_COLORS[badge]}-badge[{GRADE_LABELS[badge]}] :small[:gray[{GRADE_NOTES[badge]}]]")
+def render_grade_line(badge: str, ruling: bool = True, candidates: list[HsCandidate] | None = None) -> None:
+    grades: dict[str, str] = {item["hs6"]: item["grade"] for item in candidates or [] if item.get("grade")}                 # 후보 번호별 등급
+    if badge != "보류" and len(set(grades.values())) > 1:                                                                     # 후보마다 다르면 한 등급으로 뭉치지 않고 번호별로
+        shown: str = " · ".join(f"{dotted(code)} :{GRADE_COLORS[grade]}-badge[{GRADE_LABELS[grade]}]" for code, grade in grades.items())  # 번호마다 점 표기와 등급 배지
+        st.markdown(f"근거 등급 {shown} :small[:gray[후보마다 근거가 달라요]]")                                                           # 번호별 등급 한 줄
+    else:                                                                                                                   # 후보가 하나이거나 등급이 같으면 전체 등급 한 줄
+        st.markdown(f"근거 등급 :{GRADE_COLORS[badge]}-badge[{GRADE_LABELS[badge]}] :small[:gray[{GRADE_NOTES[badge]}]]")       # 배지와 짧은 설명
     if ruling:                                                                                                              # 결론이 이미 사전심사를 안내하면 겹치지 않게 뺌
         st.caption(ADVANCE_RULING)
 
@@ -396,7 +401,8 @@ def render_candidate_summary(result: ScreenResult) -> None:
     if result.get("rule_path"):                                                                                             # 규정 단계를 쓴 실행
         badge: str = result.get("badge") or "보류"                                                                            # 답변 전체 근거 등급
         conclusion: str = (result.get("answer") or "").split("\n\n", 1)[0]                                                  # 핵심 결론 단락
-        render_grade_line(badge, "사전심사" not in conclusion and result.get("status") != "WITHHELD" and not final_code(result))  # 보류 결론 카드에 이미 사전심사 안내
+        render_grade_line(badge, "사전심사" not in conclusion and result.get("status") != "WITHHELD" and not final_code(result),
+                          candidates)                                                                                       # 보류 결론 카드에 이미 사전심사 안내
 
 # ==============================================================
 # 후보의 근거 출처 한 줄: 이 번호로 결정한 관세청 분류 고시(검색된 사례 문서)가 있으면 초록, 없으면 관세율표 규정 회색.
@@ -978,7 +984,26 @@ def final_lines(result: ScreenResult) -> list[str]:
         info = info | {"items": [row for row in info.get("items") or [] if row.get("hs_cd") == code]}                       # 이 10자리의 요건 줄만 남김
     need: str = requirement_summary(info).removeprefix("수입 요건 ")                                                            # 있음·없음·확인 필요 문장
     return [f"✓ **좁힌 번호: {full_code(code)} {step_text(name)}**", f"근거: {basis}", f"세율: {rate}",                             # 좁힌 번호·근거·세율·수입 요건·다음 단계
-            f"수입 요건: {step_text(need)}", f"다음 단계: {FINAL_NEXT}"]
+            f"수입 요건: {step_text(need)}",
+            *([f"모른다고 답한 사실: {' / '.join(unknown_facts(result))}"] if unknown_facts(result) else []), f"다음 단계: {FINAL_NEXT}"]
+
+
+# ==============================================================
+# 이 대화에서 모른다고 답한 질문 문장 (마크다운 취소선이 되지 않게 ~ 는 막음)
+# ==============================================================
+def unknown_facts(result: ScreenResult) -> list[str]:
+    return [row["question"].replace("~", "\\~") for row in (result.get("choices") or {}).get("unknown_facts") or []]
+
+
+# ==============================================================
+# 번호를 하나로 못 정하고 더 물을 것도 없을 때의 마무리 줄: 모른다고 답한 사실과 사전심사 안내
+# ==============================================================
+def unknown_closing_lines(result: ScreenResult) -> list[str]:
+    asked: list[str] = unknown_facts(result)
+    if not asked or result.get("status") == "BLOCKED" or choice_form_open(result) or final_lines(result):
+        return []
+    return ["**모른다고 답한 사실** · 아래 사실은 확인하지 못했어요.", "\n".join(f"- {item}" for item in asked),
+            "다음 단계: 서류로 확인해 알려 주시거나, 품목분류 사전심사를 신청하세요."]
 
 
 # ==============================================================
@@ -988,6 +1013,9 @@ def render_final_card(result: ScreenResult) -> None:
     lines: list[str] = final_lines(result)                                                                                  # 카드 줄 (정해지지 않았으면 빈 목록)
     if not lines and held_back(result) and final_code(result, ignore_hold=True):                                            # 번호는 좁혀졌지만 검증이 막혔으면
         st.warning(HELD_NOTE)                                                                                               # ✓ 카드 대신 주의 한 칸
+    if closing := unknown_closing_lines(result):                                                                            # 못 정한 채 끝나면 모른 사실을 보임
+        with st.container(border=True, key=f"unknown_card_{detail_key(result)}"):
+            st.markdown("\n\n".join(closing))
     if lines:                                                                                                               # 정해졌으면
         with st.container(border=True, key=f"final_card_{detail_key(result)}"):                                             # 테두리 칸
             st.markdown("  \n".join(lines))                                                                                 # 줄바꿈으로 이어 그림
@@ -1148,7 +1176,7 @@ def render_rule_path(result: ScreenResult) -> None:
         return
     st.subheader("분류 경로 (관세율표 규정 단계)")                                                                                      # 결정사례가 없어도 규정으로 좁힌 경로
     badge: str = result.get("badge") or "보류"                                                                                # 답변 전체 근거 등급
-    render_grade_line(badge)                                                                                                # 배지와 사전심사 안내
+    render_grade_line(badge, candidates=result.get("hs_candidates"))                                                        # 배지와 사전심사 안내 (후보마다 다르면 번호별)
     labels = {"kept": "후보", "excluded": "주로 제외", "moved_in": "주가 옮겨 준 류", "confirmed": "사용자가 맞다고 고름"}                       # 류 상태 이름
     table([{"류": f"제{int(row['chapter'])}류", "류 이름": row["name"], "상태": labels[row["status"]], "이유": row["reason"],
             "판단에 쓴 주 조항": row["note_quote"]} for row in path["chapters"]])                                                  # ① 류 후보와 ② 주 판단
@@ -1247,6 +1275,9 @@ def render_choice_form(result: ScreenResult, path: RulePath) -> None:
     chapters: list = chapter_checks(path)                                                                                   # 따로 물을 류(사실 질문이 이미 가르는 류는 빠짐)
 
     if not (chapters or path["questions"]):                                                                                 # 류·사실 질문이 없으면
+        if names := split_headings(result):                                                                             # 후보 호가 갈렸는데 다른 질문이 없으면 호 질문
+            split_box(result, names)
+            return
         if heading := six_heading(result):                                                                                  # 호 안의 6자리를 아직 안 물었으면 6자리 질문
             six_box(result, heading)                                                                                        # 6자리 질문 칸 (이 칸만 다시 실행)
             return                                                                                                          # 입력창 안내는 6자리를 고른 뒤
@@ -1273,6 +1304,7 @@ def choice_box(result: ScreenResult, path: RulePath, chapters: list) -> None:
         st.markdown("**더 좁히려면 답해 주세요.** 아는 것만 답하세요. 하나만 답해도 이어서 답변해요.")
         render_combinations(path, 2 if chapters else 1, targets)                                                            # 질문이 둘 이상 갈릴 때 답 조합 요약
         picked, chapter_note, both_fact, unknowns, chapter_row = chapter_question(chapters, run, total, path, targets, backed, result)  # 질문 1: 류
+        skipped: list = list(unknowns)                                                                                      # 다시 묻지 않을 모름(류 문장·사실 질문 행)
         rows: list[dict[str, str]] = [chapter_row] if chapter_row else []                                                   # 말풍선에 보일 답 줄
         answers: dict[str, str] = {}                                                                                        # {질문 ID: 예/아니요/기타}
         others: dict[str, str] = {}                                                                                         # {질문 ID: 직접 입력}
@@ -1294,6 +1326,7 @@ def choice_box(result: ScreenResult, path: RulePath, chapters: list) -> None:
                 rows.append(answer_row(DIRECT_INPUT, row["question"], typed, options, labels[DIRECT_INPUT]))
             elif choice == UNKNOWN:                                                                                         # 모름은 사실이 아니라 이번 차례의 모르는 것
                 unknowns.append(row["question"])
+                skipped.append(row)
                 rows.append(answer_row(UNKNOWN, row["question"], "", options, labels[UNKNOWN]))
             elif choice in ("예", "아니요"):
                 answers[row["id"]] = choice
@@ -1314,6 +1347,8 @@ def choice_box(result: ScreenResult, path: RulePath, chapters: list) -> None:
 
     if unknowns:                                                                                                            # 모른다고 고른 질문은 이번 차례의 모르는 것으로
         choices = tidy_choices(choices | {"turn_unknowns": unknowns}) | ({"said": choices["said"]} if choices.get("said") else {})
+
+    choices = remember_unknowns(choices, skipped)                                                                           # 모른 사실은 이 대화에서 다시 묻지 않음
 
     if not choices.get("said") and not unknowns and same_choices(choices, tidy_choices(previous)):                          # 앞과 같은 답이면 다시 실행할 이유가 없음
         st.info("새로 고른 답이 없어 다시 질문하지 않았습니다.")
@@ -1426,6 +1461,64 @@ def six_box(result: ScreenResult, heading: str) -> None:
     queue_choices(six_choices(result.get("choices"), heading, choice, picked),
                   f"고른 답: {picked if choice != SIX_UNKNOWN else '모름: 6자리'}",
                   [answer_row(choice if choice == SIX_UNKNOWN else "예", asked, "", list(options.values()), picked)])        # 말풍선에 가지 모양으로 남기고 이어서 답변
+
+
+# ==============================================================
+# 호 질문 대상: 같은 구성품의 후보가 서로 다른 호(4자리)로 갈렸는데 류·사실 질문이 없을 때의 {호: 보기 이름}
+# 물을 수단이 없어 사전심사 안내로 끝나던 문제를 막음 (2026-12-22 실DB 점검: 곰인형 손난로 9503 / 6307).
+# 구성품이 다른 후보(세트·결합 물품)는 갈린 것이 아니므로 묻지 않고, 같은 물품 고시(A)가 정했거나 이미 물은 호면 묻지 않음
+# ==============================================================
+def split_headings(result: ScreenResult) -> dict[str, str]:
+    path: RulePath | None = result.get("rule_path")                                                                     # 규정 단계 결과
+    if not path or result.get("status") == "BLOCKED" or chapter_checks(path) or path["questions"]:                      # 다른 질문이 남았으면 그것부터
+        return {}                                                                                                       # 호 질문 없음
+    asked: set[str] = set(tidy_choices(result.get("choices")).get("split_asked") or [])                                 # 이미 물은 호
+    groups: dict[str, list[HsCandidate]] = {}                                                                           # {구성품: 후보}
+    for item in result.get("hs_candidates") or []:                                                                      # 구성품별로 묶음
+        if item.get("hs6"):
+            groups.setdefault(item.get("component") or "", []).append(item)
+    for items in groups.values():                                                                                       # 갈린 구성품을 앞에서부터
+        names: dict[str, str] = {}
+        for item in items:
+            names.setdefault(item["hs6"][:4], short_name((item.get("name") or "").split(" > ")[0]))                     # 호마다 이름 하나
+        if len(names) > 1 and not set(names) <= asked and not any(item.get("grade") == "A" for item in items):
+            return names                                                                                                # 물을 호들
+    return {}                                                                                                           # 갈린 구성품 없음
+
+
+# ==============================================================
+# 호 질문 답을 앞의 답에 잇는다: 고른 호는 사실 한 줄과 그 호(fact_headings)로, 모름은 이번 차례의 모르는 것으로
+#   입력: 앞의 답, {호: 이름}, 고른 호(또는 잘 모르겠음). 반환: 다음 차례에 넘길 답
+# ==============================================================
+def split_choices(previous: ChoiceAnswers | None, names: dict[str, str], code: str) -> ChoiceAnswers:
+    base: ChoiceAnswers = {key: value for key, value in tidy_choices(previous).items() if not key.startswith("turn_")}  # 쌓인 답만
+    base["split_asked"] = sorted(set(base.get("split_asked") or []) | set(names))                                       # 같은 호들을 다시 묻지 않음
+    if code not in names:                                                                                               # 모름이면 사실 없이 모르는 것으로
+        listed: str = "·".join(f"제{heading}호" for heading in names)
+        return tidy_choices(base | {"turn_unknowns": [f"{listed} 가운데 어느 것인지"]})
+    fact: str = f"이 물품은 제{code}호 「{names[code]}」에 해당한다"                                                                 # 답변·후보 고르기에 붙일 사실
+    leads: dict[str, str] = dict(base.get("fact_headings") or {}) | {fact: code}                                        # 고른 호는 다음 후보에서 빼지 않음
+    return tidy_choices(base | {"facts": [*base["facts"], fact], "turn_facts": [fact], "fact_headings": leads})
+
+
+# ==============================================================
+# 호 질문 칸: 보기 하나를 고르고 버튼을 누르면 그 호로 이어서 답변
+# ==============================================================
+@st.fragment
+def split_box(result: ScreenResult, names: dict[str, str]) -> None:
+    options: dict[str, str] = {code: f"{name}(제{code}호)" for code, name in names.items()} | {SIX_UNKNOWN: UNKNOWN_LEAD}  # 보기 {호: 글}
+    run: str = detail_key(result)                                                                                       # 이번 결과의 위젯 키
+    asked: str = "어느 호에 더 가까운가요?"                                                                                       # 말풍선에 그대로 보일 질문
+    with st.container(border=True, key=f"choice_tree_split_{run}"):                                                     # 가지 선 모양은 질문 칸과 같게
+        st.markdown(TREE_STYLE, unsafe_allow_html=True)
+        st.markdown(f"**어느 쪽인지 골라 주세요.** 후보가 {len(names)}개 호로 갈렸어요.")
+        choice: str | None = st.radio(asked, list(options), format_func=options.get, index=None, key=f"split_{run}")
+        clicked: bool = st.button("이 호로 이어서 답하기", type="primary", disabled=choice is None, key=f"split_send_{run}")
+    if not (clicked and choice):                                                                                        # 누르지 않은 재실행
+        return
+    queue_choices(split_choices(result.get("choices"), names, choice),
+                  f"고른 답: {options[choice] if choice != SIX_UNKNOWN else '모름: 호'}",
+                  [answer_row(choice if choice == SIX_UNKNOWN else "예", asked, "", list(options.values()), options[choice])])
 
 
 # ==============================================================
@@ -1643,7 +1736,7 @@ def choice_form_open(result: ScreenResult) -> bool:
 
     if not path or result.get("status") == "BLOCKED" or reason == "out_of_scope" or followups_used() >= RULE_MAX_FOLLOWUPS:
         return False
-    return bool(chapter_checks(path) or path["questions"] or six_heading(result))                                           # 류·사실 질문이나 6자리 질문이 남았으면 칸이 뜸
+    return bool(chapter_checks(path) or path["questions"] or split_headings(result) or six_heading(result))                                           # 류·사실 질문이나 6자리 질문이 남았으면 칸이 뜸
 
 
 # ==============================================================
@@ -1912,7 +2005,8 @@ def said_request(text: str) -> QuestionRequest | None:
         return None
     previous: ChoiceAnswers = tidy_choices(result.get("choices"))                                                           # 앞의 답
     choices: ChoiceAnswers = {key: previous[key] for key in ("confirmed_chapters", "rejected_chapters", "facts", "fact_headings",
-                                                             "fact_against", "six_picks")
+                                                             "fact_against", "six_picks",
+                                                             "split_asked")
                               if key in previous} | {"said": fact}                                                          # 사실로 붙일지는 Workflow 가 나눠 정함
     st.session_state.pop("pending_choices", None)                                                                           # 같은 실행에 맡긴 답이 있으면 이 말을 우선
     st.session_state.pop("pending_note", None)
