@@ -134,7 +134,7 @@ flowchart TD
 | 관세율 조회 결과 | `TradeSearchService._last_rates` | `select_rate_codes` | 요청 하나. 정책 서명·영역·HS·기준일이 같을 때만 재사용 |
 
 - 화면 앱은 `warm_up()`(프로세스에서 한 번)이 백그라운드 스레드에서 I-1~I-5를 미리 한다. 이때 코퍼스를 만들 정책을 `select_plan_bundle`(빈 영역)로 한 번 읽는다(I-3). CLI는 `shared_resources()`가 Repository와 Client만 만들고, 각 조회는 요청 중 처음 필요할 때 실행된다.
-- `graph_agent`는 `retrieval_agent`가 만든 결정 사례(`evidence`)와 요청의 정책 객체를 그대로 쓴다. 탐색 결과 결정의 원문은 같은 Neo4j에서 현재 정책으로 묶음 D 안에서 함께 읽는다(R-8).
+- `graph_agent`는 `retrieval_agent`가 만든 관세청 분류 고시(`evidence`)와 요청의 정책 객체를 그대로 쓴다. 탐색 결과 결정의 원문은 같은 Neo4j에서 현재 정책으로 묶음 D 안에서 함께 읽는다(R-8).
 
 ### 1.6 조회 흐름 그림
 
@@ -251,7 +251,7 @@ flowchart LR
 | Agent 순서 | `input_guard` → `supervisor` ⇄ `planner` → `retrieval_agent` → `graph_agent` → `rule_agent` → `data_agent` → `answer_agent` → `verification_agent` → `output_guard`. 질문에 따라 일부만 실행하며(`rule_agent`는 HS 번호 없는 분류·관세 질문에서만, 다시 검색 뒤에는 앞의 경로를 재사용), 근거가 부족하면 `planner`부터 한 번 다시 찾는다(1.4절 R-11) |
 | DB 연결 | `TradeRepository` 하나를 프로세스가 공유한다(`create_resources()`의 `lru_cache`). Neo4j Driver(연결 풀), 모든 조회는 `READ` 접근 모드의 `execute_read` |
 | 키워드 검색(BM25) | **Python 메모리**. 순위(청크 ID 목록)만 만들어 목록 바인드로 통합 Cypher에 넘긴다 |
-| 벡터 검색·RRF·상위 후보 | **Neo4j Cypher 한 문장** `select_fused_chunks`(검색어마다 1회, 벡터 인덱스 `TCA_CHUNK_EMBEDDING`, 결정 사례·해석 규정을 함께 처리) |
+| 벡터 검색·RRF·상위 후보 | **Neo4j Cypher 한 문장** `select_fused_chunks`(검색어마다 1회, 벡터 인덱스 `TCA_CHUNK_EMBEDDING`, 관세청 분류 고시·해석 규정을 함께 처리) |
 | 결정 원문·품목 | **Cypher 한 문장** `select_decisions`(번호 항목을 `collect`로 같은 행에 반환). 비교 질문의 후보 확인(`matching_hits`)과 관계 탐색 결과의 원문 조회도 이 문장을 쓴다 |
 | 관계 탐색 | **고정 관계 탐색 4종**(`reclassification`, `same_hs6`, `same_rule`, `hs_hierarchy`)을 `select_graph_bundle` 한 문장의 `UNION ALL` 갈래로 묶었다(`TradeRepository.graph_bundle`). 계획에 없는 탐색은 0행이다 |
 | 관세율 | Cypher `select_rate_codes`가 JSON 속성을 읽고 **Python**이 날짜·협정 조건을 판정 |
@@ -265,7 +265,7 @@ Label 17개와 보조 Label이 있다. 각 Label에는 키 속성의 `NODE KEY` 
 
 | Label | 한글 역할 | 키 속성 | 질의가 쓰는 주요 속성 |
 |---|---|---|---|
-| `TCA_DECISION` | 품목분류 결정 사례 | `decision_id` | `notice_entry_no`, `item_nm`, `dcsn_ref_no`, `published_on`, `meeting_label`, `agency_nm`, `dcsn_status_cd`, `status_changed_on`, `successor_entry_raw`, `heading_result_cd`, `review_state`, `goods_desc`, `dcsn_reason` |
+| `TCA_DECISION` | 관세청 분류 고시 | `decision_id` | `notice_entry_no`, `item_nm`, `dcsn_ref_no`, `published_on`, `meeting_label`, `agency_nm`, `dcsn_status_cd`, `status_changed_on`, `successor_entry_raw`, `heading_result_cd`, `review_state`, `goods_desc`, `dcsn_reason` |
 | `TCA_DECISION_ITEM` | 결정 품목·HS 번호 | `item_key` | `item_no`, `cd_role_cd`(`PREVIOUS`·`DECIDED`), `hs_cd_raw`, `hs6_cd`, `current_match_cd` |
 | `TCA_HS6` | HS 6자리 | `hs6_code` | `hs6_code` |
 | `TCA_HS_CODE` | HS·HSK 코드(4·5·6·10자리 계층) | `hs_code_key` | `hs_code`, `level`, `scheme_cd`, `nm_ko`, `nm_en`, `source_artifact_id` |
@@ -317,7 +317,7 @@ Label 17개와 보조 Label이 있다. 각 Label에는 키 속성의 `NODE KEY` 
 
 ```mermaid
 flowchart TD
-    DE["TCA_DECISION<br/>품목분류 결정 사례"]:::db
+    DE["TCA_DECISION<br/>관세청 분류 고시"]:::db
     IT["TCA_DECISION_ITEM<br/>결정 품목"]:::db
     H6["TCA_HS6<br/>HS 6자리"]:::db
     HC["TCA_HS_CODE<br/>HS·HSK 코드 계층"]:::db

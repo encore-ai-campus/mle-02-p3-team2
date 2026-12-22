@@ -1,6 +1,6 @@
 """근거 문서 자료형: 검색·조회가 만드는 결정 사례, 해석 규정, 관세율 문서의 키 구조."""
 
-from typing import Literal, TypedDict                            # TypedDict 선언과 고정 문자열(Literal)
+from typing import Literal, NotRequired, TypedDict               # TypedDict 선언과 고정 문자열(Literal)
 
 
 # ==============================================================
@@ -49,6 +49,7 @@ class CaseDecision(TypedDict):
     goods: list[NumberedGood]                                    # 품명 번호와 변경 후 번호의 짝. 불확실하면 빈 목록
     decided_hs6: list[str]                                       # 변경 후 HS 6자리 목록
     review_state: str | None                                     # 검토 상태. 없으면 None
+    ref_no: NotRequired[str | None]                              # 고시 문서 번호(TCA_CLSF_DCSN.DCSN_REF_NO). 없으면 None
 
 
 # ==============================================================

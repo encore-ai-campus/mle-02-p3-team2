@@ -12,6 +12,7 @@
 import atexit                                                                                                           # 프로세스 종료 때 공유 자원을 닫도록 등록
 import logging                                                                                                          # 실패한 단계와 예외 종류, 전체 처리 시간을 남기는 로거
 import threading                                                                                                        # 공유 자원의 최초 생성·정리가 겹치지 않게 잠금
+from collections.abc import Callable                                                                                    # 화면에 진행 단계를 알리는 함수 타입
 from time import perf_counter                                                                                           # 시스템 시각 보정의 영향을 받지 않는 경과 시간 측정
 from functools import lru_cache                                                                                         # 프로세스에서 한 번 만든 자원을 모든 요청이 재사용
 
@@ -22,7 +23,7 @@ from common.query_log_config import load_project_environment, log_request, logge
 from ..config import LOG_MODULE, LOG_PROJECT                                                                            # 요청 로그 구분명(날짜별 로그 파일 경로는 performance.py 가 준비)
 from ..tracing import OpenAI, describe_request, get_client, record_text, trace_request                                  # 추적 설정별 OpenAI 구현, Trace 메타데이터 기록 함수, 요청 Trace 데코레이터
 from ..model.rule_model import ChoiceAnswers                                                                            # 결과 화면에서 사용자가 고른 답
-from ..model.agent_state_model import TradeState                                                                        # Workflow 최종 State 자료형
+from ..model.agent_state_model import SearchReuse, TradeState                                                           # Workflow 최종 State 자료형과 앞 차례 검색 결과
 from ..performance import finish_performance, log_request_start, new_work_id, prepare_log_files, start_performance      # 날짜별 로그 파일 준비와 요청 성능 기록
 from ..model.trade_result_model import TradeResult                                                                      # 화면·CLI 에 돌려주는 결과 자료형
 from ..service.trade_answer_service import TradeAnswerService                                                           # 근거를 입력 메시지로 가공하고 답변을 생성
@@ -35,6 +36,49 @@ from ..service.trade_workflow_service import TradeWorkflowService               
 
 logger = logging.getLogger(__name__)                                                                                    # 공통 요청 처리의 실패 단계와 자원 정리 시간을 남기는 로거
 
+
+# ==============================================================
+# 후보 HS6 의 세관장 확인 대상(수입 요건). 답변과 별개인 화면용 조회라 실패해도 답변은 그대로 두고 None(화면은 "확인 필요")
+# ==============================================================
+def customs_requirements(repository: TradeRepository, candidates: list) -> dict | None:
+    codes: list[str] = [item["hs6"] for item in candidates if item.get("hs6")]
+    if not codes:
+        return None
+    try:
+        return repository.customs_confirm(codes)
+    except Exception as error:                                                                                          # 테이블이 아직 없거나 조회가 실패해도 답변은 막지 않는다
+        logger.warning("수입 요건 조회 실패: type=%s", type(error).__name__)
+        return None
+
+# ==============================================================
+# 후보·답변에 나온 HS6 아래 한국 10자리 세번(화면에서 "8482.10-□□□□ · 세번 3개" 표기용). 실패해도 답변은 그대로 두고 빈 dict
+# ==============================================================
+def national_codes(repository: TradeRepository, policy, result: dict) -> dict:
+    codes: list[str] = [item["hs6"] for item in result.get("hs_candidates") or [] if item.get("hs6")]                   # 선정 후보의 HS 6자리 목록
+    codes += [code for code in (result.get("code_names") or {}) if len(code) == 6]                                      # 답변·질문 칸에 이름이 나온 6자리도 함께 조회
+    if not codes:                                                                                                       # 조회할 번호가 없으면
+        return {}                                                                                                       # 빈 dict (화면은 6자리 표기 그대로)
+    try:
+        return repository.national_codes(policy, codes, (result.get("reference") or {}).get("evaluated_date"))          # 정책·6자리 목록·질문 기준일 -> {hs6: [{code, name}]}
+    except Exception as error:                                                                                          # 조회가 실패하면 6자리 표기 그대로
+        logger.warning("10자리 세번 조회 실패: type=%s", type(error).__name__)                                                  # 예외 종류만 기록
+        return {}                                                                                                       # 빈 dict 로 6자리 표기 유지
+
+# ==============================================================
+# 후보 HS6 의 호(4자리) 아래 6자리 목록 (화면의 6자리 질문 보기용). 실패해도 답변은 그대로 두고 빈 dict
+# ==============================================================
+def heading_sixes(repository: TradeRepository, policy, result: dict) -> dict:
+    headings: list[str] = [item["hs6"][:4] for item in result.get("hs_candidates") or [] if item.get("hs6")]            # 후보의 호 4자리
+    if not headings:                                                                                                    # 후보가 없으면
+        return {}                                                                                                       # 빈 dict (6자리 질문 없음)
+    try:
+        return repository.heading_sixes(policy, headings, (result.get("reference") or {}).get("evaluated_date"))        # 정책·호 목록·질문 기준일 -> {호: [{code, name, group}]}
+    except Exception as error:                                                                                          # 조회가 실패하면 6자리 질문을 띄우지 않음
+        logger.warning("호 아래 6자리 조회 실패: type=%s", type(error).__name__)                                                 # 예외 종류만 기록
+        return {}                                                                                                       # 빈 dict
+
+SETUP_STEP = "준비: DB 연결·검색 색인·Workflow 조립 (첫 실행은 더 걸려요)"                                                                # 화면 진행 단계: Workflow 시작 전
+RESULT_STEP = "결과 정리: 수입 요건·10자리 세번 조회 (Oracle)·정책 재확인"                                                                 # 화면 진행 단계: Workflow 끝난 뒤
 POLICY_CHANGED_ANSWER = "처리 중에 데이터 사용 정책이 바뀌어 결과를 버렸습니다. 다시 질문해 주세요."                                                   # 사용 시작·종료 시 정책 서명이 달라진 요청의 고정 응답
 
 
@@ -112,6 +156,57 @@ def warm_up() -> None:
 
     threading.Thread(target=prepare, daemon=True).start()                                                               # 프로세스 종료를 막지 않는 백그라운드 작업
 
+
+# ==============================================================
+# 결과 정리 단계에 붙일 한 줄: 후보 6자리마다 수입 요건이 있는지·없는지·확인이 필요한지 센다
+#   입력: 조립한 결과(hs_candidates, requirements). 반환: (화면 문구, 색 gray·orange·red)
+# ==============================================================
+def result_note(result: dict) -> tuple[str, str]:
+    if result.get("status") == "WITHHELD" and result.get("withheld_reason") == "POLICY_CHANGED":                        # 처리 중 정책이 바뀌어 결과를 버린 경우
+        return "처리 중 데이터 사용 정책이 바뀌어 결과를 버림", "red"                                                                      # 버렸다는 사실만 빨간 글씨로
+    codes: list[str] = list(dict.fromkeys(item["hs6"] for item in result.get("hs_candidates") or [] if item.get("hs6")))  # 후보 6자리 목록 (순서 유지, 중복 제거)
+    if not codes:                                                                                                       # 후보가 없으면
+        return "후보 번호 없음", "gray"                                                                                       # 수입 요건을 셀 것이 없음
+    found: dict | None = result.get("requirements")                                                                     # 6자리별 수입 요건 조회 결과 {hs6: {checked, total, items}}
+    if found is None:                                                                                                   # 조회 자체가 실패했으면 (테이블 없음 등)
+        return f"후보 {len(codes)}개 · 수입 요건 조회 실패", "orange"                                                              # 실패를 주황으로 알림
+    has = need = none = 0                                                                                               # 요건 있음·확인 필요·요건 없음 개수 (지역 변수)
+    for code in codes:                                                                                                  # 후보 6자리마다
+        entry: dict = found.get(code) or {}                                                                             # 이 6자리의 조회 결과 (없으면 빈 dict)
+        if entry.get("items"):                                                                                          # 요건 줄이 하나라도 있으면
+            has += 1                                                                                                    # 요건 있음
+        elif entry.get("checked") and entry.get("checked", 0) >= entry.get("total", 0):                                 # 10자리를 다 조회했고 요건이 없으면
+            none += 1                                                                                                   # 요건 없음
+        else:
+            need += 1                                                                                                   # 조회 기록이 없거나 일부만 조회됨
+    parts: list[str] = [f"{name} {count}개" for name, count in (("요건 있음", has), ("요건 없음", none), ("확인 필요", need)) if count]  # 개수가 있는 것만 "이름 N개"로
+    return f"후보 {len(codes)}개 수입 요건: {' · '.join(parts)}", "orange" if need else "gray"                                 # 확인 필요가 있으면 주황, 아니면 회색
+
+
+# ==============================================================
+# 화면의 진행 칸에 방금 끝난 단계의 결과 한 줄을 붙임. 화면 함수에 note 가 없거나 실패해도 처리는 계속한다
+# ==============================================================
+def tell_note(progress: Callable[[str], None] | None, note: tuple[str, str]) -> None:
+    if progress is None or not callable(getattr(progress, "note", None)):                                               # 알림 함수가 없거나 결과 줄을 받지 못하는 화면이면
+        return                                                                                                          # 아무것도 하지 않음
+    try:
+        progress.note(*note)                                                                                            # 화면 함수에 (문구, 색) 전달
+    except Exception as error:                                                                                          # 화면 쪽 실패는
+        logger.warning("진행 결과 표시 실패: %s", type(error).__name__)                                                         # 예외 종류만 남기고 처리는 계속
+
+
+# ==============================================================
+# 화면에 진행 단계를 알림. 알림 함수가 없거나 실패해도 처리는 계속한다
+# ==============================================================
+def tell(progress: Callable[[str], None] | None, step: str) -> None:
+    if progress is None:                                                                                                # 알림 함수가 없으면
+        return                                                                                                          # 아무것도 하지 않음
+    try:
+        progress(step)                                                                                                  # 화면 함수에 단계 이름 전달
+    except Exception as error:                                                                                          # 화면 쪽 실패는
+        logger.warning("진행 단계 표시 실패: %s", type(error).__name__)                                                         # 예외 종류만 남기고 처리는 계속
+
+
 # ==============================================================
 # 요청 한 건의 입력 확인 → 자원 생성 → Workflow 조립·실행 → 결과 조립 → 자원 정리를 직접 수행하는 Controller
 # Oracle Repository 한 개를 만들고, 응답 직전에 최신 데이터 사용 정책으로 결과를 다시 확인한다.
@@ -129,10 +224,12 @@ class TradeController:
     # 반환값에는 요청 ID와 추적이 활성화된 경우 Trace 식별 정보가 포함된다.
     # technique 는 공개 시그니처 호환을 위해 유지하며, 값이 있으면 입력 정리·자원 생성 전에 NotImplementedError 로 거절한다.
     # 고급 RAG 기법은 새 검색 계층에 연결되지 않았다. Trace 메타데이터에는 technique=None 으로 기록한다.
+    # reuse 는 같은 상담에서 이어서 답할 때 앞 결과의 search_reuse, progress 는 진행 단계를 받을 화면 함수다(둘 다 없어도 된다).
     # endregion
     # ==============================================================
     def answer(self, question: str, *, search_only: bool = False, technique: str | None = None,
-               choices: ChoiceAnswers | None = None) -> TradeResult:
+               choices: ChoiceAnswers | None = None, reuse: SearchReuse | None = None,
+               progress: Callable[[str], None] | None = None) -> TradeResult:
         if technique:                                                                                                   # 고급 검색 보조 코드가 현재 Workflow에 연결되지 않아 요청을 거절
             raise NotImplementedError(TECHNIQUE_MESSAGE)                                                                # 미연결 기능 요청은 Oracle·LLM 자원을 만들기 전에 호출자에게 알림
 
@@ -159,16 +256,21 @@ class TradeController:
             # 연결 풀·Driver·OpenAI Client 는 프로세스에서 공유하므로 요청이 만들지도 닫지도 않는다. 요청마다 새로 만드는 것은 검색 객체(정책 스냅샷)와 Workflow 이다.
             # --------------------------------------------------------------
             try:
+                tell(progress, SETUP_STEP)                                                                              # 화면: 자료·모델 준비 (첫 실행은 오래 걸림)
                 repository, client = shared_resources()                                                                 # 공유 Oracle Repository 와 OpenAI Client(연결 풀은 프로세스 단위)
                 search: TradeSearchService = TradeSearchService(client, repository)                                     # Planner와 Retrieval Agent가 같은 정책 스냅샷을 쓰는 검색 객체
                 workflow = self.create_workflow(client, search)                                                         # Agent Service를 조립한 Workflow 생성
                 performance.stages["setup"] = perf_counter() - started                                                  # Controller 초기화(자원·Workflow 조립) 시간
                 workflow_started = perf_counter()                                                                       # Workflow 실행 시간 측정 시작
-                state: TradeState = workflow.run(question, search_only, choices=choices)                                # Agent 실행과 분기는 조립한 Workflow에 위임
+                state: TradeState = workflow.run(question, search_only, choices=choices, reuse=reuse, progress=progress)  # Agent 실행과 분기는 조립한 Workflow에 위임
                 performance.stages["workflow"] = perf_counter() - workflow_started                                      # Agent 실행 전체 시간
-                performance.agents = [{"agent": entry["agent"], "seconds": entry["seconds"]} for entry in state.get("agent_log", [])]  # Agent별 실행 시간
+                performance.agents = [{"agent": entry["agent"], "seconds": entry["seconds"]}                            # Agent별 실행 시간
+                                      | {key: True for key in ("early", "reused") if entry.get(key)}                    # 미리 시작한 결과·앞 차례 결과를 썼으면 표시
+                                      for entry in state.get("agent_log", [])]
                 result_started = perf_counter()                                                                         # 결과 조립·정책 재확인 시간 측정 시작
+                tell(progress, RESULT_STEP)                                                                             # 화면: 관세율·수입 요건을 읽어 결과 정리
                 result: TradeResult = self.build_result(state, repository, search)                                      # 화면·CLI가 읽을 결과 조립과 최종 정책 서명 확인
+                tell_note(progress, result_note(result))                                                                # 화면: 수입 요건 조회 결과 한 줄
                 performance.stages["result"] = perf_counter() - result_started                                          # 결과 조립과 정책 재확인 시간
                 result_status = result["status"]                                                                        # 성능 기록에 남길 응답 상태
                 performance.verification = result.get("verification_history", [])                                       # 터미널 요약에 쓸 검증 이력
@@ -263,13 +365,17 @@ class TradeController:
         result |= {"analysis": state.get("analysis"), "plan": state.get("plan"), "reference": state.get("reference"),   # 검색 설명과 Agent 실행 기록을 공통 반환 형식에 추가
                    "agent_log": state.get("agent_log", []), "llm_usage": state.get("llm_usage"),
                    "recovery": state.get("recovery")}
+        result["requirements"] = None if hidden else customs_requirements(repository, result.get("hs_candidates") or [])  # 후보의 수입 요건(DB 값)
+        result["national_codes"] = {} if hidden else national_codes(repository, search.policy, result)                  # 후보 6자리 아래 10자리 세번(DB 값)
+        result["heading_sixes"] = {} if hidden else heading_sixes(repository, search.policy, result)                    # 후보 호 아래 6자리 (6자리 질문 보기, DB 값)
         result |= {"rule_path": None if hidden else state.get("rule_path"), "badge": None if hidden else state.get("badge"),  # 규정 단계 경로·근거 등급
-                   "branch_points": [] if hidden else state.get("branch_points") or [], "choices": state.get("choices") or {}}  # 갈림 지점과 이번 실행에 받은 사용자 답
+                   "branch_points": [] if hidden else state.get("branch_points") or [], "choices": state.get("choices") or {},  # 갈림 지점과 이번 실행에 받은 사용자 답
+                   "search_reuse": None if hidden else state.get("search_reuse")}                                         # 다음 차례가 다시 쓸 근거 검색 결과
 
         if repository.load_policy().signature != search.policy.signature:                                               # 처리 도중 정책이 갱신됐는지 최신 조회 결과와 최초 사용 정책을 비교
             result |= SEARCH_RESULT_EMPTY | {"status": "WITHHELD", "withheld_reason": "POLICY_CHANGED",                 # 정책이 바뀌면 이전 서명으로 수집한 근거·후보·답변 보조 자료를 모두 비움
                                              "answer": POLICY_CHANGED_ANSWER, "notices": [], "verification": None,
-                                             "rule_path": None, "badge": None, "branch_points": []}
+                                             "rule_path": None, "badge": None, "branch_points": [], "search_reuse": None}
         get_client().update_current_span(metadata={                                                                     # 사용자 원문 대신 종료 상태·복구 모드·사용량을 요청 관측에 추가
             "status": result["status"], "end_reason": result.get("withheld_reason") or result.get("blocked_reason"),
             "recovery": result["recovery"], "llm_usage": result["llm_usage"]})
@@ -283,5 +389,7 @@ class TradeController:
 @logged_request(LOG_PROJECT, LOG_MODULE, TradeController.MODE)
 @trace_request
 def answer_trade_question(question: str, *, search_only: bool = False, technique: str | None = None,
-                          choices: ChoiceAnswers | None = None) -> TradeResult:
-    return TradeController().answer(question, search_only=search_only, technique=technique, choices=choices)            # 함수형 진입점의 옵션을 객체 Controller에 전달하고 응답 반환
+                          choices: ChoiceAnswers | None = None, reuse: SearchReuse | None = None,
+                          progress: Callable[[str], None] | None = None) -> TradeResult:
+    return TradeController().answer(question, search_only=search_only, technique=technique, choices=choices,
+                                    reuse=reuse, progress=progress)            # 함수형 진입점의 옵션을 객체 Controller에 전달하고 응답 반환

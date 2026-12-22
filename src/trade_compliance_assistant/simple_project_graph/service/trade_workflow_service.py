@@ -5,9 +5,18 @@
                        └──(종료)──→ output_guard → END
 질문과 실행 결과에 따라 거치는 Agent 가 다릅니다. Agent 가 읽고 쓰는 State 항목은 AGENT_STATE 에 있고,
 선언하지 않은 항목을 쓰면 실행을 중단합니다. 객체는 요청마다 새로 만들므로 요청 사이에 상태가 섞이지 않습니다.
+
+답을 빨리 내려고 서로 기다릴 필요가 없는 일은 미리 시작해 겹쳐 돌린다 (노드 순서·안전 검사 순서는 그대로):
+    입력 검사 ∥ 질문 분석 · 규정 단계 ∥ 근거 검색·그래프 · 문서 검사 ∥ 답변 생성 · 검증 ∥ 출력 검사
+미리 한 일의 결과는 앞 검사를 통과했을 때만 쓰고, 검사에 걸리면 버린다. 이어서 답하는 차례는 물품이 같으면
+앞 차례의 근거 검색·그래프 결과를 다시 쓴다(search_reuse).
 """
 
 import logging                                                                                                            # Agent 실행 단계와 실패 원인을 터미널에 기록
+import re                                                                                                                 # 물품 이름 비교 전에 공백·기호를 지움
+from collections.abc import Callable                                                                                      # 화면에 진행 단계를 알리는 함수 타입
+from concurrent.futures import Future, ThreadPoolExecutor                                                                 # 미리 시작하는 일(질문 분석·규정 단계·안전 검사)을 다른 스레드에서 실행
+from contextvars import copy_context                                                                                      # 미리 한 일도 같은 요청의 성능 기록·Trace 에 남도록 컨텍스트를 넘김
 from time import perf_counter                                                                                             # Agent별 처리 시간을 측정
 
 from langchain_core.callbacks import BaseCallbackHandler                                                                  # LLM 실행 callback으로 사용량 응답을 수신
@@ -18,7 +27,7 @@ from langgraph.graph.state import CompiledStateGraph                            
 
 from . import trade_supervisor_service as supervisor                                                                      # State를 읽고 다음 Agent를 고르는 규칙
 from ..model.agent_state_model import (AgentLogEntry, AgentNode, AgentWork, DataRestriction, GuardResult, LlmUsage, SearchPlan,
-                                        SupervisorUpdate, TradeState, VerificationReport)                                 # Agent 공유 자료형. TradeState 는 Supervisor 와 순환하지 않도록 model 에 둔다
+                                        SearchReuse, SupervisorUpdate, TradeState, VerificationReport)                    # Agent 공유 자료형. TradeState 는 Supervisor 와 순환하지 않도록 model 에 둔다
 from ..model.evidence_model import CaseDocument, EvidenceDocument, RagDocument, TariffDocument                            # 근거 문서 자료형
 from ..model.search_model import HsCandidate                                                                              # 구성품별 HS 후보 자료형
 from ..model.graph_model import GraphSearchResult, GraphTrace                                                             # 그래프 탐색 결과 자료형
@@ -30,9 +39,9 @@ from .trade_answer_service import (POLICY_WITHHELD_ANSWER, WITHHELD_ANSWER, Trad
 from .trade_graph_search_service import TradeGraphSearchService, relations_of                                             # Graph Agent의 탐색 구현과 Oracle 원문이 연결된 관계 설명을 가져옴
 from .trade_guard_service import BLOCKED_ANSWER, TradeGuardService                                                        # 질문·문서·최종 답변 안전 검사
 from .trade_planner_service import TradePlannerService                                                                    # 질문 분석과 검색 계획 수립
-from .trade_search_service import TradeSearchService                                                                      # 문서·HS 코드·관세 자료 검색
+from .trade_search_service import TradeSearchService, pick_sixes                                                          # 문서·HS 코드·관세 자료 검색, 고른 6자리 반영
 from .trade_verification_service import TradeVerificationService                                                          # 생성 답변의 근거와 정책 검증
-from .trade_evidence_grade_service import ADVANCE_RULING, GRADE_LABELS, answer_badge, branch_points, final_grades, grade_candidates  # 근거 등급·갈림 지점·사전심사 안내
+from .trade_evidence_grade_service import ADVANCE_RULING, GRADE_LABELS, GRADE_NOTES, answer_badge, branch_points, final_grades, grade_candidates  # 근거 등급·갈림 지점·사전심사 안내
 from .trade_rule_navigation_service import RuleNavigator, question_with_facts, tidy_choices, with_said                    # 규정 단계(류 → 주 → 호)와 사용자 답 붙이기
 from ..config import HS_NAME_TOP_K, RULE_NOTE_BUDGET, RULE_NOTE_UNITS                                                     # 품명 검색·규정 문서 상한
 from ..model.rule_model import ChoiceAnswers, RulePath                                                                    # 사용자 답과 규정 단계 결과
@@ -43,6 +52,85 @@ logger = logging.getLogger(__name__)                                            
 OUT_OF_SCOPE_ANSWER = "품목분류, 관세율표 해석 규정, 관세율에 대한 질문에만 답할 수 있습니다."                                                         # 업무 범위 밖 질문을 안전하게 종료할 때 사용하는 안내
 STEP_LIMIT_ANSWER = "처리 단계가 상한을 넘어 답변을 보류합니다."                                                                            # Supervisor 배정 횟수 제한을 넘었을 때 반환할 문구
 RECURSION_LIMIT = 50                                                                                                      # Supervisor 상한보다 넉넉한 그래프 안전장치
+EARLY_WORKERS = 3                                                                                                         # 미리 시작하는 일을 동시에 돌리는 스레드 수 (한 요청에 겹치는 일은 많아야 2개)
+REUSE_PLAN_KEYS = ("search", "graph", "rule_first", "wider", "targets", "concept")                                        # 이 계획 값이 앞 차례와 같아야 검색·그래프 결과를 다시 쓴다
+
+# 화면에 보일 진행 단계 (다음에 도는 노드 → 실제 구성 요소 이름). 코드에 있는 단계만 적는다 (2026-12-22 사용자 요청)
+STEP_LABELS = {"said": "입력 말 나누기: 사실·질문·모름 (LLM)",                                                                        # 입력창에 쓴 말을 나누는 모델 호출
+               "input_guard": "입력 가드레일 (Guardrails) · 질문 분석 함께 시작",                                                       # 입력 안전 검사 (질문 분석은 다른 스레드에서 미리 시작)
+               "planner": "질문 분석·검색 계획 (Planner · LLM)",                                                                  # 질문 분석과 검색 계획
+               "retrieval_agent": "관세청 분류 고시·해석 규정 검색 (Retrieval · 키워드+벡터)",                                              # 관세청 분류 고시·해석 규정 검색
+               "graph_agent": "고시 사이 관계 따라가기 (Graph Agent · Neo4j)",                                                      # 재변경·관련 고시 관계 탐색
+               "rule_agent": "규정 탐색: 류 → 부·류의 주 → 호 (Rule Agent · LLM)",                                                  # 규정 단계로 후보 호와 갈림 질문
+               "data_agent": "HS 후보 선정·관세율 조회 (Data Agent · Neo4j)",                                                      # HS 후보와 관세율 SQL 조회
+               "answer_agent": "답변 작성 + 근거 자료 가드레일 (Answer Agent)",                                                       # 답변 작성과 근거 문서 지시문 검사
+               "verification_agent": "근거 검증 (Verification Agent)",                                                        # 답변이 근거와 맞는지 검증
+               "output_guard": "출력 가드레일 (Guardrails) · 근거 등급"}                                                            # 출력 안전 검사와 근거 등급 확정
+GRADE_NAMES = {"A": "고시 일치", "B": "고시 유사", "C": "관세율표 기준", "보류": "확인 필요"}                                                 # 결과 줄에 쓰는 근거 등급 이름
+VERDICT_NAMES = {"supported": "근거와 일치", "unsupported": "근거에 없는 주장", "insufficient": "근거 부족",                              # 검증 판정 코드 -> 화면 이름
+                 "conflicting": "근거끼리 모순", "unavailable": "검증 실행 실패", "policy_violation": "정책 위반",
+                 "invalid_data": "조회 결과 오류"}                                                                              # 검증 판정 이름
+STOP_NAMES = {"unsafe_input": "위험한 질문으로 판단해 멈춤", "out_of_scope": "품목분류·관세와 무관한 질문이라 멈춤",                                  # 가드레일이 멈춘 이유 코드 -> 쉬운 말
+              "unsafe_document": "검색 자료에 모델을 조종하는 지시문이 있어 멈춤", "unsafe_output": "답변이 안전 검사에 걸려 내보내지 않음"}
+
+
+# ==============================================================
+# 노드 하나가 끝났을 때 화면 진행 칸에 붙일 짧은 결과 (State 값으로만, 원문·프롬프트는 쓰지 않음)
+#   반환 (문구, 색) 또는 None. 색은 gray(보통)·green(통과)·red(멈춤)·orange(다시)
+# ==============================================================
+def step_result(node: str, update: dict, before: dict) -> tuple[str, str] | None:
+    reason: str = update.get("blocked_reason") or update.get("withheld_reason") or ""                                     # 이 노드가 남긴 차단·보류 사유 (없으면 빈 문자열)
+    if update.get("status") in ("BLOCKED", "WITHHELD") and reason in STOP_NAMES:                                          # 가드레일이 멈춘 경우: 어느 검사가 왜
+        return STOP_NAMES[reason], "red"                                                                                  # 어느 검사가 왜 멈췄는지 빨간 글씨로
+    if node == "input_guard":                                                                                             # 입력 가드레일을 통과했으면
+        return "통과", "green"                                                                                              # 통과 (초록)
+    if node == "planner":                                                                                                 # 질문 분석·계획 노드
+        plan: dict | None = update.get("plan")                                                                            # 이번 계획 (범위 밖이면 None)
+        if plan is None:                                                                                                  # 계획이 없으면
+            return "업무 범위 밖으로 판단", "red"                                                                                  # 업무 범위 밖
+        work: list[str] = [name for key, name in (("search", "고시·규정 검색"), ("rule_navigation", "규정 탐색"),                   # 계획에서 켜진 일만 이름으로
+                                                 ("data", "HS 후보·세율 조회")) if plan.get(key)]
+        head: str = "검색 범위를 넓혀 다시 계획" if plan.get("wider") else "계획"                                                      # 재검색이면 범위를 넓힌 계획
+        return f"{head}: {' → '.join(work) or '검색 없음'}", "gray"                                                           # "계획: A → B"
+    if node == "retrieval_agent":                                                                                         # 고시·규정 검색 노드
+        evidence: list = update.get("evidence") or []                                                                     # 검색된 근거 문서
+        cases: list[str] = [doc["id"].removeprefix("CASE:") for doc in evidence if doc.get("kind") == "case"]             # 관세청 분류 고시 연번 목록 (CASE:연번에서 앞부분 뺌)
+        rules: int = sum(1 for doc in evidence if doc.get("kind") == "rule")                                              # 해석 규정 문서 수
+        first: str = f" (연번 {cases[0]}{' 외' if len(cases) > 1 else ''})" if cases else ""                                 # 첫 연번과 "외"
+        return f"관세청 분류 고시 {len(cases)}건{first} · 해석 규정 {rules}건", "gray"                                                 # 고시 N건 · 규정 N건
+    if node == "graph_agent":                                                                                             # 고시 관계 탐색 노드 (그래프 패키지에만 있음)
+        found: int = len(update.get("graph_documents") or [])                                                             # 관계를 따라 더 읽은 고시 문서 수
+        return f"관계를 따라 고시 {found}건 더 읽음", "gray"                                                                         # 그래프에서 더 읽은 고시 수
+    if node == "rule_agent":                                                                                              # 규정 탐색 노드
+        path: dict = update.get("rule_path") or {}                                                                        # 류 → 주 → 호 경로
+        headings: list[str] = [row["heading"] for row in path.get("headings") or []]                                      # 고른 호 4자리 목록
+        shown: str = f" ({' · '.join(headings[:3])}{' 외' if len(headings) > 3 else ''})" if headings else ""              # 호는 3개까지 보이고 나머지는 "외"
+        return (f"류 {len(path.get('chapters') or [])}개 → 호 {len(headings)}개{shown} · 갈림 질문 {len(path.get('questions') or [])}개"  # 류 수 → 호 수 · 갈림 질문 수 (모델 대신 다른 방법을 썼으면 덧붙임)
+                + (" · 모델 대신 다른 방법 씀" if path.get("fallback") else "")), "gray"
+    if node == "data_agent":                                                                                              # HS 후보·관세율 조회 노드
+        candidates: list[str] = list(dict.fromkeys(f"{row['hs6'][:4]}.{row['hs6'][4:]}" for row in update.get("hs_candidates")  # 후보 6자리를 8482.10 꼴로 (이 노드가 안 바꿨으면 앞 State 값)
+                                                   or before.get("hs_candidates") or [] if row.get("hs6")))
+        tariffs: int = len(update.get("tariffs") or [])                                                                   # 관세율 문서 수
+        names: str = f": {' · '.join(candidates[:3])}{' 외' if len(candidates) > 3 else ''}" if candidates else ""         # 후보 번호는 3개까지
+        return f"후보 {len(candidates)}개{names} · 관세율 {tariffs}건", "gray"                                                   # 후보 N개: 번호 · 관세율 N건
+    if node == "answer_agent":                                                                                            # 답변 작성 노드
+        checked: bool = before.get("recovery") not in ("regenerate", "template_fallback")                                 # answer_work 와 같은 조건으로 근거 자료 검사를 돌림
+        mode: str = "정형 답변 (모델 호출 없음)" if update.get("answer_mode") == "template" else "모델로 작성"                           # 정형 답변인지 모델 답변인지
+        return mode + (" · 근거 자료 가드레일 통과" if checked else " · 앞 검증 지적 반영해 다시 씀"), "gray"                                  # 근거 자료 검사를 돌렸는지까지
+    if node == "verification_agent":                                                                                      # 근거 검증 노드
+        report: dict = update.get("verification") or {}                                                                   # 이번 검증 판정
+        verdict: str = report.get("verdict") or ""                                                                        # 판정 코드
+        count: str = f" ({report['attempts']}번째)" if (report.get("attempts") or 1) > 1 else ""                            # 두 번째 검증부터 횟수 표시
+        if verdict == "supported":                                                                                        # 근거와 맞으면
+            return f"근거와 일치{count}", "green"                                                                              # 초록
+        problems: int = len(report.get("problems") or [])                                                                 # 걸린 문제 수
+        return f"{VERDICT_NAMES.get(verdict, verdict)} {problems}건{count} → 다시 검색·작성하거나 보류", "orange"                     # 판정 이름·문제 수 (Supervisor 가 다시 할지 보류할지 정함)
+    if node == "output_guard":                                                                                            # 출력 가드레일 노드
+        if before.get("status") != "ANSWERED":                                                                            # 보류·차단이면 출력 검사는 돌지 않음
+            return f"답변 보류라 검사 건너뜀{' · 근거 등급 ' + GRADE_NAMES[update['badge']] if update.get('badge') in GRADE_NAMES else ''}", "gray"  # 보류면 출력 검사를 돌리지 않음
+        grade: str = f" · 근거 등급 {GRADE_NAMES[update['badge']]}" if update.get("badge") in GRADE_NAMES else ""             # 확정된 근거 등급 이름
+        return f"통과{grade}", "green"                                                                                      # 통과 · 근거 등급
+    return None                                                                                                           # 결과를 붙이지 않는 노드 (Supervisor 등)
 
 # 재변경 후보를 확정 이력으로 읽지 않도록 프로그램이 직접 알린다 (LLM 문장에 맡기지 않음)
 
@@ -54,6 +142,47 @@ def graph_notices(graph: GraphTrace | None) -> list[str]:
     candidates = any(not path["confirmed"] for step in (graph or {}).get("traversals", [])
                      for path in step["paths"] if path.get("evidence_id"))
     return ["재변경 후보는 같은 종전공문을 인용한 결정일 뿐이며 확정된 법적 변경 이력이 아닙니다."] if candidates else []
+
+
+# ==============================================================
+# 물품 이름을 비교하기 좋게 공백·기호를 지우고 소문자로
+# ==============================================================
+def squash_name(text: str) -> str:
+    return re.sub(r"[\W_]+", "", text or "").lower()                                                                      # 글자·숫자만 남김 (한글 포함)
+
+
+# ==============================================================
+# 이름 둘이 같은 물품인지: 같거나, 한쪽이 다른 쪽 끝에 붙은 꾸밈만 더한 경우
+# 한국어 물품 이름은 핵심 명사가 끝에 온다. "플라스틱 병에 담긴 레몬주스"는 "레몬주스"와 같은 물품으로 보고,
+# "휴대폰 케이스"와 "휴대폰"은 끝 명사가 달라 다른 물품으로 본다.
+# ==============================================================
+def same_name(old: str, new: str) -> bool:
+    before, after = squash_name(old), squash_name(new)                                                                    # 비교용 이름
+    return bool(before and after) and (after.endswith(before) or before.endswith(after))                                  # 빈 이름은 같다고 보지 않음
+
+
+# ==============================================================
+# 앞 차례와 이번 차례의 질문 분석이 같은 물품을 가리키는지 (이어서 답할 때 앞 검색 결과를 다시 쓸지 정함)
+# 물품 이름·구성품이 같은 물품이고, 질문 종류·질문에 적힌 HS 코드·고시 연번이 그대로일 때만 True.
+# 사용자가 새로 알려 준 사실로 물품 자체가 바뀌면("사실 휴대폰 케이스예요") False 라서 처음부터 다시 검색한다.
+# ==============================================================
+def same_goods(old: dict, new: dict, names: bool = True) -> bool:
+    if old.get("question_kind") != new.get("question_kind"):                                                              # 물품 질문 ↔ 개념 질문이 바뀜
+        return False
+
+    for key in ("hs_codes", "entry_numbers"):                                                                             # 검색 시작점을 바꾸는 값은 그대로여야 함
+        if sorted(map(str, old.get(key) or [])) != sorted(map(str, new.get(key) or [])):
+            return False
+
+    if not names:                                                                                                         # 이름 비교 없이 질문 종류·HS 코드·고시 연번만
+        return True
+
+    if not same_name(old.get("goods", ""), new.get("goods", "")):                                                         # 대표 물품
+        return False
+    before: list[str] = [part for part in old.get("components") or [] if squash_name(part)]                               # 앞 차례 구성품
+    after: list[str] = [part for part in new.get("components") or [] if squash_name(part)]                                # 이번 차례 구성품
+    return (all(any(same_name(one, other) for other in before) for one in after)
+            and all(any(same_name(one, other) for other in after) for one in before))                                     # 구성품이 서로 빠짐없이 대응
 
 
 # Agent 별 State 책임: (읽는 항목, 쓰는 항목)
@@ -117,6 +246,23 @@ class UsageMeter(BaseCallbackHandler):
 
 
 # ==============================================================
+# 앞 차례의 근거 검색·그래프 결과를 이번 차례에 다시 쓰지 못하는 이유 (다시 써도 되면 빈 문자열)
+# 같은 데이터 사용 정책, 같은 검색 계획 값(REUSE_PLAN_KEYS), 같은 물품(same_goods)이어야 다시 쓴다.
+# ==============================================================
+def reuse_blocker(reuse: SearchReuse, signature: str, plan: SearchPlan, analysis: dict, clicked_only: bool = False) -> str:
+    if reuse["signature"] != signature:
+        return "데이터 사용 정책이 바뀜"
+
+    if any(reuse["plan"].get(key) != plan.get(key) for key in REUSE_PLAN_KEYS):
+        return "검색 계획이 바뀜"
+    if same_goods(reuse["analysis"], analysis):
+        return ""
+    if clicked_only and same_goods(reuse["analysis"], analysis, names=False):                                             # 화면에서 고른 답만 더했으면 같은 물품(모델이 이름만 바꿔 쓴 것)
+        return ""
+    return "물품이 바뀜"
+
+
+# ==============================================================
 # 선택된 HS 후보와 원문 결정 사례를 비교 대상별 근거로 확정
 #   입력: Planner 대상 목록, Agent가 고른 후보, Oracle 결정 사례
 #   반환: 대상별로 선택 근거와 결정 코드가 동시에 일치한 사례 ID
@@ -151,6 +297,15 @@ class TradeWorkflowService:
     guard: TradeGuardService                                                                                              # 질문·문서·검증된 답변의 안전 검사
     stage: str                                                                                                            # 오류 로그가 보여 줄 현재 노드 이름
     usage: UsageMeter                                                                                                     # LangGraph 실행 콜백으로 등록하는 요청별 토큰 집계
+    pool: ThreadPoolExecutor | None                                                                                       # 미리 시작하는 일을 돌리는 스레드 (처음 쓸 때 만들고 run 이 끝날 때 닫음)
+    early: list[Future]                                                                                                   # 이번 요청에서 미리 시작한 일 전부 (끝날 때 남은 일을 기다림)
+    early_plan: Future | None                                                                                             # 입력 검사와 함께 시작한 질문 분석·계획
+    early_path: tuple[RuleNavigator, Future] | None                                                                       # 근거 검색과 함께 시작한 규정 단계
+    early_output: tuple[str, Future] | None                                                                               # 검증과 함께 시작한 출력 검사 (검사한 답변, 결과)
+    reuse: SearchReuse | None                                                                                             # 앞 차례의 근거 검색·그래프 결과 (이어서 답하는 차례만)
+    reused: SearchReuse | None                                                                                            # 다음 차례에 넘길 이번 차례의 근거 검색·그래프 결과
+    marks: dict[str, dict[str, bool]]                                                                                     # Agent 실행 기록에 덧붙일 표시 (미리 시작함·다시 씀)
+    progress: Callable[[str], None] | None                                                                                # 화면에 진행 단계를 알리는 함수 (없으면 알리지 않음)
 
     # ==============================================================
     # Controller가 조립한 Oracle 검색·그래프 탐색·답변·검증·안전 검사 객체를 주입받음
@@ -166,17 +321,40 @@ class TradeWorkflowService:
         self.guard = guard                                                                                                # 질문·근거·응답 안전 검사 담당
         self.stage = "input_guard"                                                                                        # 오류 로그의 실패 단계
         self.usage = UsageMeter()                                                                                         # 실행 설정의 callbacks에 전달할 요청 단위 토큰 집계
+        self.reset_early()                                                                                                # 미리 할 일·앞 차례 결과·진행 알림을 비움
+        self.progress = None
+
+    # ==============================================================
+    # 요청 한 건이 쓰는 미리 할 일·앞 차례 결과 표시를 비움 (생성할 때와 run 을 시작할 때)
+    # ==============================================================
+    def reset_early(self) -> None:
+        self.pool, self.early = None, []                                                                                  # 스레드는 미리 할 일이 생길 때 만듦
+        self.early_plan = self.early_path = self.early_output = None
+        self.reuse = self.reused = None
+        self.clicked_only = False
+        self.marks = {}
 
     # ==============================================================
     # 그래프 실행
     # 질문과 검색 전용 여부를 초기 State로 전달한 뒤 최종 State와 토큰 집계를 반환
     # 현재 technique는 Graph 실행 설정에 전달하지 않는다.
     # 고급 RAG 기법은 새 검색 계층에 연결되지 않아 읽지 않으며, Controller 와 호출 시그니처를 맞추려고 유지한다.
+    # reuse 는 이어서 답하는 차례에 화면이 넘기는 앞 차례의 근거 검색·그래프 결과이고, progress 는 진행 단계를 받을 함수다.
+    # 노드는 stream 으로 하나씩 돌려 노드 사이마다 progress 를 부른다(호출한 스레드에서 부르므로 화면을 바로 고칠 수 있다).
+    # 끝날 때 이번 차례의 근거 검색·그래프 결과를 search_reuse 로 덧붙인다(차단·범위 밖이면 None).
     # ==============================================================
     def run(self, question: str, search_only: bool = False, technique: str | None = None,
-            choices: ChoiceAnswers | None = None) -> TradeState:
+            choices: ChoiceAnswers | None = None, reuse: SearchReuse | None = None,
+            progress: Callable[[str], None] | None = None) -> TradeState:
+        self.reset_early()
+        self.reuse, self.progress = reuse, progress                                                                       # 앞 차례 결과와 진행 알림 함수
+        self.clicked_only = bool(choices) and not (choices or {}).get("said")                                             # 화면에서 고른 답만 더했는지(입력창에 쓴 말 없음)
+
         if choices and choices.get("said"):                                                                               # 입력창에 직접 쓴 말이 있으면 사실·질문·모름으로 나눔 (모델 1번)
+            self.announce("said")
             choices = with_said(self.planner.client, choices)
+            self.note((f"사실 {len(choices.get('turn_facts') or [])}개 · 질문 {len(choices.get('turn_questions') or [])}개 · "  # 나눈 결과 개수를 입력 말 나누기 단계에 붙임
+                       f"모름 {len(choices.get('turn_unknowns') or [])}개", "gray"))
         choices = tidy_choices(choices) if choices else {}                                                                # 같은 답 한 번·반대 답 정리·최근 상한
 
         if choices:                                                                                                       # 이어서 답하는 차례면 무엇이 붙었는지 한 줄 (PC 로그로 입력창 말 나누기가 돌았는지 확인)
@@ -187,9 +365,75 @@ class TradeWorkflowService:
         compile_started = perf_counter()                                                                                  # StateGraph 조립·compile 시간 측정 시작
         graph: CompiledStateGraph = self.build()                                                                          # 요청마다 새로 조립해 compile(재사용하지 않음)
         add_stage("compile", perf_counter() - compile_started)                                                            # compile 시간(workflow 단계 시간 안에 포함됨)
-        state = graph.invoke({"question": question, "search_only": search_only, "choices": choices},                      # 시작 State에는 외부 입력만 넣음
-                             config={"callbacks": [self.usage], "recursion_limit": RECURSION_LIMIT})                      # callback과 최종 순환 상한을 실행 설정으로 전달
-        return {**state, "llm_usage": self.usage.totals}                                                                  # **state 복사 뒤 사용량 결과 키를 덧붙임
+        state: TradeState = {}                                                                                            # 마지막 노드까지 돈 State (stream 의 values)
+        self.announce("input_guard")
+
+        try:
+            for mode, chunk in graph.stream({"question": question, "search_only": search_only, "choices": choices},       # 시작 State에는 외부 입력만 넣음
+                                            config={"callbacks": [self.usage], "recursion_limit": RECURSION_LIMIT},       # callback과 최종 순환 상한을 실행 설정으로 전달
+                                            stream_mode=["updates", "values"]):                                           # 노드가 끝날 때마다 바뀐 값과 전체 State 를 받음
+                if mode == "values":
+                    state = chunk                                                                                         # 마지막 values 가 invoke 의 반환값과 같음
+                    continue                                                                                              # values 는 State 만 갱신하고 다음 조각으로
+                for node, update in chunk.items():                                                                        # 끝난 노드의 결과를 그 단계 줄에 붙임
+                    if node != "supervisor" and isinstance(update, dict):                                                 # Agent·가드레일 노드가 끝났으면
+                        self.note(step_result(node, update, state))                                                       # State 값으로 만든 결과 한 줄을 화면에
+                if next_agent := (chunk.get("supervisor") or {}).get("next_agent"):                                       # Supervisor 가 다음 Agent 를 고르면 화면에 알림
+                    self.announce("output_guard" if next_agent == "finish" else next_agent)
+        finally:
+            self.finish_early()                                                                                           # 쓰지 않고 남은 미리 한 일을 기다려 정리
+        hidden = state.get("status") == "BLOCKED" or state.get("withheld_reason") == "out_of_scope"                       # 차단·범위 밖이면 다음 차례에 넘기지 않음
+        return {**state, "llm_usage": self.usage.totals, "search_reuse": None if hidden else self.reused}                 # **state 복사 뒤 사용량과 다음 차례에 넘길 검색 결과를 덧붙임
+
+    # ==============================================================
+    # 화면에 지금 도는 단계를 알림 (화면 함수가 실패해도 답변 처리는 계속)
+    # ==============================================================
+    def announce(self, step: str) -> None:
+        if self.progress is None or step not in STEP_LABELS:
+            return
+        try:
+            self.progress(STEP_LABELS[step])
+        except Exception as error:
+            logger.warning("진행 단계 표시 실패: %s", type(error).__name__)                                                       # 표시만 실패한 것이라 요청은 그대로 진행
+
+    # ==============================================================
+    # 방금 끝난 단계에 결과 한 줄을 붙임 (화면 함수에 note 가 있을 때만, 실패해도 처리는 계속)
+    # ==============================================================
+    def note(self, result: tuple[str, str] | None) -> None:
+        if result is None or not callable(getattr(self.progress, "note", None)):                                          # 붙일 결과가 없거나 결과 줄을 받지 못하는 화면이면
+            return                                                                                                        # 아무것도 하지 않음
+        try:
+            self.progress.note(*result)                                                                                   # 화면 함수에 (문구, 색) 전달
+        except Exception as error:                                                                                        # 화면 쪽 실패는
+            logger.warning("진행 결과 표시 실패: %s", type(error).__name__)                                                       # 예외 종류만 남기고 처리는 계속
+
+    # ==============================================================
+    # 서로 기다릴 필요가 없는 일을 다른 스레드에서 미리 시작 (같은 요청의 성능 기록·Trace 컨텍스트를 그대로 넘김)
+    # 반환한 Future 의 result() 가 결과를 기다리고, 일에서 난 예외를 그대로 다시 던진다.
+    # ==============================================================
+    def start_early(self, work: Callable[..., object], *args: object) -> Future:
+        if self.pool is None:                                                                                             # 처음 미리 할 일이 생길 때 스레드를 만듦
+            self.pool = ThreadPoolExecutor(max_workers=EARLY_WORKERS, thread_name_prefix="trade-early")
+        future: Future = self.pool.submit(copy_context().run, work, *args)                                                # 요청 ID·성능 기록·Trace 를 작업 스레드에 전달
+        self.early.append(future)
+        return future
+
+    # ==============================================================
+    # 요청이 끝날 때 미리 시작한 일을 모두 기다리고 스레드를 닫는다
+    # 앞 검사에 걸리거나 답을 다시 써서 쓰지 않은 일도 끝까지 기다려, 요청이 끝난 뒤 성능 기록이 바뀌지 않게 한다.
+    # 쓰지 않은 일의 실패는 답변에 영향이 없으므로 종류만 기록한다(쓴 일의 실패는 그 노드에서 이미 예외로 올라갔다).
+    # ==============================================================
+    def finish_early(self) -> None:
+        for future in self.early:
+            try:
+                future.result()
+            except Exception as error:
+                logger.info("미리 시작한 일의 실패(결과를 쓰지 않았거나 이미 알림): %s", type(error).__name__)
+
+        if self.pool is not None:
+            self.pool.shutdown(wait=True)
+        self.pool, self.early = None, []
+        self.early_plan = self.early_path = self.early_output = None                                                      # 다음 run 에 남지 않게 비움 (search_reuse 로 넘길 reused 는 남김)
 
     # ==============================================================
     # Graph Agent를 포함한 노드를 등록하고 Edge를 연결해 실행 가능한 StateGraph를 컴파일
@@ -259,16 +503,20 @@ class TradeWorkflowService:
                           "document_ids": [doc["id"] for doc in update["graph_documents"]]}
             if "verification" in update:
                 entry["verdict"] = update["verification"]["verdict"]                                                      # 판정 본문 대신 판정 코드만 기록
+            entry |= self.marks.pop(name, {})                                                                             # 미리 시작한 결과(early)·앞 차례 결과(reused)를 썼는지
             get_client().update_current_span(metadata=entry)                                                              # 현재 Agent 관측에 구조화한 실행 기록을 부착
             return {**update, "steps": [name], "agent_log": [entry]}                                                      # 업무 결과에 실행 순서와 로그 항목을 병합
         return run                                                                                                        # decorator가 적용된 실행 함수를 LangGraph에 돌려줌
 
     # ==============================================================
     # 질문 Guardrails를 실행하고 범위 밖 질문의 종료 답변을 준비
+    # 입력 검사와 기다릴 필요가 없는 질문 분석·계획(Planner 의 첫 계획)을 미리 시작한다.
+    # 분석 결과는 검사를 통과해 Planner 가 배정될 때만 쓰고, 검사에 걸리면 버린다(모델 호출 1번은 이미 쓴 것).
     # ==============================================================
     @traced("input_guard", as_type="chain")
     def input_guard_node(self, state: TradeState) -> TradeState:
         self.stage = "input_guard"                                                                                        # 오류 로그의 현재 처리 노드
+        self.early_plan = self.start_early(self.planner.plan, state["question"])                                          # 질문 분석은 입력 검사와 같은 질문만 읽는다
         result = self.guard.check_input(state["question"])                                                                # 사용자 입력을 안전성·업무 범위 검사에 전달
         if result.get("withheld_reason") == "out_of_scope":
             result["answer"] = OUT_OF_SCOPE_ANSWER                                                                        # 범위 밖이면 고정 안내문을 결과에 추가
@@ -329,19 +577,68 @@ class TradeWorkflowService:
     # ==============================================================
     # Agent 별 작업
     # ==============================================================
+    # 첫 계획은 입력 검사와 함께 미리 시작한 결과를 쓴다(없으면 여기서 만듦). 같은 질문이라 결과도 같다.
+    # 계획에 규정 단계가 있으면 근거 검색·그래프를 기다리지 않고 규정 단계(류 → 주 → 호)를 바로 시작한다.
+    # 규정 단계는 질문·분석·사용자 답만 읽고 검색 결과는 읽지 않으므로 순서를 바꿔도 결과가 같다.
+    # ==============================================================
     def plan_work(self, state: TradeState) -> TradeState:
         if state.get("replan"):
             return {"plan": self.planner.replan(state["question"], state["plan"], state["previous_problems"]),
                     "replan": False}                                                                                      # 기존 계획·실패 이유를 넘기고 다음 Supervisor용 표시를 초기화
-        return self.planner.plan(state["question"])                                                                       # 첫 실행은 질문만 전달해 새 계획을 생성
+        early, self.early_plan = self.early_plan, None                                                                    # 미리 시작한 분석은 한 번만 쓴다
+        result: TradeState = early.result() if early else self.planner.plan(state["question"])                            # 첫 실행은 질문만 전달해 새 계획을 생성
+        self.marks["planner"] = {"early": True} if early else {}
+        plan: SearchPlan | None = result.get("plan")
+
+        if plan and plan.get("rule_navigation") and state.get("rule_path") is None:                                       # 규정 단계를 근거 검색과 함께 시작
+            navigator: RuleNavigator = self.navigator()
+            self.early_path = (navigator, self.start_early(navigator.navigate, state["question"],
+                                                           QuestionAnalysis(**result["analysis"]), state.get("choices")))
+        return result
+
+    # ==============================================================
+    # 규정 단계가 쓰는 탐색 객체 (요청이 쓰는 품명 행·청크 색인과 모델 Client)
+    # ==============================================================
+    def navigator(self) -> RuleNavigator:
+        corpus = self.search.corpus                                                                                       # 요청이 쓰는 품명 행·청크 색인
+        return RuleNavigator(self.search.client, corpus.headings, corpus.chunks,
+                             lambda query: corpus.search_headings(query, HS_NAME_TOP_K))                                  # 모델 실패 때 쓸 품명 검색(질문 → HS6 목록)
+
+    # ==============================================================
+    # 이어서 답하는 차례에 앞 차례의 근거 검색(retrieval)·그래프(graph) 결과를 다시 쓸 수 있으면 그 결과를 돌려준다
+    # 다시 쓰는 조건: 이번 요청의 첫 검색(재검색 아님)이고 reuse_blocker 가 막지 않을 때. 아니면 None 이라 처음부터 다시 찾는다.
+    # ==============================================================
+    def reusable(self, state: TradeState, part: str) -> dict | None:
+        reuse: SearchReuse | None = self.reuse                                                                            # 화면이 넘긴 앞 차례 결과
+
+        if not reuse or reuse.get(part) is None or state.get("recovery"):                                                 # 앞 결과가 없거나 이번 요청의 재검색
+            return None
+        reason: str = reuse_blocker(reuse, self.search.policy.signature, state["plan"], state["analysis"],
+                                    self.clicked_only)                                                                    # 다시 쓰지 않는 이유 (없으면 빈 문자열)
+
+        if reason:
+            logger.info("앞 차례 %s 결과를 쓰지 않고 다시 찾음: %s", part, reason)
+            return None
+        logger.info("앞 차례 %s 결과를 다시 씀 (같은 물품)", part)
+        self.marks[f"{part}_agent"] = {"reused": True}
+        return reuse[part]
 
     # ==============================================================
     # Planner 검색 범위를 Retrieval Service에 전달해 사례·규정 근거 조회
+    # 이어서 답하는 차례에 같은 물품이면 앞 차례의 검색 결과를 그대로 쓴다.
+    # 새로 찾은 결과는 다음 차례가 다시 쓸 수 있게 보관한다(search_reuse).
     # ==============================================================
     def retrieval_work(self, state: TradeState) -> TradeState:
         plan: SearchPlan = state["plan"]                                                                                  # 복구 계획일 수 있으므로 최신 계획 사용
-        return self.search.find_evidence(state["question"], QuestionAnalysis(**state["analysis"]), plan["queries"],
-                                         plan["rule_first"], plan["wider"], plan["targets"])                              # **는 분석 dict 키를 QuestionAnalysis 생성자 인자로 전달
+
+        if (carried := self.reusable(state, "retrieval")) is not None:                                                    # 앞 차례와 같은 물품
+            self.reused = self.reuse                                                                                      # 다음 차례에도 처음 검색한 차례의 결과와 분석을 넘김
+            return dict(carried)
+        found: TradeState = self.search.find_evidence(state["question"], QuestionAnalysis(**state["analysis"]), plan["queries"],
+                                                      plan["rule_first"], plan["wider"], plan["targets"])                 # **는 분석 dict 키를 QuestionAnalysis 생성자 인자로 전달
+        self.reused = {"signature": self.search.policy.signature, "analysis": state["analysis"],
+                       "plan": {key: plan.get(key) for key in REUSE_PLAN_KEYS}, "retrieval": dict(found), "graph": None}
+        return found
 
     # ==============================================================
     # 계획의 그래프 탐색 이름과 Oracle 결정 근거를 Graph Search Service에 전달
@@ -349,36 +646,52 @@ class TradeWorkflowService:
     # 실패·정책 제한은 각각의 안내를 gaps에 남긴다. DONE에 경로가 없어도 처리된 상태이므로 같은 배정에서 반복 호출하지 않는다.
     # ==============================================================
     def graph_work(self, state: TradeState) -> TradeState:
+        if (carried := self.reusable(state, "graph")) is not None:                                                        # 앞 차례와 같은 물품이면 그 탐색 결과를 씀
+            return {"graph": carried["graph"], "graph_documents": carried["graph_documents"],
+                    "code_names": {**(state.get("code_names") or {}), **carried["code_names"]},
+                    "gaps": [*(state.get("gaps") or []), *carried["gaps"]]}                                               # 앞 단계 품명·미확인 사유에 그래프 몫만 더함
         analysis: QuestionAnalysis = QuestionAnalysis(**state["analysis"])                                                # 분석 dict를 **로 펼쳐 검증된 Pydantic 객체로 복원
         cases = [doc for doc in state.get("evidence") or [] if doc["kind"] == "case"]                                     # 규정 문서는 빼고 결정 사례만 선택
         found: GraphSearchResult = self.graph.explore(state["question"], analysis, cases, state["plan"]["graph"],         # 현재 정책으로 탐색 원천을 제한하고 허용되는 Oracle 원문만 확보
                                                       self.search.policy)
-        gaps: list[str] = list(state.get("gaps") or [])
+        added: list[str] = []                                                                                             # 그래프가 더하는 미확인 사유
 
         if found["graph"]["status"] == "FAILED":
-            gaps.append("그래프 탐색에 실패해 결정 사이의 관계는 확인하지 못했습니다.")                                                             # 기술 실패는 정책 제한과 별도로 관계를 찾지 못한 이유로 기록
+            added.append("그래프 탐색에 실패해 결정 사이의 관계는 확인하지 못했습니다.")                                                            # 기술 실패는 정책 제한과 별도로 관계를 찾지 못한 이유로 기록
         elif found["graph"]["status"] == "RESTRICTED":
-            gaps.append("데이터 사용 정책에 따라 그래프 탐색을 하지 않았습니다.")                                                                # 실패와 구별하여 정책상 의도적으로 생략한 이유를 누락 목록에 기록
-        code_names: dict[str, str] = {**(state.get("code_names") or {}),                                                  # 기존 품명 맵에 그래프에서 추가로 읽은 사례의 코드 품명을 반영
-                                      **self.search.code_names(found["graph_documents"])}
-        return {**found, "code_names": code_names, "gaps": gaps}                                                          # Graph 상태·원문·품명·미확인 사유를 State 갱신값으로 반환
+            added.append("데이터 사용 정책에 따라 그래프 탐색을 하지 않았습니다.")                                                               # 실패와 구별하여 정책상 의도적으로 생략한 이유를 누락 목록에 기록
+        names: dict[str, str] = self.search.code_names(found["graph_documents"])                                          # 그래프에서 추가로 읽은 사례의 코드 품명
+
+        if self.reused is not None and found["graph"]["status"] == "DONE":                                                # 끝까지 탐색한 결과만 다음 차례에 넘김 (실패는 다시 시도)
+            self.reused = {**self.reused, "graph": {"graph": found["graph"], "graph_documents": found["graph_documents"],
+                                                    "code_names": names, "gaps": added}}
+        elif self.reused is not None:                                                                                     # 실패·제한이면 다음 차례는 검색부터 다시
+            self.reused = None
+        return {**found, "code_names": {**(state.get("code_names") or {}), **names},                                      # 기존 품명 맵에 그래프에서 추가로 읽은 사례의 코드 품명을 반영
+                "gaps": [*(state.get("gaps") or []), *added]}                                                             # Graph 상태·원문·품명·미확인 사유를 State 갱신값으로 반환
 
     # ==============================================================
     # 규정 단계: 류 → 부·류의 주 → 호로 후보 호를 좁히고 갈림 질문을 만든 뒤
     # 그 호 아래 번호와 사례 결정 번호에서 HS 후보를 고르고 근거 등급(검증 전)을 붙인다.
     # 재검색으로 후보·근거가 지워진 뒤에는 앞의 경로를 다시 쓰고 후보·주 근거만 새로 만든다(규정 단계 모델 호출 없음).
+    # 류 → 주 → 호 경로는 Planner 가 근거 검색과 함께 미리 시작한 결과를 기다려 쓴다(없으면 여기서 만듦).
     # ==============================================================
     def rule_work(self, state: TradeState) -> TradeState:
         analysis: QuestionAnalysis = QuestionAnalysis(**state["analysis"])                                                # 분석 dict를 검증된 모델로 복원
         evidence: list = state.get("evidence") or []                                                                      # 근거 검색 결과(사례·규정)
         cases: list[CaseDocument] = [doc for doc in evidence if doc["kind"] == "case"]                                    # 후보 풀에 붙일 결정 사례
         corpus = self.search.corpus                                                                                       # 요청이 쓰는 품명 행·청크 색인
-        navigator = RuleNavigator(self.search.client, corpus.headings, corpus.chunks,
-                                  lambda query: corpus.search_headings(query, HS_NAME_TOP_K))                             # 모델 실패 때 쓸 품명 검색(질문 → HS6 목록)
-        path: RulePath = state.get("rule_path") or navigator.navigate(state["question"], analysis, state.get("choices"))  # 질문·분석·사용자 답 → 류·호·갈림 질문
+        early, self.early_path = self.early_path, None                                                                    # 미리 시작한 규정 단계는 한 번만 쓴다
+        navigator: RuleNavigator = early[0] if early else self.navigator()                                                # 미리 시작했으면 그 탐색 객체(모델 호출 수 포함)
+        path: RulePath | None = state.get("rule_path")                                                                    # 재검색이면 앞의 경로
+
+        if path is None:
+            path = early[1].result() if early else navigator.navigate(state["question"], analysis, state.get("choices"))  # 질문·분석·사용자 답 → 류·호·갈림 질문
+            self.marks["rule_agent"] = {"early": True} if early else {}
         judgment = judge(analysis)                                                                                        # 확정 상태(등급 판정에 씀)
-        candidates: list[HsCandidate] = grade_candidates(
-            self.search.hs_candidates(state["question"], analysis, cases, path), cases, judgment, set(corpus.heading_by_code))  # 규정 호 아래 번호 + 사례 번호 → 후보 → 등급
+        rows = pick_sixes(self.search.hs_candidates(state["question"], analysis, cases, path),
+                          (state.get("choices") or {}).get("six_picks") or {}, corpus.heading_by_code)                    # 규정 호 아래 번호 + 사례 번호 → 후보 (6자리 질문에서 고른 번호 반영)
+        candidates: list[HsCandidate] = grade_candidates(rows, cases, judgment, set(corpus.heading_by_code))              # 후보 → 등급
         notes: list[RuleDocument] = self.note_documents(evidence, path, navigator)                                        # 답변 근거로 덧붙일 부·류의 주 원문
         logger.info("Agent rule_agent: %s", {"chapters": [f"{row['chapter']}:{row['status']}" for row in path["chapters"]],
                                              "headings": [row["heading"] for row in path["headings"]], "questions": len(path["questions"]),
@@ -454,6 +767,7 @@ class TradeWorkflowService:
     # 답변 생성. 근거가 새로 모였을 때만 문서 안의 지시문을 검사한다
     # 근거 자료와 Oracle 문서 ID가 연결된 그래프 관계를 답변 메시지로 구성
     # 최초 생성과 재검색 후에는 전체 근거 문자열로 문서 안전 검사를 한다. 같은 근거를 쓰는 재생성에서는 앞 판정의 문제를 추가한다.
+    # 문서 검사와 답변 생성은 함께 돌리고, 검사를 통과한 뒤에만 답변을 돌려준다(걸리면 만든 답변을 버리고 차단).
     # ==============================================================
     def answer_work(self, state: TradeState) -> TradeState:
         gaps = [*(item["message"] for item in state.get("restrictions") or []), *(state.get("gaps") or [])]               # 제한·누락 안내를 답변 근거 부족 정보로 합침
@@ -470,22 +784,36 @@ class TradeWorkflowService:
         if state["plan"].get("direct_tariff") and state.get("answer_mode") is None:                                       # 첫 시도에서만 정형 답변을 쓰고 전환한 뒤에는 다시 쓰지 않는다
             direct = direct_answer(state["analysis"], state["documents"], state["reference"]["evaluated_date"],
                                    state.get("gaps") or [], state.get("restrictions") or [])                              # 조건이 어긋나면 None 이므로 기존 모델 답변 경로
+        check: Future | None = None                                                                                       # 근거 문서 검사 (답변 생성과 함께 돈다)
+
         if state.get("recovery") not in ("regenerate", "template_fallback"):                                              # 최초·재검색 결과는 자료가 달라질 수 있어 문서 검사를 실행
-            if blocked := self.guard.check_documents(grounds):                                                            # walrus로 검사 결과를 저장하고 차단 여부를 같은 조건에서 판정
-                return {"status": blocked["status"], "blocked_reason": blocked["blocked_reason"],
-                        "answer": blocked["answer"], "grounds": grounds}                                                  # 문서가 검사에 걸리면 답변 생성 전에 차단 결과를 반환
+            check = self.start_early(self.guard.check_documents, grounds)                                                 # 검사가 끝나기를 기다리지 않고 답변을 함께 만든다
         elif state.get("recovery") == "regenerate":
             messages = self.answer.add_feedback(messages, state["previous_problems"])                                     # 재생성 요청에 이전 검증 문제를 추가
+
+        try:
+            answer: str = direct if direct is not None else self.answer.generate(messages)                                # 정형 답변이 없으면 모델 답변
+        except Exception:
+            if check is not None and (blocked := check.result()):                                                         # 문서가 검사에 걸렸으면 예전처럼 차단으로 끝냄
+                return {"status": blocked["status"], "blocked_reason": blocked["blocked_reason"],
+                        "answer": blocked["answer"], "grounds": grounds}
+            raise
+
+        if check is not None and (blocked := check.result()):                                                             # 검사를 통과해야 답변을 쓴다. 걸리면 만든 답변은 버림
+            return {"status": blocked["status"], "blocked_reason": blocked["blocked_reason"],
+                    "answer": blocked["answer"], "grounds": grounds}                                                      # 차단 결과만 반환 (만든 답은 어디에도 남기지 않음)
         if direct is not None:
             return {"answer": direct, "grounds": grounds, "answer_mode": "template"}                                      # 모델 호출 없이 정형 답변
-        return {"answer": self.answer.generate(messages), "grounds": grounds, "answer_mode": "llm"}                       # 기존 모델 답변
+        return {"answer": answer, "grounds": grounds, "answer_mode": "llm"}                                               # 기존 모델 답변
 
     # ==============================================================
     # Answer 결과를 검증하고 검증 횟수·복구 이력을 State에 추가
     # 현재 답변과 동일 근거에 대한 판정을 실행 이력에 추가
     # verification은 최신 판정이고 verification_history는 복구 전에 얻은 판정까지 누적한다.
+    # 검증을 통과하면 바로 쓸 출력 안전 검사를 검증과 함께 시작한다(검증에 떨어져 답을 다시 쓰면 그 검사는 버린다).
     # ==============================================================
     def verification_work(self, state: TradeState) -> TradeState:
+        self.early_output = (state["answer"], self.start_early(self.guard.check_output, state["question"], state["answer"]))  # 검사한 답변과 결과
         report: VerificationReport = self.verification.review(state)                                                      # 답변과 동일한 근거를 검증 Service에 전달
         # --------------------------------------------------------------
         # 최신 판정과 판정 이력을 구분
@@ -516,7 +844,9 @@ class TradeWorkflowService:
         if state.get("status") != "ANSWERED":
             get_client().update_current_span(metadata={"end_reason": state.get("route_reason")})                          # 보류·차단 사유만 trace에 남김
             return finished                                                                                               # 답변이 아닌 상태는 출력 검사·안내 생성을 하지 않음
-        blocked: GuardResult = self.guard.check_output(state["question"], state["answer"])                                # 최종 답변을 사용자에게 내보내기 전에 검사
+        early, self.early_output = self.early_output, None                                                                 # 검증과 함께 시작한 출력 검사
+        blocked: GuardResult = (early[1].result() if early and early[0] == state["answer"]                                # 같은 답변을 검사했으면 그 결과를 쓴다
+                                else self.guard.check_output(state["question"], state["answer"]))                         # 최종 답변을 사용자에게 내보내기 전에 검사
 
         if blocked and "badge" in finished:                                                                               # 출력 검사에서 막힌 답에는 A 를 남기지 않고 배지는 보류
             finished |= {"hs_candidates": final_grades(finished["hs_candidates"], "output_blocked"), "badge": "보류"}
@@ -524,7 +854,7 @@ class TradeWorkflowService:
                                                  *build_notices(state["documents"], state.get("hs_candidates") or [],
                                                                 state.get("reference")),
                                                  *graph_notices(state.get("graph")),
-                                                 *([f"근거 등급: {finished['badge']} ({GRADE_LABELS[finished['badge']]})", ADVANCE_RULING]
+                                                 *([f"근거 등급: {GRADE_LABELS[finished['badge']]} · {GRADE_NOTES[finished['badge']]}", ADVANCE_RULING]
                                                    if "badge" in finished else [])]
         get_client().update_current_span(metadata={"end_reason": "output_blocked" if blocked else "answered"})            # trace에는 종료 유형만 남김
         return {**finished, **blocked, "notices": notices}                                                                # 상태 갱신값과 화면 안내를 결과에 병합

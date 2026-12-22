@@ -1,9 +1,9 @@
 # 무역 업무 지원 (`trade_compliance_assistant`)
 
-물품의 **품목분류(HS 번호)와 관세율**을 공식 품목분류 결정 사례, 관세율표 해석 규정, HS 품명, 관세율표에서 찾아 출처가 붙은 답으로 알려 주는 질의응답 프로젝트다. 같은 업무를 **Oracle 관계형 DB 기반 RAG**와 **Neo4j 그래프 DB 기반 GraphRAG**로, 각각 기본판과 실전판(Multi-Agent·Guardrails·Verification)으로 구현한 **독립 패키지 네 개**를 비교할 수 있다. 기준은 `main` 커밋 `960ada7`(2026-12-18)이며, 관세율은 한국만 지원한다.
+물품의 **품목분류(HS 번호)와 관세율**을 공식 관세청 분류 고시, 관세율표 해석 규정, HS 품명, 관세율표에서 찾아 출처가 붙은 답으로 알려 주는 질의응답 프로젝트다. 같은 업무를 **Oracle 관계형 DB 기반 RAG**와 **Neo4j 그래프 DB 기반 GraphRAG**로, 각각 기본판과 실전판(Multi-Agent·Guardrails·Verification)으로 구현한 **독립 패키지 네 개**를 비교할 수 있다. 기준은 `main` 커밋 `960ada7`(2026-12-18)이며, 관세율은 한국만 지원한다.
 
 - **RAG**(Retrieval-Augmented Generation, 검색 증강 생성): 질문에 답하기 전에 공식 자료에서 근거를 먼저 찾고 그 근거로만 답하게 하는 방식이다.
-- **GraphRAG**: 결정 사례·HS 번호·규정을 노드와 관계로 저장하고 연결을 따라가 관련 근거를 찾는 RAG다.
+- **GraphRAG**: 관세청 분류 고시·HS 번호·규정을 노드와 관계로 저장하고 연결을 따라가 관련 근거를 찾는 RAG다.
 - **Multi-Agent**: 질문 분석, 검색, 정형 조회, 답변, 검증을 역할별 단계(Agent)로 나누고 규칙 기반 Supervisor가 질문에 맞게 배정하는 구조다.
 
 정확해야 하는 값(HS 번호, 관세율, 기준일·유효기간, 사용 정책)은 SQL·Cypher·Python이 조회·판정하고, LLM은 질문 분석, HS 후보 선택, 답변 작성, 설명 검증에만 쓴다. LLM이 Cypher나 세율 숫자를 만들지 않는다.
@@ -12,6 +12,7 @@
 
 | 찾는 것 | 한 줄 설명 |
 |---|---|
+| [진행 관리(PROGRESS)](../PROGRESS.md) | 3차 프로젝트 미션(M1~M8)별 할 일·완료일, 날짜별 일지, 팀 규칙, 산출물 경로. 팀 저장소 맨 위 `PROGRESS.md` 와 같은 내용(경로만 아카이브 기준) |
 | [LangGraph 흐름도 종합](02_아키텍처/LangGraph_흐름도.md) | 네 패키지 LangGraph 비교 그림·차이 표와 패키지별 흐름도 문서 4개(요약 흐름도, 노드별 작업·LLM·DB·코드 판단 주체·Supervisor 분기·복구를 그린 상세 흐름도). 패키지별 바로가기는 [아래 표](#패키지별-설계-문서-바로가기) |
 | [데이터 조회 상세설계](02_아키텍처/데이터_조회_상세설계.md) | 종합 안내: 네 패키지 비교, 쿼리 색인, 패키지별 상세설계 4개 문서(`simple`·`simple_graph`·`simple_project`·`simple_project_graph`) 링크. 각 문서는 한눈에 보기(실행 순서·호출 수) 다음에 쿼리마다 언제·목적·입력 값·원문을 실행 순서대로 설명 |
 | [통합 쿼리 전후 비교](05_평가/검색_성능_비교/통합쿼리_전후_비교.md) | 1차 통합(2026-12-19, 질문당 청크 검색+결정 조회 중앙값 4 → 2)과 2차 묶음 쿼리(2026-12-20, 질문당 DB 호출 평균 3.59 → 2.11)의 결과 동등성과 DB 호출 수·시간. 두 단계 수치는 합산하지 않는다, `matching_hits` 측정 |
@@ -25,7 +26,7 @@
 
 | 기능 | 설명 |
 |---|---|
-| 품목분류 | 결정 사례·해석 규정(통칙·주)·HS 품명에서 후보와 근거를 찾아 출처와 함께 제시. 최종 분류를 단정하지 않음 |
+| 품목분류 | 관세청 분류 고시·해석 규정(통칙·주)·HS 품명에서 후보와 근거를 찾아 출처와 함께 제시. 최종 분류를 단정하지 않음 |
 | 관세율 조회 | 한국 수입 관세율을 HS 번호·기준일로 정확히 조회해 표로 표시(LLM이 세율을 만들지 않음) |
 | 결정 사이의 관계(그래프 패키지) | 재변경 후보, 같은 HS 번호·같은 통칙 결정, HS 계층을 고정 Cypher로 탐색 |
 | 안전·검증(실전판) | 입력·문서·출력 안전 검사, 답변과 근거 대조, 보류·복구 |
@@ -179,7 +180,7 @@ src/trade_compliance_assistant/
 │    ├─ model/              State·근거·검색·세율 모델
 │    └─ view/               streamlit_app.py, result_view.py
 ├─ evaluation/              검색·답변 평가 모듈 (구현과 독립)
-├─ tools/                   evaluate.py, golden_dataset_*.py (공통 골든셋 구축·검증), data_pipeline/ (적재·그래프 구축·대조)
+├─ tools/                   evaluate.py, golden_dataset_*.py (공통 골든셋 구축·검증), kind_question_set.py (종류별 질문 세트), data_pipeline/ (적재·그래프 구축·대조)
 └─ docs/                    01_프로젝트 ~ 06_작업이력 문서, 평가·화면 입력 JSON
 ```
 
@@ -252,6 +253,7 @@ src/trade_compliance_assistant/
 | [Oracle RAG 가이드](04_실행가이드/Oracle_RAG_가이드.md) | 적재·실행·정책·한계 등 기존 상세 안내(일부는 아래 안내 참고) |
 | [Oracle 신규환경 구축절차](04_실행가이드/Oracle_신규환경_구축절차.md) | 현행 SQL 로 실행할 수 있는 단계와 이전 SQL 의 대체 |
 | [선택식 분류 PC 테스트](04_실행가이드/선택식_분류_PC_테스트.md) | 네 패키지의 규정 중심 선택식 분류(규정 단계 `rule_agent`, 대화형 화면, 2026-12-21 아카이브 `main` 병합. 기본판 `e900485`, 실전판 `e5edc07`)를 시험·명령행·화면·골든셋으로 확인하는 방법 |
+| [종류별 질문 화면 테스트](04_실행가이드/종류별_질문_화면_테스트.md) | 네 패키지 화면에서 질문 종류를 골라 예시를 묻고 사이드바 자동 답으로 이어 가는 기능의 시험·실행·시연 순서·CLI 재현 (2026-12-21 아카이브 `main` 병합, 팀 저장소 미반영) |
 
 ### 05. 평가
 
@@ -266,6 +268,7 @@ src/trade_compliance_assistant/
 | [발표 최종질문 실행검증](05_평가/발표_최종질문_실행검증.md) | 답변, 검색 근거, 관세율 SQL 결과 |
 | [검색 성능 비교](05_평가/검색_성능_비교/README.md) | 최적화 전 기준성능(BM25·프록시 벡터·RRF·DB 호출·시간), 통합 쿼리 전후 비교 |
 | [공통 골든셋](05_평가/골든셋/README.md) | 네 패키지 공통 골든셋 구축 도구·설계·정답 검증 결과. 문항 8유형 60개 목표, 정답은 Oracle·Neo4j에서 계산 |
+| [종류별 질문 세트](05_평가/종류별_질문세트/README.md) | 2026-12-21 Oracle 스냅샷으로 정답을 계산한 7종 72문항(단답형·연속형 대화·사례 없는 호·류 갈림·개념·분류+관세율·실사용 대화), 결정 상태·데이터 사용 조건 처리 방침, 네 화면의 종류별 예시·자동 답 (사람 검토 전, 평가 미실행) |
 | [평가 검증결과](05_평가/평가_검증결과.md) | 실측·계산값·추정·미검증 구분, Oracle 대조 결과, 실제 API 검증 기록 |
 | [평가 질문세트](05_평가/평가_질문세트.md) | 질문 40개와 예상 탐색 경로 |
 | [화면예시 질문 검증](05_평가/화면예시_질문_검증.md) | 질문·답변 전문, 기대 답변, 근거, 제외 사유 |
@@ -352,7 +355,7 @@ src/trade_compliance_assistant/
 
 Oracle 표준 적용 매핑과 실행 지시문은 내부 작업 계획 문서이며 이 폴더에 포함되지 않는다.
 
-평가·화면이 직접 읽는 파일은 `docs/` 바로 아래에 둔다: [QUESTION_SET.json](QUESTION_SET.json), [QUESTION_SET_E1.json](QUESTION_SET_E1.json), [MODEL_ANSWERS.json](MODEL_ANSWERS.json), [SCREEN_EXAMPLES.json](SCREEN_EXAMPLES.json). `QUESTION_SET.json` 의 `actual_answer` 에 적힌 `FINAL_QUESTIONS_RUN.md`·`PRESENTATION_ANSWERS.md` 는 각각 [발표 최종질문 실행검증](05_평가/발표_최종질문_실행검증.md)·[발표 대표답변 검증](05_평가/발표_대표답변_검증.md)이다(평가 데이터는 바꾸지 않았다).
+평가·화면이 직접 읽는 파일은 `docs/` 바로 아래에 둔다: [QUESTION_SET.json](QUESTION_SET.json), [QUESTION_SET_E1.json](QUESTION_SET_E1.json), [MODEL_ANSWERS.json](MODEL_ANSWERS.json), [SCREEN_EXAMPLES.json](SCREEN_EXAMPLES.json), [SCREEN_QUESTION_KINDS.json](SCREEN_QUESTION_KINDS.json)(종류별 예시 질문, `tools/kind_question_set.py` 가 작성). `QUESTION_SET.json` 의 `actual_answer` 에 적힌 `FINAL_QUESTIONS_RUN.md`·`PRESENTATION_ANSWERS.md` 는 각각 [발표 최종질문 실행검증](05_평가/발표_최종질문_실행검증.md)·[발표 대표답변 검증](05_평가/발표_대표답변_검증.md)이다(평가 데이터는 바꾸지 않았다).
 
 ### 07. 발표자료
 
@@ -417,7 +420,7 @@ uv run streamlit run src/trade_compliance_assistant/<패키지>/view/streamlit_a
 
 - 구현됨: 네 패키지의 Multi-Agent 실행, Oracle RAG, 독립 Neo4j GraphRAG(`simple_graph`, `simple_project_graph`), 한국 관세율 정형 조회, Guardrails·Verification(실전판).
 - 기본판 `simple`·`simple_graph`의 규정 중심 선택식 분류(2026-12-21, `e900485`): 규정 단계 `rule_agent`(류 → 부·류의 주 → 호, 갈림 질문, 근거 등급 A·B·C·보류)와 대화형 화면(이어서 답하기, 확인된 사실 사이드바). 기본 켬이며 `TRADE_RULE_NAVIGATION=0`이면 예전 기준 경로로 돈다. 확인 방법은 [선택식 분류 PC 테스트](04_실행가이드/선택식_분류_PC_테스트.md).
-- 실전판 `simple_project`·`simple_project_graph`에도 같은 선택식 분류를 옮겼다(2026-12-21, `e5edc07`). 차이: `rule_agent`가 HS 후보까지 만들고 `data_agent`는 그대로 쓴다, 다시 검색할 때 규정 경로를 다시 쓴다, 근거 등급 A(유효한 결정 사례)는 검증이 "근거와 일치"이고 출력 검사를 통과할 때만 남고 보류·차단이면 배지는 보류다. 실행 경로·검증 판정은 화면의 "자세히 보기" 안에 있다.
+- 실전판 `simple_project`·`simple_project_graph`에도 같은 선택식 분류를 옮겼다(2026-12-21, `e5edc07`). 차이: `rule_agent`가 HS 후보까지 만들고 `data_agent`는 그대로 쓴다, 다시 검색할 때 규정 경로를 다시 쓴다, 근거 등급 A(유효한 관세청 분류 고시)는 검증이 "근거와 일치"이고 출력 검사를 통과할 때만 남고 보류·차단이면 배지는 보류다. 실행 경로·검증 판정은 화면의 "자세히 보기" 안에 있다.
 - 실제 확인: Oracle와 Neo4j의 읽기 전용 일치 대조, 그래프 두 패키지의 실제 API 실행 기록([평가](05_평가/평가_검증결과.md)).
 - 미구현 또는 미검증: Oracle 보조 조회와 고급 RAG 기법(`advanced_search_service.py`)은 미구현·미연결, 외국 관세율 미지원, 같은 조건의 RAG 대 GraphRAG 비교 평가·응답 시간 반복 측정·Guardrails 정확도는 미검증이다.
 - 관세 직접 질의 정형 답변(L2)은 `960ada7`에서 실전판 두 패키지에 반영되었다. 이 커밋 기준의 실제 API 재검증은 하지 않았다.

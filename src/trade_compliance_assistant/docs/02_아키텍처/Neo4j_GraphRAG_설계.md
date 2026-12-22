@@ -27,7 +27,7 @@ flowchart LR
 
 ## 1. 목적과 용어
 
-- **GraphRAG(그래프 기반 검색 증강 생성):** 문서 조각(청크)을 검색하는 일반 RAG에 더해, 결정 사례·HS 번호·규정 같은 업무 개체를 **노드(점)와 관계(선)로 저장**하고 그 연결을 따라가 질문과 직접 관련은 없지만 연결된 근거까지 찾는다.
+- **GraphRAG(그래프 기반 검색 증강 생성):** 문서 조각(청크)을 검색하는 일반 RAG에 더해, 관세청 분류 고시·HS 번호·규정 같은 업무 개체를 **노드(점)와 관계(선)로 저장**하고 그 연결을 따라가 질문과 직접 관련은 없지만 연결된 근거까지 찾는다.
 - **Cypher(사이퍼):** Neo4j의 조회 언어다. 이 프로젝트의 Cypher는 [`trade_repository.cypher`](../../simple_project_graph/repository/trade_repository.cypher)에 **고정 문장 15개**로 미리 적혀 있고, 코드는 그 문장에 값만 바인드한다. **LLM은 Cypher를 만들지 않는다.**
 - **Multi-hop(여러 단계 관계 탐색):** 관계를 두 번 이상 연달아 따라가는 탐색이다. 예: 결정 A → 인용한 종전공문 → 같은 종전공문을 인용한 결정 B.
 - **M3 관세율 모델:** 관세율의 상세와 구성 요소를 국가별 세부 품목 코드 노드(`TCA_TARIFF_CODE`)의 `rates_json` 속성(JSON 문자열)으로 저장하는 방식이다. 세율 한 줄마다 노드를 만들지 않아 규모가 작다. 나머지 업무 데이터(결정, HS 계층, 규정, 문서·청크, 이용 정책)는 노드와 관계다.
@@ -49,7 +49,7 @@ M3 그래프의 모델 표지는 `m3_20261218`이다(`build_tca_graph.py`의 `MO
 
 ```mermaid
 flowchart TD
-    DE["TCA_DECISION<br/>품목분류 결정 사례"]
+    DE["TCA_DECISION<br/>관세청 분류 고시"]
     IT["TCA_DECISION_ITEM<br/>결정 품목(DECIDED 역할 등)"]
     H6["TCA_HS6<br/>HS 6자리"]
     HC["TCA_HS_CODE<br/>HS 코드(부모·자식 계층)"]
@@ -136,7 +136,7 @@ flowchart TD
 
 - 벡터 검색: `db.index.vector.queryNodes('TCA_CHUNK_EMBEDDING', $candidate_count, $vector)`로 후보 1000개(`candidate_count`)를 받은 뒤 문서 종류와 허용 원천 파일로 거르고 상위 `SEARCH_TOP_K = 20`을 쓴다. Neo4j의 코사인 점수는 `(1 + 코사인 유사도) / 2`이므로 `Repository`가 `2 × 점수 − 1`로 코사인 유사도로 되돌린다.
 - BM25: `select_chunks`로 읽은 청크를 Kiwi 형태소로 나눠 `BM25Okapi`로 파이썬 메모리에서 계산한다(Neo4j 안에서 키워드 검색을 하지 않는다).
-- 결합: `simple_graph`는 `rrf_fusion`(`RRF_C = 60`, 결과 `FUSED_TOP_K = 12`)이고 결정 사례 원문은 `select_decisions`로 같은 Neo4j에서 읽는다. `simple_project_graph`는 같은 RRF를 묶음 B Cypher 안에서 계산하고 결정 원문도 같은 호출에서 읽는다.
+- 결합: `simple_graph`는 `rrf_fusion`(`RRF_C = 60`, 결과 `FUSED_TOP_K = 12`)이고 관세청 분류 고시 원문은 `select_decisions`로 같은 Neo4j에서 읽는다. `simple_project_graph`는 같은 RRF를 묶음 B Cypher 안에서 계산하고 결정 원문도 같은 호출에서 읽는다.
 
 ## 4. 고정 Cypher와 관계 탐색
 
@@ -267,7 +267,7 @@ flowchart TD
 
 - 실행 중 Neo4j(Aura)와의 왕복 지연이 응답 시간의 큰 부분이다(Cypher 호출 수회, 실측은 [평가](../05_평가/평가_검증결과.md)). 최적화는 하지 않았다.
 - Aura Free(1 GB)의 실제 저장 사용량은 **확인하지 않았다.** 약 480 MB라는 기록은 계산에 의한 **추정치(오차 약 ±30%)**다.
-- 규정과 결정 사례를 잇는 관계(`TCA_CITES_RULE`)는 29건으로 제한적이다(기록값).
+- 규정과 관세청 분류 고시를 잇는 관계(`TCA_CITES_RULE`)는 29건으로 제한적이다(기록값).
 - 평가 기대에 있던 "변경고시를 인용한 연번" 같은 관계는 그래프에 노드·관계로 적재되어 있지 않아 찾지 못한다([평가 4절](../05_평가/평가_검증결과.md#4-실제-api-검증-기록)의 `G-01`).
 - Oracle 보조 조회는 미구현이다.
 

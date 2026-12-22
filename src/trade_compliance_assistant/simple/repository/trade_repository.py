@@ -248,6 +248,53 @@ class TradeRepository:
                                                                                                                                           # ==============================================================
                                                                                                                                           # 관세 영역 코드별 표시 이름을 읽고 Repository 인스턴스에서 재사용
                                                                                                                                           # ==============================================================
+
+    # ==============================================================
+    # 세관장 확인 대상(수입 요건)을 HS 6자리로 읽는다 (TCA_CSTM_CFRM_CHK, TCA_CSTM_CFRM_LINK → TCA_CSTM_CFRM, 한국 관세 영역)
+    # 반환 {HS 6자리: {"checked": 정상 조회한 10자리 번호 수, "total": 품목 코드 표의 10자리 번호 수, "items": 요건 줄 목록}}. 조회 기록이 없으면 checked 0
+    # ==============================================================
+    def customs_confirm(self, hs6_codes: list[str], imex: str = "2") -> dict[str, dict]:
+        codes: str = json.dumps(list(dict.fromkeys(hs6_codes)))
+        as_of: str = today_text()
+        found: dict[str, dict] = {code: {"checked": 0, "items": []} for code in dict.fromkeys(hs6_codes)}
+        for row in self.select("select_customs_confirm_checks", {"HS6_JSON": codes, "IMEX_CD": imex, "AS_OF_DATE": as_of}):
+            entry = found.setdefault(row["hs6"], {"checked": 0, "items": []})
+            entry["checked"] += int(row["checked"])                                                                                       # 판본이 겹쳐 두 줄이면 더함
+            entry["total"] = entry.get("total", 0) + int(row.get("total") or 0)                                                           # 품목 코드 표의 10자리 번호 수
+        for row in self.select("select_customs_confirm_items", {"HS6_JSON": codes, "IMEX_CD": imex, "AS_OF_DATE": as_of}):
+            found.setdefault(row["hs6"], {"checked": 0, "items": []})["items"].append(
+                {key: row[key] for key in ("hs_cd", "law_cd", "law_nm", "agency_cd", "agency_nm", "doc_nm", "start_date")})
+        return found
+
+    # ==============================================================
+    # HS 6자리 아래 한국 10자리 세번과 품명 (HS_CODE 정책이 허용한 원천, 기준일 판본 하나)
+    # 반환 {HS 6자리: [{"code": 10자리, "name": 품명}]}. 표에 없는 6자리는 빈 목록
+    # ==============================================================
+    def national_codes(self, policy: DataUsagePolicy, hs6_codes: list[str], as_of: str | None = None) -> dict[str, list[dict]]:
+        codes: list[str] = list(dict.fromkeys(code for code in hs6_codes if len(code) == 6))                                              # 6자리만, 순서 유지·중복 제거
+        found: dict[str, list[dict]] = {code: [] for code in codes}                                                                       # 6자리마다 빈 목록으로 시작 (표에 없으면 빈 목록 그대로)
+        if not codes:                                                                                                                     # 조회할 번호가 없으면
+            return found                                                                                                                  # DB 를 부르지 않고 반환
+        for row in self.select("select_national_codes", {"ARTIFACT_IDS_JSON": id_list(policy.allowed(HS_CODE, SQL_PATH, RAG_PATH)),       # HS_CODE 정책 허용 원천·6자리 목록·기준일 바인드 -> 10자리 행
+                                                         "HS6_JSON": json.dumps(codes), "AS_OF_DATE": as_of or today_text()}):
+            found.setdefault(row["hs6"], []).append({"code": row["hs_code"], "name": row["name_ko"] or ""})                               # 6자리별로 {10자리, 품명} 누적
+        return found                                                                                                                      # {hs6: [{code, name}]}
+
+    # ==============================================================
+    # 호(4자리) 아래 한국 HSK 6자리와 품명·5자리 묶음 이름 (HS_CODE 정책이 허용한 원천, 기준일 판본 하나)
+    # 반환 {호 4자리: [{"code": 6자리, "name": 품명, "group": 5자리 묶음 이름 또는 ""}]}. 표에 없는 호는 빈 목록
+    # ==============================================================
+    def heading_sixes(self, policy: DataUsagePolicy, headings: list[str], as_of: str | None = None) -> dict[str, list[dict]]:
+        codes: list[str] = list(dict.fromkeys(code for code in headings if len(code) == 4))                                               # 4자리만, 순서 유지·중복 제거
+        found: dict[str, list[dict]] = {code: [] for code in codes}                                                                       # 호마다 빈 목록으로 시작
+        if not codes:                                                                                                                     # 조회할 호가 없으면
+            return found                                                                                                                  # DB 를 부르지 않고 반환
+        for row in self.select("select_heading_sixes", {"ARTIFACT_IDS_JSON": id_list(policy.allowed(HS_CODE, SQL_PATH, RAG_PATH)),        # HS_CODE 정책 허용 원천·호 목록·기준일 바인드 -> 6자리 행
+                                                        "HEADINGS_JSON": json.dumps(codes), "AS_OF_DATE": as_of or today_text()}):
+            found.setdefault(row["heading"], []).append({"code": row["hs6"], "name": row["name_ko"] or "",                                # 호별 행 누적
+                                                         "group": row["group_name_ko"] or ""})                                            # 호별로 {6자리, 품명, 묶음 이름} 누적
+        return found                                                                                                                      # {호: [{code, name, group}]}
+
     @cached_property
     def territories(self) -> dict[str, str]:
         return {row["territory_code"]: row["name_ko"] or row["name_en"] for row in self.select("select_territories")}                     # 영역 코드를 키로 하고 한글 우선 표시명을 값으로 만든 캐시 사전
