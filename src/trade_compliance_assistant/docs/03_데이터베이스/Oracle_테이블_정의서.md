@@ -73,7 +73,7 @@ Oracle 실물 기준 업무 테이블 31개, 컬럼 474개 (2026-12-15 최종, �
 
 ### `TCA_CLSF_DCSN`
 
-품목분류 결정 정보
+관세청 품목분류 고시(「수출입물품 등에 대한 품목분류 변경고시」 별표)
 
 | 컬럼 | 타입 | NULL 허용 | 기본값 | 설명 |
 | --- | --- | --- | --- | --- |
@@ -83,10 +83,10 @@ Oracle 실물 기준 업무 테이블 31개, 컬럼 474개 (2026-12-15 최종, �
 | DATA_SOURCE_ID | VARCHAR2(20 CHAR) | N |  | 출처 식별자 |
 | DCSN_KEY | VARCHAR2(160 CHAR) | N |  | 원천 결정 식별 키 |
 | DCSN_KIND_CD | VARCHAR2(40 CHAR) | N |  | 결정 유형 코드 |
-| NOTICE_ENTRY_NO | NUMBER(10,0) | Y |  | 고시 별표 연번 |
+| NOTICE_ENTRY_NO | NUMBER(10,0) | Y |  | 관세청 품목분류 고시 별표 연번 |
 | GOODS_NO | NUMBER(5,0) | N |  | 연번 내 물품 순번 |
 | GOODS_UNIT_CD | VARCHAR2(20 CHAR) | N |  | 물품 분리 단위 코드 |
-| DCSN_REF_NO | VARCHAR2(160 CHAR) | Y |  | 고시·결정 번호 |
+| DCSN_REF_NO | VARCHAR2(160 CHAR) | Y |  | 관세청 품목분류 고시·결정 번호 |
 | PRIOR_REF_NO | VARCHAR2(500 CHAR) | Y |  | 종전 결정 문서 번호 |
 | MEETING_LABEL | VARCHAR2(160 CHAR) | Y |  | 위원회 회차 표기 |
 | AGENCY_NM | VARCHAR2(160 CHAR) | N |  | 결정 기관명 |
@@ -100,7 +100,7 @@ Oracle 실물 기준 업무 테이블 31개, 컬럼 474개 (2026-12-15 최종, �
 | APPLY_RULE_TEXT | VARCHAR2(32767 BYTE) | Y |  | 적용일 규정 원문 |
 | GOODS_DESC | VARCHAR2(32767 BYTE) | Y |  | 물품 설명 원문 |
 | DCSN_REASON | VARCHAR2(32767 BYTE) | Y |  | 결정 사유 원문 |
-| PUBLISHED_ON | VARCHAR2(8 BYTE) | Y |  | 고시일 |
+| PUBLISHED_ON | VARCHAR2(8 BYTE) | Y |  | 관세청 품목분류 고시일 |
 | STATUS_CHANGED_ON | VARCHAR2(8 BYTE) | Y |  | 삭제·재변경 일자 |
 | VALID_START_DATE | VARCHAR2(8 BYTE) | Y |  | 유효 시작일자 |
 | VALID_END_DATE | VARCHAR2(8 BYTE) | Y | '99991231' | 유효 종료일자 |
