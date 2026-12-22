@@ -916,6 +916,144 @@ ORDER BY hs_code                                                                
 
 **실제 값 넣은 쿼리:** [12 관세율](실행쿼리/12_tariff_select_rate_codes.cypher)
 
+> **2026-12-22 추가.** 답변이 끝난 뒤 컨트롤러가 화면에 보일 값을 따로 읽는 조회다. LangGraph 노드 밖에서 돌고, 실패해도 답변은 그대로 둔다(빈 값 → 화면은 6자리 표기 유지·6자리 질문 없음·수입 요건 `확인 필요`). 네 패키지가 같은 화면을 쓰게 되면서 네 패키지에 모두 들어갔다. 이 환경에서는 실제 DB 실행 기록이 없고 시험은 가짜 저장소로만 했다. Neo4j 조회 문장은 실제 그래프에서 아직 확인하지 않았다.
+
+### 3.16 `select_national_codes`: HS 6자리 아래 한국 10자리 세번
+
+| 항목 | 내용 |
+|---|---|
+| 실행 순서 | 응답 조립 끝 (화면 보조, LangGraph 실행 뒤) |
+| 실행 시점·조건 | 결과 조립 때 후보 HS6 또는 답변·질문 칸에 이름이 나온 6자리가 있을 때만. 차단·업무 범위 밖이면 건너뜀. 캐시 없음 |
+| 호출 클래스·메서드 | `TradeGraphController.respond` → `screen_lookups` → `national_codes` → `TradeRepository.national_codes` → `select("select_national_codes")` |
+| 조회 목적 | 후보 6자리 아래 한국 HSK 10자리 세번과 품명을 읽는다. 화면의 `8482.10-□□□□ · 세번 N개` 표기, 6자리가 하나로 정해졌을 때의 10자리 보기 질문, 세율 칸의 `번호: 세율` 에 쓴다 |
+
+**입력 파라미터**
+
+| 바인드 | 한글 설명 | 값을 만드는 코드 | 값의 형태 |
+|---|---|---|---|
+| `$artifact_ids` | HS_CODE 정책이 허용한 원천 파일 ID | `policy.allowed(HS_CODE, SQL_PATH, RAG_PATH)` | 문자열 목록 |
+| `$hs6_codes` | 조회할 HS 6자리 | 6자리만, 중복 제거 | 문자열 목록 |
+| `$as_of_date` | 질문 기준일 | `result.reference.evaluated_date`, 없으면 오늘 | `YYYYMMDD` |
+
+**파라미터 Cypher 원문**
+
+<!-- query-source: cypher simple_graph select_national_codes -->
+```cypher
+// name: select_national_codes
+// HS 6자리 아래 한국 10자리 세번과 품명 (화면의 "8482.10-□□□□ · 세번 3개" 표기와 10자리 질문용). 판본은 select_hs_headings 와 같게 하나만
+MATCH (e:TCA_HS_EDITION {scheme_cd: 'KOREAN_HSK'})
+WHERE EXISTS { MATCH (x:TCA_HS_CODE)-[:TCA_IN_EDITION]->(e) WHERE x.source_artifact_id IN $artifact_ids }
+WITH e
+ORDER BY CASE WHEN $as_of_date >= e.valid_start_date AND $as_of_date <= e.valid_end_date THEN 0 ELSE 1 END,
+         e.valid_start_date DESC
+LIMIT 1
+MATCH (c:TCA_HS_CODE)-[:TCA_IN_EDITION]->(e)
+WHERE c.level = 10 AND c.source_artifact_id IN $artifact_ids AND substring(c.hs_code, 0, 6) IN $hs6_codes
+RETURN substring(c.hs_code, 0, 6) AS hs6, c.hs_code AS hs_code, c.nm_ko AS name_ko
+ORDER BY hs_code
+```
+
+**반환 구조.** | 컬럼 | 한글 설명 |
+|---|---|
+| `hs6` | HS 6자리 |
+| `hs_code` | 10자리 세번(`TCA_HS_CODE` level 10) |
+| `name_ko` | 한국어 품명 |
+
+**실제 실행 결과.** 이 환경에서 실행한 기록은 없다(시험은 가짜 저장소).
+
+**다음 단계로 넘기는 값.** `{6자리: [{code, name}]}`. 표에 없는 6자리는 빈 목록이고, 화면은 6자리 표기를 그대로 둔다. 조회가 실패하면 빈 dict 로 두고 답변은 막지 않는다.
+
+### 3.17 `select_heading_sixes`: 호(4자리) 아래 6자리와 5자리 묶음 이름
+
+| 항목 | 내용 |
+|---|---|
+| 실행 순서 | 응답 조립 끝 (화면 보조, LangGraph 실행 뒤) |
+| 실행 시점·조건 | 결과 조립 때 후보 HS6 가 있을 때만(호 = 앞 4자리). 차단·업무 범위 밖이면 건너뜀. 캐시 없음 |
+| 호출 클래스·메서드 | `TradeGraphController.respond` → `screen_lookups` → `heading_sixes` → `TradeRepository.heading_sixes` → `select("select_heading_sixes")` |
+| 조회 목적 | 후보 호 아래 한국 HSK 6자리 소호, 품명, 바로 위 5자리 묶음 이름을 읽는다. 화면의 6자리 질문 보기(`기타`만으로는 어느 묶음인지 몰라 묶음 이름을 함께 보인다)에 쓴다 |
+
+**입력 파라미터**
+
+| 바인드 | 한글 설명 | 값을 만드는 코드 | 값의 형태 |
+|---|---|---|---|
+| `$artifact_ids` | HS_CODE 정책이 허용한 원천 파일 ID | `policy.allowed(HS_CODE, SQL_PATH, RAG_PATH)` | 문자열 목록 |
+| `$headings` | 조회할 호 4자리 | 4자리만, 중복 제거 | 문자열 목록 |
+| `$as_of_date` | 질문 기준일 | `result.reference.evaluated_date`, 없으면 오늘 | `YYYYMMDD` |
+
+**파라미터 Cypher 원문**
+
+<!-- query-source: cypher simple_graph select_heading_sixes -->
+```cypher
+// name: select_heading_sixes
+// 호(4자리) 아래 한국 HSK 6자리와 품명, 바로 위 5자리 묶음 이름 (화면의 6자리 질문 보기용). 판본은 select_hs_headings 와 같게 하나만
+MATCH (e:TCA_HS_EDITION {scheme_cd: 'KOREAN_HSK'})
+WHERE EXISTS { MATCH (x:TCA_HS_CODE)-[:TCA_IN_EDITION]->(e) WHERE x.source_artifact_id IN $artifact_ids }
+WITH e
+ORDER BY CASE WHEN $as_of_date >= e.valid_start_date AND $as_of_date <= e.valid_end_date THEN 0 ELSE 1 END,
+         e.valid_start_date DESC
+LIMIT 1
+MATCH (c:TCA_HS_CODE)-[:TCA_IN_EDITION]->(e)
+WHERE c.level = 6 AND c.source_artifact_id IN $artifact_ids AND substring(c.hs_code, 0, 4) IN $headings
+OPTIONAL MATCH (p:TCA_HS_CODE)-[:TCA_PARENT_OF]->(c)
+WHERE p.level = 5
+RETURN substring(c.hs_code, 0, 4) AS heading, c.hs_code AS hs6, c.nm_ko AS name_ko, p.nm_ko AS group_name_ko
+ORDER BY hs6
+```
+
+**반환 구조.** | 컬럼 | 한글 설명 |
+|---|---|
+| `heading` | 호 4자리 |
+| `hs6` | 6자리 소호(`TCA_HS_CODE` level 6) |
+| `name_ko` | 한국어 품명 |
+| `group_name_ko` | `TCA_PARENT_OF` 로 이어진 5자리 묶음 이름 |
+
+**실제 실행 결과.** 이 환경에서 실행한 기록은 없다(시험은 가짜 저장소).
+
+**다음 단계로 넘기는 값.** `{호: [{code, name, group}]}`. 규정 단계의 6자리 질문(`six_picks`)이 이 목록을 보기로 쓴다. 조회가 실패하면 빈 dict 로 두고 6자리 질문을 띄우지 않는다.
+
+### 3.18 `select_customs_confirm`: 수입 요건 조회 기록 수와 요건 줄
+
+| 항목 | 내용 |
+|---|---|
+| 실행 순서 | 응답 조립 끝 (화면 보조, LangGraph 실행 뒤) |
+| 실행 시점·조건 | 결과 조립 때 후보 HS6 가 있을 때만. 차단·업무 범위 밖이면 건너뜀. 캐시 없음 |
+| 호출 클래스·메서드 | `TradeGraphController.respond` → `screen_lookups` → `customs_requirements` → `TradeRepository.customs_confirm` → `select("select_customs_confirm")` |
+| 조회 목적 | Oracle 의 `select_customs_confirm_checks`·`select_customs_confirm_items` 를 한 문장으로 한다. 2차 구조(`TCA_CSTM_CFRM_CHK`, `TCA_CSTM_CFRM_LINK` → `TCA_CSTM_CFRM`)를 같은 이름 라벨로 올린 노드를 읽는다 |
+
+**입력 파라미터**
+
+| 바인드 | 한글 설명 | 값을 만드는 코드 | 값의 형태 |
+|---|---|---|---|
+| `$hs6_codes` | 조회할 HS 6자리 | 중복 제거 | 문자열 목록 |
+| `$imex` | 수출입 구분 | 기본값 `"2"`(수입) | 문자 1자리 |
+
+**파라미터 Cypher 원문**
+
+<!-- query-source: cypher simple_graph select_customs_confirm -->
+```cypher
+// name: select_customs_confirm
+// 세관장 확인 대상(수입 요건): HS 6자리로 정상 조회 기록 수와 요건. Oracle 2차 구조(TCA_CSTM_CFRM_CHK, TCA_CSTM_CFRM_LINK → TCA_CSTM_CFRM)를
+// 같은 이름 라벨과 연결 관계 TCA_CSTM_CFRM 으로 올린 노드를 읽는다. 법령·기관 이름은 기준 노드 속성(공통코드 이름을 올릴 때 붙임)
+// 노드는 Oracle 적재를 확인한 뒤 Neo4j 올리기 단계에서 만든다 (아직 없음, 그때 이 모양을 확정). 노드가 없으면 checked 0 → 화면은 "확인 필요"
+UNWIND $hs6_codes AS hs6
+OPTIONAL MATCH (c:TCA_CSTM_CFRM_CHK) WHERE c.hs6_cd = hs6 AND c.imex_cd = $imex AND c.result_cd = 'OK'
+WITH hs6, count(c) AS checked
+OPTIONAL MATCH (l:TCA_CSTM_CFRM_LINK)-[:TCA_CSTM_CFRM]->(r:TCA_CSTM_CFRM) WHERE l.hs6_cd = hs6 AND r.imex_cd = $imex
+WITH hs6, checked, l, r ORDER BY l.hs_cd, r.cfrm_law_nm
+RETURN hs6, checked, collect(CASE WHEN l IS NULL THEN NULL ELSE {hs_cd: l.hs_cd, law_cd: r.cfrm_law_cd, law_nm: r.cfrm_law_nm,
+                                agency_cd: r.aprv_agnc_cd, agency_nm: r.aprv_agnc_nm, doc_nm: r.cfrm_doc_nm, start_date: l.valid_start_date} END) AS items
+```
+
+**반환 구조.** | 컬럼 | 한글 설명 |
+|---|---|
+| `hs6` | HS 6자리 |
+| `checked` | 정상 조회 기록 수 |
+| `items` | 요건 줄 목록(`hs_cd, law_cd, law_nm, agency_cd, agency_nm, doc_nm, start_date`) |
+
+**실제 실행 결과.** 이 환경에서 실행한 기록은 없다(시험은 가짜 저장소).
+
+**다음 단계로 넘기는 값.** `{6자리: {checked, items}}`. **노드는 아직 Neo4j 에 올리지 않았다**(Oracle 적재 확인 뒤 올리기 단계에서 모양 확정). 노드가 없으면 `checked` 0 이고 화면은 `확인 필요`.
+
 ## 4. 실제 값을 넣은 실행 쿼리
 
 바인드 자리에 실제 값을 넣은 쿼리 파일이다. 2026-12-20 읽기 전용 재현 실행에서 기록했고, 파일 이름 앞 번호가 실행 순서다. 그대로 복사해 읽기 전용 세션에서 실행할 수 있다.
