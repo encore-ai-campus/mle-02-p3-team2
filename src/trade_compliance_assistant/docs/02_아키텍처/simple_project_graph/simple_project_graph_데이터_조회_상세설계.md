@@ -131,13 +131,13 @@ RETURN s.source_key AS source_key, s.source_title AS source_title,              
 | 실행 순서 | I-4 (초기화) |
 | 실행 시점·조건 | 코퍼스 캐시가 없거나 키(정책 서명, 조회 당일)가 다를 때만. 보통 프로세스 시작(화면 `warm_up`) 또는 첫 질문의 첫 검색에서 한 번 |
 | 호출 클래스·메서드 | 화면 `warm_up()` 또는 요청 중 첫 접근(`search_fused`, `hs_candidates` 등) → `TradeSearchService.corpus` → `TradeRepository.load_chunks(policy)` → `select("select_chunks")` |
-| 조회 목적 | 정책이 허용한 관세청 분류 고시(「수출입물품 등에 대한 품목분류 변경고시」, 관세청고시 제2026-55호 별표 685건)·해석 규정 청크를 **전부** 읽어 Python이 BM25 색인을 만들게 해요. 청크 시작 위치를 포함하는 최상위 단위(결정·규정)와 그 결정 ID를 함께 읽어요. 순위 계산은 없어요 |
+| 조회 목적 | 정책이 허용한 관세청 품목분류 고시(「수출입물품 등에 대한 품목분류 변경고시」, 관세청고시 제2026-55호 별표 685건)·해석 규정 청크를 **전부** 읽어 Python이 BM25 색인을 만들게 해요. 청크 시작 위치를 포함하는 최상위 단위(결정·규정)와 그 결정 ID를 함께 읽어요. 순위 계산은 없어요 |
 
 **입력 파라미터**
 
 | 파라미터 | 한글 설명 | 값을 만드는 코드 | 값의 형태 |
 |---|---|---|---|
-| `$case_ids` | 허용 관세청 분류 고시 원천 파일 ID | `policy.allowed(CLSF_DECISION, RAG_PATH)` | 문자열 목록 |
+| `$case_ids` | 허용 관세청 품목분류 고시 원천 파일 ID | `policy.allowed(CLSF_DECISION, RAG_PATH)` | 문자열 목록 |
 | `$rule_ids` | 허용 해석 규정 원천 파일 ID | `policy.allowed(RULE_DOC, RAG_PATH)` | 문자열 목록 |
 
 **파라미터 Cypher 원문**
@@ -146,7 +146,7 @@ RETURN s.source_key AS source_key, s.source_title AS source_title,              
 ```cypher
 // ============================================================================
 // 조회명   : select_chunks (BM25 색인용 청크 전체 읽기)
-// 목적     : 허용 원천의 관세청 분류 고시·해석 규정 청크와 청크가 속한 연번·통칙 단위를 읽는다
+// 목적     : 허용 원천의 관세청 품목분류 고시·해석 규정 청크와 청크가 속한 연번·통칙 단위를 읽는다
 // 시작점   : TCA_CHUNK (모든 청크에서 허용 원천만 남김)
 // 탐색 관계 : TCA_OF_DOC, TCA_CHUNK_STARTS_AT, TCA_CHUNK_ENDS_AT, TCA_FROM_SOURCE (모두 값을 읽는 매칭)
 // 입력     : $case_ids, $rule_ids
@@ -159,8 +159,8 @@ MATCH (c:TCA_CHUNK)                                                             
 MATCH (c)                                                                       // 같은 청크
       -[:TCA_CHUNK_STARTS_AT]->                                                 // 청크 → 첫 위치
       (f:TCA_LOC)                                                               // 문서 위치 (청크의 첫 위치)
-WHERE (d.doc_kind = 'CLASSIFICATION_DECISION'                                   // 관세청 분류 고시 문서이면서
-       AND f.source_artifact_id IN $case_ids)                                   // 허용된 관세청 분류 고시 원천일 때
+WHERE (d.doc_kind = 'CLASSIFICATION_DECISION'                                   // 관세청 품목분류 고시 문서이면서
+       AND f.source_artifact_id IN $case_ids)                                   // 허용된 관세청 품목분류 고시 원천일 때
    OR (d.doc_kind = 'CLASSIFICATION_RULE'                                       // 또는 해석 규정 문서이면서
        AND f.source_artifact_id IN $rule_ids)                                   // 허용된 해석 규정 원천일 때
 MATCH (c)                                                                       // 같은 청크
@@ -177,7 +177,7 @@ WHERE u.loc_kind IN ['SECTION', 'ARTICLE']                                      
 OPTIONAL MATCH (e:TCA_DECISION)                                                 // 그 단위가 결정 연번이면 그 결정 (없어도 청크는 나옴)
                -[:TCA_EVIDENCED_BY]->                                           // 결정 → 결정 원문 위치
                (u)                                                              // 최상위 단위 위치
-WHERE d.doc_kind = 'CLASSIFICATION_DECISION'                                    // 관세청 분류 고시 문서일 때만
+WHERE d.doc_kind = 'CLASSIFICATION_DECISION'                                    // 관세청 품목분류 고시 문서일 때만
 RETURN c.chunk_id AS chunk_id, c.sem_chunk_no AS chunk_no,                      // 청크 ID, 청크 번호
        d.doc_kind AS document_kind, s.source_key AS source_key,                 // 문서 종류, 출처 키
        d.canonical_url AS canonical_url, c.chunk_body AS chunk_body,            // 원문 URL, 청크 본문
@@ -198,7 +198,7 @@ ORDER BY d.doc_id, c.sem_chunk_no                                               
 |---|---|
 | `chunk_id` | 청크 ID(`문서ID:청크번호`) |
 | `chunk_no` | 청크 번호(`RULE:<번호>` 근거 ID) |
-| `document_kind` | 문서 종류(관세청 분류 고시·해석 규정) |
+| `document_kind` | 문서 종류(관세청 품목분류 고시·해석 규정) |
 | `source_key`, `canonical_url` | 출처 키, 원문 URL |
 | `chunk_body` | 청크 본문 |
 | `first_locator`, `last_locator` | 청크의 첫·끝 위치 표기 |
@@ -433,7 +433,7 @@ CALL () {
     UNWIND range(0, size(ranked) - 1) AS i
     RETURN document_kind, ranked[i].chunk_id AS chunk_id, i + 1 AS vector_rank, 2.0 * ranked[i].score - 1.0 AS similarity, null AS keyword_rank
     UNION ALL
-    // KEYWORD_SEARCH: [현재와 같음] 관세청 분류 고시의 BM25 순위
+    // KEYWORD_SEARCH: [현재와 같음] 관세청 품목분류 고시의 BM25 순위
     UNWIND range(0, size($case_keyword_ids) - 1) AS i
     RETURN 'CLASSIFICATION_DECISION' AS document_kind, $case_keyword_ids[i] AS chunk_id, null AS vector_rank, null AS similarity, i + 1 AS keyword_rank
     UNION ALL
@@ -533,7 +533,7 @@ CALL (query_vector) {
     UNWIND range(0, size(ranked) - 1) AS i
     RETURN document_kind, ranked[i].chunk_id AS chunk_id, i + 1 AS vector_rank, 2.0 * ranked[i].score - 1.0 AS similarity, null AS keyword_rank
     UNION ALL
-    // KEYWORD_SEARCH: [개별 문장과 같은 계산] 관세청 분류 고시의 BM25 순위
+    // KEYWORD_SEARCH: [개별 문장과 같은 계산] 관세청 품목분류 고시의 BM25 순위
     UNWIND range(0, size(['20261211_000001:1', '20261211_000001:3']) - 1) AS i
     RETURN 'CLASSIFICATION_DECISION' AS document_kind, ['20261211_000001:1', '20261211_000001:3'][i] AS chunk_id, null AS vector_rank, null AS similarity, i + 1 AS keyword_rank
     UNION ALL
@@ -835,7 +835,7 @@ flowchart LR
     C2["TCA_HS_CODE<br/>HS 700711"]:::hop2
     C3["TCA_HS_CODE<br/>HS 7007111000"]:::hop3
     I["TCA_DECISION_ITEM<br/>결정 품목"]:::hop3
-    B["TCA_DECISION<br/>관세청 분류 고시 (연번 646)"]:::hop3
+    B["TCA_DECISION<br/>관세청 품목분류 고시 (연번 646)"]:::hop3
     V["TCA_LOC<br/>결정 원문 위치<br/>원천 파일 확인"]:::ext
     T -->|"TCA_PARENT_OF (1-hop)"| C1
     C1 -->|"TCA_PARENT_OF (2-hop)"| C2
@@ -1022,9 +1022,9 @@ RETURN traces, decisions
 
 | 갈래 | 질문과 시작값 | 결과 |
 |---|---|---|
-| `reclassification` | [기록 12-18] "연번 617 캐러멜 팝콘 결정과 같은 종전 고시를 인용한 다른 관세청 분류 고시가 있나요?"(시작 `[617]`) | 0건. 617이 인용한 종전공문을 인용한 다른 결정과 후속 결정 기록이 없었어요 |
-| `same_hs6` | [기록 12-18] "연번 563 … 같은 번호로 결정된 다른 관세청 분류 고시가 있나요?"(시작 `[563]`) | 경로 5개: 연번 577·578·579(2024-05-29), 564(2024-04-11), 418(2020-12-30). [실측 12-19] 같은 5건, 약 0.3~0.5초 |
-| `same_rule` | [기록 12-18] "해석에 관한 통칙 제3호를 인용한 관세청 분류 고시에는 어떤 것이 있나요?"(`locators = ["해석에 관한 통칙 제3호"]`) | 경로 6개: 연번 634, 585, 565, 548, 467, 15 |
+| `reclassification` | [기록 12-18] "연번 617 캐러멜 팝콘 결정과 같은 종전 고시를 인용한 다른 관세청 품목분류 고시가 있나요?"(시작 `[617]`) | 0건. 617이 인용한 종전공문을 인용한 다른 결정과 후속 결정 기록이 없었어요 |
+| `same_hs6` | [기록 12-18] "연번 563 … 같은 번호로 결정된 다른 관세청 품목분류 고시가 있나요?"(시작 `[563]`) | 경로 5개: 연번 577·578·579(2024-05-29), 564(2024-04-11), 418(2020-12-30). [실측 12-19] 같은 5건, 약 0.3~0.5초 |
+| `same_rule` | [기록 12-18] "해석에 관한 통칙 제3호를 인용한 관세청 품목분류 고시에는 어떤 것이 있나요?"(`locators = ["해석에 관한 통칙 제3호"]`) | 경로 6개: 연번 634, 585, 565, 548, 467, 15 |
 | `hs_hierarchy` | [기록 12-18] "HS 7007 아래 하위 번호로 결정된 사례를 알려 주세요."(시작 `7007`) | 결정 8건(563·564·577·578·579·620·646·418)이 기대 집합과 일치. 646·620은 `7007 → 70071 → 700711 → 7007111000`, 나머지는 `→ 700719 → 7007191000`을 거친 5-hop |
 
 **묶음 D 성능.** 그래프 탐색 유형이 있는 4문항(`E1-G-01`~`E1-G-04`) × 5회에서 경로와 도착 결정이 20/20 일치했고, Neo4j 호출은 매번 1회였어요(묶음 전 평균 2.55회). 묶음 전 시간(2026-12-19 저장 기준값, 평균/중앙값/P95 935.53 / 1,011.68 / 1,527.60 ms)과 묶음 후 DB 시간(434.80 / 306.58 / 1,125.33 ms)은 측정 날짜가 달라 같은 시각의 교대 비교가 아니므로 참고 값이에요([전후 비교 10.2절](../../05_평가/검색_성능_비교/통합쿼리_전후_비교.md#102-그래프-관계-탐색-경로)).
@@ -1203,7 +1203,7 @@ ORDER BY source_artifact_id, data_kind_cd, usage_no                             
 | 실행 순서 | R-5 (조건부, 검색어마다 1회. **비교 질문·검색어 여럿·넓힌 재검색일 때만**. 일반 질문은 묶음 B(R-4)가 같은 검색을 해요). R-11 넓힌 재검색에서 다시 실행 |
 | 실행 시점·조건 | `plan.search`가 참일 때. 검색어(`plan.queries`)마다 임베딩을 한 번 만들고, 같은 검색어의 Kiwi+BM25 순위(사례·규정 각 최대 20)를 먼저 계산한 뒤 이 Cypher를 1회 실행해요. 캐시 없음 |
 | 호출 클래스·메서드 | `retrieval_agent` → `TradeWorkflowService.retrieval_work` → `TradeSearchService.find_evidence` → `search_fused(query, vector, top)` → `TradeRepository.fused_chunks` → `select("select_fused_chunks")` |
-| 조회 목적 | 관세청 분류 고시와 해석 규정 두 종류의 **벡터 순위**와 Python이 전달한 **키워드(BM25) 순위**를 RRF로 합쳐 종류별 상위 후보를 **한 번의 호출**로 골라요. 순위·점수를 결과 열로 남겨요 |
+| 조회 목적 | 관세청 품목분류 고시와 해석 규정 두 종류의 **벡터 순위**와 Python이 전달한 **키워드(BM25) 순위**를 RRF로 합쳐 종류별 상위 후보를 **한 번의 호출**로 골라요. 순위·점수를 결과 열로 남겨요 |
 
 **입력 파라미터**
 
@@ -1211,9 +1211,9 @@ ORDER BY source_artifact_id, data_kind_cd, usage_no                             
 |---|---|---|---|
 | `$vector` | 질문(검색어) 임베딩 | `embed(query)` | 1,536차원 실수 목록 |
 | `$candidate_count` | 벡터 인덱스에서 먼저 받는 후보 수 | 고정 `1000` | 1000 |
-| `$case_keyword_ids` | 관세청 분류 고시 BM25 순위. **목록 순서가 순위**(1부터) | `corpus.search_chunks(query, CASE_KIND, SEARCH_TOP_K)` | 청크 ID 문자열 목록, 최대 20 |
+| `$case_keyword_ids` | 관세청 품목분류 고시 BM25 순위. **목록 순서가 순위**(1부터) | `corpus.search_chunks(query, CASE_KIND, SEARCH_TOP_K)` | 청크 ID 문자열 목록, 최대 20 |
 | `$rule_keyword_ids` | 해석 규정 BM25 순위 | `corpus.search_chunks(query, RULE_KIND, SEARCH_TOP_K)` | 위와 같음 |
-| `$case_artifact_ids` | 관세청 분류 고시 허용 원천 파일 ID | `policy.allowed(CLSF_DECISION, RAG_PATH, EMBEDDING_PATH)` | 문자열 목록 |
+| `$case_artifact_ids` | 관세청 품목분류 고시 허용 원천 파일 ID | `policy.allowed(CLSF_DECISION, RAG_PATH, EMBEDDING_PATH)` | 문자열 목록 |
 | `$rule_artifact_ids` | 해석 규정 허용 원천 파일 ID | `policy.allowed(RULE_DOC, RAG_PATH, EMBEDDING_PATH)` | 문자열 목록 |
 | `$search_count` | 종류별 벡터 상위 개수 | `SEARCH_TOP_K` | 20 |
 | `$rrf_c` | RRF 상수 | `RRF_C` | 60 |
@@ -1225,7 +1225,7 @@ ORDER BY source_artifact_id, data_kind_cd, usage_no                             
 ```cypher
 // name: select_fused_chunks
 // 통합 검색: 키워드(BM25 순위, Python 전달) + 벡터(코사인) 순위를 RRF 로 합쳐 종류별 상위 후보를 한 번에 낸다.
-// 단계: VECTOR_SEARCH -> KEYWORD_SEARCH -> RRF_RANKING -> TOP_CANDIDATES. 관세청 분류 고시와 해석 규정을 한 문장으로 처리한다.
+// 단계: VECTOR_SEARCH -> KEYWORD_SEARCH -> RRF_RANKING -> TOP_CANDIDATES. 관세청 품목분류 고시와 해석 규정을 한 문장으로 처리한다.
 // RRF 점수 = 1 / ($rrf_c + 순위) 의 합이며 동점은 청크 ID 순서다. 벡터 점수는 (1 + 코사인) / 2 라서 2 * 점수 - 1 로 코사인 유사도를 되돌린다.
 // 허용 원천은 벡터 후보에서 거른다. 키워드 순위는 Python 이 이미 허용 코퍼스에서 만든 목록이다.
 CALL () {
@@ -1241,7 +1241,7 @@ CALL () {
     UNWIND range(0, size(ranked) - 1) AS i
     RETURN document_kind, ranked[i].chunk_id AS chunk_id, i + 1 AS vector_rank, 2.0 * ranked[i].score - 1.0 AS similarity, null AS keyword_rank
     UNION ALL
-    // KEYWORD_SEARCH: 관세청 분류 고시의 BM25 순위 (목록의 순서가 순위, 1부터)
+    // KEYWORD_SEARCH: 관세청 품목분류 고시의 BM25 순위 (목록의 순서가 순위, 1부터)
     UNWIND range(0, size($case_keyword_ids) - 1) AS i
     RETURN 'CLASSIFICATION_DECISION' AS document_kind, $case_keyword_ids[i] AS chunk_id, null AS vector_rank, null AS similarity, i + 1 AS keyword_rank
     UNION ALL
@@ -1282,7 +1282,7 @@ ORDER BY document_kind, final_rank
 
 **실제 실행 결과.** [실측 12-19 통합 후] 44문항 × 종류 2로 1차 통합 전 분리 방식(`search()`)과 비교해 **불일치 0**이었어요([전후 비교 2절](../../05_평가/검색_성능_비교/통합쿼리_전후_비교.md#2-동등성-측정)). 묶음 B의 `chunks`는 같은 계산이며 2026-12-20 44문항 비교에서 fused 청크 순서가 44/44 일치했어요.
 
-**다음 단계로 넘기는 값.** `fused_rows`가 `{종류: [순위 행]}`을 돌려주고 `search_fused`가 `ChunkHit` 목록을 만들어요. 검색어가 여럿이면 `merge_hits`가 다시 RRF로 합쳐요([5.3절](#53-rrf-결합-소스통합)). 관세청 분류 고시 청크의 결정 ID는 3.3.3 `select_decisions`로 가요.
+**다음 단계로 넘기는 값.** `fused_rows`가 `{종류: [순위 행]}`을 돌려주고 `search_fused`가 `ChunkHit` 목록을 만들어요. 검색어가 여럿이면 `merge_hits`가 다시 RRF로 합쳐요([5.3절](#53-rrf-결합-소스통합)). 관세청 품목분류 고시 청크의 결정 ID는 3.3.3 `select_decisions`로 가요.
 
 #### 3.3.2 `select_decision_ids_by_entry`: 질문 연번 → 결정 ID
 
@@ -1298,7 +1298,7 @@ ORDER BY document_kind, final_rank
 | 파라미터 | 한글 설명 | 값을 만드는 코드 | 값의 형태 |
 |---|---|---|---|
 | `$entries` | 질문이 지정한 고시 연번 | `analysis.entry_numbers` | 정수 목록(예: `[563]`) |
-| `$artifact_ids` | 허용된 관세청 분류 고시 원천 파일 ID | `policy.allowed(CLSF_DECISION, RAG_PATH)` | 문자열 목록 |
+| `$artifact_ids` | 허용된 관세청 품목분류 고시 원천 파일 ID | `policy.allowed(CLSF_DECISION, RAG_PATH)` | 문자열 목록 |
 
 **파라미터 Cypher 원문**
 
@@ -1313,7 +1313,7 @@ ORDER BY document_kind, final_rank
 // 반환     : classification_decision_id (결정 ID), notice_entry_no (고시 연번)
 // 구분     : 현재 구현 [소스] simple_project_graph/repository/trade_repository.cypher (name: select_decision_ids_by_entry)
 // ============================================================================
-MATCH (d:TCA_DECISION)                                                          // 관세청 분류 고시
+MATCH (d:TCA_DECISION)                                                          // 관세청 품목분류 고시
       -[:TCA_EVIDENCED_BY]->                                                    // 결정 → 결정 원문 위치
       (l:TCA_LOC)                                                               // 결정 원문 위치 (문서 위치)
 WHERE d.notice_entry_no IN $entries                                             // 질문이 지정한 연번
@@ -1350,14 +1350,14 @@ ORDER BY notice_entry_no                                                        
 | 파라미터 | 한글 설명 | 값을 만드는 코드 | 값의 형태 |
 |---|---|---|---|
 | `$ids` | 읽을 결정 ID | R-7 `case_documents`의 ID, R-5 대상 검색 순위의 결정 ID | 문자열 목록 |
-| `$artifact_ids` | 허용된 관세청 분류 고시 원천 파일 ID | `policy.allowed(CLSF_DECISION, RAG_PATH)` | 문자열 목록 |
+| `$artifact_ids` | 허용된 관세청 품목분류 고시 원천 파일 ID | `policy.allowed(CLSF_DECISION, RAG_PATH)` | 문자열 목록 |
 
 **파라미터 Cypher 원문**
 
 <!-- query-verbatim: cypher simple_project_graph select_decisions -->
 ```cypher
 // name: select_decisions
-// 관세청 분류 고시 본문과 원천
+// 관세청 품목분류 고시 본문과 원천
 MATCH (d:TCA_DECISION)-[:TCA_EVIDENCED_BY]->(l:TCA_LOC)
 WHERE d.decision_id IN $ids AND l.source_artifact_id IN $artifact_ids
 MATCH (d)-[:TCA_FROM_SOURCE]->(s:TCA_SOURCE)
@@ -1660,7 +1660,7 @@ RETURN hs6, checked, collect(CASE WHEN l IS NULL THEN NULL ELSE {hs_cd: l.hs_cd,
 | 항목 | 내용 |
 |---|---|
 | 실행 위치 | **Python 메모리**(`Corpus`, [소스](../../../simple_project_graph/service/trade_search_service.py)). Neo4j는 색인 입력만 주고, Python이 만든 순위를 통합 Cypher가 받아요 |
-| 대상 1: 청크 | `select_chunks`가 읽은 청크 887행. `unit_locator` + `chunk_body`를 이어 붙여 한 건으로 써요. 관세청 분류 고시와 해석 규정을 `document_kind`로 나눠 검색해요 |
+| 대상 1: 청크 | `select_chunks`가 읽은 청크 887행. `unit_locator` + `chunk_body`를 이어 붙여 한 건으로 써요. 관세청 품목분류 고시와 해석 규정을 `document_kind`로 나눠 검색해요 |
 | 대상 2: 품명 | `select_hs_headings`가 읽은 HS6. 한 건은 `heading_name_ko` + `name_ko` + `name_en` |
 | 형태소 | Kiwi. 명사(`N*`)·동사(`V*`)와 외래어·숫자·한자·어근(`SL`,`SN`,`SH`,`XR`) 토큰의 표면형만 남기고 질문에서는 일반어 불용어를 빼요 |
 | 점수 | `rank_bm25`의 `BM25Okapi` 기본값(k1 1.5, b 0.75, epsilon 0.25). 점수가 0 이하이면 빼요 |
@@ -1673,9 +1673,9 @@ RETURN hs6, checked, collect(CASE WHEN l IS NULL THEN NULL ELSE {hs_cd: l.hs_cd,
 | 위치 | 계산 | 대상 |
 |---|---|---|
 | **Neo4j Cypher** 묶음 B·`select_fused_chunks`의 결합 구간 | 한 검색어의 벡터 순위와 BM25 순위를 `1/($rrf_c + 순위)`로 더해요(`RRF_C = 60`) | 검색어마다, 종류별 |
-| **Python** `merge_hits` | 검색어가 둘 이상일 때 검색어별 최종 순위 목록을 다시 RRF로 합쳐 상위 `FUSED_TOP_K`(넓힌 재검색 24)를 골라요 | 관세청 분류 고시(비교 대상 전용 검색어 제외), 해석 규정(모든 검색어) |
+| **Python** `merge_hits` | 검색어가 둘 이상일 때 검색어별 최종 순위 목록을 다시 RRF로 합쳐 상위 `FUSED_TOP_K`(넓힌 재검색 24)를 골라요 | 관세청 품목분류 고시(비교 대상 전용 검색어 제외), 해석 규정(모든 검색어) |
 
-- 관세청 분류 고시는 최대 `MAX_CASES = 5`(넓힌 재검색 8) + 비교 대상 수, 해석 규정은 `MAX_RULES = 3`(규정 우선 질문이나 넓힌 재검색은 5)까지 근거로 써요.
+- 관세청 품목분류 고시는 최대 `MAX_CASES = 5`(넓힌 재검색 8) + 비교 대상 수, 해석 규정은 `MAX_RULES = 3`(규정 우선 질문이나 넓힌 재검색은 5)까지 근거로 써요.
 
 **[계산] RRF 산술 예.** [기록 12-11]의 블루투스 이어폰 질문(Oracle)에서 청크별 (벡터 순위, 키워드 순위)는 연번 592 (1, 1), 480 (2, 14), 406 (3, 4), 405 (4, 11)이었어요. 통합 Cypher도 같은 식으로 계산해요.
 
@@ -1697,7 +1697,7 @@ flowchart TD
     Q["질문·분석 결과<br/>analysis"]:::sup
     PL["graph_traversals<br/>질문 표현 정규식으로 탐색 이름 선택"]:::sup
     E1["질문에 고시 연번이 있음<br/>entry_numbers"]:::search
-    E2["질문에 연번 없음<br/>검색된 관세청 분류 고시 앞 3건의 연번"]:::search
+    E2["질문에 연번 없음<br/>검색된 관세청 품목분류 고시 앞 3건의 연번"]:::search
     R1["질문에 통칙·주가 적힘<br/>cited_rules → locators"]:::search
     C1["질문에 HS·HSK 코드가 있음<br/>analysis.hs_codes"]:::search
     C2["코드 없음<br/>앞선 사례의 결정 HS6 앞 4자리"]:::search
@@ -1745,7 +1745,7 @@ flowchart TD
 | `hs_hierarchy` | 코드 →PARENT_OF*0..6→ 코드 ←DECIDED_AS← 품목 ←HAS_ITEM← 결정 | **2 ~ 8** (예: 5) | 확정 |
 
 - **검색 단계와 구분:** 임베딩, 벡터 검색, BM25, RRF, 결정 원문 조회, 관세율 조회는 관계를 따라가는 탐색이 아니므로 hop에 넣지 않아요.
-- **관세청 분류 고시 → 관세율은 그래프 hop이 아니에요.** 모형에는 `TCA_DECISION_ITEM -IN_HS6→ TCA_HS6 ←IN_HS6- TCA_TARIFF_CODE` 경로가 있으나 구현된 Cypher는 이를 따라가지 않아요. Python이 결정의 `decided_hs6`를 읽어 `select_rate_codes`에 HS6로 넘기는 **별도 정형 조회**예요.
+- **관세청 품목분류 고시 → 관세율은 그래프 hop이 아니에요.** 모형에는 `TCA_DECISION_ITEM -IN_HS6→ TCA_HS6 ←IN_HS6- TCA_TARIFF_CODE` 경로가 있으나 구현된 Cypher는 이를 따라가지 않아요. Python이 결정의 `decided_hs6`를 읽어 `select_rate_codes`에 HS6로 넘기는 **별도 정형 조회**예요.
 - 단순 JOIN으로 되는 관계에서 GraphRAG가 더 낫다고 가정하지 않아요([개발범위 7절](../../01_프로젝트/품목분류_개발범위.md#7-비교-평가와-개발-착수-조건)). 같은 HS6 관계는 Oracle 자기 조인으로도 같은 결과가 나왔어요(6.2절).
 
 ### 5.5 관세율 JSON 해석과 날짜·조건 판정
@@ -1841,7 +1841,7 @@ flowchart LR
 
 | 항목 | 내용 |
 |---|---|
-| 사용자 질문 | "연번 563 스마트폰 앞면 강화유리 결정과 같은 번호로 결정된 다른 관세청 분류 고시가 있나요?" (E1-G-02) |
+| 사용자 질문 | "연번 563 스마트폰 앞면 강화유리 결정과 같은 번호로 결정된 다른 관세청 품목분류 고시가 있나요?" (E1-G-02) |
 | 조회 목적 | 연번 563이 결정된 HS6와 **같은 HS6로 결정된 다른 사례**를 찾아요(관계 탐색) |
 | 실행 쿼리 | R-1 `select_plan_bundle`, R-4 `select_search_bundle`(`$entries = [563]`로 연번 563 자체의 원문까지 읽음), R-8 `select_graph_bundle`(`$traversals = ["same_hs6"]`, `$entries = [563]`, `$limit = 10`, `$have_entries = [563]`), R-12 `select_usage_policy` [현재 소스 기준, 4회. 12-18 실행은 통합 전이라 벡터 검색·결정 조회·탐색이 분리되어 있었다] |
 | 조회 대상 | `TCA_DECISION`·`TCA_DECISION_ITEM`·`TCA_HS6` |
@@ -1855,7 +1855,7 @@ flowchart LR
 | 항목 | 내용 |
 |---|---|
 | 사용자 질문 | "마이크가 달린 블루투스 이어폰을 한국으로 수입하려고 합니다. 2026년 12월 18일 기준으로 어떤 품목으로 분류되고 관세율은 얼마인가요?" [기록 12-18] |
-| 조회 목적 | 같은 물품의 **분류 근거 사례**(관세청 분류 고시·해석 규정)를 검색하고 관세율을 조회해요 |
+| 조회 목적 | 같은 물품의 **분류 근거 사례**(관세청 품목분류 고시·해석 규정)를 검색하고 관세율을 조회해요 |
 | 실행 쿼리 | 현재 소스: R-4 `select_search_bundle`(`$candidate_count = 1000`, `$search_count = 20`, `$fused_count = 12`, 결정 조회 포함), R-10 관세율. 12-18 실행(통합 전)은 `select_chunks_by_vector`와 분리 결정 조회였어요. 관계 탐색은 계획에 들어가지 않았어요(질문에 관계 표현이 없음, `graph: null`) |
 | 조회 대상 | `TCA_CHUNK` → `TCA_DOC`·`TCA_LOC` → `TCA_DECISION`·`TCA_DECISION_ITEM`, 관세율 묶음 |
 

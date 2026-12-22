@@ -43,8 +43,8 @@ def candidate_grade(candidate: HsCandidate, cases: list[CaseDocument], judgment:
 
     if not deciding:                                                                                         # 결정사례에서 나오지 않은 번호
         if "규정 단계" in candidate["basis"]:                                                                    # 규정 단계 호 아래에서 고른 번호
-            return "C", "관세청 분류 고시 없이 관세율표의 류·호 이름과 주로 좁힌 번호입니다."
-        return "C", "관세청 분류 고시 없이 품명 검색으로 고른 번호입니다."
+            return "C", "관세청 품목분류 고시 없이 관세율표의 류·호 이름과 주로 좁힌 번호입니다."
+        return "C", "관세청 품목분류 고시 없이 품명 검색으로 고른 번호입니다."
     entries: str = ", ".join(str(case["decision"]["entry_no"]) for case in deciding)                         # 사례 연번 표시
     linked: list[CaseDocument] = [case for case in deciding
                                   if case["decision"]["entry_no"] in (candidate.get("entries") or [])]       # A2: 후보가 지목한 사례
@@ -64,7 +64,7 @@ def candidate_grade(candidate: HsCandidate, cases: list[CaseDocument], judgment:
         missing.append("포장·판매 형태 같은 사실에 따라 번호가 달라질 수 있습니다")
 
     if conflict:                                                                                             # A7
-        missing.append("비슷한 관세청 분류 고시가 서로 다른 번호로 결정했습니다")
+        missing.append("비슷한 관세청 품목분류 고시가 서로 다른 번호로 결정했습니다")
 
     if not missing:
         return "A", f"같은 물품으로 연결된 유효한 결정사례(연번 {entries})가 이 번호로 결정했습니다."
