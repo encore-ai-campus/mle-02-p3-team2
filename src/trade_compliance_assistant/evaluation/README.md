@@ -1,6 +1,6 @@
 # 무역 업무 평가 모듈 (`trade_compliance_assistant.evaluation`)
 
-검색·답변 구현과 독립적인 평가 전용 패키지다. DB 조회와 답변 생성을 하지 않고 전달받은 레코드만 평가한다.
+검색·답변 구현과 독립적인 평가 전용 패키지예요. DB 조회와 답변 생성을 하지 않고 전달받은 레코드만 평가해요.
 네 업무 패키지의 실행 결과는 `../tools/evaluate.py` 가 아래 입력 형식으로 바꿔 전달한다 (2026-12-10, `simple_project` 로 실제 연동 확인).
 
 ## 입력 레코드
@@ -17,8 +17,8 @@
 | `question_types` | Judge | `classification`, `tariff`, `origin`, `general` 중 해당하는 목록 |
 | `answerable` | Judge | 자료로 답할 수 없는 문항이면 `False` |
 
-문서 ID 는 `종류:식별자` 형식을 권장한다(`HS:`, `OR:`, `TG:`, `CASE:`, `LAW:`). 종류별 검색 여부(`hit_by_kind`)를 계산하고
-답변의 `[OR:R_KORUS_330499_1]` 형식 인용을 검증한다.
+문서 ID 는 `종류:식별자` 형식을 권장해요(`HS:`, `OR:`, `TG:`, `CASE:`, `LAW:`). 종류별 검색 여부(`hit_by_kind`)를 계산하고
+답변의 `[OR:R_KORUS_330499_1]` 형식 인용을 검증해요.
 
 ## 단계별 사용
 
@@ -39,8 +39,8 @@ controller = EvaluationController(EvaluationConfig())          # 1단계: API �
 asyncio.run(controller.run_evaluation(records, Path("notebooks/runs/<새 실행 폴더>")))
 ```
 
-2~4단계는 `uv sync --extra evaluation` 후 평가기를 직접 만들어 주입하고 `include_ragas` / `include_judge` 를 켠다.
-비용이 드는 실행이므로 사전에 승인한다.
+2~4단계는 `uv sync --extra evaluation` 후 평가기를 직접 만들어 주입하고 `include_ragas` / `include_judge` 를 켜요.
+비용이 드는 실행이므로 사전에 승인해요.
 
 ## Judge 채점 항목 (1~5점, 항목별 근거 반환)
 
@@ -55,9 +55,9 @@ asyncio.run(controller.run_evaluation(records, Path("notebooks/runs/<새 실행 
 ## GraphRAG 평가 (미구현)
 
 노드·관계 적절성, 경로 정확성, 1-hop·2-hop 결과, 품목·HS·협정·원산지 규정 관계, 탐색 결과의 답변 반영 여부는
-**평가하지 않는다.** 필요한 것: 적재된 그래프와 문항별 정답 노드·경로.
-레코드에 `graph` 키(`nodes`, `edges`, `paths`)를 담으면 `answers.jsonl` 에 그대로 보존되므로 이후 지표를 추가할 수 있다.
-현재 비교는 두 방식이 공통으로 내는 문서 ID 순위와 답변 기준이다.
+**평가하지 않아요.** 필요한 것: 적재된 그래프와 문항별 정답 노드·경로.
+레코드에 `graph` 키(`nodes`, `edges`, `paths`)를 담으면 `answers.jsonl` 에 그대로 보존되므로 이후 지표를 추가할 수 있어요.
+현재 비교는 두 방식이 공통으로 내는 문서 ID 순위와 답변 기준이에요.
 
 ## 후속 과제
 

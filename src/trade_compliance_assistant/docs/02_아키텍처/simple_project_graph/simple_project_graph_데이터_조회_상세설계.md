@@ -1,12 +1,12 @@
 # simple_project_graph 데이터 조회 상세설계 (Neo4j 통합 Cypher 실전형)
 
-`simple_project_graph` 패키지가 질문 하나를 처리할 때 **어떤 Cypher를, 어떤 순서로, 어떤 조건과 값으로 실행하는지**를 최종 소스 기준으로 설명한다. 이 패키지는 Neo4j 위에서 검색·근거 결정·관계 탐색을 묶음 Cypher로 처리하는 **실전형 GraphRAG**다. 질문 하나에서 데이터를 많이 읽는 큰 쿼리는 묶음 A `select_plan_bundle`(정책 + 관세율 원천), 묶음 B `select_search_bundle`(검색 + 근거 결정 고르기 + 결정 원문), 묶음 D `select_graph_bundle`(관계 탐색 4종 + 새 결정 고르기 + 결정 원문), 관세율 `select_rate_codes`이고, 요청 끝에 정책 확인 `select_usage_policy`가 한 번 더 돈다. 질문 유형에 따라 필요 없는 쿼리는 건너뛴다(1.2절). 네 패키지의 간략한 비교는 [데이터 조회 상세설계 종합 안내](../데이터_조회_상세설계.md)에 있다.
+`simple_project_graph` 패키지가 질문 하나를 처리할 때 **어떤 Cypher를, 어떤 순서로, 어떤 조건과 값으로 실행하는지**를 최종 소스 기준으로 설명해요. 이 패키지는 Neo4j 위에서 검색·근거 결정·관계 탐색을 묶음 Cypher로 처리하는 **실전형 GraphRAG**예요. 질문 하나에서 데이터를 많이 읽는 큰 쿼리는 묶음 A `select_plan_bundle`(정책 + 관세율 원천), 묶음 B `select_search_bundle`(검색 + 근거 결정 고르기 + 결정 원문), 묶음 D `select_graph_bundle`(관계 탐색 4종 + 새 결정 고르기 + 결정 원문), 관세율 `select_rate_codes`이고, 요청 끝에 정책 확인 `select_usage_policy`가 한 번 더 돌아요. 질문 유형에 따라 필요 없는 쿼리는 건너뛰어요(1.2절). 네 패키지의 간략한 비교는 [데이터 조회 상세설계 종합 안내](../데이터_조회_상세설계.md)에 있어요.
 
 문서 목차: [한눈에 보기 (데이터 조회 설계)](simple_project_graph_데이터_조회_설계.md) · [종합 안내](../데이터_조회_상세설계.md) · [simple_project_graph LangGraph 요약 흐름도](simple_project_graph_LangGraph_요약흐름도.md) · [LangGraph 상세 흐름도](simple_project_graph_LangGraph_상세흐름도.md) · [실제 값 실행 쿼리 파일](실행쿼리/) · [README](../../README.md) · [Neo4j GraphRAG 설계](../Neo4j_GraphRAG_설계.md) · [Multi-Agent 설계](../Multi-Agent_설계.md) · [Guardrails·Verification 설계](../Guardrails_Verification_설계.md) · [통합 쿼리 전후 비교](../../05_평가/검색_성능_비교/통합쿼리_전후_비교.md)
 
-> **최적화 이력.** 1차(2026-12-19, `c8d054b`)에서 벡터 인덱스 검색·RRF·상위 후보 선정을 Cypher 한 문장(`select_fused_chunks`)으로, 결정 원문과 번호 항목을 한 문장(`select_decisions`)으로 합쳤다. 2차(2026-12-20, `a4c9d2d`)에서 정책·관세율 원천을 묶음 A로, 검색·근거 결정 고르기·결정 원문을 묶음 B로, 관계 탐색 4종과 도착 결정 원문을 묶음 D로 합쳤다. 두 단계의 실측은 따로 쟀으며 합산하지 않는다(1.7절).
+> **최적화 이력.** 1차(2026-12-19, `c8d054b`)에서 벡터 인덱스 검색·RRF·상위 후보 선정을 Cypher 한 문장(`select_fused_chunks`)으로, 결정 원문과 번호 항목을 한 문장(`select_decisions`)으로 합쳤어요. 2차(2026-12-20, `a4c9d2d`)에서 정책·관세율 원천을 묶음 A로, 검색·근거 결정 고르기·결정 원문을 묶음 B로, 관계 탐색 4종과 도착 결정 원문을 묶음 D로 합쳤어요. 두 단계의 실측은 따로 쟀으며 합산하지 않아요(1.7절).
 
-> 쿼리마다 **실행 순서 → 실행 시점·조건 → 호출 클래스·메서드 → 조회 목적 → 입력 파라미터 → 파라미터 Cypher 원문 → 복사 실행용 쿼리 → 반환 구조 → 실제 실행 결과 → 다음 단계로 넘기는 값** 순서로 적었다. 파라미터 Cypher 원문은 `simple_project_graph/repository/trade_repository.cypher`의 해당 문장을 주석까지 그대로 옮겼다. 복사 실행용 쿼리는 [실행쿼리](실행쿼리/)의 파일이다.
+> 쿼리마다 **실행 순서 → 실행 시점·조건 → 호출 클래스·메서드 → 조회 목적 → 입력 파라미터 → 파라미터 Cypher 원문 → 복사 실행용 쿼리 → 반환 구조 → 실제 실행 결과 → 다음 단계로 넘기는 값** 순서로 적었어요. 파라미터 Cypher 원문은 `simple_project_graph/repository/trade_repository.cypher`의 해당 문장을 주석까지 그대로 옮겼어요. 복사 실행용 쿼리는 [실행쿼리](실행쿼리/)의 파일이에요.
 
 ## 목차
 
@@ -20,26 +20,26 @@
 - [8. 근거 표기와 검증](#8-근거-표기와-검증)
 - [9. 관련 문서](#9-관련-문서)
 
-> 1절 한눈에 보기와 2절 패키지 개요는 [simple_project_graph 데이터 조회 설계](simple_project_graph_데이터_조회_설계.md)로 옮겼다(2026-12-20). 이 문서는 3절 쿼리 상세부터다.
+> 1절 한눈에 보기와 2절 패키지 개요는 [simple_project_graph 데이터 조회 설계](simple_project_graph_데이터_조회_설계.md)로 옮겼어요(2026-12-20). 이 문서는 3절 쿼리 상세부터예요.
 
 ## 3. 쿼리 상세
 
-쿼리를 실행 시점별로 나눠 실제 실행 순서대로 적었다. 실행 순서 번호 I-·R-는 [1.4절](simple_project_graph_데이터_조회_설계.md#14-실행-순서-전체-표) 표와 같다.
+쿼리를 실행 시점별로 나눠 실제 실행 순서대로 적었어요. 실행 순서 번호 I-·R-는 [1.4절](simple_project_graph_데이터_조회_설계.md#14-실행-순서-전체-표) 표와 같아요.
 
 ### 3.1 초기화 쿼리
 
-프로세스에서 한 번 실행하고 캐시에 둔다(1.5절, 1.1절의 단계 1). 화면 앱 시작 때 코퍼스를 만들 정책은 `select_plan_bundle`을 빈 영역(`[]`)으로 읽어 얻는다(I-3, 3.2.1절).
+프로세스에서 한 번 실행하고 캐시에 둬요(1.5절, 1.1절의 단계 1). 화면 앱 시작 때 코퍼스를 만들 정책은 `select_plan_bundle`을 빈 영역(`[]`)으로 읽어 얻어요(I-3, 3.2.1절).
 
 #### 3.1.1 `select_territories`: 관세 영역 이름
 
 | 항목 | 내용 |
 |---|---|
 | 실행 순서 | I-1 (초기화) |
-| 실행 시점·조건 | 처음 접근할 때 한 번(화면은 `warm_up`, CLI는 첫 질문의 질문 분석). Neo4j Driver도 첫 조회 때 만들어진다. 이후는 캐시. R-12의 정책 서명·조회 당일이 이전과 다르면 캐시를 지워 다음 접근에서 다시 조회한다 |
+| 실행 시점·조건 | 처음 접근할 때 한 번(화면은 `warm_up`, CLI는 첫 질문의 질문 분석). Neo4j Driver도 첫 조회 때 만들어져요. 이후는 캐시. R-12의 정책 서명·조회 당일이 이전과 다르면 캐시를 지워 다음 접근에서 다시 조회해요 |
 | 호출 클래스·메서드 | 화면: `warm_up()` → `shared_resources()` → `TradeRepository.territories` (`@cached_property`) → `select("select_territories")`. CLI: `planner` → `TradePlannerService.plan` → 질문 분석에 `repository.territories` 전달 → 같은 프로퍼티 |
-| 조회 목적 | 관세 영역 코드와 이름을 읽는다. 질문 분석이 국가 이름을 영역 코드로 바꾸고, 관세율 근거 문서·안내 문구가 영역 이름을 표시한다 |
+| 조회 목적 | 관세 영역 코드와 이름을 읽어요. 질문 분석이 국가 이름을 영역 코드로 바꾸고, 관세율 근거 문서·안내 문구가 영역 이름을 표시해요 |
 
-**입력 파라미터.** 없음. 업무 데이터 값을 내지 않는 기준 정보라 이용 정책으로 거르지 않는다.
+**입력 파라미터.** 없음. 업무 데이터 값을 내지 않는 기준 정보라 이용 정책으로 거르지 않아요.
 
 **파라미터 Cypher 원문**
 
@@ -61,7 +61,7 @@ RETURN t.territory_cd AS territory_code, t.nm_ko AS name_ko,                    
 ORDER BY territory_code                                                         // 영역 코드 순
 ```
 
-처리 순서: `GLOBAL` 종류를 뺀 관세 영역 노드를 영역 코드 순으로 읽는다.
+처리 순서: `GLOBAL` 종류를 뺀 관세 영역 노드를 영역 코드 순으로 읽어요.
 
 **복사 실행용 쿼리.** [01_init_select_territories.cypher](실행쿼리/01_init_select_territories.cypher).
 
@@ -71,18 +71,18 @@ ORDER BY territory_code                                                         
 | `name_ko` | 국문 이름 |
 | `name_en` | 영문 이름 |
 
-**실제 실행 결과.** 행 수 기록이 없다. Oracle의 같은 문장은 [로그 12-17]에서 12행이었다.
+**실제 실행 결과.** 행 수 기록이 없어요. Oracle의 같은 문장은 [로그 12-17]에서 12행이었어요.
 
-**다음 단계로 넘기는 값.** `{영역 코드: 국문 이름(없으면 영문)}` 사전. 질문 분석(국가 → 영역 코드), 제한 안내 문구, 관세율 근거 문서 제목에 쓰인다.
+**다음 단계로 넘기는 값.** `{영역 코드: 국문 이름(없으면 영문)}` 사전. 질문 분석(국가 → 영역 코드), 제한 안내 문구, 관세율 근거 문서 제목에 쓰여요.
 
 #### 3.1.2 `select_sources`: 출처 표시 정보
 
 | 항목 | 내용 |
 |---|---|
 | 실행 순서 | I-2 (초기화) |
-| 실행 시점·조건 | 처음 접근할 때 한 번. 이후는 캐시. R-12가 캐시를 지우면 다시 조회한다 |
+| 실행 시점·조건 | 처음 접근할 때 한 번. 이후는 캐시. R-12가 캐시를 지우면 다시 조회해요 |
 | 호출 클래스·메서드 | 화면: `warm_up()` → `TradeRepository.sources` (`@cached_property`) → `select("select_sources")`. CLI: 첫 근거 문서를 만들 때 `repository.source(key, url)` → 같은 프로퍼티 |
-| 조회 목적 | 근거 문서마다 붙일 출처 제목·제공 기관·URL·화면 안내 문구를 읽는다 |
+| 조회 목적 | 근거 문서마다 붙일 출처 제목·제공 기관·URL·화면 안내 문구를 읽어요 |
 
 **입력 파라미터.** 없음(기준 정보).
 
@@ -107,7 +107,7 @@ RETURN s.source_key AS source_key, s.source_title AS source_title,              
        s.display_notice AS display_notice                                       // 화면 안내 문구
 ```
 
-처리 순서: RAG 또는 SQL 사용이 허용된 출처 노드만 읽는다. Neo4j의 `TCA_SOURCE`는 이용 조건을 속성으로 이미 가지고 있어 Oracle처럼 최신 이용 조건을 따로 고르지 않는다.
+처리 순서: RAG 또는 SQL 사용이 허용된 출처 노드만 읽어요. Neo4j의 `TCA_SOURCE`는 이용 조건을 속성으로 이미 가지고 있어 Oracle처럼 최신 이용 조건을 따로 고르지 않아요.
 
 **복사 실행용 쿼리.** [02_init_select_sources.cypher](실행쿼리/02_init_select_sources.cypher).
 
@@ -120,9 +120,9 @@ RETURN s.source_key AS source_key, s.source_title AS source_title,              
 | `attribution_text` | 출처 표기 문구 |
 | `display_notice` | 화면 안내 문구 |
 
-**실제 실행 결과.** 행 수 기록이 없다. Oracle의 같은 조회는 [로그 12-17]에서 11행이었다.
+**실제 실행 결과.** 행 수 기록이 없어요. Oracle의 같은 조회는 [로그 12-17]에서 11행이었어요.
 
-**다음 단계로 넘기는 값.** `{출처 키: {title, provider, url, notice}}` 사전. `repository.source(key, url)`이 `CASE:`·`RULE:`·`TARIFF:` 근거 문서의 `source` 항목을 만든다.
+**다음 단계로 넘기는 값.** `{출처 키: {title, provider, url, notice}}` 사전. `repository.source(key, url)`이 `CASE:`·`RULE:`·`TARIFF:` 근거 문서의 `source` 항목을 만들어요.
 
 #### 3.1.3 `select_chunks`: BM25 색인용 청크 전체 읽기
 
@@ -131,7 +131,7 @@ RETURN s.source_key AS source_key, s.source_title AS source_title,              
 | 실행 순서 | I-4 (초기화) |
 | 실행 시점·조건 | 코퍼스 캐시가 없거나 키(정책 서명, 조회 당일)가 다를 때만. 보통 프로세스 시작(화면 `warm_up`) 또는 첫 질문의 첫 검색에서 한 번 |
 | 호출 클래스·메서드 | 화면 `warm_up()` 또는 요청 중 첫 접근(`search_fused`, `hs_candidates` 등) → `TradeSearchService.corpus` → `TradeRepository.load_chunks(policy)` → `select("select_chunks")` |
-| 조회 목적 | 정책이 허용한 관세청 분류 고시·해석 규정 청크를 **전부** 읽어 Python이 BM25 색인을 만들게 한다. 청크 시작 위치를 포함하는 최상위 단위(결정·규정)와 그 결정 ID를 함께 읽는다. 순위 계산은 없다 |
+| 조회 목적 | 정책이 허용한 관세청 분류 고시·해석 규정 청크를 **전부** 읽어 Python이 BM25 색인을 만들게 해요. 청크 시작 위치를 포함하는 최상위 단위(결정·규정)와 그 결정 ID를 함께 읽어요. 순위 계산은 없어요 |
 
 **입력 파라미터**
 
@@ -188,11 +188,11 @@ RETURN c.chunk_id AS chunk_id, c.sem_chunk_no AS chunk_no,                      
 ORDER BY d.doc_id, c.sem_chunk_no                                               // 문서 ID, 청크 번호 순
 ```
 
-처리 순서: (1) 청크마다 문서·첫 위치를 찾고 문서 종류별 허용 원천만 남긴다. (2) 끝 위치·출처를 잇는다. (3) 청크 시작 위치를 포함하는 최상위 단위와 그 결정을 `OPTIONAL MATCH`로 찾는다. (4) 문서·청크 번호 순으로 돌려준다.
+처리 순서: (1) 청크마다 문서·첫 위치를 찾고 문서 종류별 허용 원천만 남겨요. (2) 끝 위치·출처를 이어요. (3) 청크 시작 위치를 포함하는 최상위 단위와 그 결정을 `OPTIONAL MATCH`로 찾아요. (4) 문서·청크 번호 순으로 돌려줘요.
 
 **복사 실행용 쿼리.** [03_init_select_chunks.cypher](실행쿼리/03_init_select_chunks.cypher).
 
-**반환 구조.** 청크 한 건당 한 행. Oracle `select_chunks`와 같은 키 이름을 쓰므로 같은 Python 코드가 BM25 색인을 만든다.
+**반환 구조.** 청크 한 건당 한 행. Oracle `select_chunks`와 같은 키 이름을 쓰므로 같은 Python 코드가 BM25 색인을 만들어요.
 
 | 키 | 한글 설명 |
 |---|---|
@@ -206,9 +206,9 @@ ORDER BY d.doc_id, c.sem_chunk_no                                               
 | `classification_decision_id` | 결정 ID(결정 청크만) |
 | `source_artifact_id` | 원천 파일 ID |
 
-**실제 실행 결과.** 887행(2026-12-18 적재 기록의 청크 임베딩 887건과 같은 규모). [실측 12-19] 약 2.5~3.0초. 행 내용은 기록이 없다.
+**실제 실행 결과.** 887행(2026-12-18 적재 기록의 청크 임베딩 887건과 같은 규모). [실측 12-19] 약 2.5~3.0초. 행 내용은 기록이 없어요.
 
-**다음 단계로 넘기는 값.** `Corpus`가 BM25 색인과 `by_id` 사전을 만든다. 키워드 순위 계산(묶음 B·`select_fused_chunks`의 `$case_keyword_ids`·`$rule_keyword_ids`), 검색 결과의 청크 행 복원, 해석 규정 근거 찾기(`find_rule`)가 쓴다.
+**다음 단계로 넘기는 값.** `Corpus`가 BM25 색인과 `by_id` 사전을 만들어요. 키워드 순위 계산(묶음 B·`select_fused_chunks`의 `$case_keyword_ids`·`$rule_keyword_ids`), 검색 결과의 청크 행 복원, 해석 규정 근거 찾기(`find_rule`)가 써요.
 
 #### 3.1.4 `select_hs_headings`: HS6 품명과 상위 호 품명
 
@@ -217,7 +217,7 @@ ORDER BY d.doc_id, c.sem_chunk_no                                               
 | 실행 순서 | I-5 (초기화, I-4 바로 뒤) |
 | 실행 시점·조건 | I-4와 같은 코퍼스 캐시를 만들 때만. 기준일은 코퍼스를 만드는 시점의 조회 당일 |
 | 호출 클래스·메서드 | `TradeSearchService.corpus` → `TradeRepository.load_hs_headings(policy)` → `select("select_hs_headings")` |
-| 조회 목적 | 기준일에 유효한 한국 HSK 판본 하나의 6자리 품명과 4자리 호 품명을 읽는다. 품명 BM25의 색인 재료다 |
+| 조회 목적 | 기준일에 유효한 한국 HSK 판본 하나의 6자리 품명과 4자리 호 품명을 읽어요. 품명 BM25의 색인 재료예요 |
 
 **입력 파라미터**
 
@@ -266,11 +266,11 @@ RETURN c.hs_code AS hs_code, c.nm_ko AS name_ko, c.nm_en AS name_en,            
 ORDER BY hs_code                                                                // 코드 순
 ```
 
-처리 순서: (1) 허용 원천에 코드가 있는 `KOREAN_HSK` 판본을 기준일 포함 우선·최신 순으로 정렬해 **하나**만 고른다. (2) 그 판본의 6자리 코드와, 앞 4자리 코드를 상위 호로 붙인다. (3) 코드 순으로 돌려준다.
+처리 순서: (1) 허용 원천에 코드가 있는 `KOREAN_HSK` 판본을 기준일 포함 우선·최신 순으로 정렬해 **하나**만 골라요. (2) 그 판본의 6자리 코드와, 앞 4자리 코드를 상위 호로 붙여요. (3) 코드 순으로 돌려줘요.
 
 **복사 실행용 쿼리.** [04_init_select_hs_headings.cypher](실행쿼리/04_init_select_hs_headings.cypher).
 
-**반환 구조.** 6자리 코드 한 건당 한 행. Oracle `select_hs_headings`와 같은 의미의 키다.
+**반환 구조.** 6자리 코드 한 건당 한 행. Oracle `select_hs_headings`와 같은 의미의 키예요.
 
 | 키 | 한글 설명 |
 |---|---|
@@ -281,20 +281,20 @@ ORDER BY hs_code                                                                
 
 **실제 실행 결과.** [실측 12-19] 5,613행, 약 2.0~2.4초.
 
-**다음 단계로 넘기는 값.** 품명 BM25 색인과 `heading_by_code`. `data_agent`의 `hs_candidates`(구성품 이름으로 BM25 상위 8개 품명 → HS 후보 풀), 규정 단계 `rule_agent`의 호 이름 목록(4자리 호 이름)과 고른 호 아래 6자리 후보 풀(규정 단계가 켜져 있으면 품명 BM25는 호를 하나도 못 골랐을 때만), `code_names`, `edition_notices`가 쓴다.
+**다음 단계로 넘기는 값.** 품명 BM25 색인과 `heading_by_code`. `data_agent`의 `hs_candidates`(구성품 이름으로 BM25 상위 8개 품명 → HS 후보 풀), 규정 단계 `rule_agent`의 호 이름 목록(4자리 호 이름)과 고른 호 아래 6자리 후보 풀(규정 단계가 켜져 있으면 품명 BM25는 호를 하나도 못 골랐을 때만), `code_names`, `edition_notices`가 써요.
 
 ### 3.2 주 경로 쿼리 (실행 순서대로)
 
-일반 질문에서 실제로 도는 Cypher다. 묶음 A는 모든 질문에서, 묶음 B는 검색이 필요할 때, 묶음 D는 계획에 관계 탐색이 있을 때, `select_rate_codes`는 관세율이 필요할 때, `select_usage_policy`는 모든 질문의 끝에서 실행된다(1.2절).
+일반 질문에서 실제로 도는 Cypher예요. 묶음 A는 모든 질문에서, 묶음 B는 검색이 필요할 때, 묶음 D는 계획에 관계 탐색이 있을 때, `select_rate_codes`는 관세율이 필요할 때, `select_usage_policy`는 모든 질문의 끝에서 실행돼요(1.2절).
 
 #### 3.2.1 `select_plan_bundle`: 정책 판정 행과 관세율 원천 (묶음 A)
 
 | 항목 | 내용 |
 |---|---|
-| 실행 순서 | R-1(요청마다 1회, 요청의 첫 DB 조회). 화면 앱 시작 때 `warm_up()`이 코퍼스를 만들려고 빈 영역으로 한 번 읽는다(I-3) |
-| 실행 시점·조건 | 요청마다 항상. `TradePlannerService.plan`이 분석 결과로 `self.search.prepare(수입국 목록)`을 부를 때(관세 주제가 아니면 빈 목록). 직접 관세율 질문의 `direct_analysis`는 품명 확인을 위해 `prepare(["KOR"])`를 먼저 부른다. 정책이 이미 주입된 요청이면 이 쿼리를 건너뛴다 |
+| 실행 순서 | R-1(요청마다 1회, 요청의 첫 DB 조회). 화면 앱 시작 때 `warm_up()`이 코퍼스를 만들려고 빈 영역으로 한 번 읽어요(I-3) |
+| 실행 시점·조건 | 요청마다 항상. `TradePlannerService.plan`이 분석 결과로 `self.search.prepare(수입국 목록)`을 부를 때(관세 주제가 아니면 빈 목록). 직접 관세율 질문의 `direct_analysis`는 품명 확인을 위해 `prepare(["KOR"])`를 먼저 불러요. 정책이 이미 주입된 요청이면 이 쿼리를 건너뛰어요 |
 | 호출 클래스·메서드 | `TradePlannerService.plan` → `TradeSearchService.prepare` → `TradeRepository.plan_bundle(territories)` → `select("select_plan_bundle")` |
-| 조회 목적 | 3.2.5의 사용 판정 행(`USAGE`)과 3.3.4의 관세율 원천 파일(`TARIFF_ARTIFACT`)을 **한 번의 왕복**으로 읽는다. 판정은 Cypher로 옮기지 않고 Python `DataUsagePolicy`가 한다. `CALL () { … UNION ALL … }` 안에서 행 종류(`row_type`)와 map 하나(`row`)로 돌려주므로 빈 컬럼이 없다 |
+| 조회 목적 | 3.2.5의 사용 판정 행(`USAGE`)과 3.3.4의 관세율 원천 파일(`TARIFF_ARTIFACT`)을 **한 번의 왕복**으로 읽어요. 판정은 Cypher로 옮기지 않고 Python `DataUsagePolicy`가 해요. `CALL () { … UNION ALL … }` 안에서 행 종류(`row_type`)와 map 하나(`row`)로 돌려주므로 빈 컬럼이 없어요 |
 
 **입력 파라미터**
 
@@ -338,9 +338,9 @@ RETURN row_type, row
 ORDER BY row_type DESC, row.source_artifact_id, row.data_kind_cd, row.usage_no   // USAGE 먼저 (현재 정렬과 같음)
 ```
 
-처리 순서: (1) `USAGE`: 사용 판정(`TCA_HAS_USAGE`)과 출처(`TCA_FROM_SOURCE`)를 붙여 한 행씩 읽는다(3.2.5와 같은 `MATCH`). (2) `TARIFF_ARTIFACT`: 요청 영역마다 관세율 묶음이 있는 영역 또는 관세율 파일이 영역 이름으로 등록된 영역의 원천을 읽는다(3.3.4와 같은 조건). (3) `ORDER BY`는 `USAGE`가 먼저이고 `USAGE` 안은 3.2.5와 같은 정렬이다.
+처리 순서: (1) `USAGE`: 사용 판정(`TCA_HAS_USAGE`)과 출처(`TCA_FROM_SOURCE`)를 붙여 한 행씩 읽어요(3.2.5와 같은 `MATCH`). (2) `TARIFF_ARTIFACT`: 요청 영역마다 관세율 묶음이 있는 영역 또는 관세율 파일이 영역 이름으로 등록된 영역의 원천을 읽어요(3.3.4와 같은 조건). (3) `ORDER BY`는 `USAGE`가 먼저이고 `USAGE` 안은 3.2.5와 같은 정렬이에요.
 
-**복사 실행용 쿼리.** [05_plan_select_plan_bundle.cypher](실행쿼리/05_plan_select_plan_bundle.cypher)(`$territories = ['KOR']`). 2026-12-20 읽기 전용 재현 실행에서 실행한 문장이다.
+**복사 실행용 쿼리.** [05_plan_select_plan_bundle.cypher](실행쿼리/05_plan_select_plan_bundle.cypher)(`$territories = ['KOR']`). 2026-12-20 읽기 전용 재현 실행에서 실행한 문장이에요.
 
 <details><summary>복사 실행용 쿼리 펼치기</summary>
 
@@ -386,20 +386,20 @@ ORDER BY row_type DESC, row.source_artifact_id, row.data_kind_cd, row.usage_no  
 | `USAGE` | `select_usage_policy`와 같은 키: `source_artifact_id` 원천 파일 ID, `data_kind_cd` 데이터 종류, `usage_no` 판정 순번, `load_state_cd` 적재 상태, `data_usage_cd` 사용 판정, `release_key` 배포 키, `source_as_of` 원천 기준일, `sql_allowed`·`rag_allowed`·`embedding_allowed` 이용 조건 허용 여부 |
 | `TARIFF_ARTIFACT` | `territory_code` 관세 영역 코드, `source_artifact_id` 그 영역에 관세율이 적재된 원천 파일 ID |
 
-Python 분리 방식: `TradeRepository.plan_bundle`이 `USAGE` 행의 `row`를 그대로 `DataUsagePolicy`에 넣고(키가 같아 요청 끝 서명 비교와 같다), `TARIFF_ARTIFACT` 행은 `{영역: [원천 파일 ID]}`에 모은다.
+Python 분리 방식: `TradeRepository.plan_bundle`이 `USAGE` 행의 `row`를 그대로 `DataUsagePolicy`에 넣고(키가 같아 요청 끝 서명 비교와 같아요), `TARIFF_ARTIFACT` 행은 `{영역: [원천 파일 ID]}`에 모아요.
 
-**실제 실행 결과.** **[실행 12-20 재현]** 2026-12-20 읽기 전용 재현 실행에서 **15행**(`USAGE` 14 + `TARIFF_ARTIFACT` 1, `KOR` → `20261211_000005`). 묶음 전 `select_usage_policy`가 돌려주던 같은 14행이며, 정책 서명이 같다는 것은 시험으로 확인했다. Oracle 묶음 A의 사용자 실행 결과(15행)와 행 구성이 같다.
+**실제 실행 결과.** **[실행 12-20 재현]** 2026-12-20 읽기 전용 재현 실행에서 **15행**(`USAGE` 14 + `TARIFF_ARTIFACT` 1, `KOR` → `20261211_000005`). 묶음 전 `select_usage_policy`가 돌려주던 같은 14행이며, 정책 서명이 같다는 것은 시험으로 확인했어요. Oracle 묶음 A의 사용자 실행 결과(15행)와 행 구성이 같아요.
 
-**다음 단계로 넘기는 값.** `TradeSearchService.prepare`가 정책과 영역별 원천을 `_policy`·`_plan_artifacts`에 둔다. 정책은 모든 검색·조회 파라미터(`policy.allowed(...)`)와 코퍼스 키를 만들고, 영역별 원천은 `restrictions`와 `rates_for`의 `artifacts`가 쓴다. 없는 영역만 3.3.4 `select_tariff_artifacts`로 보충한다.
+**다음 단계로 넘기는 값.** `TradeSearchService.prepare`가 정책과 영역별 원천을 `_policy`·`_plan_artifacts`에 둬요. 정책은 모든 검색·조회 파라미터(`policy.allowed(...)`)와 코퍼스 키를 만들고, 영역별 원천은 `restrictions`와 `rates_for`의 `artifacts`가 써요. 없는 영역만 3.3.4 `select_tariff_artifacts`로 보충해요.
 
 #### 3.2.2 `select_search_bundle`: 검색·근거 결정 고르기·결정 원문 (묶음 B)
 
 | 항목 | 내용 |
 |---|---|
 | 실행 순서 | R-4(조건부, 검색어 1개 + 비교 대상 없음 + 넓힌 재검색 아님) |
-| 실행 시점·조건 | `plan.search`가 참이고 `find_evidence`가 검색어 1개·비교 대상 없음·`wider=False`로 판단할 때. 질문 임베딩과 Kiwi+BM25 순위를 먼저 만든 뒤 이 Cypher를 1회 실행한다. 비교 질문·검색어 여럿·근거 부족 재검색은 3.3.1~3.3.3의 문장을 지금처럼 따로 부른다. 캐시 없음 |
+| 실행 시점·조건 | `plan.search`가 참이고 `find_evidence`가 검색어 1개·비교 대상 없음·`wider=False`로 판단할 때. 질문 임베딩과 Kiwi+BM25 순위를 먼저 만든 뒤 이 Cypher를 1회 실행해요. 비교 질문·검색어 여럿·근거 부족 재검색은 3.3.1~3.3.3의 문장을 지금처럼 따로 불러요. 캐시 없음 |
 | 호출 클래스·메서드 | `retrieval_agent` → `TradeSearchService.find_evidence` → `search_bundle(analysis, query, vector, top)` → `TradeRepository.search_bundle` → `select("select_search_bundle")` |
-| 조회 목적 | 3.3.1의 통합 검색(벡터 + RRF + 상위 후보), Python `case_documents`가 하던 **근거 결정 고르기**(질문 연번의 결정 → 상위 사례 청크의 결정 순, 중복 제거 후 앞 `MAX_CASES = 5`건), 3.3.3의 결정 원문·번호 항목 조회를 한 번에 한다 |
+| 조회 목적 | 3.3.1의 통합 검색(벡터 + RRF + 상위 후보), Python `case_documents`가 하던 **근거 결정 고르기**(질문 연번의 결정 → 상위 사례 청크의 결정 순, 중복 제거 후 앞 `MAX_CASES = 5`건), 3.3.3의 결정 원문·번호 항목 조회를 한 번에 해요 |
 
 **입력 파라미터**
 
@@ -502,9 +502,9 @@ CALL (picked) {
 RETURN chunks, decisions
 ```
 
-처리 순서: `VECTOR_SEARCH`·`KEYWORD_SEARCH`·`RRF_RANKING`·`TOP_CANDIDATES`로 3.3.1과 같은 순위 행을 만들어 `chunks` 목록 하나로 모은다. `CASE_PICK`이 질문 연번의 결정(1그룹)과 상위 사례 청크가 속한 결정(2그룹)을 모아 중복을 지우고 앞 `$max_cases`건을 고른다. `DECISION_READ`가 고른 결정의 원문·번호 항목을 3.3.3과 같은 키로 읽어 `decisions`로 돌려준다. 결과가 없어도 빈 목록으로 한 행이 나온다.
+처리 순서: `VECTOR_SEARCH`·`KEYWORD_SEARCH`·`RRF_RANKING`·`TOP_CANDIDATES`로 3.3.1과 같은 순위 행을 만들어 `chunks` 목록 하나로 모아요. `CASE_PICK`이 질문 연번의 결정(1그룹)과 상위 사례 청크가 속한 결정(2그룹)을 모아 중복을 지우고 앞 `$max_cases`건을 골라요. `DECISION_READ`가 고른 결정의 원문·번호 항목을 3.3.3과 같은 키로 읽어 `decisions`로 돌려줘요. 결과가 없어도 빈 목록으로 한 행이 나와요.
 
-**복사 실행용 쿼리.** [06_retrieval_select_search_bundle.cypher](실행쿼리/06_retrieval_select_search_bundle.cypher). 질문 벡터 대신 저장 청크 `20261211_000001:1`의 임베딩을 `MATCH`로 읽어 쓰고, 키워드 순위 `['20261211_000001:1', '20261211_000001:3']`(사례)·`[]`(규정), `$entries = [563]`, 설정 상수(`$candidate_count = 1000`, `$search_count = 20`, `$rrf_c = 60`, `$fused_count = 12`, `$max_cases = 5`)를 넣었다.
+**복사 실행용 쿼리.** [06_retrieval_select_search_bundle.cypher](실행쿼리/06_retrieval_select_search_bundle.cypher). 질문 벡터 대신 저장 청크 `20261211_000001:1`의 임베딩을 `MATCH`로 읽어 쓰고, 키워드 순위 `['20261211_000001:1', '20261211_000001:3']`(사례)·`[]`(규정), `$entries = [563]`, 설정 상수(`$candidate_count = 1000`, `$search_count = 20`, `$rrf_c = 60`, `$fused_count = 12`, `$max_cases = 5`)를 넣었어요.
 
 <details><summary>복사 실행용 쿼리 펼치기</summary>
 
@@ -604,29 +604,29 @@ RETURN chunks, decisions
 
 </details>
 
-**반환 구조.** **한 행**이 나온다. 키는 두 목록이다.
+**반환 구조.** **한 행**이 나와요. 키는 두 목록이에요.
 
 | 키 | 한글 설명 |
 |---|---|
-| `chunks` | 순위 목록. 항목 키는 3.3.1과 같다: `document_kind` 문서 종류, `chunk_id` 청크 ID, `vector_rank` 벡터 순위, `keyword_rank` 키워드 순위, `similarity` 유사도, `rrf_score` RRF 점수, `final_rank` 종류별 최종 순위. 종류별 최대 `$fused_count`건 |
-| `decisions` | 고른 근거 결정 목록. 항목 키는 3.3.3과 같은 결정 키(`classification_decision_id`, `notice_entry_no`, `item_name`, … `location_body`, `items`)에 `pick_order`(고른 순서)를 더했다. 최대 `$max_cases`건 |
+| `chunks` | 순위 목록. 항목 키는 3.3.1과 같아요: `document_kind` 문서 종류, `chunk_id` 청크 ID, `vector_rank` 벡터 순위, `keyword_rank` 키워드 순위, `similarity` 유사도, `rrf_score` RRF 점수, `final_rank` 종류별 최종 순위. 종류별 최대 `$fused_count`건 |
+| `decisions` | 고른 근거 결정 목록. 항목 키는 3.3.3과 같은 결정 키(`classification_decision_id`, `notice_entry_no`, `item_name`, … `location_body`, `items`)에 `pick_order`(고른 순서)를 더했어요. 최대 `$max_cases`건 |
 
-Python 분리 방식: `TradeRepository.search_bundle`이 `chunks`를 `fused_rows`로 `{종류: [순위 행]}`으로 정리하고 `decisions`를 `pick_order` 순으로 돌려준다.
+Python 분리 방식: `TradeRepository.search_bundle`이 `chunks`를 `fused_rows`로 `{종류: [순위 행]}`으로 정리하고 `decisions`를 `pick_order` 순으로 돌려줘요.
 
-**실제 실행 결과.** **[실행 12-20 재현]** 한 행. `chunks` 24건(종류별 12건), `decisions` 연번 563·1·3·6·12의 5건. 묶음 전 코드의 같은 입력 결과와 청크·결정 ID·원문 다이제스트가 같았다(저장 청크 `20261211_000001:1`의 임베딩으로 비교). Oracle 묶음 B의 사용자 실행 결과(같은 입력, 결정 563·1·3·6·12)와 같은 결정이 같은 순서로 골라졌다.
+**실제 실행 결과.** **[실행 12-20 재현]** 한 행. `chunks` 24건(종류별 12건), `decisions` 연번 563·1·3·6·12의 5건. 묶음 전 코드의 같은 입력 결과와 청크·결정 ID·원문 다이제스트가 같았어요(저장 청크 `20261211_000001:1`의 임베딩으로 비교). Oracle 묶음 B의 사용자 실행 결과(같은 입력, 결정 563·1·3·6·12)와 같은 결정이 같은 순서로 골라졌어요.
 
-**다음 단계로 넘기는 값.** `chunk_hits`가 코퍼스 청크 행과 합쳐 `ChunkHit` 목록을 만들고, `decision_cases`가 `CASE:<연번>` 근거 문서를 고른 순서대로 조립한다. 앞 3건(`MAX_GRAPH_START`)의 결정 연번·HS는 질문에 연번이 없을 때 관계 탐색의 기본 시작값이 된다([5.4절](#54-관계-탐색의-시작-노드-선정)).
+**다음 단계로 넘기는 값.** `chunk_hits`가 코퍼스 청크 행과 합쳐 `ChunkHit` 목록을 만들고, `decision_cases`가 `CASE:<연번>` 근거 문서를 고른 순서대로 조립해요. 앞 3건(`MAX_GRAPH_START`)의 결정 연번·HS는 질문에 연번이 없을 때 관계 탐색의 기본 시작값이 돼요([5.4절](#54-관계-탐색의-시작-노드-선정)).
 
 #### 3.2.3 `select_graph_bundle`: 관계 탐색 4종·새 결정 고르기·결정 원문 (묶음 D)
 
-관계 탐색 4종(`reclassification`, `same_hs6`, `same_rule`, `hs_hierarchy`)은 이 한 문장의 `UNION ALL` 갈래다. 계획(`plan.graph`)에 없는 탐색은 `$traversals`에 이름이 없어 0행이다. 이전에는 탐색마다 Cypher를 따로 부르고 도착 결정 원문을 `select_decisions`로 한 번 더 읽었다(4종 개별 문장과 `TradeRepository.traverse`는 삭제).
+관계 탐색 4종(`reclassification`, `same_hs6`, `same_rule`, `hs_hierarchy`)은 이 한 문장의 `UNION ALL` 갈래예요. 계획(`plan.graph`)에 없는 탐색은 `$traversals`에 이름이 없어 0행이에요. 이전에는 탐색마다 Cypher를 따로 부르고 도착 결정 원문을 `select_decisions`로 한 번 더 읽었어요(4종 개별 문장과 `TradeRepository.traverse`는 삭제).
 
 | 항목 | 내용 |
 |---|---|
-| 실행 순서 | R-8(조건부, 탐색 종류가 몇 개든 1회. 이전의 R-9 도착 결정 원문 조회도 이 안에서 한다) |
-| 실행 시점·조건 | `plan.graph`에 탐색 이름이 있고 허용된 결정 원천이 있을 때. 시작값(질문 연번, 없으면 검색 사례 앞 3건·질문의 규정·HS 코드)을 못 정한 탐색은 Python이 해당 목록 파라미터를 `[]`로 두고 추적에 "건너뜀"으로 남긴다. 허용 결정 원천이 없으면 호출하지 않고 `RESTRICTED`. 캐시 없음 |
+| 실행 순서 | R-8(조건부, 탐색 종류가 몇 개든 1회. 이전의 R-9 도착 결정 원문 조회도 이 안에서 해요) |
+| 실행 시점·조건 | `plan.graph`에 탐색 이름이 있고 허용된 결정 원천이 있을 때. 시작값(질문 연번, 없으면 검색 사례 앞 3건·질문의 규정·HS 코드)을 못 정한 탐색은 Python이 해당 목록 파라미터를 `[]`로 두고 추적에 "건너뜀"으로 남겨요. 허용 결정 원천이 없으면 호출하지 않고 `RESTRICTED`. 캐시 없음 |
 | 호출 클래스·메서드 | `graph_agent` → `TradeWorkflowService.graph_work` → `TradeGraphSearchService.explore` → `parameters(name, …)`로 시작값 구성 → `TradeRepository.graph_bundle(parameters)` → `select("select_graph_bundle")` |
-| 조회 목적 | 탐색 갈래를 실행하고, 경로의 원천이 모두 허용 원천인 것만 남기고(`TRACE`), 이미 근거에 있는 연번을 뺀 새 결정을 탐색 종류를 번갈아 `MAX_GRAPH_CASES = 4`건 고르고(`GRAPH_PICK`), 그 결정의 원문을 읽는다(`DECISION_READ`) |
+| 조회 목적 | 탐색 갈래를 실행하고, 경로의 원천이 모두 허용 원천인 것만 남기고(`TRACE`), 이미 근거에 있는 연번을 뺀 새 결정을 탐색 종류를 번갈아 `MAX_GRAPH_CASES = 4`건 고르고(`GRAPH_PICK`), 그 결정의 원문을 읽어요(`DECISION_READ`) |
 
 **입력 파라미터**
 
@@ -754,16 +754,16 @@ CALL (picked) {
 RETURN traces, decisions
 ```
 
-처리 순서: (1) `TRAVERSE`: 네 갈래를 `UNION ALL`로 묶는다. 갈래마다 `ORDER BY published_on DESC, entry_no`와 `LIMIT $limit`을 가진다. 각 행은 경로 노드가 속한 원천 파일 ID 목록 `sources`를 갖는다. (2) `TRACE`: `sources`가 모두 `$allowed_ids`에 든 경로만 탐색별로 모은다. (3) `GRAPH_PICK`: `$have_entries`의 연번을 뺀 뒤 탐색 종류를 번갈아 하나씩 꺼내(라운드 `k`, 계획 순서 `t`) 같은 결정은 처음 꺼낸 차례만 남기고 앞 `$max_graph_cases`건을 고른다. 이전 `documents()`의 선택 순서와 같다. (4) `DECISION_READ`: 고른 결정의 원문과 번호 항목을 3.3.3과 같은 키로 읽는다. `TCA_EVIDENCED_BY` 통과는 원천 파일 필터이며 hop 수에 넣지 않는다(그림의 회색 점선). 시작 노드 선정 규칙은 5.4절에 있다.
+처리 순서: (1) `TRAVERSE`: 네 갈래를 `UNION ALL`로 묶어요. 갈래마다 `ORDER BY published_on DESC, entry_no`와 `LIMIT $limit`을 가져요. 각 행은 경로 노드가 속한 원천 파일 ID 목록 `sources`를 갖아요. (2) `TRACE`: `sources`가 모두 `$allowed_ids`에 든 경로만 탐색별로 모아요. (3) `GRAPH_PICK`: `$have_entries`의 연번을 뺀 뒤 탐색 종류를 번갈아 하나씩 꺼내(라운드 `k`, 계획 순서 `t`) 같은 결정은 처음 꺼낸 차례만 남기고 앞 `$max_graph_cases`건을 골라요. 이전 `documents()`의 선택 순서와 같아요. (4) `DECISION_READ`: 고른 결정의 원문과 번호 항목을 3.3.3과 같은 키로 읽어요. `TCA_EVIDENCED_BY` 통과는 원천 파일 필터이며 hop 수에 넣지 않아요(그림의 회색 점선). 시작 노드 선정 규칙은 5.4절에 있어요.
 
 
 ##### 갈래별 경로 모양
 
 ###### 3.2.3.1 `reclassification` 갈래: 재변경 후보
 
-관계 탐색 4종은 모두 `LIMIT $limit`(`GRAPH_PATH_LIMIT = 10`)과 `ORDER BY published_on DESC, entry_no`를 가진다. 각 행은 경로 노드가 속한 원천 파일 ID 목록 `sources`를 반환하고, 묶음의 `TRACE` 단계가 허용 목록의 부분집합인지 확인한다. 이 확인을 위한 `TCA_EVIDENCED_BY` 통과는 **원천 파일 필터**이며 hop 수에 넣지 않는다(그림의 회색 점선). 시작 노드 선정 규칙은 5.4절에 있다.
+관계 탐색 4종은 모두 `LIMIT $limit`(`GRAPH_PATH_LIMIT = 10`)과 `ORDER BY published_on DESC, entry_no`를 가져요. 각 행은 경로 노드가 속한 원천 파일 ID 목록 `sources`를 반환하고, 묶음의 `TRACE` 단계가 허용 목록의 부분집합인지 확인해요. 이 확인을 위한 `TCA_EVIDENCED_BY` 통과는 **원천 파일 필터**이며 hop 수에 넣지 않아요(그림의 회색 점선). 시작 노드 선정 규칙은 5.4절에 있어요.
 
-두 경로를 합친다. 하나는 **같은 종전공문을 인용한 다른 결정**(2-hop, 확정이 아닌 **후보**), 다른 하나는 원천에 기록된 **후속 결정**(1-hop, 방향 무관, 확정)이다.
+두 경로를 합쳐요. 하나는 **같은 종전공문을 인용한 다른 결정**(2-hop, 확정이 아닌 **후보**), 다른 하나는 원천에 기록된 **후속 결정**(1-hop, 방향 무관, 확정)이에요.
 
 ```mermaid
 flowchart LR
@@ -850,7 +850,7 @@ flowchart LR
     classDef ext fill:#e4e6ea,stroke:#7b8391,color:#1f2430
 ```
 
-**복사 실행용 쿼리.** [07_graph_select_graph_bundle.cypher](실행쿼리/07_graph_select_graph_bundle.cypher). 대표 질문 2(연번 563과 같은 HS6로 결정된 다른 사례)의 값이다: `$traversals = ['same_hs6']`, `$entries = [563]`, `$rule_entries = [563]`, `$locators = []`, `$codes = []`, 결정·규정·HS 코드 허용 원천, `$have_entries = [563]`(묶음 B에서 이미 읽은 연번), `$limit = 10`, `$max_graph_cases = 4`. 이전 개별 탐색 문장의 값 쿼리는 [이전_개별탐색](실행쿼리/이전_개별탐색/) 폴더에 남겼다.
+**복사 실행용 쿼리.** [07_graph_select_graph_bundle.cypher](실행쿼리/07_graph_select_graph_bundle.cypher). 대표 질문 2(연번 563과 같은 HS6로 결정된 다른 사례)의 값이에요: `$traversals = ['same_hs6']`, `$entries = [563]`, `$rule_entries = [563]`, `$locators = []`, `$codes = []`, 결정·규정·HS 코드 허용 원천, `$have_entries = [563]`(묶음 B에서 이미 읽은 연번), `$limit = 10`, `$max_graph_cases = 4`. 이전 개별 탐색 문장의 값 쿼리는 [이전_개별탐색](실행쿼리/이전_개별탐색/) 폴더에 남겼어요.
 
 <details><summary>복사 실행용 쿼리 펼치기</summary>
 
@@ -969,12 +969,12 @@ RETURN traces, decisions
 
 </details>
 
-**반환 구조.** **한 행**이 나온다.
+**반환 구조.** **한 행**이 나와요.
 
 | 키 | 한글 설명 |
 |---|---|
-| `traces` | 탐색별 `{name, paths}` 목록. `paths`는 허용 원천만 지난 경로이며 갈래마다 아래 키를 갖는다 |
-| `decisions` | 새로 고른 결정 목록(최대 `$max_graph_cases`건). 항목 키는 3.3.3과 같은 결정 키에 `pick_order`를 더했다 |
+| `traces` | 탐색별 `{name, paths}` 목록. `paths`는 허용 원천만 지난 경로이며 갈래마다 아래 키를 갖아요 |
+| `decisions` | 새로 고른 결정 목록(최대 `$max_graph_cases`건). 항목 키는 3.3.3과 같은 결정 키에 `pick_order`를 더했어요 |
 
 갈래별 경로 키:
 
@@ -988,7 +988,7 @@ RETURN traces, decisions
 | `decision_id`, `entry_no`, `published_on` | 도착 결정 ID·연번·공표일 |
 | `sources` | 경로가 닿은 원천 파일 ID(Python이 허용 목록의 부분집합인지 재확인) |
 
-`same_hs6` (경로 한 건당 한 행. 모두 확정 관계다)
+`same_hs6` (경로 한 건당 한 행. 모두 확정 관계예요)
 
 | 키 | 한글 설명 |
 |---|---|
@@ -998,7 +998,7 @@ RETURN traces, decisions
 | `decision_id`, `entry_no`, `published_on` | 도착 결정 ID·연번·공표일 |
 | `sources` | 경로가 닿은 원천 파일 ID |
 
-`same_rule` (규정 한 건 × 결정 한 건당 한 행. 모두 확정 관계다)
+`same_rule` (규정 한 건 × 결정 한 건당 한 행. 모두 확정 관계예요)
 
 | 키 | 한글 설명 |
 |---|---|
@@ -1006,7 +1006,7 @@ RETURN traces, decisions
 | `decision_id`, `entry_no`, `published_on` | 도착 결정 ID·연번·공표일 |
 | `sources` | 규정·결정의 원천 파일 ID |
 
-`hs_hierarchy` (경로 한 건당 한 행. 모두 확정 관계다)
+`hs_hierarchy` (경로 한 건당 한 행. 모두 확정 관계예요)
 
 | 키 | 한글 설명 |
 |---|---|
@@ -1016,31 +1016,31 @@ RETURN traces, decisions
 | `decision_id`, `entry_no`, `published_on` | 결정 ID·연번·공표일 |
 | `sources` | 경로의 모든 코드와 결정 위치의 원천 파일 ID |
 
-**실제 실행 결과.** **[실행 12-20 재현]** 위 복사 실행용 쿼리로 한 행. `same_hs6` 경로 5건(연번 577·578·579·564·418, 모두 HS6 700719), 새 결정으로 577·578·579·564가 골라졌다(418은 `MAX_GRAPH_CASES = 4` 상한 밖). 묶음 전 코드와 경로 순서·고른 결정·원문 다이제스트가 같았다(7개 시나리오).
+**실제 실행 결과.** **[실행 12-20 재현]** 위 복사 실행용 쿼리로 한 행. `same_hs6` 경로 5건(연번 577·578·579·564·418, 모두 HS6 700719), 새 결정으로 577·578·579·564가 골라졌어요(418은 `MAX_GRAPH_CASES = 4` 상한 밖). 묶음 전 코드와 경로 순서·고른 결정·원문 다이제스트가 같았어요(7개 시나리오).
 
 **갈래별 이전 기록 (묶음 전 개별 문장, 같은 `MATCH`·조건).**
 
 | 갈래 | 질문과 시작값 | 결과 |
 |---|---|---|
-| `reclassification` | [기록 12-18] "연번 617 캐러멜 팝콘 결정과 같은 종전 고시를 인용한 다른 관세청 분류 고시가 있나요?"(시작 `[617]`) | 0건. 617이 인용한 종전공문을 인용한 다른 결정과 후속 결정 기록이 없었다 |
+| `reclassification` | [기록 12-18] "연번 617 캐러멜 팝콘 결정과 같은 종전 고시를 인용한 다른 관세청 분류 고시가 있나요?"(시작 `[617]`) | 0건. 617이 인용한 종전공문을 인용한 다른 결정과 후속 결정 기록이 없었어요 |
 | `same_hs6` | [기록 12-18] "연번 563 … 같은 번호로 결정된 다른 관세청 분류 고시가 있나요?"(시작 `[563]`) | 경로 5개: 연번 577·578·579(2024-05-29), 564(2024-04-11), 418(2020-12-30). [실측 12-19] 같은 5건, 약 0.3~0.5초 |
 | `same_rule` | [기록 12-18] "해석에 관한 통칙 제3호를 인용한 관세청 분류 고시에는 어떤 것이 있나요?"(`locators = ["해석에 관한 통칙 제3호"]`) | 경로 6개: 연번 634, 585, 565, 548, 467, 15 |
 | `hs_hierarchy` | [기록 12-18] "HS 7007 아래 하위 번호로 결정된 사례를 알려 주세요."(시작 `7007`) | 결정 8건(563·564·577·578·579·620·646·418)이 기대 집합과 일치. 646·620은 `7007 → 70071 → 700711 → 7007111000`, 나머지는 `→ 700719 → 7007191000`을 거친 5-hop |
 
-**묶음 D 성능.** 그래프 탐색 유형이 있는 4문항(`E1-G-01`~`E1-G-04`) × 5회에서 경로와 도착 결정이 20/20 일치했고, Neo4j 호출은 매번 1회였다(묶음 전 평균 2.55회). 묶음 전 시간(2026-12-19 저장 기준값, 평균/중앙값/P95 935.53 / 1,011.68 / 1,527.60 ms)과 묶음 후 DB 시간(434.80 / 306.58 / 1,125.33 ms)은 측정 날짜가 달라 같은 시각의 교대 비교가 아니므로 참고 값이다([전후 비교 10.2절](../../05_평가/검색_성능_비교/통합쿼리_전후_비교.md#102-그래프-관계-탐색-경로)).
+**묶음 D 성능.** 그래프 탐색 유형이 있는 4문항(`E1-G-01`~`E1-G-04`) × 5회에서 경로와 도착 결정이 20/20 일치했고, Neo4j 호출은 매번 1회였어요(묶음 전 평균 2.55회). 묶음 전 시간(2026-12-19 저장 기준값, 평균/중앙값/P95 935.53 / 1,011.68 / 1,527.60 ms)과 묶음 후 DB 시간(434.80 / 306.58 / 1,125.33 ms)은 측정 날짜가 달라 같은 시각의 교대 비교가 아니므로 참고 값이에요([전후 비교 10.2절](../../05_평가/검색_성능_비교/통합쿼리_전후_비교.md#102-그래프-관계-탐색-경로)).
 
-**다음 단계로 넘기는 값.** `TradeGraphSearchService.explore`가 `traces`를 `path()`로 경로 텍스트·관계 설명·확정 여부로 바꾸고, `decision_cases`가 새 결정을 `CASE:` 근거 문서(`graph_documents`)로 조립하며, `link_evidence`가 읽은 원문과 기존 근거에 있는 결정에만 경로의 `evidence_id`를 잇는다. 시작값이 없어 건너뛴 탐색과 실행 실패(`FAILED`)는 추적(`graph_trace`)에 남는다. 후보 경로는 확정처럼 답하지 않도록 답변 지시와 `verification_agent`가 제한한다.
+**다음 단계로 넘기는 값.** `TradeGraphSearchService.explore`가 `traces`를 `path()`로 경로 텍스트·관계 설명·확정 여부로 바꾸고, `decision_cases`가 새 결정을 `CASE:` 근거 문서(`graph_documents`)로 조립하며, `link_evidence`가 읽은 원문과 기존 근거에 있는 결정에만 경로의 `evidence_id`를 이어요. 시작값이 없어 건너뛴 탐색과 실행 실패(`FAILED`)는 추적(`graph_trace`)에 남아요. 후보 경로는 확정처럼 답하지 않도록 답변 지시와 `verification_agent`가 제한해요.
 
 #### 3.2.4 `select_rate_codes`: 관세율 JSON 읽기
 
-관세율은 **Cypher가 JSON 문자열을 읽고, Python이 JSON을 풀어 날짜·조건을 판정**한다. Cypher 안에서 날짜·협정 조건을 거르지 않는다(Oracle `select_rates`와 역할이 다르다).
+관세율은 **Cypher가 JSON 문자열을 읽고, Python이 JSON을 풀어 날짜·조건을 판정**해요. Cypher 안에서 날짜·협정 조건을 거르지 않아요(Oracle `select_rates`와 역할이 달라요).
 
 | 항목 | 내용 |
 |---|---|
 | 실행 순서 | R-2(조건부, 직접 관세율 질문의 품명 확인), R-10(조건부, `data_agent`). 원천은 R-1이 읽은 값 |
 | 실행 시점·조건 | `plan.tariff`이고 수입국·HS 대상(최대 4개)이 있으며 제한되지 않은 영역이 있을 때. 허용 원천이 없으면 쿼리를 실행하지 않고 빈 결과. 캐시: 요청 안의 `_last_rates` |
 | 호출 클래스·메서드 | R-10: `data_agent` → `TradeWorkflowService.data_work` → `TradeSearchService.tariffs` → `read_rates` → `TradeRepository.rates_for(…, artifacts)` → `select("select_rate_codes")` (원천 목록은 R-1이 읽은 값을 `artifacts_for`로 넘김). R-2: `direct_analysis` → `is_official_name` → `read_rates` → 같은 경로 |
-| 조회 목적 | 요청한 관세 영역·HS 6자리의 세율 묶음을 **JSON 속성 그대로** 읽어 온다 |
+| 조회 목적 | 요청한 관세 영역·HS 6자리의 세율 묶음을 **JSON 속성 그대로** 읽어 와요 |
 
 **입력 파라미터**
 
@@ -1089,7 +1089,7 @@ RETURN s.territory_cd AS territory_code, h.hs6_code AS hs6_code,                
 ORDER BY hs_code                                                                // 세번 순
 ```
 
-처리 순서: (1) 허용된 세율 묶음을 영역으로 고른다. (2) 묶음의 세번 노드 중 요청한 HS6에 속하는 것을 찾는다. (3) 원천 파일의 출처를 잇고, 있으면 품명을 `OPTIONAL MATCH`로 붙인다. (4) 세번 순으로 돌려준다. 관계 통과는 `TCA_TARIFF_CODE -IN_HS6→ TCA_HS6`(1-hop), `TCA_ARTIFACT -FROM_SOURCE→ TCA_SOURCE`(1-hop), `TCA_TARIFF_CODE -RATE_FOR→ TCA_HS_CODE`(1-hop, 선택)이며 모두 **값을 읽기 위한 매칭**이다.
+처리 순서: (1) 허용된 세율 묶음을 영역으로 골라요. (2) 묶음의 세번 노드 중 요청한 HS6에 속하는 것을 찾아요. (3) 원천 파일의 출처를 잇고, 있으면 품명을 `OPTIONAL MATCH`로 붙여요. (4) 세번 순으로 돌려줘요. 관계 통과는 `TCA_TARIFF_CODE -IN_HS6→ TCA_HS6`(1-hop), `TCA_ARTIFACT -FROM_SOURCE→ TCA_SOURCE`(1-hop), `TCA_TARIFF_CODE -RATE_FOR→ TCA_HS_CODE`(1-hop, 선택)이며 모두 **값을 읽기 위한 매칭**이에요.
 
 **복사 실행용 쿼리.** [08_tariff_select_rate_codes.cypher](실행쿼리/08_tariff_select_rate_codes.cypher)(`$territories = ['KOR']`, `$hs6_codes = ['330499']`, `$artifact_ids = ['20261211_000005']`, 품명 원천 4개, [실측 12-19]와 같은 값).
 
@@ -1127,20 +1127,20 @@ ORDER BY hs_code
 | `source_artifact_id`, `file_name`, `source_as_of`, `source_key` | 원천 파일 ID·파일명·기준일, 출처 키 |
 | `name_ko`, `name_en` | 품명(품명 원천이 허용될 때만) |
 
-**실제 실행 결과.** **[실행 12-20 재현]** 4행(세번 3304991000·3304992000·3304993000·3304999000). [기록 12-18]·[실측 12-19] 같은 값에서 세번 4개를 풀어 표시 행 124행(29 + 31 + 32 + 32), 약 1.2초였고, Oracle `select_rates`의 사용자 실행 결과(124행, 같은 세번별 분포)와 같다.
+**실제 실행 결과.** **[실행 12-20 재현]** 4행(세번 3304991000·3304992000·3304993000·3304999000). [기록 12-18]·[실측 12-19] 같은 값에서 세번 4개를 풀어 표시 행 124행(29 + 31 + 32 + 32), 약 1.2초였고, Oracle `select_rates`의 사용자 실행 결과(124행, 같은 세번별 분포)와 같아요.
 
-**다음 단계로 넘기는 값.** `rates_for`가 JSON을 풀어 유효기간·협정 조건을 판정한 세율 행 `{(영역, HS6): [세율 행]}`을 만들고([5.5절](#55-관세율-json-해석과-날짜조건-판정)), `tariff_document()`가 `TARIFF:KOR:<HS6>` 근거 문서를 만든다. 같은 정책 서명·영역·HS·기준일이면 `_last_rates`로 재사용한다.
+**다음 단계로 넘기는 값.** `rates_for`가 JSON을 풀어 유효기간·협정 조건을 판정한 세율 행 `{(영역, HS6): [세율 행]}`을 만들고([5.5절](#55-관세율-json-해석과-날짜조건-판정)), `tariff_document()`가 `TARIFF:KOR:<HS6>` 근거 문서를 만들어요. 같은 정책 서명·영역·HS·기준일이면 `_last_rates`로 재사용해요.
 
 #### 3.2.5 `select_usage_policy`: 원천 파일별 사용 판정
 
 | 항목 | 내용 |
 |---|---|
-| 실행 순서 | R-12(요청 끝, 요청마다 1회). 요청 시작의 정책과 화면 앱 시작 때의 정책(I-3)은 `select_plan_bundle`이 읽는다 |
-| 실행 시점·조건 | 요청마다 항상, 응답을 만들기 직전. 결과는 서명 비교에만 쓰고 보관하지 않는다. R-1의 서명이 코퍼스 키와 다르면 요청 중 첫 `corpus` 접근에서 I-4·I-5를 다시 실행하고, R-12의 서명이 R-1과 다르면 결과를 모두 버린다(`POLICY_CHANGED`). `load_policy()`는 (서명, 조회 당일)이 바뀌면 I-1·I-2 캐시도 지운다 |
+| 실행 순서 | R-12(요청 끝, 요청마다 1회). 요청 시작의 정책과 화면 앱 시작 때의 정책(I-3)은 `select_plan_bundle`이 읽어요 |
+| 실행 시점·조건 | 요청마다 항상, 응답을 만들기 직전. 결과는 서명 비교에만 쓰고 보관하지 않아요. R-1의 서명이 코퍼스 키와 다르면 요청 중 첫 `corpus` 접근에서 I-4·I-5를 다시 실행하고, R-12의 서명이 R-1과 다르면 결과를 모두 버려요(`POLICY_CHANGED`). `load_policy()`는 (서명, 조회 당일)이 바뀌면 I-1·I-2 캐시도 지워요 |
 | 호출 클래스·메서드 | 공통: `TradeRepository.load_policy()` → `select("select_usage_policy")` → `DataUsagePolicy(rows)`. 호출자: R-12 `TradeGraphController.build_result` |
-| 조회 목적 | 원천 파일마다 사용 판정과 출처의 이용 조건(`sql_allowed`·`rag_allowed`·`embedding_allowed`·`graph_allowed`)을 읽어 Python `DataUsagePolicy`가 허용 원천 목록을 만들게 한다 |
+| 조회 목적 | 원천 파일마다 사용 판정과 출처의 이용 조건(`sql_allowed`·`rag_allowed`·`embedding_allowed`·`graph_allowed`)을 읽어 Python `DataUsagePolicy`가 허용 원천 목록을 만들게 해요 |
 
-**입력 파라미터.** 없음(전체를 읽는다).
+**입력 파라미터.** 없음(전체를 읽어요).
 
 **파라미터 Cypher 원문**
 
@@ -1171,9 +1171,9 @@ RETURN a.source_artifact_id AS source_artifact_id,                              
 ORDER BY source_artifact_id, data_kind_cd, usage_no                             // 원천 파일, 데이터 종류, 판정 순번 순
 ```
 
-처리 순서: (1) 원천 파일마다 사용 판정을 잇는다. (2) 출처의 이용 조건을 잇는다. (3) 정렬해 돌려주면 Python이 데이터 종류별 최신 판정을 골라 기준일에 허용되는 원천 목록을 만든다.
+처리 순서: (1) 원천 파일마다 사용 판정을 이어요. (2) 출처의 이용 조건을 이어요. (3) 정렬해 돌려주면 Python이 데이터 종류별 최신 판정을 골라 기준일에 허용되는 원천 목록을 만들어요.
 
-**복사 실행용 쿼리.** [09_post_select_usage_policy.cypher](실행쿼리/09_post_select_usage_policy.cypher)(요청 끝 재확인). 묶음 전 화면 앱 시작 때 기록한 같은 문장은 [이전_경로/old_03](실행쿼리/이전_경로/old_03_init_select_usage_policy.cypher)에 있다.
+**복사 실행용 쿼리.** [09_post_select_usage_policy.cypher](실행쿼리/09_post_select_usage_policy.cypher)(요청 끝 재확인). 묶음 전 화면 앱 시작 때 기록한 같은 문장은 [이전_경로/old_03](실행쿼리/이전_경로/old_03_init_select_usage_policy.cypher)에 있어요.
 
 **반환 구조.** 판정 이력 한 건당 한 행.
 
@@ -1186,24 +1186,24 @@ ORDER BY source_artifact_id, data_kind_cd, usage_no                             
 | `data_usage_cd` | 사용 판정 |
 | `release_key` | 배포 키 |
 | `source_as_of` | 원천 기준일 |
-| `sql_allowed`, `rag_allowed`, `embedding_allowed`, `graph_allowed` | 출처 이용 조건의 SQL·RAG·임베딩·그래프 허용 여부(Oracle과 달리 그래프 허용이 있다) |
+| `sql_allowed`, `rag_allowed`, `embedding_allowed`, `graph_allowed` | 출처 이용 조건의 SQL·RAG·임베딩·그래프 허용 여부(Oracle과 달리 그래프 허용이 있어요) |
 
-**실제 실행 결과.** [실행 12-20 재현] 묶음 A의 `USAGE` 행이 14행이었다. 이 문장은 같은 `MATCH`라 같은 시점이면 같은 행을 돌려주며, 요청 안에서 두 결과가 같은지가 중요하다.
+**실제 실행 결과.** [실행 12-20 재현] 묶음 A의 `USAGE` 행이 14행이었어요. 이 문장은 같은 `MATCH`라 같은 시점이면 같은 행을 돌려주며, 요청 안에서 두 결과가 같은지가 중요해요.
 
-**다음 단계로 넘기는 값.** `build_result`가 요청 시작 정책의 서명과 비교해 다르면 결과를 버리고 `WITHHELD`(`POLICY_CHANGED`)로 바꾼다. `load_policy`는 서명·날짜가 바뀌었으면 영역·출처 캐시도 지운다.
+**다음 단계로 넘기는 값.** `build_result`가 요청 시작 정책의 서명과 비교해 다르면 결과를 버리고 `WITHHELD`(`POLICY_CHANGED`)로 바꿔요. `load_policy`는 서명·날짜가 바뀌었으면 영역·출처 캐시도 지워요.
 
 ### 3.3 조건부 쿼리 (묶음을 쓰지 않는 분기와 보충)
 
-비교 질문과 넓힌 재검색은 묶음 B 대신 아래 세 쿼리를 따로 부른다. `select_tariff_artifacts`는 묶음 A에 없는 관세 영역을 보충할 때만 실행된다.
+비교 질문과 넓힌 재검색은 묶음 B 대신 아래 세 쿼리를 따로 불러요. `select_tariff_artifacts`는 묶음 A에 없는 관세 영역을 보충할 때만 실행돼요.
 
 #### 3.3.1 `select_fused_chunks`: 벡터 검색·RRF·상위 후보 통합 Cypher
 
 | 항목 | 내용 |
 |---|---|
-| 실행 순서 | R-5 (조건부, 검색어마다 1회. **비교 질문·검색어 여럿·넓힌 재검색일 때만**. 일반 질문은 묶음 B(R-4)가 같은 검색을 한다). R-11 넓힌 재검색에서 다시 실행 |
-| 실행 시점·조건 | `plan.search`가 참일 때. 검색어(`plan.queries`)마다 임베딩을 한 번 만들고, 같은 검색어의 Kiwi+BM25 순위(사례·규정 각 최대 20)를 먼저 계산한 뒤 이 Cypher를 1회 실행한다. 캐시 없음 |
+| 실행 순서 | R-5 (조건부, 검색어마다 1회. **비교 질문·검색어 여럿·넓힌 재검색일 때만**. 일반 질문은 묶음 B(R-4)가 같은 검색을 해요). R-11 넓힌 재검색에서 다시 실행 |
+| 실행 시점·조건 | `plan.search`가 참일 때. 검색어(`plan.queries`)마다 임베딩을 한 번 만들고, 같은 검색어의 Kiwi+BM25 순위(사례·규정 각 최대 20)를 먼저 계산한 뒤 이 Cypher를 1회 실행해요. 캐시 없음 |
 | 호출 클래스·메서드 | `retrieval_agent` → `TradeWorkflowService.retrieval_work` → `TradeSearchService.find_evidence` → `search_fused(query, vector, top)` → `TradeRepository.fused_chunks` → `select("select_fused_chunks")` |
-| 조회 목적 | 관세청 분류 고시와 해석 규정 두 종류의 **벡터 순위**와 Python이 전달한 **키워드(BM25) 순위**를 RRF로 합쳐 종류별 상위 후보를 **한 번의 호출**로 고른다. 순위·점수를 결과 열로 남긴다 |
+| 조회 목적 | 관세청 분류 고시와 해석 규정 두 종류의 **벡터 순위**와 Python이 전달한 **키워드(BM25) 순위**를 RRF로 합쳐 종류별 상위 후보를 **한 번의 호출**로 골라요. 순위·점수를 결과 열로 남겨요 |
 
 **입력 파라미터**
 
@@ -1264,9 +1264,9 @@ RETURN document_kind, top[i].chunk_id AS chunk_id, top[i].vector_rank AS vector_
 ORDER BY document_kind, final_rank
 ```
 
-처리 순서: (1) 벡터 검색(`CALL () { … }` 안): 벡터 인덱스에서 후보 `$candidate_count`개를 받아 문서·위치 노드를 잇고, 종류별 허용 원천 파일만 남긴 뒤 종류별로 점수순(동점은 청크 ID순)으로 정렬해 상위 `$search_count`개에 벡터 순위(1부터)를 매긴다. 유사도는 `2.0 * 점수 - 1.0`(Neo4j 점수 = `(1 + 코사인) / 2`)이다. (2) 키워드(`UNION ALL` 두 구간): 사례·규정의 순위 목록을 `UNWIND range(...)`로 펼쳐 목록 순서를 키워드 순위로 쓴다. (3) 결합: 같은 청크의 벡터·키워드 순위를 `max()`로 한 행에 합치고 `CASE`로 `1/($rrf_c+순위)`를 더한다(순위가 없으면 0). (4) 후보: 종류별로 점수 내림차순(동점은 청크 ID순) 정렬해 `collect(...)[0..$fused_count]`로 자르고 `UNWIND`로 최종 순위를 붙인다. 이 Cypher의 `TCA_OF_DOC`, `TCA_CHUNK_STARTS_AT`는 문서 종류와 원천 파일을 **확인**하는 관계이며 hop 수에 넣지 않는다.
+처리 순서: (1) 벡터 검색(`CALL () { … }` 안): 벡터 인덱스에서 후보 `$candidate_count`개를 받아 문서·위치 노드를 잇고, 종류별 허용 원천 파일만 남긴 뒤 종류별로 점수순(동점은 청크 ID순)으로 정렬해 상위 `$search_count`개에 벡터 순위(1부터)를 매겨요. 유사도는 `2.0 * 점수 - 1.0`(Neo4j 점수 = `(1 + 코사인) / 2`)이에요. (2) 키워드(`UNION ALL` 두 구간): 사례·규정의 순위 목록을 `UNWIND range(...)`로 펼쳐 목록 순서를 키워드 순위로 써요. (3) 결합: 같은 청크의 벡터·키워드 순위를 `max()`로 한 행에 합치고 `CASE`로 `1/($rrf_c+순위)`를 더해요(순위가 없으면 0). (4) 후보: 종류별로 점수 내림차순(동점은 청크 ID순) 정렬해 `collect(...)[0..$fused_count]`로 자르고 `UNWIND`로 최종 순위를 붙여요. 이 Cypher의 `TCA_OF_DOC`, `TCA_CHUNK_STARTS_AT`는 문서 종류와 원천 파일을 **확인**하는 관계이며 hop 수에 넣지 않아요.
 
-**복사 실행용 쿼리.** [조건부/10_retrieval_select_fused_chunks.cypher](실행쿼리/조건부/10_retrieval_select_fused_chunks.cypher). 실제 질문 벡터(1,536개 실수)를 그대로 넣어 파일이 길다. 문서에는 싣지 않는다.
+**복사 실행용 쿼리.** [조건부/10_retrieval_select_fused_chunks.cypher](실행쿼리/조건부/10_retrieval_select_fused_chunks.cypher). 실제 질문 벡터(1,536개 실수)를 그대로 넣어 파일이 길어요. 문서에는 싣지 않아요.
 
 **반환 구조.** 청크 한 건당 한 행, 종류별 최대 12행(넓힌 재검색은 최대 24행).
 
@@ -1280,18 +1280,18 @@ ORDER BY document_kind, final_rank
 | `rrf_score` | RRF 점수 |
 | `final_rank` | 종류별 최종 순위 |
 
-**실제 실행 결과.** [실측 12-19 통합 후] 44문항 × 종류 2로 1차 통합 전 분리 방식(`search()`)과 비교해 **불일치 0**이었다([전후 비교 2절](../../05_평가/검색_성능_비교/통합쿼리_전후_비교.md#2-동등성-측정)). 묶음 B의 `chunks`는 같은 계산이며 2026-12-20 44문항 비교에서 fused 청크 순서가 44/44 일치했다.
+**실제 실행 결과.** [실측 12-19 통합 후] 44문항 × 종류 2로 1차 통합 전 분리 방식(`search()`)과 비교해 **불일치 0**이었어요([전후 비교 2절](../../05_평가/검색_성능_비교/통합쿼리_전후_비교.md#2-동등성-측정)). 묶음 B의 `chunks`는 같은 계산이며 2026-12-20 44문항 비교에서 fused 청크 순서가 44/44 일치했어요.
 
-**다음 단계로 넘기는 값.** `fused_rows`가 `{종류: [순위 행]}`을 돌려주고 `search_fused`가 `ChunkHit` 목록을 만든다. 검색어가 여럿이면 `merge_hits`가 다시 RRF로 합친다([5.3절](#53-rrf-결합-소스통합)). 관세청 분류 고시 청크의 결정 ID는 3.3.3 `select_decisions`로 간다.
+**다음 단계로 넘기는 값.** `fused_rows`가 `{종류: [순위 행]}`을 돌려주고 `search_fused`가 `ChunkHit` 목록을 만들어요. 검색어가 여럿이면 `merge_hits`가 다시 RRF로 합쳐요([5.3절](#53-rrf-결합-소스통합)). 관세청 분류 고시 청크의 결정 ID는 3.3.3 `select_decisions`로 가요.
 
 #### 3.3.2 `select_decision_ids_by_entry`: 질문 연번 → 결정 ID
 
 | 항목 | 내용 |
 |---|---|
-| 실행 순서 | R-6 (조건부, R-5 경로에서 연번이 있을 때. 묶음 B는 같은 조건을 안에서 처리한다) |
+| 실행 순서 | R-6 (조건부, R-5 경로에서 연번이 있을 때. 묶음 B는 같은 조건을 안에서 처리해요) |
 | 실행 시점·조건 | 질문에 연번이 있을 때만. 없으면 쿼리 없이 빈 목록. 캐시 없음 |
 | 호출 클래스·메서드 | `find_evidence` → `case_documents` → `TradeRepository.decision_ids_by_entry(policy, analysis.entry_numbers)` → `select("select_decision_ids_by_entry")` |
-| 조회 목적 | 질문에 적힌 고시 연번을 결정 ID로 바꾼다. 허용 원천에 결정 원문 위치가 있는 결정만 돌려준다 |
+| 조회 목적 | 질문에 적힌 고시 연번을 결정 ID로 바꿔요. 허용 원천에 결정 원문 위치가 있는 결정만 돌려줘요 |
 
 **입력 파라미터**
 
@@ -1323,7 +1323,7 @@ RETURN d.decision_id AS classification_decision_id,                             
 ORDER BY notice_entry_no                                                        // 연번 순
 ```
 
-처리 순서: 연번이 일치하는 결정의 원문 위치를 잇고 원천 파일이 허용된 것만 남겨 연번 순으로 돌려준다.
+처리 순서: 연번이 일치하는 결정의 원문 위치를 잇고 원천 파일이 허용된 것만 남겨 연번 순으로 돌려줘요.
 
 **복사 실행용 쿼리.** [조건부/11_entry_select_decision_ids_by_entry.cypher](실행쿼리/조건부/11_entry_select_decision_ids_by_entry.cypher)(`[617]`, 허용 원천 `['20261211_000017']`).
 
@@ -1332,18 +1332,18 @@ ORDER BY notice_entry_no                                                        
 | `classification_decision_id` | 결정 ID |
 | `notice_entry_no` | 고시 연번 |
 
-**실제 실행 결과.** 이 문장 단독의 행 기록은 없다. [기록 12-18] 질문 "연번 563 …"이 같은 조회를 사용했고, 같은 연번은 묶음 B 재현 실행에서 `pick_order` 1의 결정으로 나왔다(3.2.2).
+**실제 실행 결과.** 이 문장 단독의 행 기록은 없어요. [기록 12-18] 질문 "연번 563 …"이 같은 조회를 사용했고, 같은 연번은 묶음 B 재현 실행에서 `pick_order` 1의 결정으로 나왔어요(3.2.2).
 
-**다음 단계로 넘기는 값.** 결정 ID 목록. 검색 결과보다 앞에 두어 상한(`MAX_CASES = 5`, 넓힌 재검색 8, 비교 대상 수만큼 추가)까지 3.3.3 `select_decisions`로 넘긴다. 질문의 연번 자체(`analysis.entry_numbers`)는 관계 탐색의 시작 연번으로도 쓰인다.
+**다음 단계로 넘기는 값.** 결정 ID 목록. 검색 결과보다 앞에 두어 상한(`MAX_CASES = 5`, 넓힌 재검색 8, 비교 대상 수만큼 추가)까지 3.3.3 `select_decisions`로 넘겨요. 질문의 연번 자체(`analysis.entry_numbers`)는 관계 탐색의 시작 연번으로도 쓰여요.
 
 #### 3.3.3 `select_decisions`: 결정 원문과 번호 항목 통합 Cypher
 
 | 항목 | 내용 |
 |---|---|
-| 실행 순서 | R-5(비교 질문의 후보 일괄 확인), R-7(비교·재검색의 근거 결정 조회. 일반 질문의 근거 결정은 묶음 B, 관계 탐색의 도착 결정은 묶음 D가 읽는다). R-11에서 다시 실행 |
+| 실행 순서 | R-5(비교 질문의 후보 일괄 확인), R-7(비교·재검색의 근거 결정 조회. 일반 질문의 근거 결정은 묶음 B, 관계 탐색의 도착 결정은 묶음 D가 읽어요). R-11에서 다시 실행 |
 | 실행 시점·조건 | R-7: 결정 ID가 하나 이상. R-5: 비교 대상이 둘 이상인 질문에서 대상마다 후보 결정 전체로 1회. 캐시 없음 |
 | 호출 클래스·메서드 | R-7: `find_evidence` → `case_documents` → `TradeRepository.decision_documents` → `decision_document_map` → `select("select_decisions")`. R-5: `find_evidence` → `matching_hits` → `decision_document_map` |
-| 조회 목적 | 결정 ID마다 결정 메타데이터, **결정 원문**(문서 위치 노드의 `body`), **결정에 딸린 번호 항목(HS 번호)** 을 한 번에 읽는다 |
+| 조회 목적 | 결정 ID마다 결정 메타데이터, **결정 원문**(문서 위치 노드의 `body`), **결정에 딸린 번호 항목(HS 번호)** 을 한 번에 읽어요 |
 
 **입력 파라미터**
 
@@ -1377,7 +1377,7 @@ RETURN d.decision_id AS classification_decision_id, d.notice_entry_no AS notice_
        s.source_key AS source_key, doc.canonical_url AS canonical_url, items
 ```
 
-처리 순서: (1) 요청한 결정 ID의 원문 위치를 잇고 허용 원천만 남긴다. (2) 출처와 문서를 잇는다. (3) 결정마다 `CALL (d) { … }`가 그 결정의 항목을 `item_no` 순서로 `collect({...})`해 `items` 한 열(맵 목록)로 만든다. 항목이 없으면 빈 목록이다. (4) 메타데이터와 원문(앞 32,000자), 항목 목록을 한 행으로 돌려준다. 정렬 지정은 없다.
+처리 순서: (1) 요청한 결정 ID의 원문 위치를 잇고 허용 원천만 남겨요. (2) 출처와 문서를 이어요. (3) 결정마다 `CALL (d) { … }`가 그 결정의 항목을 `item_no` 순서로 `collect({...})`해 `items` 한 열(맵 목록)로 만들어요. 항목이 없으면 빈 목록이에요. (4) 메타데이터와 원문(앞 32,000자), 항목 목록을 한 행으로 돌려줘요. 정렬 지정은 없어요.
 
 **복사 실행용 쿼리.** [조건부/12_retrieval_select_decisions.cypher](실행쿼리/조건부/12_retrieval_select_decisions.cypher).
 
@@ -1395,18 +1395,18 @@ RETURN d.decision_id AS classification_decision_id, d.notice_entry_no AS notice_
 | `source_key`, `canonical_url` | 출처 키, 원문 URL |
 | `items` | 번호 항목 맵 목록: `code_role_code`(`PREVIOUS`·`DECIDED`), `hs_code_raw`, `hs6_code`, `current_match_code` |
 
-**실제 실행 결과.** [실측 12-19 통합 후] 44문항의 후보 결정으로 1차 통합 전 방식과 비교해 **결정 상세 불일치 0**이었다. 비교 질문 10건(대상 물품 20개)의 `matching_hits`는 대상당 DB 호출 평균 7.35 → **1**, 대상당 시간 중앙값 2,353 → 309 ms, **선택된 결정 20/20 일치**였다([전후 비교 4절](../../05_평가/검색_성능_비교/통합쿼리_전후_비교.md#4-matching_hits-경로-측정-비교-질문)).
+**실제 실행 결과.** [실측 12-19 통합 후] 44문항의 후보 결정으로 1차 통합 전 방식과 비교해 **결정 상세 불일치 0**이었어요. 비교 질문 10건(대상 물품 20개)의 `matching_hits`는 대상당 DB 호출 평균 7.35 → **1**, 대상당 시간 중앙값 2,353 → 309 ms, **선택된 결정 20/20 일치**였어요([전후 비교 4절](../../05_평가/검색_성능_비교/통합쿼리_전후_비교.md#4-matching_hits-경로-측정-비교-질문)).
 
-**다음 단계로 넘기는 값.** `decision_document_map`이 결정 ID → `CASE:<연번>` 근거 문서를 만든다. 결과는 `evidence`가 되어 `answer_agent`가 근거로 쓰고 `verification_agent`가 인용 ID를 대조한다. 비교 대상 확인 호출에서는 Python이 원문에 대상 품명이 있는 결정을 대상당 `TARGET_TOP_K = 2`건까지 고른다.
+**다음 단계로 넘기는 값.** `decision_document_map`이 결정 ID → `CASE:<연번>` 근거 문서를 만들어요. 결과는 `evidence`가 되어 `answer_agent`가 근거로 쓰고 `verification_agent`가 인용 ID를 대조해요. 비교 대상 확인 호출에서는 Python이 원문에 대상 품명이 있는 결정을 대상당 `TARGET_TOP_K = 2`건까지 골라요.
 
 #### 3.3.4 `select_tariff_artifacts`: 영역별 관세율 원천 파일
 
 | 항목 | 내용 |
 |---|---|
 | 실행 순서 | 보충(조건부). 요청 영역은 계획 단계에서 R-1이 함께 읽으므로, 계획에 없던 영역의 원천이 필요할 때만 실행 |
-| 실행 시점·조건 | `TradeSearchService.artifacts_for`가 묶음 A에 없는 영역을 만났을 때 한 번(결과는 요청 안에 보관). 정상 경로의 질문에서는 실행되지 않는다. 묶음 A 이전에는 R-3(제한 확인)과 세율 조회 직전마다 실행되었다 |
+| 실행 시점·조건 | `TradeSearchService.artifacts_for`가 묶음 A에 없는 영역을 만났을 때 한 번(결과는 요청 안에 보관). 정상 경로의 질문에서는 실행되지 않아요. 묶음 A 이전에는 R-3(제한 확인)과 세율 조회 직전마다 실행되었어요 |
 | 호출 클래스·메서드 | 공통: `TradeRepository.tariff_artifacts(territories)` → `select("select_tariff_artifacts")`. 호출자: `TradeSearchService.artifacts_for`(보충), `TradeRepository.rates_for`(원천을 넘기지 않은 호출) |
-| 조회 목적 | 관세율 묶음이 있는 영역, 또는 관세율 파일이 영역 이름으로 등록된 영역(미국·대만)의 원천 파일 ID를 찾는다. "자료 없음"과 "정책 제한"을 구분하고 세율 조회에 쓸 허용 원천을 정한다 |
+| 조회 목적 | 관세율 묶음이 있는 영역, 또는 관세율 파일이 영역 이름으로 등록된 영역(미국·대만)의 원천 파일 ID를 찾아요. "자료 없음"과 "정책 제한"을 구분하고 세율 조회에 쓸 허용 원천을 정해요 |
 
 **입력 파라미터**
 
@@ -1443,18 +1443,18 @@ RETURN t.territory_cd AS territory_code,                                        
        artifact_id AS source_artifact_id                                        // 원천 파일 ID
 ```
 
-처리 순서: (1) 요청 영역 코드를 한 행씩 펼쳐 영역 노드를 찾는다. (2) 영역마다 그 영역의 관세율 묶음 원천과, 슬롯 이름이 `:<영역>`으로 끝나고 `TARIFF_RATE` 사용 판정이 있는 원천을 `UNION`으로 합친다.
+처리 순서: (1) 요청 영역 코드를 한 행씩 펼쳐 영역 노드를 찾아요. (2) 영역마다 그 영역의 관세율 묶음 원천과, 슬롯 이름이 `:<영역>`으로 끝나고 `TARIFF_RATE` 사용 판정이 있는 원천을 `UNION`으로 합쳐요.
 
-**복사 실행용 쿼리.** [조건부/13_tariff_select_tariff_artifacts.cypher](실행쿼리/조건부/13_tariff_select_tariff_artifacts.cypher)(`['KOR']`). 계획 단계 값으로 기록한 [이전_경로/old_06](실행쿼리/이전_경로/old_06_plan_select_tariff_artifacts.cypher)은 묶음 전 경로의 기록이다.
+**복사 실행용 쿼리.** [조건부/13_tariff_select_tariff_artifacts.cypher](실행쿼리/조건부/13_tariff_select_tariff_artifacts.cypher)(`['KOR']`). 계획 단계 값으로 기록한 [이전_경로/old_06](실행쿼리/이전_경로/old_06_plan_select_tariff_artifacts.cypher)은 묶음 전 경로의 기록이에요.
 
 **반환 구조.** | 키 | 한글 설명 |
 |---|---|
 | `territory_code` | 관세 영역 코드 |
 | `source_artifact_id` | 관세율 원천 파일 ID |
 
-**실제 실행 결과.** 묶음 A의 `TARIFF_ARTIFACT` 행과 같은 값이다. [실행 12-20 재현] 묶음 A에서 `KOR` → `20261211_000005` 1행이었다.
+**실제 실행 결과.** 묶음 A의 `TARIFF_ARTIFACT` 행과 같은 값이에요. [실행 12-20 재현] 묶음 A에서 `KOR` → `20261211_000005` 1행이었어요.
 
-**다음 단계로 넘기는 값.** `artifacts_for`가 묶음 A의 원천에 없는 영역을 채운다. `policy.tariff_sources(원천, 기준일)`이 허용 원천과 제한 사유를 정하고 허용 원천은 `select_rate_codes`의 `$artifact_ids`가 된다.
+**다음 단계로 넘기는 값.** `artifacts_for`가 묶음 A의 원천에 없는 영역을 채워요. `policy.tariff_sources(원천, 기준일)`이 허용 원천과 제한 사유를 정하고 허용 원천은 `select_rate_codes`의 `$artifact_ids`가 돼요.
 
 ### 3.4 실행 경로에 없는 비교용 문장
 
@@ -1463,13 +1463,13 @@ Cypher 파일에는 분리 방식 문장 두 개가 남아 있으나 **질문 �
 | 문장 | 남아 있는 이유 | 호출하는 코드 |
 |---|---|---|
 | `select_chunks_by_vector` | 1차 통합 전후 동등성 비교용. 종류별 벡터 인덱스 상위 N개 | `TradeSearchService.search()` → `search_chunks_by_vector` (질문 처리 경로의 `find_evidence`는 `search_fused`만 호출) |
-| `select_decision_items` | 1차 통합 전 번호 항목 조회 | 저장소의 조회 메서드가 이 문장을 호출하지 않는다(`decision_document_map`은 `items`를 쓴다) |
+| `select_decision_items` | 1차 통합 전 번호 항목 조회 | 저장소의 조회 메서드가 이 문장을 호출하지 않아요(`decision_document_map`은 `items`를 써요) |
 
-두 문장의 전체 Cypher·파라미터·반환 키는 같은 문장을 실제로 실행하는 기본형 [simple_graph 상세설계 3.3.1절](../simple_graph/simple_graph_데이터_조회_상세설계.md#37-select_chunks_by_vector-코사인-벡터-검색)·[3.2.1절](../simple_graph/simple_graph_데이터_조회_상세설계.md#310-select_decision_items-결정-품목hs-번호)에 있다.
+두 문장의 전체 Cypher·파라미터·반환 키는 같은 문장을 실제로 실행하는 기본형 [simple_graph 상세설계 3.3.1절](../simple_graph/simple_graph_데이터_조회_상세설계.md#37-select_chunks_by_vector-코사인-벡터-검색)·[3.2.1절](../simple_graph/simple_graph_데이터_조회_상세설계.md#310-select_decision_items-결정-품목hs-번호)에 있어요.
 
 ### 3.5 화면 보조 조회 (2026-12-22 추가)
 
-> **2026-12-22 추가.** 답변이 끝난 뒤 컨트롤러가 화면에 보일 값을 따로 읽는 조회다. LangGraph 노드 밖에서 돌고, 실패해도 답변은 그대로 둔다(빈 값 → 화면은 6자리 표기 유지·6자리 질문 없음·수입 요건 `확인 필요`). 네 패키지가 같은 화면을 쓰게 되면서 네 패키지에 모두 들어갔다. 이 환경에서는 실제 DB 실행 기록이 없고 시험은 가짜 저장소로만 했다. Neo4j 조회 문장은 실제 그래프에서 아직 확인하지 않았다.
+> **2026-12-22 추가.** 답변이 끝난 뒤 컨트롤러가 화면에 보일 값을 따로 읽는 조회예요. LangGraph 노드 밖에서 돌고, 실패해도 답변은 그대로 둬요(빈 값 → 화면은 6자리 표기 유지·6자리 질문 없음·수입 요건 `확인 필요`). 네 패키지가 같은 화면을 쓰게 되면서 네 패키지에 모두 들어갔어요. 이 환경에서는 실제 DB 실행 기록이 없고 시험은 가짜 저장소로만 했어요. Neo4j 조회 문장은 실제 그래프에서 아직 확인하지 않았어요.
 
 #### 3.5.1 `select_national_codes`: HS 6자리 아래 한국 10자리 세번
 
@@ -1478,7 +1478,7 @@ Cypher 파일에는 분리 방식 문장 두 개가 남아 있으나 **질문 �
 | 실행 순서 | 응답 조립 끝 (화면 보조, LangGraph 실행 뒤) |
 | 실행 시점·조건 | 결과 조립 때 후보 HS6 또는 답변·질문 칸에 이름이 나온 6자리가 있을 때만. 차단·업무 범위 밖이면 건너뜀. 캐시 없음 |
 | 호출 클래스·메서드 | `TradeGraphController.build_result` → `national_codes` → `TradeRepository.national_codes` → `select("select_national_codes")` |
-| 조회 목적 | 후보 6자리 아래 한국 HSK 10자리 세번과 품명을 읽는다. 화면의 `8482.10-□□□□ · 세번 N개` 표기, 6자리가 하나로 정해졌을 때의 10자리 보기 질문, 세율 칸의 `번호: 세율` 에 쓴다 |
+| 조회 목적 | 후보 6자리 아래 한국 HSK 10자리 세번과 품명을 읽어요. 화면의 `8482.10-□□□□ · 세번 N개` 표기, 6자리가 하나로 정해졌을 때의 10자리 보기 질문, 세율 칸의 `번호: 세율` 에 써요 |
 
 **입력 파라미터**
 
@@ -1512,9 +1512,9 @@ ORDER BY hs_code
 | `hs_code` | 10자리 세번(`TCA_HS_CODE` level 10) |
 | `name_ko` | 한국어 품명 |
 
-**실제 실행 결과.** 이 환경에서 실행한 기록은 없다(시험은 가짜 저장소).
+**실제 실행 결과.** 이 환경에서 실행한 기록은 없어요(시험은 가짜 저장소).
 
-**다음 단계로 넘기는 값.** `{6자리: [{code, name}]}`. 표에 없는 6자리는 빈 목록이고, 화면은 6자리 표기를 그대로 둔다. 조회가 실패하면 빈 dict 로 두고 답변은 막지 않는다.
+**다음 단계로 넘기는 값.** `{6자리: [{code, name}]}`. 표에 없는 6자리는 빈 목록이고, 화면은 6자리 표기를 그대로 둬요. 조회가 실패하면 빈 dict 로 두고 답변은 막지 않아요.
 
 #### 3.5.2 `select_heading_sixes`: 호(4자리) 아래 6자리와 5자리 묶음 이름
 
@@ -1523,7 +1523,7 @@ ORDER BY hs_code
 | 실행 순서 | 응답 조립 끝 (화면 보조, LangGraph 실행 뒤) |
 | 실행 시점·조건 | 결과 조립 때 후보 HS6 가 있을 때만(호 = 앞 4자리). 차단·업무 범위 밖이면 건너뜀. 캐시 없음 |
 | 호출 클래스·메서드 | `TradeGraphController.build_result` → `heading_sixes` → `TradeRepository.heading_sixes` → `select("select_heading_sixes")` |
-| 조회 목적 | 후보 호 아래 한국 HSK 6자리 소호, 품명, 바로 위 5자리 묶음 이름을 읽는다. 화면의 6자리 질문 보기(`기타`만으로는 어느 묶음인지 몰라 묶음 이름을 함께 보인다)에 쓴다 |
+| 조회 목적 | 후보 호 아래 한국 HSK 6자리 소호, 품명, 바로 위 5자리 묶음 이름을 읽어요. 화면의 6자리 질문 보기(`기타`만으로는 어느 묶음인지 몰라 묶음 이름을 함께 보여요)에 써요 |
 
 **입력 파라미터**
 
@@ -1560,9 +1560,9 @@ ORDER BY hs6
 | `name_ko` | 한국어 품명 |
 | `group_name_ko` | `TCA_PARENT_OF` 로 이어진 5자리 묶음 이름 |
 
-**실제 실행 결과.** 이 환경에서 실행한 기록은 없다(시험은 가짜 저장소).
+**실제 실행 결과.** 이 환경에서 실행한 기록은 없어요(시험은 가짜 저장소).
 
-**다음 단계로 넘기는 값.** `{호: [{code, name, group}]}`. 규정 단계의 6자리 질문(`six_picks`)이 이 목록을 보기로 쓴다. 조회가 실패하면 빈 dict 로 두고 6자리 질문을 띄우지 않는다.
+**다음 단계로 넘기는 값.** `{호: [{code, name, group}]}`. 규정 단계의 6자리 질문(`six_picks`)이 이 목록을 보기로 써요. 조회가 실패하면 빈 dict 로 두고 6자리 질문을 띄우지 않아요.
 
 #### 3.5.3 `select_customs_confirm`: 수입 요건 조회 기록 수와 요건 줄
 
@@ -1571,7 +1571,7 @@ ORDER BY hs6
 | 실행 순서 | 응답 조립 끝 (화면 보조, LangGraph 실행 뒤) |
 | 실행 시점·조건 | 결과 조립 때 후보 HS6 가 있을 때만. 차단·업무 범위 밖이면 건너뜀. 캐시 없음 |
 | 호출 클래스·메서드 | `TradeGraphController.build_result` → `customs_requirements` → `TradeRepository.customs_confirm` → `select("select_customs_confirm")` |
-| 조회 목적 | Oracle 의 `select_customs_confirm_checks`·`select_customs_confirm_items` 를 한 문장으로 한다. 2차 구조(`TCA_CSTM_CFRM_CHK`, `TCA_CSTM_CFRM_LINK` → `TCA_CSTM_CFRM`)를 같은 이름 라벨로 올린 노드를 읽는다 |
+| 조회 목적 | Oracle 의 `select_customs_confirm_checks`·`select_customs_confirm_items` 를 한 문장으로 해요. 2차 구조(`TCA_CSTM_CFRM_CHK`, `TCA_CSTM_CFRM_LINK` → `TCA_CSTM_CFRM`)를 같은 이름 라벨로 올린 노드를 읽어요 |
 
 **입력 파라미터**
 
@@ -1603,13 +1603,13 @@ RETURN hs6, checked, collect(CASE WHEN l IS NULL THEN NULL ELSE {hs_cd: l.hs_cd,
 | `checked` | 정상 조회 기록 수 |
 | `items` | 요건 줄 목록(`hs_cd, law_cd, law_nm, agency_cd, agency_nm, doc_nm, start_date`) |
 
-**실제 실행 결과.** 이 환경에서 실행한 기록은 없다(시험은 가짜 저장소).
+**실제 실행 결과.** 이 환경에서 실행한 기록은 없어요(시험은 가짜 저장소).
 
-**다음 단계로 넘기는 값.** `{6자리: {checked, items}}`. **노드는 아직 Neo4j 에 올리지 않았다**(Oracle 적재 확인 뒤 올리기 단계에서 모양 확정). 노드가 없으면 `checked` 0 이고 화면은 `확인 필요`.
+**다음 단계로 넘기는 값.** `{6자리: {checked, items}}`. **노드는 아직 Neo4j 에 올리지 않았어요**(Oracle 적재 확인 뒤 올리기 단계에서 모양 확정). 노드가 없으면 `checked` 0 이고 화면은 `확인 필요`.
 
 ## 4. 실제 값을 넣은 실행 쿼리
 
-파라미터 자리에 실제 값을 넣은 Cypher 파일이다. Neo4j Browser·cypher-shell 같은 읽기 전용 세션에서 그대로 실행할 수 있다. 파일 이름 앞 번호는 1.1절의 실행 순서이고, 실행 경로에 따라 폴더를 나눴다. 질문 벡터는 실제 벡터를 넣은 것(조건부 10번)과 저장 청크 임베딩을 `MATCH`로 읽는 것(주 경로 06번)이 있다.
+파라미터 자리에 실제 값을 넣은 Cypher 파일이에요. Neo4j Browser·cypher-shell 같은 읽기 전용 세션에서 그대로 실행할 수 있어요. 파일 이름 앞 번호는 1.1절의 실행 순서이고, 실행 경로에 따라 폴더를 나눴어요. 질문 벡터는 실제 벡터를 넣은 것(조건부 10번)과 저장 청크 임베딩을 `MATCH`로 읽는 것(주 경로 06번)이 있어요.
 
 | 구분 | 번호 | 쿼리 | 파일 | 상세 |
 |---|---|---|---|---|
@@ -1628,12 +1628,12 @@ RETURN hs6, checked, collect(CASE WHEN l IS NULL THEN NULL ELSE {hs_cd: l.hs_cd,
 | 조건부 | 13 | `select_tariff_artifacts` (보충) | [조건부/13_tariff_select_tariff_artifacts.cypher](실행쿼리/조건부/13_tariff_select_tariff_artifacts.cypher) | [3.3.4](#334-select_tariff_artifacts-영역별-관세율-원천-파일) |
 | 비교용 | 21·22 | `select_chunks_by_vector` (사례·규정) | [비교용/21](실행쿼리/비교용/21_appendix_select_chunks_by_vector.cypher) · [비교용/22](실행쿼리/비교용/22_appendix_select_chunks_by_vector.cypher) | [3.4](#34-실행-경로에-없는-비교용-문장) |
 | 비교용 | 23 | `select_decision_items` | [비교용/23_appendix_select_decision_items.cypher](실행쿼리/비교용/23_appendix_select_decision_items.cypher) | [3.4](#34-실행-경로에-없는-비교용-문장) |
-| 이전 경로 | old_03 | `select_usage_policy` (묶음 전 화면 앱 시작 때) | [이전_경로/old_03_init_select_usage_policy.cypher](실행쿼리/이전_경로/old_03_init_select_usage_policy.cypher) | 지금은 묶음 A가 대신한다 |
-| 이전 경로 | old_06 | `select_tariff_artifacts` (묶음 전 계획 단계) | [이전_경로/old_06_plan_select_tariff_artifacts.cypher](실행쿼리/이전_경로/old_06_plan_select_tariff_artifacts.cypher) | 지금은 묶음 A가 대신한다 |
-| 이전 개별 탐색 | old_12~old_21 | 관계 탐색 4종 개별 문장과 도착 결정 `select_decisions` (묶음 D 전) | [이전_개별탐색](실행쿼리/이전_개별탐색/) 폴더 | 지금은 묶음 D가 대신한다. 소스에서는 삭제했다 |
+| 이전 경로 | old_03 | `select_usage_policy` (묶음 전 화면 앱 시작 때) | [이전_경로/old_03_init_select_usage_policy.cypher](실행쿼리/이전_경로/old_03_init_select_usage_policy.cypher) | 지금은 묶음 A가 대신해요 |
+| 이전 경로 | old_06 | `select_tariff_artifacts` (묶음 전 계획 단계) | [이전_경로/old_06_plan_select_tariff_artifacts.cypher](실행쿼리/이전_경로/old_06_plan_select_tariff_artifacts.cypher) | 지금은 묶음 A가 대신해요 |
+| 이전 개별 탐색 | old_12~old_21 | 관계 탐색 4종 개별 문장과 도착 결정 `select_decisions` (묶음 D 전) | [이전_개별탐색](실행쿼리/이전_개별탐색/) 폴더 | 지금은 묶음 D가 대신해요. 소스에서는 삭제했어요 |
 
-- 05~07은 2026-12-20 읽기 전용 재현 실행에서 실행했고 결과 요약을 파일 첫 줄과 3.2절의 **실제 실행 결과**에 적었다. 나머지 파일도 같은 날 재현 실행에서 바인드 값을 기록한 것이다.
-- 이전 경로·이전 개별 탐색 파일은 지난 실행 경로의 기록이다. 문장 비교나 성능 기준값을 다시 확인할 때만 쓴다.
+- 05~07은 2026-12-20 읽기 전용 재현 실행에서 실행했고 결과 요약을 파일 첫 줄과 3.2절의 **실제 실행 결과**에 적었어요. 나머지 파일도 같은 날 재현 실행에서 바인드 값을 기록한 것이에요.
+- 이전 경로·이전 개별 탐색 파일은 지난 실행 경로의 기록이에요. 문장 비교나 성능 기준값을 다시 확인할 때만 써요.
 
 ## 5. Python 처리와 데이터 전달
 
@@ -1641,10 +1641,10 @@ RETURN hs6, checked, collect(CASE WHEN l IS NULL THEN NULL ELSE {hs_cd: l.hs_cd,
 
 | Cypher | 파라미터 | 의미 |
 |---|---|---|
-| `select_plan_bundle` | `$territories` | 사용 판정 행(`USAGE`)과 영역별 관세율 원천(`TARIFF_ARTIFACT`)을 한 번에 읽는다. Python `DataUsagePolicy`가 `USAGE` 행으로 허용 원천 목록을 만든다 |
+| `select_plan_bundle` | `$territories` | 사용 판정 행(`USAGE`)과 영역별 관세율 원천(`TARIFF_ARTIFACT`)을 한 번에 읽어요. Python `DataUsagePolicy`가 `USAGE` 행으로 허용 원천 목록을 만들어요 |
 | `select_search_bundle` | `select_fused_chunks`의 파라미터 + `$entries`, `$artifact_ids`, `$max_cases` 5 | 검색·근거 결정 고르기·결정 원문 |
 | `select_graph_bundle` | `$traversals`, `$entries`·`$rule_entries`·`$codes`·`$locators`, `$decision_sources`·`$rule_sources`·`$code_sources`, `$allowed_ids`, `$have_entries`, `$artifact_ids`, `$limit` 10, `$max_graph_cases` 4 | 관계 탐색 4종·허용 경로·새 결정 고르기·결정 원문 |
-| `select_usage_policy` | (없음) | `TCA_ARTIFACT -HAS_USAGE→ TCA_USAGE`와 `-FROM_SOURCE→ TCA_SOURCE`로 원천 파일별 사용 판정과 허용 여부 4종을 읽고, Python `DataUsagePolicy`가 허용 원천 목록을 만든다 |
+| `select_usage_policy` | (없음) | `TCA_ARTIFACT -HAS_USAGE→ TCA_USAGE`와 `-FROM_SOURCE→ TCA_SOURCE`로 원천 파일별 사용 판정과 허용 여부 4종을 읽고, Python `DataUsagePolicy`가 허용 원천 목록을 만들어요 |
 | `select_tariff_artifacts` | `$territories` | 영역별 세율 원천 |
 | `select_chunks` | `$case_ids`, `$rule_ids` | 검색 허용 청크(BM25 입력) |
 | `select_fused_chunks` | `$vector`, `$candidate_count` 1000, `$case_artifact_ids`, `$rule_artifact_ids`, `$case_keyword_ids`, `$rule_keyword_ids`, `$search_count` 20, `$rrf_c` 60, `$fused_count` 12 | 벡터 검색·RRF·상위 후보 |
@@ -1653,31 +1653,31 @@ RETURN hs6, checked, collect(CASE WHEN l IS NULL THEN NULL ELSE {hs_cd: l.hs_cd,
 | `select_hs_headings` | `$as_of_date`, `$artifact_ids` | 기준일에 유효한 한국 HSK 판본의 6자리·4자리 품명 |
 | `select_rate_codes` | `$territories`, `$hs6_codes`, `$artifact_ids`, `$name_ids` | 관세율 JSON |
 
-원천 파일 ID는 Oracle과 같은 체계다(예: `20261211_000005`). 관계 탐색의 허용 원천은 `RAG_PATH`와 `GRAPH_PATH`가 모두 허용된 원천이다(`allowed_sources`). [실측 12-19]에서 `decision_sources`는 `["20261211_000017"]`, `code_sources`는 `["20261211_000001","20261211_000002","20261211_000008","20261211_000011"]`이었다.
+원천 파일 ID는 Oracle과 같은 체계예요(예: `20261211_000005`). 관계 탐색의 허용 원천은 `RAG_PATH`와 `GRAPH_PATH`가 모두 허용된 원천이에요(`allowed_sources`). [실측 12-19]에서 `decision_sources`는 `["20261211_000017"]`, `code_sources`는 `["20261211_000001","20261211_000002","20261211_000008","20261211_000011"]`이었어요.
 
 ### 5.2 키워드 BM25 [소스]
 
 | 항목 | 내용 |
 |---|---|
-| 실행 위치 | **Python 메모리**(`Corpus`, [소스](../../../simple_project_graph/service/trade_search_service.py)). Neo4j는 색인 입력만 주고, Python이 만든 순위를 통합 Cypher가 받는다 |
-| 대상 1: 청크 | `select_chunks`가 읽은 청크 887행. `unit_locator` + `chunk_body`를 이어 붙여 한 건으로 쓴다. 관세청 분류 고시와 해석 규정을 `document_kind`로 나눠 검색한다 |
+| 실행 위치 | **Python 메모리**(`Corpus`, [소스](../../../simple_project_graph/service/trade_search_service.py)). Neo4j는 색인 입력만 주고, Python이 만든 순위를 통합 Cypher가 받아요 |
+| 대상 1: 청크 | `select_chunks`가 읽은 청크 887행. `unit_locator` + `chunk_body`를 이어 붙여 한 건으로 써요. 관세청 분류 고시와 해석 규정을 `document_kind`로 나눠 검색해요 |
 | 대상 2: 품명 | `select_hs_headings`가 읽은 HS6. 한 건은 `heading_name_ko` + `name_ko` + `name_en` |
-| 형태소 | Kiwi. 명사(`N*`)·동사(`V*`)와 외래어·숫자·한자·어근(`SL`,`SN`,`SH`,`XR`) 토큰의 표면형만 남기고 질문에서는 일반어 불용어를 뺀다 |
-| 점수 | `rank_bm25`의 `BM25Okapi` 기본값(k1 1.5, b 0.75, epsilon 0.25). 점수가 0 이하이면 뺀다 |
+| 형태소 | Kiwi. 명사(`N*`)·동사(`V*`)와 외래어·숫자·한자·어근(`SL`,`SN`,`SH`,`XR`) 토큰의 표면형만 남기고 질문에서는 일반어 불용어를 빼요 |
+| 점수 | `rank_bm25`의 `BM25Okapi` 기본값(k1 1.5, b 0.75, epsilon 0.25). 점수가 0 이하이면 빼요 |
 | 결과 | 청크: 문서 종류별 상위 `SEARCH_TOP_K = 20`의 청크 ID 목록 → 묶음 B·`select_fused_chunks`의 목록 파라미터. 품명: 구성품당 상위 `HS_NAME_TOP_K = 8` |
 
 ### 5.3 RRF 결합 [소스·통합]
 
-`simple_project_graph`에서 RRF는 **두 곳**에서 계산한다.
+`simple_project_graph`에서 RRF는 **두 곳**에서 계산해요.
 
 | 위치 | 계산 | 대상 |
 |---|---|---|
-| **Neo4j Cypher** 묶음 B·`select_fused_chunks`의 결합 구간 | 한 검색어의 벡터 순위와 BM25 순위를 `1/($rrf_c + 순위)`로 더한다(`RRF_C = 60`) | 검색어마다, 종류별 |
-| **Python** `merge_hits` | 검색어가 둘 이상일 때 검색어별 최종 순위 목록을 다시 RRF로 합쳐 상위 `FUSED_TOP_K`(넓힌 재검색 24)를 고른다 | 관세청 분류 고시(비교 대상 전용 검색어 제외), 해석 규정(모든 검색어) |
+| **Neo4j Cypher** 묶음 B·`select_fused_chunks`의 결합 구간 | 한 검색어의 벡터 순위와 BM25 순위를 `1/($rrf_c + 순위)`로 더해요(`RRF_C = 60`) | 검색어마다, 종류별 |
+| **Python** `merge_hits` | 검색어가 둘 이상일 때 검색어별 최종 순위 목록을 다시 RRF로 합쳐 상위 `FUSED_TOP_K`(넓힌 재검색 24)를 골라요 | 관세청 분류 고시(비교 대상 전용 검색어 제외), 해석 규정(모든 검색어) |
 
-- 관세청 분류 고시는 최대 `MAX_CASES = 5`(넓힌 재검색 8) + 비교 대상 수, 해석 규정은 `MAX_RULES = 3`(규정 우선 질문이나 넓힌 재검색은 5)까지 근거로 쓴다.
+- 관세청 분류 고시는 최대 `MAX_CASES = 5`(넓힌 재검색 8) + 비교 대상 수, 해석 규정은 `MAX_RULES = 3`(규정 우선 질문이나 넓힌 재검색은 5)까지 근거로 써요.
 
-**[계산] RRF 산술 예.** [기록 12-11]의 블루투스 이어폰 질문(Oracle)에서 청크별 (벡터 순위, 키워드 순위)는 연번 592 (1, 1), 480 (2, 14), 406 (3, 4), 405 (4, 11)이었다. 통합 Cypher도 같은 식으로 계산한다.
+**[계산] RRF 산술 예.** [기록 12-11]의 블루투스 이어폰 질문(Oracle)에서 청크별 (벡터 순위, 키워드 순위)는 연번 592 (1, 1), 480 (2, 14), 406 (3, 4), 405 (4, 11)이었어요. 통합 Cypher도 같은 식으로 계산해요.
 
 | 연번 | 벡터 순위 | 키워드 순위 | RRF 점수 = 1/(60+벡터) + 1/(60+키워드) |
 |---:|---:|---:|---:|
@@ -1686,11 +1686,11 @@ RETURN hs6, checked, collect(CASE WHEN l IS NULL THEN NULL ELSE {hs_cd: l.hs_cd,
 | 405 | 4 | 11 | 0.015625 + 0.014085 = 0.029710 |
 | 480 | 2 | 14 | 0.016129 + 0.013514 = 0.029643 |
 
-순수 RRF 순서는 592 → 406 → 405 → 480이다(당시 최종 순위가 다른 것은 12-11 실행이 LLM 재순위화를 쓰던 시기라서이며, 재순위화는 `e312b98`에서 제거되었다).
+순수 RRF 순서는 592 → 406 → 405 → 480이에요(당시 최종 순위가 다른 것은 12-11 실행이 LLM 재순위화를 쓰던 시기라서이며, 재순위화는 `e312b98`에서 제거되었어요).
 
 ### 5.4 관계 탐색의 시작 노드 선정
 
-관계 탐색은 **시작 노드를 먼저 정한 뒤** 그 노드에서 관계를 따라간다. 시작 노드는 LLM이 정하지 않고 아래 규칙(Python)이 정한다.
+관계 탐색은 **시작 노드를 먼저 정한 뒤** 그 노드에서 관계를 따라가요. 시작 노드는 LLM이 정하지 않고 아래 규칙(Python)이 정해요.
 
 ```mermaid
 flowchart TD
@@ -1727,11 +1727,11 @@ flowchart TD
 | `same_rule` | 같은·동일한 통칙·주, 통칙·주를 인용·적용·근거로 한 결정·사례 | 질문에 적힌 규정 위치(`locators`). 없으면 시작 결정이 인용한 규정 | 규정 원천이 없거나 규정·연번이 모두 없으면 실행하지 않음 |
 | `hs_hierarchy` | 하위, 상위 호·번호·코드, 계층, 호에 속, 아래의 번호·세번·코드, 세분 | 질문에 적힌 HS 코드. 없으면 앞선 사례(앞 3건)의 결정 HS6 앞 4자리 | 코드나 코드 원천이 없으면 실행하지 않음 |
 
-- 관세율만 묻는 질문(`topics == {"tariff"}`)은 `hs_hierarchy`만 허용하며 그것도 HS 코드가 질문에 있을 때뿐이다. "바뀌었나" 같은 표현을 결정 이력 탐색으로 오해하지 않기 위해서다.
-- 관계 탐색이 있으면(질문에 HS 코드가 있는 `hs_hierarchy`만 있는 경우를 빼고) 계획이 검색(`plan.search`)도 켠다.
-- 허용된 결정 원천이 하나도 없으면 탐색 상태가 `RESTRICTED`가 되고 Cypher를 실행하지 않는다. 탐색 중 오류가 나면 상태를 `FAILED`로 남기고 탐색 근거 없이 계속한다.
-- 같은 요청에서 시작 연번이 먼저 있으면 검색 사례보다 우선한다. 예: [기록 12-18] 질문 "연번 563 …"의 시작 연번은 `[563]`이다.
-- 탐색 결과의 도착 결정은 탐색 종류별로 번갈아 하나씩 골라 이미 근거에 있는 연번을 빼고 최대 `MAX_GRAPH_CASES = 4`개를 묶음 D의 `GRAPH_PICK`이 고르고 같은 호출 안에서 읽는다(R-8).
+- 관세율만 묻는 질문(`topics == {"tariff"}`)은 `hs_hierarchy`만 허용하며 그것도 HS 코드가 질문에 있을 때뿐이에요. "바뀌었나" 같은 표현을 결정 이력 탐색으로 오해하지 않기 위해서예요.
+- 관계 탐색이 있으면(질문에 HS 코드가 있는 `hs_hierarchy`만 있는 경우를 빼고) 계획이 검색(`plan.search`)도 켜요.
+- 허용된 결정 원천이 하나도 없으면 탐색 상태가 `RESTRICTED`가 되고 Cypher를 실행하지 않아요. 탐색 중 오류가 나면 상태를 `FAILED`로 남기고 탐색 근거 없이 계속해요.
+- 같은 요청에서 시작 연번이 먼저 있으면 검색 사례보다 우선해요. 예: [기록 12-18] 질문 "연번 563 …"의 시작 연번은 `[563]`이에요.
+- 탐색 결과의 도착 결정은 탐색 종류별로 번갈아 하나씩 골라 이미 근거에 있는 연번을 빼고 최대 `MAX_GRAPH_CASES = 4`개를 묶음 D의 `GRAPH_PICK`이 고르고 같은 호출 안에서 읽어요(R-8).
 
 **hop 요약**
 
@@ -1744,9 +1744,9 @@ flowchart TD
 | `same_rule` (시작 결정의 인용) | 결정 →CITES_RULE→ 규정 ←CITES_RULE← 결정 | **2** | 확정 |
 | `hs_hierarchy` | 코드 →PARENT_OF*0..6→ 코드 ←DECIDED_AS← 품목 ←HAS_ITEM← 결정 | **2 ~ 8** (예: 5) | 확정 |
 
-- **검색 단계와 구분:** 임베딩, 벡터 검색, BM25, RRF, 결정 원문 조회, 관세율 조회는 관계를 따라가는 탐색이 아니므로 hop에 넣지 않는다.
-- **관세청 분류 고시 → 관세율은 그래프 hop이 아니다.** 모형에는 `TCA_DECISION_ITEM -IN_HS6→ TCA_HS6 ←IN_HS6- TCA_TARIFF_CODE` 경로가 있으나 구현된 Cypher는 이를 따라가지 않는다. Python이 결정의 `decided_hs6`를 읽어 `select_rate_codes`에 HS6로 넘기는 **별도 정형 조회**다.
-- 단순 JOIN으로 되는 관계에서 GraphRAG가 더 낫다고 가정하지 않는다([개발범위 7절](../../01_프로젝트/품목분류_개발범위.md#7-비교-평가와-개발-착수-조건)). 같은 HS6 관계는 Oracle 자기 조인으로도 같은 결과가 나왔다(6.2절).
+- **검색 단계와 구분:** 임베딩, 벡터 검색, BM25, RRF, 결정 원문 조회, 관세율 조회는 관계를 따라가는 탐색이 아니므로 hop에 넣지 않아요.
+- **관세청 분류 고시 → 관세율은 그래프 hop이 아니에요.** 모형에는 `TCA_DECISION_ITEM -IN_HS6→ TCA_HS6 ←IN_HS6- TCA_TARIFF_CODE` 경로가 있으나 구현된 Cypher는 이를 따라가지 않아요. Python이 결정의 `decided_hs6`를 읽어 `select_rate_codes`에 HS6로 넘기는 **별도 정형 조회**예요.
+- 단순 JOIN으로 되는 관계에서 GraphRAG가 더 낫다고 가정하지 않아요([개발범위 7절](../../01_프로젝트/품목분류_개발범위.md#7-비교-평가와-개발-착수-조건)). 같은 HS6 관계는 Oracle 자기 조인으로도 같은 결과가 나왔어요(6.2절).
 
 ### 5.5 관세율 JSON 해석과 날짜·조건 판정
 
@@ -1775,11 +1775,11 @@ flowchart TD
 |---|---|---|
 | 허용 원천 | Cypher + Python | `$artifact_ids`는 `policy.tariff_sources(..., 기준일)`이 허용한 파일만. 허용 원천이 없으면 쿼리를 실행하지 않고 빈 결과 |
 | 유효기간 | **Python** | `시작일 없음 또는 시작일 ≤ 기준일`이고 `종료일 없음 또는 종료일 = 99991231 또는 종료일 ≥ 기준일`(양쪽 경계 포함) |
-| 시작일 불명 | **Python** | 제외하지 않고 `START_UNKNOWN`으로 표시. 기준일이 오늘보다 과거(`date_value < today_text()`)이면 시작일이 확인된 세율만 쓴다 |
+| 시작일 불명 | **Python** | 제외하지 않고 `START_UNKNOWN`으로 표시. 기준일이 오늘보다 과거(`date_value < today_text()`)이면 시작일이 확인된 세율만 써요 |
 | 협정·원산지 | **Python** | `agreement_label`이 없거나 `origin_country_cd`가 없음 또는 `KOR`인 항목만 |
 | 세번 접두 | **Python** | `national_cd_raw`가 질문의 HS·HSK 번호로 시작하는 세번만. 일치가 없으면 HS6 전체 |
 
-`tariff_document`는 같은 세번끼리 묶어 세번 최대 6개, 세번당 세율 행 최대 14개를 표시한다.
+`tariff_document`는 같은 세번끼리 묶어 세번 최대 6개, 세번당 세율 행 최대 14개를 표시해요.
 
 ### 5.6 묶음 B의 단계와 데이터 전달 [소스]
 
@@ -1812,65 +1812,65 @@ flowchart LR
     classDef ext fill:#e4e6ea,stroke:#7b8391,color:#1f2430
 ```
 
-- 순위·점수가 **결과 열에 남으므로** 중간 검색 결과를 추적할 수 있다. 한쪽 검색에만 있는 청크도 그쪽 점수로 결과에 들어오며, 없는 순위는 `null`이다.
-- 허용 원천 파일 필터는 **순위 계산 전에** 적용한다(벡터 후보 단계). 키워드 순위는 Python이 이미 허용 코퍼스에서 만든 목록이다.
-- BM25(Python `rank_bm25`)는 Neo4j Lucene 점수와 같은 값이 아니다. 키워드를 DB로 옮기지 않았으므로 기존 BM25 순위가 그대로 쓰인다.
-- 관계 탐색 4종은 묶음 B 다음에 `graph_agent`가 묶음 D(3.2.3절) 한 문장으로 실행한다. 시작값을 묶음 B 결과에서 Python이 만들기 때문에 두 묶음을 하나로 합치지 않았다(7절).
+- 순위·점수가 **결과 열에 남으므로** 중간 검색 결과를 추적할 수 있어요. 한쪽 검색에만 있는 청크도 그쪽 점수로 결과에 들어오며, 없는 순위는 `null`이에요.
+- 허용 원천 파일 필터는 **순위 계산 전에** 적용해요(벡터 후보 단계). 키워드 순위는 Python이 이미 허용 코퍼스에서 만든 목록이에요.
+- BM25(Python `rank_bm25`)는 Neo4j Lucene 점수와 같은 값이 아니에요. 키워드를 DB로 옮기지 않았으므로 기존 BM25 순위가 그대로 쓰여요.
+- 관계 탐색 4종은 묶음 B 다음에 `graph_agent`가 묶음 D(3.2.3절) 한 문장으로 실행해요. 시작값을 묶음 B 결과에서 Python이 만들기 때문에 두 묶음을 하나로 합치지 않았어요(7절).
 
 ## 6. 대표 질문으로 보는 조회 흐름
 
-질문 하나가 어떤 쿼리를 거쳐 답변 근거가 되는지 대표 질문 3개로 보인다. 쿼리별 실제 결과는 3장의 **실제 실행 결과** 항목에 있다.
+질문 하나가 어떤 쿼리를 거쳐 답변 근거가 되는지 대표 질문 3개로 보여요. 쿼리별 실제 결과는 3장의 **실제 실행 결과** 항목에 있어요.
 
 ### 6.1 대표 질문 1: 정형 관세율 (HS 330499, 한국 수입)
 
 | 항목 | 내용 |
 |---|---|
 | 사용자 질문 | "2026년 12월 18일 기준으로 HS 330499 화장품을 한국으로 수입할 때 관세율은 얼마인가요?" (E1-K-T01) |
-| 조회 목적 | 한국 수입, HS6 330499에 속한 국가 세번별 세율을 **정확 조회**한다. 사례·규정 검색과 관계 탐색은 필요 없다 |
+| 조회 목적 | 한국 수입, HS6 330499에 속한 국가 세번별 세율을 **정확 조회**해요. 사례·규정 검색과 관계 탐색은 필요 없어요 |
 | 실행 쿼리 | R-1 `select_plan_bundle`(`$territories = ["KOR"]`), R-10 `select_rate_codes`, R-12 `select_usage_policy` [소스 기준 순서, 3회] |
 | 조회 대상 | `TCA_TARIFF_SET` → `TCA_TARIFF_CODE` → `TCA_HS6`(+ `TCA_HS_CODE`) |
-| 조건 | `$territories = ["KOR"]`, `$hs6_codes = ["330499"]`, 평가 기준일 `20261218`. 원천 파일 ID는 [기록 12-18]에 값이 남아 있지 않다 |
+| 조건 | `$territories = ["KOR"]`, `$hs6_codes = ["330499"]`, 평가 기준일 `20261218`. 원천 파일 ID는 [기록 12-18]에 값이 남아 있지 않아요 |
 
-이 뒤에 Python이 `rates_json`을 풀어 기준일 `20261218`로 유효기간을 판정한다(5.5절).
+이 뒤에 Python이 `rates_json`을 풀어 기준일 `20261218`로 유효기간을 판정해요(5.5절).
 
-[실측 12-19]에서 같은 조건의 Neo4j `rates_for`는 124행(세번별 29/31/32/32), 약 1.2초였고 Oracle `select_rates`와 **행 수·세번별 분포가 같다**. 행 값 단위의 대조는 이전 기록(HS6 5,613개 전수, 기준일 2개, 2026-12-18, [평가 3절](../../05_평가/평가_검증결과.md#3-oracle과-neo4j-일치-대조-실측))에 의존한다.
+[실측 12-19]에서 같은 조건의 Neo4j `rates_for`는 124행(세번별 29/31/32/32), 약 1.2초였고 Oracle `select_rates`와 **행 수·세번별 분포가 같아요**. 행 값 단위의 대조는 이전 기록(HS6 5,613개 전수, 기준일 2개, 2026-12-18, [평가 3절](../../05_평가/평가_검증결과.md#3-oracle과-neo4j-일치-대조-실측))에 의존해요.
 
-**답변 근거로 쓰이는 방식:** 읽은 세율 행이 근거 문서 `TARIFF:KOR:330499`가 되어 답변이 이 ID를 인용하고, 화면은 표를 그대로 보여 준다. 답변 본문에는 세율 숫자를 쓰지 않는다.
+**답변 근거로 쓰이는 방식:** 읽은 세율 행이 근거 문서 `TARIFF:KOR:330499`가 되어 답변이 이 ID를 인용하고, 화면은 표를 그대로 보여 줘요. 답변 본문에는 세율 숫자를 쓰지 않아요.
 
 ### 6.2 대표 질문 2: 관계 질문 (연번 563과 같은 번호로 결정된 다른 사례)
 
 | 항목 | 내용 |
 |---|---|
 | 사용자 질문 | "연번 563 스마트폰 앞면 강화유리 결정과 같은 번호로 결정된 다른 관세청 분류 고시가 있나요?" (E1-G-02) |
-| 조회 목적 | 연번 563이 결정된 HS6와 **같은 HS6로 결정된 다른 사례**를 찾는다(관계 탐색) |
+| 조회 목적 | 연번 563이 결정된 HS6와 **같은 HS6로 결정된 다른 사례**를 찾아요(관계 탐색) |
 | 실행 쿼리 | R-1 `select_plan_bundle`, R-4 `select_search_bundle`(`$entries = [563]`로 연번 563 자체의 원문까지 읽음), R-8 `select_graph_bundle`(`$traversals = ["same_hs6"]`, `$entries = [563]`, `$limit = 10`, `$have_entries = [563]`), R-12 `select_usage_policy` [현재 소스 기준, 4회. 12-18 실행은 통합 전이라 벡터 검색·결정 조회·탐색이 분리되어 있었다] |
 | 조회 대상 | `TCA_DECISION`·`TCA_DECISION_ITEM`·`TCA_HS6` |
 
-**답변 근거로 쓰이는 방식:** 경로로 찾은 결정의 원문을 `select_graph_bundle`의 `DECISION_READ`(번호 항목 포함)가 같은 호출에서 읽어 `CASE:` 근거 문서가 되고, 경로 텍스트와 관계 설명("연번 577 도 연번 563 와 같은 HS 700719 로 결정됐다")이 근거로 함께 전달된다. 답변은 `CASE:563`, `577`, `564`, `578`, `418`, `579`를 인용했다.
+**답변 근거로 쓰이는 방식:** 경로로 찾은 결정의 원문을 `select_graph_bundle`의 `DECISION_READ`(번호 항목 포함)가 같은 호출에서 읽어 `CASE:` 근거 문서가 되고, 경로 텍스트와 관계 설명("연번 577 도 연번 563 와 같은 HS 700719 로 결정됐다")이 근거로 함께 전달돼요. 답변은 `CASE:563`, `577`, `564`, `578`, `418`, `579`를 인용했어요.
 
-같은 관계는 Oracle 자기 조인 SQL로도 같은 5건이 나왔다([실측 12-19], [simple 상세설계 6.2절](../simple/simple_데이터_조회_상세설계.md#62-대표-질문-2-관계-질문-연번-563과-같은-번호로-결정된-다른-사례)). GraphRAG의 이점은 관계가 더 길거나 가변인 경로(`hs_hierarchy`의 `*0..6`)나 후보·확정 구분을 경로 단위로 다루는 데서 나오며, 이 비교는 같은 조건으로 측정하지 않았다(미검증).
+같은 관계는 Oracle 자기 조인 SQL로도 같은 5건이 나왔어요([실측 12-19], [simple 상세설계 6.2절](../simple/simple_데이터_조회_상세설계.md#62-대표-질문-2-관계-질문-연번-563과-같은-번호로-결정된-다른-사례)). GraphRAG의 이점은 관계가 더 길거나 가변인 경로(`hs_hierarchy`의 `*0..6`)나 후보·확정 구분을 경로 단위로 다루는 데서 나오며, 이 비교는 같은 조건으로 측정하지 않았어요(미검증).
 
 ### 6.3 대표 질문 3: 사례 검색과 분류 (마이크 달린 블루투스 이어폰)
 
 | 항목 | 내용 |
 |---|---|
 | 사용자 질문 | "마이크가 달린 블루투스 이어폰을 한국으로 수입하려고 합니다. 2026년 12월 18일 기준으로 어떤 품목으로 분류되고 관세율은 얼마인가요?" [기록 12-18] |
-| 조회 목적 | 같은 물품의 **분류 근거 사례**(관세청 분류 고시·해석 규정)를 검색하고 관세율을 조회한다 |
-| 실행 쿼리 | 현재 소스: R-4 `select_search_bundle`(`$candidate_count = 1000`, `$search_count = 20`, `$fused_count = 12`, 결정 조회 포함), R-10 관세율. 12-18 실행(통합 전)은 `select_chunks_by_vector`와 분리 결정 조회였다. 관계 탐색은 계획에 들어가지 않았다(질문에 관계 표현이 없음, `graph: null`) |
+| 조회 목적 | 같은 물품의 **분류 근거 사례**(관세청 분류 고시·해석 규정)를 검색하고 관세율을 조회해요 |
+| 실행 쿼리 | 현재 소스: R-4 `select_search_bundle`(`$candidate_count = 1000`, `$search_count = 20`, `$fused_count = 12`, 결정 조회 포함), R-10 관세율. 12-18 실행(통합 전)은 `select_chunks_by_vector`와 분리 결정 조회였어요. 관계 탐색은 계획에 들어가지 않았어요(질문에 관계 표현이 없음, `graph: null`) |
 | 조회 대상 | `TCA_CHUNK` → `TCA_DOC`·`TCA_LOC` → `TCA_DECISION`·`TCA_DECISION_ITEM`, 관세율 묶음 |
 
-Oracle [기록 12-11]에서도 연번 592·480·406·405가 상위 근거였다. 실행 시점·코드·수입국이 달라 순위의 우열은 비교하지 않는다. 이 질문에서는 관계 탐색이 없어 Oracle 실전형과 조회 구조(통합 검색 + 결정 조회 + 정형 조회)가 같고, 차이는 SQL과 Cypher로 읽는 저장소뿐이다.
+Oracle [기록 12-11]에서도 연번 592·480·406·405가 상위 근거였어요. 실행 시점·코드·수입국이 달라 순위의 우열은 비교하지 않아요. 이 질문에서는 관계 탐색이 없어 Oracle 실전형과 조회 구조(통합 검색 + 결정 조회 + 정형 조회)가 같고, 차이는 SQL과 Cypher로 읽는 저장소뿐이에요.
 
 ## 7. 현재 구현의 한계
 
-- 같은 고시 번호로 묶이는 결정처럼 **관계로 만들지 않은 연결은 따라가지 못한다**(`reclassification` 사례). `TCA_CITES_RULE`은 29건뿐이라 규정 탐색이 시작 결정의 인용에서 출발하면 결과가 적다.
-- 같은 종전공문 인용은 확정 이력이 아닌 **후보**이며 답변이 확정처럼 쓰면 `verification_agent`가 걸러낸다.
-- 키워드 검색의 DB 이관(Neo4j `cjk` Full-text)은 시험했으나 품질이 기준에 못 미쳐(청크 상위 20 적중 32/37 대 Kiwi+BM25 34/37) **Kiwi+BM25(Python) 유지**로 결정했다([전문 검색 시험 결과](../../05_평가/검색_성능_비교/전문검색_시험_결과.md)).
-- 묶음 B는 검색어 1개·비교 대상 없음·넓힌 재검색 아님일 때만 쓴다. 묶음 B와 D를 하나로 합치지 않은 이유는 관계 탐색의 시작값(앞 사례 3건의 연번·HS)을 묶음 B 결과에서 Python이 만들고, `retrieval_agent` 다음에 `graph_agent`가 도는 Agent 순서가 있기 때문이다.
-- 묶음 D 안의 결정 원문 읽기가 실패해도 탐색 전체가 실패(`FAILED`)로 기록된다. 묶음 전에는 원문 조회가 별도 호출이었다.
-- 한국 외 관세율은 지원하지 않는다. 미국·대만은 이용 정책으로, 영국은 자료 미확보로 조회하지 않는다.
-- Neo4j Aura 원격 왕복 지연이 응답 시간의 큰 부분이다(최소 왕복 약 0.31초). 날짜·조건 판정이 Python에 있어 세율 조건으로 전체 품목을 찾거나 집계하는 질의에는 맞지 않는다(Oracle 보조 조회는 **미구현**).
-- 같은 쿼리를 다시 바꿀 때의 문서 갱신 절차는 [종합 안내 4절](../데이터_조회_상세설계.md#4-실전형-두-패키지의-갱신-절차)에 있다.
+- 같은 고시 번호로 묶이는 결정처럼 **관계로 만들지 않은 연결은 따라가지 못하아요**(`reclassification` 사례). `TCA_CITES_RULE`은 29건뿐이라 규정 탐색이 시작 결정의 인용에서 출발하면 결과가 적어요.
+- 같은 종전공문 인용은 확정 이력이 아닌 **후보**이며 답변이 확정처럼 쓰면 `verification_agent`가 걸러내요.
+- 키워드 검색의 DB 이관(Neo4j `cjk` Full-text)은 시험했으나 품질이 기준에 못 미쳐(청크 상위 20 적중 32/37 대 Kiwi+BM25 34/37) **Kiwi+BM25(Python) 유지**로 결정했어요([전문 검색 시험 결과](../../05_평가/검색_성능_비교/전문검색_시험_결과.md)).
+- 묶음 B는 검색어 1개·비교 대상 없음·넓힌 재검색 아님일 때만 써요. 묶음 B와 D를 하나로 합치지 않은 이유는 관계 탐색의 시작값(앞 사례 3건의 연번·HS)을 묶음 B 결과에서 Python이 만들고, `retrieval_agent` 다음에 `graph_agent`가 도는 Agent 순서가 있기 때문이에요.
+- 묶음 D 안의 결정 원문 읽기가 실패해도 탐색 전체가 실패(`FAILED`)로 기록돼요. 묶음 전에는 원문 조회가 별도 호출이었어요.
+- 한국 외 관세율은 지원하지 않아요. 미국·대만은 이용 정책으로, 영국은 자료 미확보로 조회하지 않아요.
+- Neo4j Aura 원격 왕복 지연이 응답 시간의 큰 부분이에요(최소 왕복 약 0.31초). 날짜·조건 판정이 Python에 있어 세율 조건으로 전체 품목을 찾거나 집계하는 질의에는 맞지 않아요(Oracle 보조 조회는 **미구현**).
+- 같은 쿼리를 다시 바꿀 때의 문서 갱신 절차는 [종합 안내 4절](../데이터_조회_상세설계.md#4-실전형-두-패키지의-갱신-절차)에 있어요.
 
 ## 8. 근거 표기와 검증
 
@@ -1879,12 +1879,12 @@ Oracle [기록 12-11]에서도 연번 592·480·406·405가 상위 근거였다.
 | 표기 | 뜻 |
 |---|---|
 | **[소스]** | 현재 `.cypher`·`.py` 소스에서 확인 |
-| **[소스·통합]** | 2026-12-19 1차 통합 구현(`c8d054b`)의 소스. 통합 쿼리 원문은 주석까지 글자 그대로 옮겼다 |
-| **[실행 12-20 재현]** | 2026-12-20 묶음 Cypher 적용 뒤 읽기 전용 재현 실행 결과(묶음 A·B·D와 관세율). 묶음 전 코드와 같은 입력으로 결과를 비교했다 |
-| **[기록 12-18]** | 2026-12-18 `simple_project_graph` 유료 검증 원시 결과(질문 10개, 커밋 `abd8b50` + 당시 미커밋 작업본). **1차 통합 전** 실행이지만 관계 탐색 갈래 4종·관세율 Cypher는 지금과 같은 `MATCH`·조건이다. 경로·세율 표가 남아 있다 |
-| **[실측 12-19]** | 2026-12-19에 읽기 전용(`READ` 접근 모드 `execute_read`)으로 직접 실행한 결과(1차 통합 전 기준값). 시간은 한 번 실행한 왕복 시간이다 |
+| **[소스·통합]** | 2026-12-19 1차 통합 구현(`c8d054b`)의 소스. 통합 쿼리 원문은 주석까지 글자 그대로 옮겼어요 |
+| **[실행 12-20 재현]** | 2026-12-20 묶음 Cypher 적용 뒤 읽기 전용 재현 실행 결과(묶음 A·B·D와 관세율). 묶음 전 코드와 같은 입력으로 결과를 비교했어요 |
+| **[기록 12-18]** | 2026-12-18 `simple_project_graph` 유료 검증 원시 결과(질문 10개, 커밋 `abd8b50` + 당시 미커밋 작업본). **1차 통합 전** 실행이지만 관계 탐색 갈래 4종·관세율 Cypher는 지금과 같은 `MATCH`·조건이에요. 경로·세율 표가 남아 있어요 |
+| **[실측 12-19]** | 2026-12-19에 읽기 전용(`READ` 접근 모드 `execute_read`)으로 직접 실행한 결과(1차 통합 전 기준값). 시간은 한 번 실행한 왕복 시간이에요 |
 | **[실측 12-19 통합 후]** | 1차 통합 뒤 44문항 전후 비교 결과([통합 쿼리 전후 비교](../../05_평가/검색_성능_비교/통합쿼리_전후_비교.md) 2~4절) |
-| **[기록 12-11]** | 2026-12-11 Oracle 최종 질문 실행 검증. RRF 산술 예(5.3절)에만 인용한다 |
+| **[기록 12-11]** | 2026-12-11 Oracle 최종 질문 실행 검증. RRF 산술 예(5.3절)에만 인용해요 |
 | **[계산]** | 기록된 순위·값으로 이 문서가 산술한 결과 |
 | **예시** | 실행 기록이 아닌 설명용 값 |
 
@@ -1900,7 +1900,7 @@ Oracle [기록 12-11]에서도 연번 592·480·406·405가 상위 근거였다.
 | 실제 질문 임베딩·LLM을 포함한 종단 간 지연 | **미측정** |
 | 비교 질문·넓힌 재검색 분기의 묶음 후 성능 | 44문항 집계에 포함하지 않음 |
 | 실제 DB 통합 테스트 전체 요약 | 확보하지 못함 |
-| Neo4j Cypher 실행 로그(`cypher.log`) | 2026-12-17 로그에는 질의 기록이 0건이다. 실측 12-19의 파라미터는 종합 안내에 직접 기록했다 |
+| Neo4j Cypher 실행 로그(`cypher.log`) | 2026-12-17 로그에는 질의 기록이 0건이에요. 실측 12-19의 파라미터는 종합 안내에 직접 기록했어요 |
 | Cypher `PROFILE` | 확인하지 않음 |
 
 ## 9. 관련 문서
