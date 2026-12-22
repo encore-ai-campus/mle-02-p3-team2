@@ -1,0 +1,150 @@
+{
+ "version": "kind-1.0-draft",
+ "as_of": "20261221",
+ "snapshot": "database/oracle/trade_compliance_assistant/question_set_export/data/20261221",
+ "snapshot_manifest_sha256": "cad0b3f020006999d8e0028e372a73ec410b5f53def3a126062f5b587c72f5b9",
+ "seed_sha256": "2953b1666db57956bec39c7ff4146b2dc0985c50e63a90491c7243c7c75c5c94",
+ "golden_v2_question_set_sha256": "a4e3c3b54b85ecd6fb5fd837c3e8864c8d5e84389b235a2103c99b14ea571e7b",
+ "snapshot_rows_checked": [
+  "01_clsf_dcsn.csv",
+  "02_clsf_dcsn_item.csv",
+  "03_clsf_dcsn_evd.csv",
+  "04_doc.csv",
+  "05_doc_loc.csv",
+  "06_rule_units.csv",
+  "07_sem_chunks.csv",
+  "08_hs_edition.csv",
+  "09_hs_cd.csv",
+  "10_cmn_cd.csv",
+  "11_data_usage.csv"
+ ],
+ "counts": {
+  "SINGLE_SHOT": {
+   "label": "단답형 (한 번에 맞히기)",
+   "draft": 15,
+   "built": 15
+  },
+  "CONVERSATION": {
+   "label": "연속형 대화 (빠진 사실 자동 답)",
+   "draft": 12,
+   "built": 12
+  },
+  "NO_CASE_HEADING": {
+   "label": "사례 없는 호",
+   "draft": 13,
+   "built": 13
+  },
+  "CHAPTER_SPLIT": {
+   "label": "류가 갈리는 질문",
+   "draft": 8,
+   "built": 8
+  },
+  "CONCEPT": {
+   "label": "개념 질문 (통칙·주 설명)",
+   "draft": 8,
+   "built": 8
+  },
+  "TARIFF": {
+   "label": "분류 + 관세율",
+   "draft": 6,
+   "built": 6
+  },
+  "DIALOGUE": {
+   "label": "실사용 대화 시나리오",
+   "draft": 10,
+   "built": 10
+  }
+ },
+ "decision_policy": {
+  "inactive_decisions": {
+   "REPLACED": [
+    {
+     "entry": 2,
+     "successor": "231"
+    },
+    {
+     "entry": 14,
+     "successor": "164"
+    },
+    {
+     "entry": 46,
+     "successor": "61,65"
+    },
+    {
+     "entry": 176,
+     "successor": "322"
+    }
+   ],
+   "DELETED": [
+    {
+     "entry": 546,
+     "successor": null
+    }
+   ]
+  },
+  "decided_item_current_match": {
+   "EXACT": 619,
+   "HS6_ONLY": 60,
+   "NOT_FOUND": 61
+  },
+  "rule": {
+   "DELETED": "정답 원천으로 쓰지 않는다. 질문에도 쓰지 않는다.",
+   "REPLACED": "정답 원천으로 쓰지 않는다. 같은 물품을 물으면 후속 연번(SUCCESSOR)의 결정을 정답으로 본다.",
+   "NOT_FOUND": "현행 HSK 2026 표에 없는 확정 번호는 정답으로 쓰지 않아 그 결정은 문항에서 뺀다.",
+   "HS6_ONLY": "6자리까지만 현행 표와 같으므로 정답을 6자리로 두고 10자리는 비운다."
+  }
+ },
+ "data_usage": [
+  {
+   "source_artifact": "20261211_000017",
+   "data_kind": "CLSF_DECISION",
+   "file": "classification_change_notice_2026-55.pdf",
+   "usage": "USE",
+   "reason": "품목분류 변경 결정. 상태(삭제·재변경)와 자동 추출값임을 고지",
+   "condition": ""
+  },
+  {
+   "source_artifact": "20261211_000018",
+   "data_kind": "RULE_DOC",
+   "file": "customs_act_tariff_schedule_20221231.hwp",
+   "usage": "CONDITIONAL",
+   "reason": "해석 통칙과 부·류의 주",
+   "condition": "2022-12-31 개정판 기준임을 고지"
+  },
+  {
+   "source_artifact": "20261211_000001",
+   "data_kind": "HS_CODE",
+   "file": "hs_code_kr.xlsx",
+   "usage": "USE",
+   "reason": "공공누리 1유형, 국제 HS·HSK 기준 코드",
+   "condition": ""
+  },
+  {
+   "source_artifact": "20261211_000002",
+   "data_kind": "HS_CODE",
+   "file": "hs_unit_names.xlsx",
+   "usage": "USE",
+   "reason": "공공누리 1유형, 국제 HS·HSK 단위 품명",
+   "condition": ""
+  },
+  {
+   "source_artifact": "GOLDEN_V2",
+   "data_kind": "TARIFF_RATE",
+   "file": "GOLDEN_QUESTION_SET_V2.json",
+   "usage": "REFERENCE",
+   "reason": "스냅샷에 관세율이 없어 Oracle 대조를 마친 골든셋 V2 관세율 값을 옮김",
+   "condition": "2026년 적용분, 기준일 2026-12-18, 거래별 적용 조건은 판정하지 않음"
+  }
+ ],
+ "outputs_sha256": {
+  "KIND_QUESTION_SET.json": "f3da27c8495df240127022f16a3c4f4ac8b394fcaf4482ea23e1f1a7c976919a",
+  "KIND_SCENARIOS.json": "f9793adcd98472cceb7c343f2fef5655c9b254e86f872134094aa47cee009326",
+  "SCREEN_QUESTION_KINDS.json": "18dc79a5c6ea2536a9c23d905e85f467e8ca6616ad082748d8406984e2905ba4"
+ },
+ "rules": [
+  "정답 HS·연번·근거 위치·규정 원문은 스냅샷 CSV 에서 계산한다.",
+  "관세율은 골든셋 V2 값을 옮긴다(스냅샷에 관세율 없음).",
+  "질문·자동 답 문장은 사람이 쓴 초안이며 grounding 으로 원문 포함을 검사한다.",
+  "DB·LLM·유료 API 를 부르지 않는다."
+ ]
+}

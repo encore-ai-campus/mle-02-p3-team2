@@ -158,6 +158,34 @@ RETURN c.hs_code AS hs_code, c.nm_ko AS name_ko, c.nm_en AS name_en, h.nm_ko AS 
        e.edition_label AS edition_label, e.valid_end_date AS edition_end_date
 ORDER BY hs_code
 
+// name: select_national_codes
+// HS 6자리 아래 한국 10자리 세번과 품명 (화면의 "8482.10-□□□□ · 세번 3개" 표기와 10자리 질문용). 판본은 select_hs_headings 와 같게 하나만
+MATCH (e:TCA_HS_EDITION {scheme_cd: 'KOREAN_HSK'})
+WHERE EXISTS { MATCH (x:TCA_HS_CODE)-[:TCA_IN_EDITION]->(e) WHERE x.source_artifact_id IN $artifact_ids }
+WITH e
+ORDER BY CASE WHEN $as_of_date >= e.valid_start_date AND $as_of_date <= e.valid_end_date THEN 0 ELSE 1 END,
+         e.valid_start_date DESC
+LIMIT 1
+MATCH (c:TCA_HS_CODE)-[:TCA_IN_EDITION]->(e)
+WHERE c.level = 10 AND c.source_artifact_id IN $artifact_ids AND substring(c.hs_code, 0, 6) IN $hs6_codes
+RETURN substring(c.hs_code, 0, 6) AS hs6, c.hs_code AS hs_code, c.nm_ko AS name_ko
+ORDER BY hs_code
+
+// name: select_heading_sixes
+// 호(4자리) 아래 한국 HSK 6자리와 품명, 바로 위 5자리 묶음 이름 (화면의 6자리 질문 보기용). 판본은 select_hs_headings 와 같게 하나만
+MATCH (e:TCA_HS_EDITION {scheme_cd: 'KOREAN_HSK'})
+WHERE EXISTS { MATCH (x:TCA_HS_CODE)-[:TCA_IN_EDITION]->(e) WHERE x.source_artifact_id IN $artifact_ids }
+WITH e
+ORDER BY CASE WHEN $as_of_date >= e.valid_start_date AND $as_of_date <= e.valid_end_date THEN 0 ELSE 1 END,
+         e.valid_start_date DESC
+LIMIT 1
+MATCH (c:TCA_HS_CODE)-[:TCA_IN_EDITION]->(e)
+WHERE c.level = 6 AND c.source_artifact_id IN $artifact_ids AND substring(c.hs_code, 0, 4) IN $headings
+OPTIONAL MATCH (p:TCA_HS_CODE)-[:TCA_PARENT_OF]->(c)
+WHERE p.level = 5
+RETURN substring(c.hs_code, 0, 4) AS heading, c.hs_code AS hs6, c.nm_ko AS name_ko, p.nm_ko AS group_name_ko
+ORDER BY hs6
+
 // name: select_rate_codes
 // 관세율: 영역별 관세율 묶음의 HS6 세번 노드(세율 JSON 속성)와 묶음 상수, 출처·품명
 MATCH (s:TCA_TARIFF_SET)
@@ -390,3 +418,15 @@ CALL (picked) {
                     source_key: s.source_key, canonical_url: doc.canonical_url, items: items}) AS decisions
 }
 RETURN traces, decisions
+
+// name: select_customs_confirm
+// 세관장 확인 대상(수입 요건): HS 6자리로 정상 조회 기록 수와 요건. Oracle 2차 구조(TCA_CSTM_CFRM_CHK, TCA_CSTM_CFRM_LINK → TCA_CSTM_CFRM)를
+// 같은 이름 라벨과 연결 관계 TCA_CSTM_CFRM 으로 올린 노드를 읽는다. 법령·기관 이름은 기준 노드 속성(공통코드 이름을 올릴 때 붙임)
+// 노드는 Oracle 적재를 확인한 뒤 Neo4j 올리기 단계에서 만든다 (아직 없음, 그때 이 모양을 확정). 노드가 없으면 checked 0 → 화면은 "확인 필요"
+UNWIND $hs6_codes AS hs6
+OPTIONAL MATCH (c:TCA_CSTM_CFRM_CHK) WHERE c.hs6_cd = hs6 AND c.imex_cd = $imex AND c.result_cd = 'OK'
+WITH hs6, count(c) AS checked
+OPTIONAL MATCH (l:TCA_CSTM_CFRM_LINK)-[:TCA_CSTM_CFRM]->(r:TCA_CSTM_CFRM) WHERE l.hs6_cd = hs6 AND r.imex_cd = $imex
+WITH hs6, checked, l, r ORDER BY l.hs_cd, r.cfrm_law_nm
+RETURN hs6, checked, collect(CASE WHEN l IS NULL THEN NULL ELSE {hs_cd: l.hs_cd, law_cd: r.cfrm_law_cd, law_nm: r.cfrm_law_nm,
+                                agency_cd: r.aprv_agnc_cd, agency_nm: r.aprv_agnc_nm, doc_nm: r.cfrm_doc_nm, start_date: l.valid_start_date} END) AS items

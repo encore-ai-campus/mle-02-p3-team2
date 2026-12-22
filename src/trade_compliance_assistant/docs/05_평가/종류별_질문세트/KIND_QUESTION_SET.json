@@ -1,0 +1,4012 @@
+{
+ "version": "kind-1.0-draft",
+ "as_of": "20261221",
+ "as_of_text": "2026년 12월 21일",
+ "status": "종류별 질문 세트 (사람 검토 전 초안)",
+ "basis": "tools/kind_question_set.py 가 스냅샷 CSV 로 정답을 계산",
+ "source_snapshot": "database/oracle/trade_compliance_assistant/question_set_export/data/20261221",
+ "questions": [
+  {
+   "id": "KQ-SINGLE-001",
+   "kind": "SINGLE_SHOT",
+   "group": "단답형 (한 번에 맞히기)",
+   "type": "단답형 (한 번에 맞히기)",
+   "level": "보통",
+   "question": "돼지고기를 소금(약 5%)으로 염장해 얇게 썬 뒤 냉동해서 소매 포장한 햄은 어떤 HS 번호로 분류하나요?",
+   "countries": [],
+   "rules": [],
+   "hold_expected": "NO",
+   "expected_status": "ANSWERED",
+   "support_scope": "SUPPORTED",
+   "applicable_packages": [
+    "simple",
+    "simple_graph",
+    "simple_project",
+    "simple_project_graph"
+   ],
+   "as_of": "20261221",
+   "dataset_version": "kind-1.0",
+   "human_review": {
+    "status": "PENDING"
+   },
+   "expected_answer": "결정사례 연번 91(제2012-17호)는 'Other Ham'을 HS 0210.19(제0210호 육과 식용 설육(屑肉)(염장하거나 염수장한 것ㆍ건조하거나 훈제한 것으로 … > 기타)로 분류했습니다. 결정 이유(원문, 공백 제거): 본물품은관세율표\"뼈가없는염장한돼지고기(제0210.19-0000호)\"에해당(2012년제3회관세품목분류위원회결정사항)",
+   "expected_codes": [
+    "021019"
+   ],
+   "expected_headings": [
+    "0210"
+   ],
+   "expected_hsk10": [
+    "0210190000"
+   ],
+   "allowed_codes": [],
+   "previous_codes": [
+    "020329"
+   ],
+   "decision_entries": [
+    91
+   ],
+   "evidence": [
+    {
+     "doc_id": "20261211_000001",
+     "loc_no": 870,
+     "locator": "연번 91 (121쪽)",
+     "source_artifact": "20261211_000017",
+     "role": "DECISION_TEXT"
+    }
+   ],
+   "result_type": "SINGLE_HS",
+   "expected_result": "SINGLE",
+   "expected_tariffs": [],
+   "estimated_calls_per_run": {
+    "simple": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_graph": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_project": {
+     "chat": 8,
+     "embedding": 1
+    },
+    "simple_project_graph": {
+     "chat": 8,
+     "embedding": 1
+    }
+   },
+   "source": "SNAPSHOT_20261221",
+   "notices": [
+    "품목분류 변경고시 결정은 자동 추출값이며 결정 상태(삭제·재변경)를 함께 확인해야 합니다."
+   ]
+  },
+  {
+   "id": "KQ-SINGLE-002",
+   "kind": "SINGLE_SHOT",
+   "group": "단답형 (한 번에 맞히기)",
+   "type": "단답형 (한 번에 맞히기)",
+   "level": "보통",
+   "question": "껍질을 벗긴 토디팜 과육을 설탕 시럽에 담가 캔에 소매 포장한 제품은 어떤 HS 번호인가요?",
+   "countries": [],
+   "rules": [],
+   "hold_expected": "NO",
+   "expected_status": "ANSWERED",
+   "support_scope": "SUPPORTED",
+   "applicable_packages": [
+    "simple",
+    "simple_graph",
+    "simple_project",
+    "simple_project_graph"
+   ],
+   "as_of": "20261221",
+   "dataset_version": "kind-1.0",
+   "human_review": {
+    "status": "PENDING"
+   },
+   "expected_answer": "결정사례 연번 300(제2017-69호)는 'Toddy palm'을 HS 2008.19(제2008호 그 밖의 방법으로 조제하거나 보존처리한 과실ㆍ견과류와 그 밖의 식용에 적… > 기타(혼합물을 포함한다))로 분류했습니다. 결정 이유(원문, 공백 제거): 관세율표제2008.19-9000호\"그밖의방법으로조제하거나보전처리한씨류\"에해당(2017년제6회관세품목분류위원회결정사항)",
+   "expected_codes": [
+    "200819"
+   ],
+   "expected_headings": [
+    "2008"
+   ],
+   "expected_hsk10": [
+    "2008199000"
+   ],
+   "allowed_codes": [],
+   "previous_codes": [
+    "200899"
+   ],
+   "decision_entries": [
+    300
+   ],
+   "evidence": [
+    {
+     "doc_id": "20261211_000001",
+     "loc_no": 1225,
+     "locator": "연번 300 (354쪽)",
+     "source_artifact": "20261211_000017",
+     "role": "DECISION_TEXT"
+    }
+   ],
+   "result_type": "SINGLE_HS",
+   "expected_result": "SINGLE",
+   "expected_tariffs": [],
+   "estimated_calls_per_run": {
+    "simple": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_graph": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_project": {
+     "chat": 8,
+     "embedding": 1
+    },
+    "simple_project_graph": {
+     "chat": 8,
+     "embedding": 1
+    }
+   },
+   "source": "SNAPSHOT_20261221",
+   "notices": [
+    "품목분류 변경고시 결정은 자동 추출값이며 결정 상태(삭제·재변경)를 함께 확인해야 합니다."
+   ]
+  },
+  {
+   "id": "KQ-SINGLE-003",
+   "kind": "SINGLE_SHOT",
+   "group": "단답형 (한 번에 맞히기)",
+   "type": "단답형 (한 번에 맞히기)",
+   "level": "보통",
+   "question": "기둥 3개가 달린 받침과 크기·색이 다른 원판 7개로 된 나무 교구(하노이 타워)는 어떤 HS 번호로 분류하나요?",
+   "countries": [],
+   "rules": [],
+   "hold_expected": "NO",
+   "expected_status": "ANSWERED",
+   "support_scope": "SUPPORTED",
+   "applicable_packages": [
+    "simple",
+    "simple_graph",
+    "simple_project",
+    "simple_project_graph"
+   ],
+   "as_of": "20261221",
+   "dataset_version": "kind-1.0",
+   "human_review": {
+    "status": "PENDING"
+   },
+   "expected_answer": "결정사례 연번 303(제2017-77호)는 '하노이 타워'을 HS 9503.00(제9503호 세발자전거ㆍ스쿠터ㆍ페달 자동차와 이와 유사한 바퀴가 달린 완구, 인형용 … > 세발자전거ㆍ스쿠터ㆍ페달 자동차와 이와 유사한 바퀴가 달린 완구, 인형용 차, 인형과 그 밖의 완구, 축소 모형과 이와 유사한 오락용 모형(작동하는 것인지에 상관없다), 각종 퍼즐)로 분류했습니다. 결정 이유(원문, 공백 제거): 관세율표제9503.00-3600호\"퍼즐\"에해당(2017년제7회관세품목분류위원회결정사항)",
+   "expected_codes": [
+    "950300"
+   ],
+   "expected_headings": [
+    "9503"
+   ],
+   "expected_hsk10": [
+    "9503003600"
+   ],
+   "allowed_codes": [],
+   "previous_codes": [],
+   "decision_entries": [
+    303
+   ],
+   "evidence": [
+    {
+     "doc_id": "20261211_000001",
+     "loc_no": 1231,
+     "locator": "연번 303 (357쪽)",
+     "source_artifact": "20261211_000017",
+     "role": "DECISION_TEXT"
+    }
+   ],
+   "result_type": "SINGLE_HS",
+   "expected_result": "SINGLE",
+   "expected_tariffs": [],
+   "estimated_calls_per_run": {
+    "simple": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_graph": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_project": {
+     "chat": 8,
+     "embedding": 1
+    },
+    "simple_project_graph": {
+     "chat": 8,
+     "embedding": 1
+    }
+   },
+   "source": "SNAPSHOT_20261221",
+   "notices": [
+    "품목분류 변경고시 결정은 자동 추출값이며 결정 상태(삭제·재변경)를 함께 확인해야 합니다."
+   ]
+  },
+  {
+   "id": "KQ-SINGLE-004",
+   "kind": "SINGLE_SHOT",
+   "group": "단답형 (한 번에 맞히기)",
+   "type": "단답형 (한 번에 맞히기)",
+   "level": "보통",
+   "question": "측판·지판·천판·뒷판과 나사못·연결 피팅이 조립하지 않은 상태로 들어오는 나무 가구 몸통은 어떤 HS 번호인가요?",
+   "countries": [],
+   "rules": [],
+   "hold_expected": "NO",
+   "expected_status": "ANSWERED",
+   "support_scope": "SUPPORTED",
+   "applicable_packages": [
+    "simple",
+    "simple_graph",
+    "simple_project",
+    "simple_project_graph"
+   ],
+   "as_of": "20261221",
+   "dataset_version": "kind-1.0",
+   "human_review": {
+    "status": "PENDING"
+   },
+   "expected_answer": "결정사례 연번 317(제2018-9호)는 '목제가구'을 HS 9403.60(제9403호 그 밖의 가구와 그 부분품 > 그 밖의 목제가구)로 분류했습니다. 결정 이유(원문, 공백 제거): 관세율표제9403.60-9090호\"기타목제가구\"에해당(2018년제2회관세품목분류위원회결정사항)",
+   "expected_codes": [
+    "940360"
+   ],
+   "expected_headings": [
+    "9403"
+   ],
+   "expected_hsk10": [
+    "9403609090"
+   ],
+   "allowed_codes": [],
+   "previous_codes": [
+    "940390"
+   ],
+   "decision_entries": [
+    317
+   ],
+   "evidence": [
+    {
+     "doc_id": "20261211_000001",
+     "loc_no": 1259,
+     "locator": "연번 317 (372쪽)",
+     "source_artifact": "20261211_000017",
+     "role": "DECISION_TEXT"
+    }
+   ],
+   "result_type": "SINGLE_HS",
+   "expected_result": "SINGLE",
+   "expected_tariffs": [],
+   "estimated_calls_per_run": {
+    "simple": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_graph": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_project": {
+     "chat": 8,
+     "embedding": 1
+    },
+    "simple_project_graph": {
+     "chat": 8,
+     "embedding": 1
+    }
+   },
+   "source": "SNAPSHOT_20261221",
+   "notices": [
+    "품목분류 변경고시 결정은 자동 추출값이며 결정 상태(삭제·재변경)를 함께 확인해야 합니다."
+   ]
+  },
+  {
+   "id": "KQ-SINGLE-005",
+   "kind": "SINGLE_SHOT",
+   "group": "단답형 (한 번에 맞히기)",
+   "type": "단답형 (한 번에 맞히기)",
+   "level": "보통",
+   "question": "피부 노폐물을 씻어 내는 액상 바디클렌저(클렌징 로션)는 화장품으로 분류하나요? HS 번호를 알려 주세요.",
+   "countries": [],
+   "rules": [],
+   "hold_expected": "NO",
+   "expected_status": "ANSWERED",
+   "support_scope": "SUPPORTED",
+   "applicable_packages": [
+    "simple",
+    "simple_graph",
+    "simple_project",
+    "simple_project_graph"
+   ],
+   "as_of": "20261221",
+   "dataset_version": "kind-1.0",
+   "human_review": {
+    "status": "PENDING"
+   },
+   "expected_answer": "결정사례 연번 323(제2018-9호)는 'Liquid body lufra 등'을 HS 3401.30(제3401호 비누, 비누로 사용되는 유기계면활성제품과 조제품[막대(bar) 모양ㆍ케이… > 피부세척용 유기계면활성제품과 조제품(액체나 크림 형태의 소매용으로 한정하며, 비누를 함유한 것인지에 상관없다))로 분류했습니다. 결정 이유(원문, 공백 제거): 관세율표제3401호\"피부세척용유기계면활성조제품\"에해당(2018년제2회관세품목분류위원회결정사항)",
+   "expected_codes": [
+    "340130"
+   ],
+   "expected_headings": [
+    "3401"
+   ],
+   "expected_hsk10": [
+    "3401300000"
+   ],
+   "allowed_codes": [],
+   "previous_codes": [
+    "330499"
+   ],
+   "decision_entries": [
+    323
+   ],
+   "evidence": [
+    {
+     "doc_id": "20261211_000001",
+     "loc_no": 1270,
+     "locator": "연번 323 (379쪽)",
+     "source_artifact": "20261211_000017",
+     "role": "DECISION_TEXT"
+    }
+   ],
+   "result_type": "SINGLE_HS",
+   "expected_result": "SINGLE",
+   "expected_tariffs": [],
+   "estimated_calls_per_run": {
+    "simple": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_graph": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_project": {
+     "chat": 8,
+     "embedding": 1
+    },
+    "simple_project_graph": {
+     "chat": 8,
+     "embedding": 1
+    }
+   },
+   "source": "SNAPSHOT_20261221",
+   "notices": [
+    "품목분류 변경고시 결정은 자동 추출값이며 결정 상태(삭제·재변경)를 함께 확인해야 합니다."
+   ]
+  },
+  {
+   "id": "KQ-SINGLE-006",
+   "kind": "SINGLE_SHOT",
+   "group": "단답형 (한 번에 맞히기)",
+   "type": "단답형 (한 번에 맞히기)",
+   "level": "보통",
+   "question": "대왕오징어의 머리·내장·다리를 떼어 내고 몸통만 일정한 크기로 자른 냉동 오징어 필레는 어떤 HS 번호인가요?",
+   "countries": [],
+   "rules": [],
+   "hold_expected": "NO",
+   "expected_status": "ANSWERED",
+   "support_scope": "SUPPORTED",
+   "applicable_packages": [
+    "simple",
+    "simple_graph",
+    "simple_project",
+    "simple_project_graph"
+   ],
+   "as_of": "20261221",
+   "dataset_version": "kind-1.0",
+   "human_review": {
+    "status": "PENDING"
+   },
+   "expected_answer": "결정사례 연번 352(제2019-12호)는 'Fresh frozen squid fillet'을 HS 0307.43(제0307호 연체동물(껍데기가 붙어 있는지에 상관없으며 살아 있는 것과 신선한 것ㆍ냉… > 냉동한 것)로 분류했습니다. 결정 이유(원문, 공백 제거): 관세율표제0307.43-2090호의\"기타의오징어\"에해당(2019년제1회관세품목분류위원회(1차)결정사항)",
+   "expected_codes": [
+    "030743"
+   ],
+   "expected_headings": [
+    "0307"
+   ],
+   "expected_hsk10": [
+    "0307432090"
+   ],
+   "allowed_codes": [],
+   "previous_codes": [
+    "030749"
+   ],
+   "decision_entries": [
+    352
+   ],
+   "evidence": [
+    {
+     "doc_id": "20261211_000001",
+     "loc_no": 1318,
+     "locator": "연번 352 (418쪽)",
+     "source_artifact": "20261211_000017",
+     "role": "DECISION_TEXT"
+    }
+   ],
+   "result_type": "SINGLE_HS",
+   "expected_result": "SINGLE",
+   "expected_tariffs": [],
+   "estimated_calls_per_run": {
+    "simple": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_graph": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_project": {
+     "chat": 8,
+     "embedding": 1
+    },
+    "simple_project_graph": {
+     "chat": 8,
+     "embedding": 1
+    }
+   },
+   "source": "SNAPSHOT_20261221",
+   "notices": [
+    "품목분류 변경고시 결정은 자동 추출값이며 결정 상태(삭제·재변경)를 함께 확인해야 합니다."
+   ]
+  },
+  {
+   "id": "KQ-SINGLE-007",
+   "kind": "SINGLE_SHOT",
+   "group": "단답형 (한 번에 맞히기)",
+   "type": "단답형 (한 번에 맞히기)",
+   "level": "보통",
+   "question": "겉면이 플라스틱이나 섬유로 된, 문서를 넣어 오래 들고 다니는 휴대용 서류가방은 어떤 HS 번호로 분류하나요?",
+   "countries": [],
+   "rules": [],
+   "hold_expected": "NO",
+   "expected_status": "ANSWERED",
+   "support_scope": "SUPPORTED",
+   "applicable_packages": [
+    "simple",
+    "simple_graph",
+    "simple_project",
+    "simple_project_graph"
+   ],
+   "as_of": "20261221",
+   "dataset_version": "kind-1.0",
+   "human_review": {
+    "status": "PENDING"
+   },
+   "expected_answer": "결정사례 연번 378(제2020-5호)는 '휴대용 서류가방 등 2건'을 HS 4202.12(제4202호 트렁크ㆍ슈트 케이스ㆍ화장품 케이스ㆍ이그잭큐티브 케이스(executive … > 외부 표면을 플라스틱이나 방직용 섬유재료로 만든 것)로 분류했습니다. 결정 이유(원문, 공백 제거): 휴대용서류가방을\"플라스틱으로만든그밖의제품(서류커버)\"으로보지않고,제4202호(제4202.12호,외부표면을플라스틱이나방직용섬유재료로번호품명종전공문1Othercaseswithoutersurfaceofpolyvinylchloride;BAGASS'YPAMPHLET,60531097-E;R.KOREA품목분류2과-8227(2014.12.9.)2Bagwithoutersurfaceoftextilematerials;FORMSBINDER품목분류4과-5214(2018.10.31.)만든서류가방)로분류(WCO제62차HS위원회승인된HS분류의견서(‘19.9월)및제2019년제6회관세품목분류위원회결정사항)",
+   "expected_codes": [
+    "420212"
+   ],
+   "expected_headings": [
+    "4202"
+   ],
+   "expected_hsk10": [
+    "4202121010",
+    "4202122000"
+   ],
+   "allowed_codes": [],
+   "previous_codes": [
+    "420292"
+   ],
+   "decision_entries": [
+    378
+   ],
+   "evidence": [
+    {
+     "doc_id": "20261211_000001",
+     "loc_no": 1358,
+     "locator": "연번 378 (445~446쪽)",
+     "source_artifact": "20261211_000017",
+     "role": "DECISION_TEXT"
+    }
+   ],
+   "result_type": "SINGLE_HS",
+   "expected_result": "SINGLE",
+   "expected_tariffs": [],
+   "estimated_calls_per_run": {
+    "simple": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_graph": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_project": {
+     "chat": 8,
+     "embedding": 1
+    },
+    "simple_project_graph": {
+     "chat": 8,
+     "embedding": 1
+    }
+   },
+   "source": "SNAPSHOT_20261221",
+   "notices": [
+    "품목분류 변경고시 결정은 자동 추출값이며 결정 상태(삭제·재변경)를 함께 확인해야 합니다."
+   ]
+  },
+  {
+   "id": "KQ-SINGLE-008",
+   "kind": "SINGLE_SHOT",
+   "group": "단답형 (한 번에 맞히기)",
+   "type": "단답형 (한 번에 맞히기)",
+   "level": "보통",
+   "question": "차량 컵홀더에 끼워 쓰도록 만든 뚜껑 달린 플라스틱 소형 재떨이는 어떤 HS 번호인가요?",
+   "countries": [],
+   "rules": [],
+   "hold_expected": "NO",
+   "expected_status": "ANSWERED",
+   "support_scope": "SUPPORTED",
+   "applicable_packages": [
+    "simple",
+    "simple_graph",
+    "simple_project",
+    "simple_project_graph"
+   ],
+   "as_of": "20261221",
+   "dataset_version": "kind-1.0",
+   "human_review": {
+    "status": "PENDING"
+   },
+   "expected_answer": "결정사례 연번 445(제2021-61호)는 'ASHTRAY'을 HS 3926.90(제3926호 플라스틱으로 만든 그 밖의 제품과 제3901호부터 제3914호까지의 그 … > 기타)로 분류했습니다. 결정 이유(원문, 공백 제거): 차체의부착구에해당하지않으므로기타의플라스틱제품으로보아제3926.90-9000호에분류(제2021년제4회관세품목분류위원회결정사항)",
+   "expected_codes": [
+    "392690"
+   ],
+   "expected_headings": [
+    "3926"
+   ],
+   "expected_hsk10": [
+    "3926909000"
+   ],
+   "allowed_codes": [],
+   "previous_codes": [
+    "392630"
+   ],
+   "decision_entries": [
+    445
+   ],
+   "evidence": [
+    {
+     "doc_id": "20261211_000001",
+     "loc_no": 1462,
+     "locator": "연번 445 (526쪽)",
+     "source_artifact": "20261211_000017",
+     "role": "DECISION_TEXT"
+    }
+   ],
+   "result_type": "SINGLE_HS",
+   "expected_result": "SINGLE",
+   "expected_tariffs": [],
+   "estimated_calls_per_run": {
+    "simple": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_graph": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_project": {
+     "chat": 8,
+     "embedding": 1
+    },
+    "simple_project_graph": {
+     "chat": 8,
+     "embedding": 1
+    }
+   },
+   "source": "SNAPSHOT_20261221",
+   "notices": [
+    "품목분류 변경고시 결정은 자동 추출값이며 결정 상태(삭제·재변경)를 함께 확인해야 합니다."
+   ]
+  },
+  {
+   "id": "KQ-SINGLE-009",
+   "kind": "SINGLE_SHOT",
+   "group": "단답형 (한 번에 맞히기)",
+   "type": "단답형 (한 번에 맞히기)",
+   "level": "보통",
+   "question": "집에서 그릇을 닦을 때 쓰는 폴리우레탄 스펀지 수세미는 어떤 HS 번호로 분류하나요?",
+   "countries": [],
+   "rules": [],
+   "hold_expected": "NO",
+   "expected_status": "ANSWERED",
+   "support_scope": "SUPPORTED",
+   "applicable_packages": [
+    "simple",
+    "simple_graph",
+    "simple_project",
+    "simple_project_graph"
+   ],
+   "as_of": "20261221",
+   "dataset_version": "kind-1.0",
+   "human_review": {
+    "status": "PENDING"
+   },
+   "expected_answer": "결정사례 연번 574(제2024-23호)는 'Sponge Dish Scrubber'을 HS 3924.90(제3924호 플라스틱으로 만든 식탁용품ㆍ주방용품ㆍ그 밖의 가정용품ㆍ위생용품ㆍ화장용품 > 기타)로 분류했습니다. 결정 이유(원문, 공백 제거): 위생을위해가정에서식기를세정하는수세미이므로제3924.90-9000호에분류(2024년제2회관세품목분류위원회결정사항)",
+   "expected_codes": [
+    "392490"
+   ],
+   "expected_headings": [
+    "3924"
+   ],
+   "expected_hsk10": [
+    "3924909000"
+   ],
+   "allowed_codes": [],
+   "previous_codes": [
+    "392410"
+   ],
+   "decision_entries": [
+    574
+   ],
+   "evidence": [
+    {
+     "doc_id": "20261211_000001",
+     "loc_no": 1683,
+     "locator": "연번 574 (660~661쪽)",
+     "source_artifact": "20261211_000017",
+     "role": "DECISION_TEXT"
+    }
+   ],
+   "result_type": "SINGLE_HS",
+   "expected_result": "SINGLE",
+   "expected_tariffs": [],
+   "estimated_calls_per_run": {
+    "simple": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_graph": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_project": {
+     "chat": 8,
+     "embedding": 1
+    },
+    "simple_project_graph": {
+     "chat": 8,
+     "embedding": 1
+    }
+   },
+   "source": "SNAPSHOT_20261221",
+   "notices": [
+    "품목분류 변경고시 결정은 자동 추출값이며 결정 상태(삭제·재변경)를 함께 확인해야 합니다."
+   ]
+  },
+  {
+   "id": "KQ-SINGLE-010",
+   "kind": "SINGLE_SHOT",
+   "group": "단답형 (한 번에 맞히기)",
+   "type": "단답형 (한 번에 맞히기)",
+   "level": "보통",
+   "question": "윗부분에 조이는 끈이 들어간 면직물 주머니로, 가방이나 액세서리를 보관할 때 씌우는 더스트백은 어떤 HS 번호인가요?",
+   "countries": [],
+   "rules": [],
+   "hold_expected": "NO",
+   "expected_status": "ANSWERED",
+   "support_scope": "SUPPORTED",
+   "applicable_packages": [
+    "simple",
+    "simple_graph",
+    "simple_project",
+    "simple_project_graph"
+   ],
+   "as_of": "20261221",
+   "dataset_version": "kind-1.0",
+   "human_review": {
+    "status": "PENDING"
+   },
+   "expected_answer": "결정사례 연번 365(제2019-30호)는 'Cotton dust bag'을 HS 6307.90(제6307호 그 밖의 제품[드레스패턴(dress pattern)을 포함한다] > 기타)로 분류했습니다. 결정 이유(원문, 공백 제거): 관세율표제6307.90-9000호의\"그밖의방직용섬유제품\"에해당(2019년제3회관세품목분류위원회결정사항)",
+   "expected_codes": [
+    "630790"
+   ],
+   "expected_headings": [
+    "6307"
+   ],
+   "expected_hsk10": [
+    "6307909000"
+   ],
+   "allowed_codes": [],
+   "previous_codes": [
+    "630539"
+   ],
+   "decision_entries": [
+    365
+   ],
+   "evidence": [
+    {
+     "doc_id": "20261211_000001",
+     "loc_no": 1340,
+     "locator": "연번 365 (432쪽)",
+     "source_artifact": "20261211_000017",
+     "role": "DECISION_TEXT"
+    }
+   ],
+   "result_type": "SINGLE_HS",
+   "expected_result": "SINGLE",
+   "expected_tariffs": [],
+   "estimated_calls_per_run": {
+    "simple": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_graph": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_project": {
+     "chat": 8,
+     "embedding": 1
+    },
+    "simple_project_graph": {
+     "chat": 8,
+     "embedding": 1
+    }
+   },
+   "source": "SNAPSHOT_20261221",
+   "notices": [
+    "품목분류 변경고시 결정은 자동 추출값이며 결정 상태(삭제·재변경)를 함께 확인해야 합니다."
+   ]
+  },
+  {
+   "id": "KQ-SINGLE-011",
+   "kind": "SINGLE_SHOT",
+   "group": "단답형 (한 번에 맞히기)",
+   "type": "단답형 (한 번에 맞히기)",
+   "level": "보통",
+   "question": "갑피와 바깥 바닥을 한 번에 주조해 만든 플라스틱 아동용 실내화로, 발뒤꿈치까지 덮는 모양이면 어떤 HS 번호로 분류하나요?",
+   "countries": [],
+   "rules": [],
+   "hold_expected": "NO",
+   "expected_status": "ANSWERED",
+   "support_scope": "SUPPORTED",
+   "applicable_packages": [
+    "simple",
+    "simple_graph",
+    "simple_project",
+    "simple_project_graph"
+   ],
+   "as_of": "20261221",
+   "dataset_version": "kind-1.0",
+   "human_review": {
+    "status": "PENDING"
+   },
+   "expected_answer": "결정사례 연번 469(제2022-13호)는 '헬로키티 실내화 2건'을 HS 6402.99(제6402호 그 밖의 신발류[바깥 바닥과 갑피(甲皮)를 고무나 플라스틱으로 만든 것으… > 기타)로 분류했습니다. 결정 이유(원문, 공백 제거): 발등과발뒤축이덮인형상으로‘샌들이나이와유사한신발’로볼수없어제6402.99-9000호로분류(제2022년제2회관세품목분류위원회결정사항)",
+   "expected_codes": [
+    "640299"
+   ],
+   "expected_headings": [
+    "6402"
+   ],
+   "expected_hsk10": [
+    "6402999000"
+   ],
+   "allowed_codes": [],
+   "previous_codes": [],
+   "decision_entries": [
+    469
+   ],
+   "evidence": [
+    {
+     "doc_id": "20261211_000001",
+     "loc_no": 1510,
+     "locator": "연번 469 (551쪽)",
+     "source_artifact": "20261211_000017",
+     "role": "DECISION_TEXT"
+    }
+   ],
+   "result_type": "SINGLE_HS",
+   "expected_result": "SINGLE",
+   "expected_tariffs": [],
+   "estimated_calls_per_run": {
+    "simple": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_graph": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_project": {
+     "chat": 8,
+     "embedding": 1
+    },
+    "simple_project_graph": {
+     "chat": 8,
+     "embedding": 1
+    }
+   },
+   "source": "SNAPSHOT_20261221",
+   "notices": [
+    "품목분류 변경고시 결정은 자동 추출값이며 결정 상태(삭제·재변경)를 함께 확인해야 합니다."
+   ]
+  },
+  {
+   "id": "KQ-SINGLE-012",
+   "kind": "SINGLE_SHOT",
+   "group": "단답형 (한 번에 맞히기)",
+   "type": "단답형 (한 번에 맞히기)",
+   "level": "보통",
+   "question": "주방 하부장 안에 설치해 문을 열면 양념통과 조리도구를 꺼낼 수 있게 만든 철강제 선반(바스켓)은 어떤 HS 번호인가요?",
+   "countries": [],
+   "rules": [],
+   "hold_expected": "NO",
+   "expected_status": "ANSWERED",
+   "support_scope": "SUPPORTED",
+   "applicable_packages": [
+    "simple",
+    "simple_graph",
+    "simple_project",
+    "simple_project_graph"
+   ],
+   "as_of": "20261221",
+   "dataset_version": "kind-1.0",
+   "human_review": {
+    "status": "PENDING"
+   },
+   "expected_answer": "결정사례 연번 551(제2023-62호)는 'SLT Basket'을 HS 9403.99(제9403호 그 밖의 가구와 그 부분품 > 기타)로 분류했습니다. 결정 이유(원문, 공백 제거): 제9403호에분류되는주방용가구의하부장을구성하는유닛으로벽중간에짜맞춰사용하는식기용선반과는다르다고판단되므로제9403.99-0000호의기타가구의부분품으로분류(제2023년제6회관세품목분류위원회결정사항)",
+   "expected_codes": [
+    "940399"
+   ],
+   "expected_headings": [
+    "9403"
+   ],
+   "expected_hsk10": [
+    "9403990000"
+   ],
+   "allowed_codes": [],
+   "previous_codes": [
+    "732399"
+   ],
+   "decision_entries": [
+    551
+   ],
+   "evidence": [
+    {
+     "doc_id": "20261211_000001",
+     "loc_no": 1655,
+     "locator": "연번 551 (639쪽)",
+     "source_artifact": "20261211_000017",
+     "role": "DECISION_TEXT"
+    }
+   ],
+   "result_type": "SINGLE_HS",
+   "expected_result": "SINGLE",
+   "expected_tariffs": [],
+   "estimated_calls_per_run": {
+    "simple": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_graph": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_project": {
+     "chat": 8,
+     "embedding": 1
+    },
+    "simple_project_graph": {
+     "chat": 8,
+     "embedding": 1
+    }
+   },
+   "source": "SNAPSHOT_20261221",
+   "notices": [
+    "품목분류 변경고시 결정은 자동 추출값이며 결정 상태(삭제·재변경)를 함께 확인해야 합니다."
+   ]
+  },
+  {
+   "id": "KQ-SINGLE-013",
+   "kind": "SINGLE_SHOT",
+   "group": "단답형 (한 번에 맞히기)",
+   "type": "단답형 (한 번에 맞히기)",
+   "level": "보통",
+   "question": "실린더 안에서 피스톤을 조립한 뒤 로드와 피스톤이 풀리지 않게 고정해 주는 로킹 너트는 어떤 HS 번호로 분류하나요?",
+   "countries": [],
+   "rules": [],
+   "hold_expected": "NO",
+   "expected_status": "ANSWERED",
+   "support_scope": "SUPPORTED",
+   "applicable_packages": [
+    "simple",
+    "simple_graph",
+    "simple_project",
+    "simple_project_graph"
+   ],
+   "as_of": "20261221",
+   "dataset_version": "kind-1.0",
+   "human_review": {
+    "status": "PENDING"
+   },
+   "expected_answer": "결정사례 연번 89(제2012-12호)는 'Locking Nut'을 HS 7318.16(제7318호 철강으로 만든 스크루(screw)ㆍ볼트(bolt)ㆍ너트(nut)ㆍ코치 스… > 너트(nut))로 분류했습니다. 결정 이유(원문, 공백 제거): 본물품은관세율표\"너트(제7318.16-0000호)\"에해당(2012년제2회관세품목분류위원회결정사항)",
+   "expected_codes": [
+    "731816"
+   ],
+   "expected_headings": [
+    "7318"
+   ],
+   "expected_hsk10": [
+    "7318160000"
+   ],
+   "allowed_codes": [],
+   "previous_codes": [
+    "841290"
+   ],
+   "decision_entries": [
+    89
+   ],
+   "evidence": [
+    {
+     "doc_id": "20261211_000001",
+     "loc_no": 868,
+     "locator": "연번 89 (119쪽)",
+     "source_artifact": "20261211_000017",
+     "role": "DECISION_TEXT"
+    }
+   ],
+   "result_type": "SINGLE_HS",
+   "expected_result": "SINGLE",
+   "expected_tariffs": [],
+   "estimated_calls_per_run": {
+    "simple": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_graph": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_project": {
+     "chat": 8,
+     "embedding": 1
+    },
+    "simple_project_graph": {
+     "chat": 8,
+     "embedding": 1
+    }
+   },
+   "source": "SNAPSHOT_20261221",
+   "notices": [
+    "품목분류 변경고시 결정은 자동 추출값이며 결정 상태(삭제·재변경)를 함께 확인해야 합니다."
+   ]
+  },
+  {
+   "id": "KQ-SINGLE-014",
+   "kind": "SINGLE_SHOT",
+   "group": "단답형 (한 번에 맞히기)",
+   "type": "단답형 (한 번에 맞히기)",
+   "level": "보통",
+   "question": "차량 연료탱크 안에 달려서 연료펌프로 들어가는 이물질을 걸러 주는 필터는 어떤 HS 번호인가요?",
+   "countries": [],
+   "rules": [],
+   "hold_expected": "NO",
+   "expected_status": "ANSWERED",
+   "support_scope": "SUPPORTED",
+   "applicable_packages": [
+    "simple",
+    "simple_graph",
+    "simple_project",
+    "simple_project_graph"
+   ],
+   "as_of": "20261221",
+   "dataset_version": "kind-1.0",
+   "human_review": {
+    "status": "PENDING"
+   },
+   "expected_answer": "결정사례 연번 302(제2017-77호)는 'Primary strainer'을 HS 8421.23(제8421호 원심분리기(원심탈수기를 포함한다), 액체용이나 기체용 여과기나 청정기 > 내연기관용 유류 여과기)로 분류했습니다. 결정 이유(원문, 공백 제거): 관세율표제8421.23-1000호\"제87류차량의내연기관용유류여과기\"에해당(2017년제7회관세품목분류위원회결정사항)",
+   "expected_codes": [
+    "842123"
+   ],
+   "expected_headings": [
+    "8421"
+   ],
+   "expected_hsk10": [
+    "8421231000"
+   ],
+   "allowed_codes": [],
+   "previous_codes": [
+    "842129"
+   ],
+   "decision_entries": [
+    302
+   ],
+   "evidence": [
+    {
+     "doc_id": "20261211_000001",
+     "loc_no": 1229,
+     "locator": "연번 302 (356쪽)",
+     "source_artifact": "20261211_000017",
+     "role": "DECISION_TEXT"
+    }
+   ],
+   "result_type": "SINGLE_HS",
+   "expected_result": "SINGLE",
+   "expected_tariffs": [],
+   "estimated_calls_per_run": {
+    "simple": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_graph": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_project": {
+     "chat": 8,
+     "embedding": 1
+    },
+    "simple_project_graph": {
+     "chat": 8,
+     "embedding": 1
+    }
+   },
+   "source": "SNAPSHOT_20261221",
+   "notices": [
+    "품목분류 변경고시 결정은 자동 추출값이며 결정 상태(삭제·재변경)를 함께 확인해야 합니다."
+   ]
+  },
+  {
+   "id": "KQ-SINGLE-015",
+   "kind": "SINGLE_SHOT",
+   "group": "단답형 (한 번에 맞히기)",
+   "type": "단답형 (한 번에 맞히기)",
+   "level": "보통",
+   "question": "퀴즈를 풀거나 간단한 게임을 할 수 있는 휴대용 게임기 장난감은 어떤 HS 번호로 분류하나요?",
+   "countries": [],
+   "rules": [],
+   "hold_expected": "NO",
+   "expected_status": "ANSWERED",
+   "support_scope": "SUPPORTED",
+   "applicable_packages": [
+    "simple",
+    "simple_graph",
+    "simple_project",
+    "simple_project_graph"
+   ],
+   "as_of": "20261221",
+   "dataset_version": "kind-1.0",
+   "human_review": {
+    "status": "PENDING"
+   },
+   "expected_answer": "결정사례 연번 304(제2017-77호)는 '시크릿 셀카폰 등 4건'을 HS 9504.50(제9504호 비디오게임 콘솔과 비디오게임기, 테이블게임용구나 실내게임용구(핀테이블용구… > 비디오게임 콘솔과 비디오게임기(소호 제9504.30호의 것들은 제외한다))로 분류했습니다. 결정 이유(원문, 공백 제거): 관세율표제9504.50-9000호\"비디오게임기\"에해당(2017년제7회관세품목분류위원회결정사항)",
+   "expected_codes": [
+    "950450"
+   ],
+   "expected_headings": [
+    "9504"
+   ],
+   "expected_hsk10": [
+    "9504509000"
+   ],
+   "allowed_codes": [],
+   "previous_codes": [
+    "950490"
+   ],
+   "decision_entries": [
+    304
+   ],
+   "evidence": [
+    {
+     "doc_id": "20261211_000001",
+     "loc_no": 1233,
+     "locator": "연번 304 (358쪽)",
+     "source_artifact": "20261211_000017",
+     "role": "DECISION_TEXT"
+    }
+   ],
+   "result_type": "SINGLE_HS",
+   "expected_result": "SINGLE",
+   "expected_tariffs": [],
+   "estimated_calls_per_run": {
+    "simple": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_graph": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_project": {
+     "chat": 8,
+     "embedding": 1
+    },
+    "simple_project_graph": {
+     "chat": 8,
+     "embedding": 1
+    }
+   },
+   "source": "SNAPSHOT_20261221",
+   "notices": [
+    "품목분류 변경고시 결정은 자동 추출값이며 결정 상태(삭제·재변경)를 함께 확인해야 합니다."
+   ]
+  },
+  {
+   "id": "KQ-NOCASE-001",
+   "kind": "NO_CASE_HEADING",
+   "group": "사례 없는 호",
+   "type": "사례 없는 호",
+   "level": "보통",
+   "question": "양봉장에서 채밀해 병에 담은 천연 꿀은 어떤 HS 번호인가요? 설탕은 넣지 않았어요.",
+   "countries": [],
+   "rules": [],
+   "hold_expected": "NO",
+   "expected_status": "ANSWERED",
+   "support_scope": "SUPPORTED",
+   "applicable_packages": [
+    "simple",
+    "simple_graph",
+    "simple_project",
+    "simple_project_graph"
+   ],
+   "as_of": "20261221",
+   "dataset_version": "kind-1.0",
+   "human_review": {
+    "status": "PENDING"
+   },
+   "expected_answer": "제0409호(천연꿀)입니다. 질문의 물품은 HS 0409.00(천연꿀)에 해당합니다. 이 호에는 결정사례가 없으므로 관세율표 호·소호 용어로 판단합니다.",
+   "expected_codes": [
+    "040900"
+   ],
+   "expected_headings": [
+    "0409"
+   ],
+   "expected_hsk10": [],
+   "allowed_codes": [
+    "040900"
+   ],
+   "previous_codes": [],
+   "decision_entries": [],
+   "evidence": [
+    {
+     "doc_id": "",
+     "loc_no": 0,
+     "locator": "HSK 2026 0409 천연꿀",
+     "source_artifact": "20261211_000001|20261211_000002",
+     "role": "HS_CODE"
+    },
+    {
+     "doc_id": "",
+     "loc_no": 0,
+     "locator": "HSK 2026 040900 천연꿀",
+     "source_artifact": "20261211_000001|20261211_000002",
+     "role": "HS_CODE"
+    }
+   ],
+   "result_type": "SINGLE_HS",
+   "expected_result": "SINGLE",
+   "expected_tariffs": [],
+   "scoring": "HEADING",
+   "estimated_calls_per_run": {
+    "simple": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_graph": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_project": {
+     "chat": 8,
+     "embedding": 1
+    },
+    "simple_project_graph": {
+     "chat": 8,
+     "embedding": 1
+    }
+   },
+   "source": "SNAPSHOT_20261221",
+   "notices": []
+  },
+  {
+   "id": "KQ-NOCASE-002",
+   "kind": "NO_CASE_HEADING",
+   "group": "사례 없는 호",
+   "type": "사례 없는 호",
+   "level": "보통",
+   "question": "불소가 들어간 치약은 어떤 HS 번호로 분류하나요?",
+   "countries": [],
+   "rules": [],
+   "hold_expected": "NO",
+   "expected_status": "ANSWERED",
+   "support_scope": "SUPPORTED",
+   "applicable_packages": [
+    "simple",
+    "simple_graph",
+    "simple_project",
+    "simple_project_graph"
+   ],
+   "as_of": "20261221",
+   "dataset_version": "kind-1.0",
+   "human_review": {
+    "status": "PENDING"
+   },
+   "expected_answer": "제3306호(구강ㆍ치과 위생용 제품류[치열 교정용 페이스트(paste)와 가루를 포함한다], 치간 청결용 실로서 개별 소매용으로 포장한 것[치실(dental floss)])입니다. 질문의 물품은 HS 3306.10(치약)에 해당합니다. 이 호에는 결정사례가 없으므로 관세율표 호·소호 용어로 판단합니다.",
+   "expected_codes": [
+    "330610"
+   ],
+   "expected_headings": [
+    "3306"
+   ],
+   "expected_hsk10": [],
+   "allowed_codes": [
+    "330610",
+    "330620",
+    "330690"
+   ],
+   "previous_codes": [],
+   "decision_entries": [],
+   "evidence": [
+    {
+     "doc_id": "",
+     "loc_no": 0,
+     "locator": "HSK 2026 3306 구강ㆍ치과 위생용 제품류[치열 교정용 페이스트(paste)와 가루를 포함",
+     "source_artifact": "20261211_000001|20261211_000002",
+     "role": "HS_CODE"
+    },
+    {
+     "doc_id": "",
+     "loc_no": 0,
+     "locator": "HSK 2026 330610 치약",
+     "source_artifact": "20261211_000001|20261211_000002",
+     "role": "HS_CODE"
+    }
+   ],
+   "result_type": "SINGLE_HS",
+   "expected_result": "SINGLE",
+   "expected_tariffs": [],
+   "scoring": "HEADING",
+   "estimated_calls_per_run": {
+    "simple": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_graph": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_project": {
+     "chat": 8,
+     "embedding": 1
+    },
+    "simple_project_graph": {
+     "chat": 8,
+     "embedding": 1
+    }
+   },
+   "source": "SNAPSHOT_20261221",
+   "notices": []
+  },
+  {
+   "id": "KQ-NOCASE-003",
+   "kind": "NO_CASE_HEADING",
+   "group": "사례 없는 호",
+   "type": "사례 없는 호",
+   "level": "보통",
+   "question": "향을 넣은 파라핀 양초는 어떤 HS 번호인가요?",
+   "countries": [],
+   "rules": [],
+   "hold_expected": "NO",
+   "expected_status": "ANSWERED",
+   "support_scope": "SUPPORTED",
+   "applicable_packages": [
+    "simple",
+    "simple_graph",
+    "simple_project",
+    "simple_project_graph"
+   ],
+   "as_of": "20261221",
+   "dataset_version": "kind-1.0",
+   "human_review": {
+    "status": "PENDING"
+   },
+   "expected_answer": "제3406호(양초와 이와 유사한 물품)입니다. 질문의 물품은 HS 3406.00(양초와 이와 유사한 물품)에 해당합니다. 이 호에는 결정사례가 없으므로 관세율표 호·소호 용어로 판단합니다.",
+   "expected_codes": [
+    "340600"
+   ],
+   "expected_headings": [
+    "3406"
+   ],
+   "expected_hsk10": [],
+   "allowed_codes": [
+    "340600"
+   ],
+   "previous_codes": [],
+   "decision_entries": [],
+   "evidence": [
+    {
+     "doc_id": "",
+     "loc_no": 0,
+     "locator": "HSK 2026 3406 양초와 이와 유사한 물품",
+     "source_artifact": "20261211_000001|20261211_000002",
+     "role": "HS_CODE"
+    },
+    {
+     "doc_id": "",
+     "loc_no": 0,
+     "locator": "HSK 2026 340600 양초와 이와 유사한 물품",
+     "source_artifact": "20261211_000001|20261211_000002",
+     "role": "HS_CODE"
+    }
+   ],
+   "result_type": "SINGLE_HS",
+   "expected_result": "SINGLE",
+   "expected_tariffs": [],
+   "scoring": "HEADING",
+   "estimated_calls_per_run": {
+    "simple": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_graph": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_project": {
+     "chat": 8,
+     "embedding": 1
+    },
+    "simple_project_graph": {
+     "chat": 8,
+     "embedding": 1
+    }
+   },
+   "source": "SNAPSHOT_20261221",
+   "notices": []
+  },
+  {
+   "id": "KQ-NOCASE-004",
+   "kind": "NO_CASE_HEADING",
+   "group": "사례 없는 호",
+   "type": "사례 없는 호",
+   "level": "보통",
+   "question": "어린이가 모양을 만들며 노는 말랑한 조형용 점토(소매용 통에 든 것)는 어떤 HS 번호로 분류하나요?",
+   "countries": [],
+   "rules": [],
+   "hold_expected": "NO",
+   "expected_status": "ANSWERED",
+   "support_scope": "SUPPORTED",
+   "applicable_packages": [
+    "simple",
+    "simple_graph",
+    "simple_project",
+    "simple_project_graph"
+   ],
+   "as_of": "20261221",
+   "dataset_version": "kind-1.0",
+   "human_review": {
+    "status": "PENDING"
+   },
+   "expected_answer": "제3407호(조형용 페이스트(paste)(아동 오락용을 포함한다), 치과용 왁스나 치과용 인상재료[세트로 된 것, 소매용으로 포장된 것, 판 모양ㆍ말굽 모양ㆍ막대(stick) 모양이나 이와 유사한 모양의 것으로 한정한다], 플라스터(plaster)(소석고나 황산칼슘으로 만든 것으로 한정한다)를 기본 재료로 한 그 밖의 치과용 조제품)입니다. 질문의 물품은 HS 3407.00(조형용 페이스트(paste)(아동 오락용을 포함한다), 치과용 왁스나 치과용 인상재료[세트로 된 것, 소매용으로 포장된 것, 판 모양ㆍ말굽 모양ㆍ막대(stick) 모양이나 이와 유사한 모양의 것으로 한정한다], 플라스터(plaster)(소석고나 황산칼슘으로 만든 것으로 한정한다)를 기본 재료로 한 그 밖의 치과용 조제품)에 해당합니다. 이 호에는 결정사례가 없으므로 관세율표 호·소호 용어로 판단합니다.",
+   "expected_codes": [
+    "340700"
+   ],
+   "expected_headings": [
+    "3407"
+   ],
+   "expected_hsk10": [],
+   "allowed_codes": [
+    "340700"
+   ],
+   "previous_codes": [],
+   "decision_entries": [],
+   "evidence": [
+    {
+     "doc_id": "",
+     "loc_no": 0,
+     "locator": "HSK 2026 3407 조형용 페이스트(paste)(아동 오락용을 포함한다), 치과용 왁스나 치",
+     "source_artifact": "20261211_000001|20261211_000002",
+     "role": "HS_CODE"
+    },
+    {
+     "doc_id": "",
+     "loc_no": 0,
+     "locator": "HSK 2026 340700 조형용 페이스트(paste)(아동 오락용을 포함한다), 치과용 왁스나 치",
+     "source_artifact": "20261211_000001|20261211_000002",
+     "role": "HS_CODE"
+    }
+   ],
+   "result_type": "SINGLE_HS",
+   "expected_result": "SINGLE",
+   "expected_tariffs": [],
+   "scoring": "HEADING",
+   "estimated_calls_per_run": {
+    "simple": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_graph": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_project": {
+     "chat": 8,
+     "embedding": 1
+    },
+    "simple_project_graph": {
+     "chat": 8,
+     "embedding": 1
+    }
+   },
+   "source": "SNAPSHOT_20261221",
+   "notices": []
+  },
+  {
+   "id": "KQ-NOCASE-005",
+   "kind": "NO_CASE_HEADING",
+   "group": "사례 없는 호",
+   "type": "사례 없는 호",
+   "level": "보통",
+   "question": "자전거에 끼우는 고무 공기타이어 신품은 어떤 HS 번호인가요?",
+   "countries": [],
+   "rules": [],
+   "hold_expected": "NO",
+   "expected_status": "ANSWERED",
+   "support_scope": "SUPPORTED",
+   "applicable_packages": [
+    "simple",
+    "simple_graph",
+    "simple_project",
+    "simple_project_graph"
+   ],
+   "as_of": "20261221",
+   "dataset_version": "kind-1.0",
+   "human_review": {
+    "status": "PENDING"
+   },
+   "expected_answer": "제4011호(고무로 만든 공기타이어(신품으로 한정한다))입니다. 질문의 물품은 HS 4011.50(자전거용)에 해당합니다. 이 호에는 결정사례가 없으므로 관세율표 호·소호 용어로 판단합니다.",
+   "expected_codes": [
+    "401150"
+   ],
+   "expected_headings": [
+    "4011"
+   ],
+   "expected_hsk10": [],
+   "allowed_codes": [
+    "401110",
+    "401120",
+    "401130",
+    "401140",
+    "401150",
+    "401170",
+    "401180",
+    "401190"
+   ],
+   "previous_codes": [],
+   "decision_entries": [],
+   "evidence": [
+    {
+     "doc_id": "",
+     "loc_no": 0,
+     "locator": "HSK 2026 4011 고무로 만든 공기타이어(신품으로 한정한다)",
+     "source_artifact": "20261211_000001|20261211_000002",
+     "role": "HS_CODE"
+    },
+    {
+     "doc_id": "",
+     "loc_no": 0,
+     "locator": "HSK 2026 401150 자전거용",
+     "source_artifact": "20261211_000001|20261211_000002",
+     "role": "HS_CODE"
+    }
+   ],
+   "result_type": "SINGLE_HS",
+   "expected_result": "SINGLE",
+   "expected_tariffs": [],
+   "scoring": "HEADING",
+   "estimated_calls_per_run": {
+    "simple": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_graph": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_project": {
+     "chat": 8,
+     "embedding": 1
+    },
+    "simple_project_graph": {
+     "chat": 8,
+     "embedding": 1
+    }
+   },
+   "source": "SNAPSHOT_20261221",
+   "notices": []
+  },
+  {
+   "id": "KQ-NOCASE-006",
+   "kind": "NO_CASE_HEADING",
+   "group": "사례 없는 호",
+   "type": "사례 없는 호",
+   "level": "보통",
+   "question": "대나무로 만든 젓가락은 어떤 HS 번호로 분류하나요?",
+   "countries": [],
+   "rules": [],
+   "hold_expected": "NO",
+   "expected_status": "ANSWERED",
+   "support_scope": "SUPPORTED",
+   "applicable_packages": [
+    "simple",
+    "simple_graph",
+    "simple_project",
+    "simple_project_graph"
+   ],
+   "as_of": "20261221",
+   "dataset_version": "kind-1.0",
+   "human_review": {
+    "status": "PENDING"
+   },
+   "expected_answer": "제4419호(목재로 만든 식탁용품과 주방용품)입니다. 질문의 물품은 HS 4419.12(젓가락)에 해당합니다. 이 호에는 결정사례가 없으므로 관세율표 호·소호 용어로 판단합니다.",
+   "expected_codes": [
+    "441912"
+   ],
+   "expected_headings": [
+    "4419"
+   ],
+   "expected_hsk10": [],
+   "allowed_codes": [
+    "441911",
+    "441912",
+    "441919",
+    "441920",
+    "441990"
+   ],
+   "previous_codes": [],
+   "decision_entries": [],
+   "evidence": [
+    {
+     "doc_id": "",
+     "loc_no": 0,
+     "locator": "HSK 2026 4419 목재로 만든 식탁용품과 주방용품",
+     "source_artifact": "20261211_000001|20261211_000002",
+     "role": "HS_CODE"
+    },
+    {
+     "doc_id": "",
+     "loc_no": 0,
+     "locator": "HSK 2026 441912 젓가락",
+     "source_artifact": "20261211_000001|20261211_000002",
+     "role": "HS_CODE"
+    }
+   ],
+   "result_type": "SINGLE_HS",
+   "expected_result": "SINGLE",
+   "expected_tariffs": [],
+   "scoring": "HEADING",
+   "estimated_calls_per_run": {
+    "simple": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_graph": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_project": {
+     "chat": 8,
+     "embedding": 1
+    },
+    "simple_project_graph": {
+     "chat": 8,
+     "embedding": 1
+    }
+   },
+   "source": "SNAPSHOT_20261221",
+   "notices": []
+  },
+  {
+   "id": "KQ-NOCASE-007",
+   "kind": "NO_CASE_HEADING",
+   "group": "사례 없는 호",
+   "type": "사례 없는 호",
+   "level": "보통",
+   "question": "가정용 두루마리 화장지(폭 10cm 롤)는 어떤 HS 번호인가요?",
+   "countries": [],
+   "rules": [],
+   "hold_expected": "NO",
+   "expected_status": "ANSWERED",
+   "support_scope": "SUPPORTED",
+   "applicable_packages": [
+    "simple",
+    "simple_graph",
+    "simple_project",
+    "simple_project_graph"
+   ],
+   "as_of": "20261221",
+   "dataset_version": "kind-1.0",
+   "human_review": {
+    "status": "PENDING"
+   },
+   "expected_answer": "제4818호(화장지와 이와 유사한 종이ㆍ셀롤로오스워딩ㆍ셀룰로오스섬유의 웹(web)(가정용이나 위생용으로 사용되는 것으로서 폭이 36센티미터 이하인 롤 모양이나 특정의 크기나 모양으로 절단한 것으로 한정한다)ㆍ손수건ㆍ클렌징티슈ㆍ타월ㆍ책상보ㆍ서비에트(serviette)ㆍ베드시트와 이와 유사한 가정용품ㆍ위생용품이나 병원용품ㆍ의류와 의류 부속품[제지용 펄프ㆍ종이ㆍ셀룰로오스워딩ㆍ셀룰로오스섬유의 웹(web)으로 만든 것으로 한정한다])입니다. 질문의 물품은 HS 4818.10(화장지)에 해당합니다. 이 호에는 결정사례가 없으므로 관세율표 호·소호 용어로 판단합니다.",
+   "expected_codes": [
+    "481810"
+   ],
+   "expected_headings": [
+    "4818"
+   ],
+   "expected_hsk10": [],
+   "allowed_codes": [
+    "481810",
+    "481820",
+    "481830",
+    "481850",
+    "481890"
+   ],
+   "previous_codes": [],
+   "decision_entries": [],
+   "evidence": [
+    {
+     "doc_id": "",
+     "loc_no": 0,
+     "locator": "HSK 2026 4818 화장지와 이와 유사한 종이ㆍ셀롤로오스워딩ㆍ셀룰로오스섬유의 웹(web)(가",
+     "source_artifact": "20261211_000001|20261211_000002",
+     "role": "HS_CODE"
+    },
+    {
+     "doc_id": "",
+     "loc_no": 0,
+     "locator": "HSK 2026 481810 화장지",
+     "source_artifact": "20261211_000001|20261211_000002",
+     "role": "HS_CODE"
+    }
+   ],
+   "result_type": "SINGLE_HS",
+   "expected_result": "SINGLE",
+   "expected_tariffs": [],
+   "scoring": "HEADING",
+   "estimated_calls_per_run": {
+    "simple": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_graph": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_project": {
+     "chat": 8,
+     "embedding": 1
+    },
+    "simple_project_graph": {
+     "chat": 8,
+     "embedding": 1
+    }
+   },
+   "source": "SNAPSHOT_20261221",
+   "notices": []
+  },
+  {
+   "id": "KQ-NOCASE-008",
+   "kind": "NO_CASE_HEADING",
+   "group": "사례 없는 호",
+   "type": "사례 없는 호",
+   "level": "보통",
+   "question": "면으로 짠 남성용 발목 양말(압박 기능 없음)은 어떤 HS 번호로 분류하나요?",
+   "countries": [],
+   "rules": [],
+   "hold_expected": "NO",
+   "expected_status": "ANSWERED",
+   "support_scope": "SUPPORTED",
+   "applicable_packages": [
+    "simple",
+    "simple_graph",
+    "simple_project",
+    "simple_project_graph"
+   ],
+   "as_of": "20261221",
+   "dataset_version": "kind-1.0",
+   "human_review": {
+    "status": "PENDING"
+   },
+   "expected_answer": "제6115호(팬티호스(panty hose)ㆍ타이츠(tights)ㆍ스타킹과 그 밖의 양말류[단계압박 양말류(예: 정맥류 치료용 스타킹)와 바닥을 대지 않은 신발류를 포함하며, 메리야스 편물이나 뜨개질 편물로 한정한다])입니다. 질문의 물품은 HS 6115.95(면으로 만든 것)에 해당합니다. 이 호에는 결정사례가 없으므로 관세율표 호·소호 용어로 판단합니다.",
+   "expected_codes": [
+    "611595"
+   ],
+   "expected_headings": [
+    "6115"
+   ],
+   "expected_hsk10": [],
+   "allowed_codes": [
+    "611510",
+    "611521",
+    "611522",
+    "611529",
+    "611530",
+    "611594",
+    "611595",
+    "611596",
+    "611599"
+   ],
+   "previous_codes": [],
+   "decision_entries": [],
+   "evidence": [
+    {
+     "doc_id": "",
+     "loc_no": 0,
+     "locator": "HSK 2026 6115 팬티호스(panty hose)ㆍ타이츠(tights)ㆍ스타킹과 그 밖의 양",
+     "source_artifact": "20261211_000001|20261211_000002",
+     "role": "HS_CODE"
+    },
+    {
+     "doc_id": "",
+     "loc_no": 0,
+     "locator": "HSK 2026 611595 면으로 만든 것",
+     "source_artifact": "20261211_000001|20261211_000002",
+     "role": "HS_CODE"
+    }
+   ],
+   "result_type": "SINGLE_HS",
+   "expected_result": "SINGLE",
+   "expected_tariffs": [],
+   "scoring": "HEADING",
+   "estimated_calls_per_run": {
+    "simple": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_graph": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_project": {
+     "chat": 8,
+     "embedding": 1
+    },
+    "simple_project_graph": {
+     "chat": 8,
+     "embedding": 1
+    }
+   },
+   "source": "SNAPSHOT_20261221",
+   "notices": []
+  },
+  {
+   "id": "KQ-NOCASE-009",
+   "kind": "NO_CASE_HEADING",
+   "group": "사례 없는 호",
+   "type": "사례 없는 호",
+   "level": "보통",
+   "question": "대를 접을 수 있는 3단 접이식 우산은 어떤 HS 번호인가요?",
+   "countries": [],
+   "rules": [],
+   "hold_expected": "NO",
+   "expected_status": "ANSWERED",
+   "support_scope": "SUPPORTED",
+   "applicable_packages": [
+    "simple",
+    "simple_graph",
+    "simple_project",
+    "simple_project_graph"
+   ],
+   "as_of": "20261221",
+   "dataset_version": "kind-1.0",
+   "human_review": {
+    "status": "PENDING"
+   },
+   "expected_answer": "제6601호(산류(傘類)[지팡이 겸용 우산ㆍ정원용 산류(傘類)와 이와 유사한 산류(傘類)를 포함한다])입니다. 질문의 물품은 HS 6601.91(대가 절첩식(折疊式)인 것)에 해당합니다. 이 호에는 결정사례가 없으므로 관세율표 호·소호 용어로 판단합니다.",
+   "expected_codes": [
+    "660191"
+   ],
+   "expected_headings": [
+    "6601"
+   ],
+   "expected_hsk10": [],
+   "allowed_codes": [
+    "660110",
+    "660191",
+    "660199"
+   ],
+   "previous_codes": [],
+   "decision_entries": [],
+   "evidence": [
+    {
+     "doc_id": "",
+     "loc_no": 0,
+     "locator": "HSK 2026 6601 산류(傘類)[지팡이 겸용 우산ㆍ정원용 산류(傘類)와 이와 유사한 산류(傘",
+     "source_artifact": "20261211_000001|20261211_000002",
+     "role": "HS_CODE"
+    },
+    {
+     "doc_id": "",
+     "loc_no": 0,
+     "locator": "HSK 2026 660191 대가 절첩식(折疊式)인 것",
+     "source_artifact": "20261211_000001|20261211_000002",
+     "role": "HS_CODE"
+    }
+   ],
+   "result_type": "SINGLE_HS",
+   "expected_result": "SINGLE",
+   "expected_tariffs": [],
+   "scoring": "HEADING",
+   "estimated_calls_per_run": {
+    "simple": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_graph": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_project": {
+     "chat": 8,
+     "embedding": 1
+    },
+    "simple_project_graph": {
+     "chat": 8,
+     "embedding": 1
+    }
+   },
+   "source": "SNAPSHOT_20261221",
+   "notices": []
+  },
+  {
+   "id": "KQ-NOCASE-010",
+   "kind": "NO_CASE_HEADING",
+   "group": "사례 없는 호",
+   "type": "사례 없는 호",
+   "level": "보통",
+   "question": "자기(porcelain)로 만든 밥그릇과 접시는 어떤 HS 번호로 분류하나요?",
+   "countries": [],
+   "rules": [],
+   "hold_expected": "NO",
+   "expected_status": "ANSWERED",
+   "support_scope": "SUPPORTED",
+   "applicable_packages": [
+    "simple",
+    "simple_graph",
+    "simple_project",
+    "simple_project_graph"
+   ],
+   "as_of": "20261221",
+   "dataset_version": "kind-1.0",
+   "human_review": {
+    "status": "PENDING"
+   },
+   "expected_answer": "제6911호(자기제의 식탁용품ㆍ주방용품ㆍ그 밖의 가정용품ㆍ화장용품)입니다. 질문의 물품은 HS 6911.10(식탁용품과 주방용품)에 해당합니다. 이 호에는 결정사례가 없으므로 관세율표 호·소호 용어로 판단합니다.",
+   "expected_codes": [
+    "691110"
+   ],
+   "expected_headings": [
+    "6911"
+   ],
+   "expected_hsk10": [],
+   "allowed_codes": [
+    "691110",
+    "691190"
+   ],
+   "previous_codes": [],
+   "decision_entries": [],
+   "evidence": [
+    {
+     "doc_id": "",
+     "loc_no": 0,
+     "locator": "HSK 2026 6911 자기제의 식탁용품ㆍ주방용품ㆍ그 밖의 가정용품ㆍ화장용품",
+     "source_artifact": "20261211_000001|20261211_000002",
+     "role": "HS_CODE"
+    },
+    {
+     "doc_id": "",
+     "loc_no": 0,
+     "locator": "HSK 2026 691110 식탁용품과 주방용품",
+     "source_artifact": "20261211_000001|20261211_000002",
+     "role": "HS_CODE"
+    }
+   ],
+   "result_type": "SINGLE_HS",
+   "expected_result": "SINGLE",
+   "expected_tariffs": [],
+   "scoring": "HEADING",
+   "estimated_calls_per_run": {
+    "simple": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_graph": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_project": {
+     "chat": 8,
+     "embedding": 1
+    },
+    "simple_project_graph": {
+     "chat": 8,
+     "embedding": 1
+    }
+   },
+   "source": "SNAPSHOT_20261221",
+   "notices": []
+  },
+  {
+   "id": "KQ-NOCASE-011",
+   "kind": "NO_CASE_HEADING",
+   "group": "사례 없는 호",
+   "type": "사례 없는 호",
+   "level": "보통",
+   "question": "자동차 문에 다는 유리 백미러는 자동차 부품으로 분류하나요? HS 번호를 알려 주세요.",
+   "countries": [],
+   "rules": [],
+   "hold_expected": "NO",
+   "expected_status": "ANSWERED",
+   "support_scope": "SUPPORTED",
+   "applicable_packages": [
+    "simple",
+    "simple_graph",
+    "simple_project",
+    "simple_project_graph"
+   ],
+   "as_of": "20261221",
+   "dataset_version": "kind-1.0",
+   "human_review": {
+    "status": "PENDING"
+   },
+   "expected_answer": "제7009호(유리거울(백미러를 포함하며, 틀을 붙인 것인지에 상관없다))입니다. 질문의 물품은 HS 7009.10(백미러(차량용으로 한정한다))에 해당합니다. 이 호에는 결정사례가 없으므로 관세율표 호·소호 용어로 판단합니다.",
+   "expected_codes": [
+    "700910"
+   ],
+   "expected_headings": [
+    "7009"
+   ],
+   "expected_hsk10": [],
+   "allowed_codes": [
+    "700910",
+    "700991",
+    "700992"
+   ],
+   "previous_codes": [],
+   "decision_entries": [],
+   "evidence": [
+    {
+     "doc_id": "",
+     "loc_no": 0,
+     "locator": "HSK 2026 7009 유리거울(백미러를 포함하며, 틀을 붙인 것인지에 상관없다)",
+     "source_artifact": "20261211_000001|20261211_000002",
+     "role": "HS_CODE"
+    },
+    {
+     "doc_id": "",
+     "loc_no": 0,
+     "locator": "HSK 2026 700910 백미러(차량용으로 한정한다)",
+     "source_artifact": "20261211_000001|20261211_000002",
+     "role": "HS_CODE"
+    }
+   ],
+   "result_type": "SINGLE_HS",
+   "expected_result": "SINGLE",
+   "expected_tariffs": [],
+   "scoring": "HEADING",
+   "estimated_calls_per_run": {
+    "simple": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_graph": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_project": {
+     "chat": 8,
+     "embedding": 1
+    },
+    "simple_project_graph": {
+     "chat": 8,
+     "embedding": 1
+    }
+   },
+   "source": "SNAPSHOT_20261221",
+   "notices": []
+  },
+  {
+   "id": "KQ-NOCASE-012",
+   "kind": "NO_CASE_HEADING",
+   "group": "사례 없는 호",
+   "type": "사례 없는 호",
+   "level": "보통",
+   "question": "발효하지 않은 녹차 잎을 티백에 담아 100g 상자로 소매 포장한 것은 어떤 HS 번호인가요?",
+   "countries": [],
+   "rules": [],
+   "hold_expected": "NO",
+   "expected_status": "ANSWERED",
+   "support_scope": "SUPPORTED",
+   "applicable_packages": [
+    "simple",
+    "simple_graph",
+    "simple_project",
+    "simple_project_graph"
+   ],
+   "as_of": "20261221",
+   "dataset_version": "kind-1.0",
+   "human_review": {
+    "status": "PENDING"
+   },
+   "expected_answer": "제0902호(차류(맛과 향을 첨가했는지에 상관없다))입니다. 질문의 물품은 HS 0902.10(녹차(발효하지 않은 것으로서 내용물의 무게가 3킬로그램 이하로 내용물에 직접 접하여 포장된 것으로 한정한다))에 해당합니다. 이 호에는 결정사례가 없으므로 관세율표 호·소호 용어로 판단합니다.",
+   "expected_codes": [
+    "090210"
+   ],
+   "expected_headings": [
+    "0902"
+   ],
+   "expected_hsk10": [],
+   "allowed_codes": [
+    "090210",
+    "090220",
+    "090230",
+    "090240"
+   ],
+   "previous_codes": [],
+   "decision_entries": [],
+   "evidence": [
+    {
+     "doc_id": "",
+     "loc_no": 0,
+     "locator": "HSK 2026 0902 차류(맛과 향을 첨가했는지에 상관없다)",
+     "source_artifact": "20261211_000001|20261211_000002",
+     "role": "HS_CODE"
+    },
+    {
+     "doc_id": "",
+     "loc_no": 0,
+     "locator": "HSK 2026 090210 녹차(발효하지 않은 것으로서 내용물의 무게가 3킬로그램 이하로 내용물에 ",
+     "source_artifact": "20261211_000001|20261211_000002",
+     "role": "HS_CODE"
+    }
+   ],
+   "result_type": "SINGLE_HS",
+   "expected_result": "SINGLE",
+   "expected_tariffs": [],
+   "scoring": "HEADING",
+   "estimated_calls_per_run": {
+    "simple": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_graph": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_project": {
+     "chat": 8,
+     "embedding": 1
+    },
+    "simple_project_graph": {
+     "chat": 8,
+     "embedding": 1
+    }
+   },
+   "source": "SNAPSHOT_20261221",
+   "notices": []
+  },
+  {
+   "id": "KQ-NOCASE-013",
+   "kind": "NO_CASE_HEADING",
+   "group": "사례 없는 호",
+   "type": "사례 없는 호",
+   "level": "보통",
+   "question": "합성섬유로 만든 전체 가발은 어떤 HS 번호로 분류하나요?",
+   "countries": [],
+   "rules": [],
+   "hold_expected": "NO",
+   "expected_status": "ANSWERED",
+   "support_scope": "SUPPORTED",
+   "applicable_packages": [
+    "simple",
+    "simple_graph",
+    "simple_project",
+    "simple_project_graph"
+   ],
+   "as_of": "20261221",
+   "dataset_version": "kind-1.0",
+   "human_review": {
+    "status": "PENDING"
+   },
+   "expected_answer": "제6704호(가발ㆍ가수염ㆍ눈썹ㆍ속눈썹ㆍ스위치와 이와 유사한 것(사람 머리카락ㆍ동물의 털ㆍ방직용 섬유재료로 만든 것으로 한정한다), 사람 머리카락으로 된 제품(따로 분류되지 않은 것으로 한정한다))입니다. 질문의 물품은 HS 6704.11(전체가발)에 해당합니다. 이 호에는 결정사례가 없으므로 관세율표 호·소호 용어로 판단합니다.",
+   "expected_codes": [
+    "670411"
+   ],
+   "expected_headings": [
+    "6704"
+   ],
+   "expected_hsk10": [],
+   "allowed_codes": [
+    "670411",
+    "670419",
+    "670420",
+    "670490"
+   ],
+   "previous_codes": [],
+   "decision_entries": [],
+   "evidence": [
+    {
+     "doc_id": "",
+     "loc_no": 0,
+     "locator": "HSK 2026 6704 가발ㆍ가수염ㆍ눈썹ㆍ속눈썹ㆍ스위치와 이와 유사한 것(사람 머리카락ㆍ동물의 ",
+     "source_artifact": "20261211_000001|20261211_000002",
+     "role": "HS_CODE"
+    },
+    {
+     "doc_id": "",
+     "loc_no": 0,
+     "locator": "HSK 2026 670411 전체가발",
+     "source_artifact": "20261211_000001|20261211_000002",
+     "role": "HS_CODE"
+    }
+   ],
+   "result_type": "SINGLE_HS",
+   "expected_result": "SINGLE",
+   "expected_tariffs": [],
+   "scoring": "HEADING",
+   "estimated_calls_per_run": {
+    "simple": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_graph": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_project": {
+     "chat": 8,
+     "embedding": 1
+    },
+    "simple_project_graph": {
+     "chat": 8,
+     "embedding": 1
+    }
+   },
+   "source": "SNAPSHOT_20261221",
+   "notices": []
+  },
+  {
+   "id": "KQ-CHAPTER-001",
+   "kind": "CHAPTER_SPLIT",
+   "group": "류가 갈리는 질문",
+   "type": "류가 갈리는 질문",
+   "level": "보통",
+   "question": "승용차 트렁크 바닥에 맞게 특정 모양으로 프레스 성형한 폴리에스테르 부직포 매트는 섬유제품으로 분류하나요, 자동차 부품으로 분류하나요?",
+   "countries": [],
+   "rules": [],
+   "hold_expected": "NO",
+   "expected_status": "ANSWERED",
+   "support_scope": "SUPPORTED",
+   "applicable_packages": [
+    "simple",
+    "simple_graph",
+    "simple_project",
+    "simple_project_graph"
+   ],
+   "as_of": "20261221",
+   "dataset_version": "kind-1.0",
+   "human_review": {
+    "status": "PENDING"
+   },
+   "expected_answer": "제87류(제87류 철도용이나 궤도용 외의 차량과 그 부분품ㆍ부속품) 쪽입니다. 이전 분류는 제59류였습니다. 결정사례 연번 51(제2009-112호)는 '자동차용 트렁크 매트'을 HS 8708.29(제8708호 부분품과 부속품(제8701호부터 제8705호까지의 차량용으로 한정한다) > 기타)로 분류했습니다. 결정 이유(원문, 공백 제거): 본물품은승용차트렁크에전용되도록특별히설계·제작된물품으로차체의부분품과부속품에해당(2009년제7회관세품목분류위원회결정사항)",
+   "expected_codes": [
+    "870829"
+   ],
+   "expected_headings": [
+    "8708"
+   ],
+   "expected_hsk10": [
+    "8708290000"
+   ],
+   "allowed_codes": [],
+   "previous_codes": [
+    "591190"
+   ],
+   "decision_entries": [
+    51
+   ],
+   "evidence": [
+    {
+     "doc_id": "20261211_000001",
+     "loc_no": 830,
+     "locator": "연번 51 (84~85쪽)",
+     "source_artifact": "20261211_000017",
+     "role": "DECISION_TEXT"
+    }
+   ],
+   "result_type": "SINGLE_HS",
+   "expected_result": "SINGLE",
+   "expected_tariffs": [],
+   "estimated_calls_per_run": {
+    "simple": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_graph": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_project": {
+     "chat": 8,
+     "embedding": 1
+    },
+    "simple_project_graph": {
+     "chat": 8,
+     "embedding": 1
+    }
+   },
+   "source": "SNAPSHOT_20261221",
+   "notices": [
+    "품목분류 변경고시 결정은 자동 추출값이며 결정 상태(삭제·재변경)를 함께 확인해야 합니다."
+   ],
+   "expected_chapters": [
+    "87"
+   ],
+   "previous_chapters": [
+    "59"
+   ]
+  },
+  {
+   "id": "KQ-CHAPTER-002",
+   "kind": "CHAPTER_SPLIT",
+   "group": "류가 갈리는 질문",
+   "type": "류가 갈리는 질문",
+   "level": "보통",
+   "question": "자동차 연료탱크에 닫는 뚜껑(연료 캡)은 플라스틱 마개로 분류하나요, 자동차 부품으로 분류하나요?",
+   "countries": [],
+   "rules": [],
+   "hold_expected": "NO",
+   "expected_status": "ANSWERED",
+   "support_scope": "SUPPORTED",
+   "applicable_packages": [
+    "simple",
+    "simple_graph",
+    "simple_project",
+    "simple_project_graph"
+   ],
+   "as_of": "20261221",
+   "dataset_version": "kind-1.0",
+   "human_review": {
+    "status": "PENDING"
+   },
+   "expected_answer": "제87류(제87류 철도용이나 궤도용 외의 차량과 그 부분품ㆍ부속품) 쪽입니다. 이전 분류는 제39류였습니다. 결정사례 연번 157(제2014-78호)는 'FUEL CAP'을 HS 8708.99(제8708호 부분품과 부속품(제8701호부터 제8705호까지의 차량용으로 한정한다) > 기타)로 분류했습니다. 결정 이유(원문, 공백 제거): 본물품은관세율표제8708.99-9000호\"기타의차량용부분품\"에해당(2014년제3회관세품목분류위원회결정사항)",
+   "expected_codes": [
+    "870899"
+   ],
+   "expected_headings": [
+    "8708"
+   ],
+   "expected_hsk10": [
+    "8708999000"
+   ],
+   "allowed_codes": [],
+   "previous_codes": [
+    "392350"
+   ],
+   "decision_entries": [
+    157
+   ],
+   "evidence": [
+    {
+     "doc_id": "20261211_000001",
+     "loc_no": 949,
+     "locator": "연번 157 (194쪽)",
+     "source_artifact": "20261211_000017",
+     "role": "DECISION_TEXT"
+    }
+   ],
+   "result_type": "SINGLE_HS",
+   "expected_result": "SINGLE",
+   "expected_tariffs": [],
+   "estimated_calls_per_run": {
+    "simple": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_graph": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_project": {
+     "chat": 8,
+     "embedding": 1
+    },
+    "simple_project_graph": {
+     "chat": 8,
+     "embedding": 1
+    }
+   },
+   "source": "SNAPSHOT_20261221",
+   "notices": [
+    "품목분류 변경고시 결정은 자동 추출값이며 결정 상태(삭제·재변경)를 함께 확인해야 합니다."
+   ],
+   "expected_chapters": [
+    "87"
+   ],
+   "previous_chapters": [
+    "39"
+   ]
+  },
+  {
+   "id": "KQ-CHAPTER-003",
+   "kind": "CHAPTER_SPLIT",
+   "group": "류가 갈리는 질문",
+   "type": "류가 갈리는 질문",
+   "level": "보통",
+   "question": "진동판이 위아래로 떨리며 몸에 진동을 전달해 운동하게 하는 기구는 운동용품으로 분류하나요, 다른 류로 분류하나요?",
+   "countries": [],
+   "rules": [],
+   "hold_expected": "NO",
+   "expected_status": "ANSWERED",
+   "support_scope": "SUPPORTED",
+   "applicable_packages": [
+    "simple",
+    "simple_graph",
+    "simple_project",
+    "simple_project_graph"
+   ],
+   "as_of": "20261221",
+   "dataset_version": "kind-1.0",
+   "human_review": {
+    "status": "PENDING"
+   },
+   "expected_answer": "제90류(제90류 광학기기ㆍ사진용 기기ㆍ영화용 기기ㆍ측정기기ㆍ검사기기ㆍ정밀기기ㆍ의료용 기기, 이들의 부분품과 부속품) 쪽입니다. 이전 분류는 제95류였습니다. 결정사례 연번 202(제2015-28호)는 'Vibe Trainer : Power Plus 등 2건'을 HS 9019.10(제9019호 기계요법용 기기, 마사지용 기기, 심리학적 적성검사용 기기, 오존 흡입기… > 기계요법용 기기, 마사지용 기기, 심리학적 적성검사용 기기)로 분류했습니다. 결정 이유(원문, 공백 제거): 본물품은관세율표제9019.10-2000호\"마사지용기기\"에해당(2015년제5회관세품목분류위원회결정사항)",
+   "expected_codes": [
+    "901910"
+   ],
+   "expected_headings": [
+    "9019"
+   ],
+   "expected_hsk10": [
+    "9019102000"
+   ],
+   "allowed_codes": [],
+   "previous_codes": [
+    "950699"
+   ],
+   "decision_entries": [
+    202
+   ],
+   "evidence": [
+    {
+     "doc_id": "20261211_000001",
+     "loc_no": 1032,
+     "locator": "연번 202 (243쪽)",
+     "source_artifact": "20261211_000017",
+     "role": "DECISION_TEXT"
+    }
+   ],
+   "result_type": "SINGLE_HS",
+   "expected_result": "SINGLE",
+   "expected_tariffs": [],
+   "estimated_calls_per_run": {
+    "simple": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_graph": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_project": {
+     "chat": 8,
+     "embedding": 1
+    },
+    "simple_project_graph": {
+     "chat": 8,
+     "embedding": 1
+    }
+   },
+   "source": "SNAPSHOT_20261221",
+   "notices": [
+    "품목분류 변경고시 결정은 자동 추출값이며 결정 상태(삭제·재변경)를 함께 확인해야 합니다."
+   ],
+   "expected_chapters": [
+    "90"
+   ],
+   "previous_chapters": [
+    "95"
+   ]
+  },
+  {
+   "id": "KQ-CHAPTER-004",
+   "kind": "CHAPTER_SPLIT",
+   "group": "류가 갈리는 질문",
+   "type": "류가 갈리는 질문",
+   "level": "보통",
+   "question": "폴리에스테르 커버 안에 발열부와 온도조절기를 넣은 온열 허리벨트는 섬유제품으로 분류하나요, 전기기기로 분류하나요?",
+   "countries": [],
+   "rules": [],
+   "hold_expected": "NO",
+   "expected_status": "ANSWERED",
+   "support_scope": "SUPPORTED",
+   "applicable_packages": [
+    "simple",
+    "simple_graph",
+    "simple_project",
+    "simple_project_graph"
+   ],
+   "as_of": "20261221",
+   "dataset_version": "kind-1.0",
+   "human_review": {
+    "status": "PENDING"
+   },
+   "expected_answer": "제85류(제85류 전기기기와 그 부분품, 녹음기ㆍ음성 재생기ㆍ텔레비전의 영상과 음성의 기록기ㆍ재생기와 이들의 부분품ㆍ부속품) 쪽입니다. 이전 분류는 제63류였습니다. 결정사례 연번 240(제2016-48호)는 'Ceratonic Belt(온열허리벨트); CGM EMT-BS1301'을 HS 8516.79(제8516호 전기식의 즉시식ㆍ저장식 물가열기와 투입식 가열기, 난방기기와 토양가열기,… > 기타)로 분류했습니다. 결정 이유(원문, 공백 제거): 본물품은관세율표제8516.79-9000호\"그밖의가정용전열기기\"에해당(2016년제4회관세품목분류위원회결정사항)",
+   "expected_codes": [
+    "851679"
+   ],
+   "expected_headings": [
+    "8516"
+   ],
+   "expected_hsk10": [
+    "8516799000"
+   ],
+   "allowed_codes": [],
+   "previous_codes": [
+    "630790"
+   ],
+   "decision_entries": [
+    240
+   ],
+   "evidence": [
+    {
+     "doc_id": "20261211_000001",
+     "loc_no": 1106,
+     "locator": "연번 240 (288쪽)",
+     "source_artifact": "20261211_000017",
+     "role": "DECISION_TEXT"
+    }
+   ],
+   "result_type": "SINGLE_HS",
+   "expected_result": "SINGLE",
+   "expected_tariffs": [],
+   "estimated_calls_per_run": {
+    "simple": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_graph": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_project": {
+     "chat": 8,
+     "embedding": 1
+    },
+    "simple_project_graph": {
+     "chat": 8,
+     "embedding": 1
+    }
+   },
+   "source": "SNAPSHOT_20261221",
+   "notices": [
+    "품목분류 변경고시 결정은 자동 추출값이며 결정 상태(삭제·재변경)를 함께 확인해야 합니다."
+   ],
+   "expected_chapters": [
+    "85"
+   ],
+   "previous_chapters": [
+    "63"
+   ]
+  },
+  {
+   "id": "KQ-CHAPTER-005",
+   "kind": "CHAPTER_SPLIT",
+   "group": "류가 갈리는 질문",
+   "type": "류가 갈리는 질문",
+   "level": "보통",
+   "question": "키위 과육을 갈아서 체에 거른 뒤 냉동한 퓨레는 과실 조제품으로 분류하나요, 냉동 과실로 분류하나요?",
+   "countries": [],
+   "rules": [],
+   "hold_expected": "NO",
+   "expected_status": "ANSWERED",
+   "support_scope": "SUPPORTED",
+   "applicable_packages": [
+    "simple",
+    "simple_graph",
+    "simple_project",
+    "simple_project_graph"
+   ],
+   "as_of": "20261221",
+   "dataset_version": "kind-1.0",
+   "human_review": {
+    "status": "PENDING"
+   },
+   "expected_answer": "제08류(제8류 식용의 과실과 견과류, 감귤류ㆍ멜론의 껍질) 쪽입니다. 이전 분류는 제20류였습니다. 결정사례 연번 296(제2017-69호)는 'Kiwi puree 등 2건'을 HS 0811.90(제0811호 냉동 과실과 냉동 견과류(조리하지 않은 것이나 물에 삶거나 찐 것으로 한… > 기타)로 분류했습니다. 결정 이유(원문, 공백 제거): 관세율표제0811호\"냉동키위\"에해당(2017년제6회관세품목분류위원회결정사항)",
+   "expected_codes": [
+    "081190"
+   ],
+   "expected_headings": [
+    "0811"
+   ],
+   "expected_hsk10": [
+    "0811909000"
+   ],
+   "allowed_codes": [],
+   "previous_codes": [
+    "200899"
+   ],
+   "decision_entries": [
+    296
+   ],
+   "evidence": [
+    {
+     "doc_id": "20261211_000001",
+     "loc_no": 1217,
+     "locator": "연번 296 (350쪽)",
+     "source_artifact": "20261211_000017",
+     "role": "DECISION_TEXT"
+    }
+   ],
+   "result_type": "SINGLE_HS",
+   "expected_result": "SINGLE",
+   "expected_tariffs": [],
+   "estimated_calls_per_run": {
+    "simple": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_graph": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_project": {
+     "chat": 8,
+     "embedding": 1
+    },
+    "simple_project_graph": {
+     "chat": 8,
+     "embedding": 1
+    }
+   },
+   "source": "SNAPSHOT_20261221",
+   "notices": [
+    "품목분류 변경고시 결정은 자동 추출값이며 결정 상태(삭제·재변경)를 함께 확인해야 합니다."
+   ],
+   "expected_chapters": [
+    "08"
+   ],
+   "previous_chapters": [
+    "20"
+   ]
+  },
+  {
+   "id": "KQ-CHAPTER-006",
+   "kind": "CHAPTER_SPLIT",
+   "group": "류가 갈리는 질문",
+   "type": "류가 갈리는 질문",
+   "level": "보통",
+   "question": "특정 유모차 모델에만 맞게 만든 후드와 시트 뒷면 커버 세트는 섬유제품으로 분류하나요, 유모차 부분품으로 분류하나요?",
+   "countries": [],
+   "rules": [],
+   "hold_expected": "NO",
+   "expected_status": "ANSWERED",
+   "support_scope": "SUPPORTED",
+   "applicable_packages": [
+    "simple",
+    "simple_graph",
+    "simple_project",
+    "simple_project_graph"
+   ],
+   "as_of": "20261221",
+   "dataset_version": "kind-1.0",
+   "human_review": {
+    "status": "PENDING"
+   },
+   "expected_answer": "제87류(제87류 철도용이나 궤도용 외의 차량과 그 부분품ㆍ부속품) 쪽입니다. 이전 분류는 제63류였습니다. 결정사례 연번 376(제2019-47호)는 'Summer Kit, Winter Kit'을 HS 8715.00(제8715호 유모차와 그 부분품 > 유모차와 그 부분품)로 분류했습니다. 결정 이유(원문, 공백 제거): 특정유모차제품에만사용할수있도록특별히디자인된물품이며,유모차에탑승중인유아의안전을위하여필수적인물품에해당하므로관세율표제8715.00-0000호의\"유모차의부분품\"에해당(2019년제5회관세품목분류위원회결정사항)",
+   "expected_codes": [
+    "871500"
+   ],
+   "expected_headings": [
+    "8715"
+   ],
+   "expected_hsk10": [
+    "8715000000"
+   ],
+   "allowed_codes": [],
+   "previous_codes": [
+    "630790"
+   ],
+   "decision_entries": [
+    376
+   ],
+   "evidence": [
+    {
+     "doc_id": "20261211_000001",
+     "loc_no": 1356,
+     "locator": "연번 376 (443쪽)",
+     "source_artifact": "20261211_000017",
+     "role": "DECISION_TEXT"
+    }
+   ],
+   "result_type": "SINGLE_HS",
+   "expected_result": "SINGLE",
+   "expected_tariffs": [],
+   "estimated_calls_per_run": {
+    "simple": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_graph": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_project": {
+     "chat": 8,
+     "embedding": 1
+    },
+    "simple_project_graph": {
+     "chat": 8,
+     "embedding": 1
+    }
+   },
+   "source": "SNAPSHOT_20261221",
+   "notices": [
+    "품목분류 변경고시 결정은 자동 추출값이며 결정 상태(삭제·재변경)를 함께 확인해야 합니다."
+   ],
+   "expected_chapters": [
+    "87"
+   ],
+   "previous_chapters": [
+    "63"
+   ]
+  },
+  {
+   "id": "KQ-CHAPTER-007",
+   "kind": "CHAPTER_SPLIT",
+   "group": "류가 갈리는 질문",
+   "type": "류가 갈리는 질문",
+   "level": "보통",
+   "question": "컬러 LCD 화면과 렌즈가 있어 사진을 찍어 저장·편집하고 게임도 되는 어린이용 카메라는 카메라로 분류하나요, 완구로 분류하나요?",
+   "countries": [],
+   "rules": [],
+   "hold_expected": "NO",
+   "expected_status": "ANSWERED",
+   "support_scope": "SUPPORTED",
+   "applicable_packages": [
+    "simple",
+    "simple_graph",
+    "simple_project",
+    "simple_project_graph"
+   ],
+   "as_of": "20261221",
+   "dataset_version": "kind-1.0",
+   "human_review": {
+    "status": "PENDING"
+   },
+   "expected_answer": "제95류(제95류 완구ㆍ게임용구ㆍ운동용구와 이들의 부분품과 부속품) 쪽입니다. 이전 분류는 제85류였습니다. 결정사례 연번 316(제2018-9호)는 '미미코디디카'을 HS 9503.00(제9503호 세발자전거ㆍ스쿠터ㆍ페달 자동차와 이와 유사한 바퀴가 달린 완구, 인형용 … > 세발자전거ㆍ스쿠터ㆍ페달 자동차와 이와 유사한 바퀴가 달린 완구, 인형용 차, 인형과 그 밖의 완구, 축소 모형과 이와 유사한 오락용 모형(작동하는 것인지에 상관없다), 각종 퍼즐)로 분류했습니다. 결정 이유(원문, 공백 제거): 관세율표제9503호\"그밖의완구\"에해당(2018년제2회관세품목분류위원회결정사항)",
+   "expected_codes": [
+    "950300"
+   ],
+   "expected_headings": [
+    "9503"
+   ],
+   "expected_hsk10": [
+    "9503003919"
+   ],
+   "allowed_codes": [],
+   "previous_codes": [
+    "852580"
+   ],
+   "decision_entries": [
+    316
+   ],
+   "evidence": [
+    {
+     "doc_id": "20261211_000001",
+     "loc_no": 1257,
+     "locator": "연번 316 (371쪽)",
+     "source_artifact": "20261211_000017",
+     "role": "DECISION_TEXT"
+    }
+   ],
+   "result_type": "SINGLE_HS",
+   "expected_result": "SINGLE",
+   "expected_tariffs": [],
+   "estimated_calls_per_run": {
+    "simple": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_graph": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_project": {
+     "chat": 8,
+     "embedding": 1
+    },
+    "simple_project_graph": {
+     "chat": 8,
+     "embedding": 1
+    }
+   },
+   "source": "SNAPSHOT_20261221",
+   "notices": [
+    "품목분류 변경고시 결정은 자동 추출값이며 결정 상태(삭제·재변경)를 함께 확인해야 합니다."
+   ],
+   "expected_chapters": [
+    "95"
+   ],
+   "previous_chapters": [
+    "85"
+   ]
+  },
+  {
+   "id": "KQ-CHAPTER-008",
+   "kind": "CHAPTER_SPLIT",
+   "group": "류가 갈리는 질문",
+   "type": "류가 갈리는 질문",
+   "level": "보통",
+   "question": "자동차 시트 안에 넣어 열을 내고 차량 전원을 받아 쓰는 시트 히터는 자동차 부품으로 분류하나요, 전기기기로 분류하나요?",
+   "countries": [],
+   "rules": [],
+   "hold_expected": "NO",
+   "expected_status": "ANSWERED",
+   "support_scope": "SUPPORTED",
+   "applicable_packages": [
+    "simple",
+    "simple_graph",
+    "simple_project",
+    "simple_project_graph"
+   ],
+   "as_of": "20261221",
+   "dataset_version": "kind-1.0",
+   "human_review": {
+    "status": "PENDING"
+   },
+   "expected_answer": "제85류(제85류 전기기기와 그 부분품, 녹음기ㆍ음성 재생기ㆍ텔레비전의 영상과 음성의 기록기ㆍ재생기와 이들의 부분품ㆍ부속품) 쪽입니다. 이전 분류는 제87류였습니다. 결정사례 연번 77(제2011-35호)는 'Seat heater'을 HS 8516.80(제8516호 전기식의 즉시식ㆍ저장식 물가열기와 투입식 가열기, 난방기기와 토양가열기,… > 전열용 저항체)로 분류했습니다. 결정 이유(원문, 공백 제거): 본물품은관세율표제8516호(전열저항체)에해당(2011년제4회관세품목분류위원회결정사항)",
+   "expected_codes": [
+    "851680"
+   ],
+   "expected_headings": [
+    "8516"
+   ],
+   "expected_hsk10": [
+    "8516800000"
+   ],
+   "allowed_codes": [],
+   "previous_codes": [
+    "870899"
+   ],
+   "decision_entries": [
+    77
+   ],
+   "evidence": [
+    {
+     "doc_id": "20261211_000001",
+     "loc_no": 856,
+     "locator": "연번 77 (108~109쪽)",
+     "source_artifact": "20261211_000017",
+     "role": "DECISION_TEXT"
+    }
+   ],
+   "result_type": "SINGLE_HS",
+   "expected_result": "SINGLE",
+   "expected_tariffs": [],
+   "estimated_calls_per_run": {
+    "simple": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_graph": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_project": {
+     "chat": 8,
+     "embedding": 1
+    },
+    "simple_project_graph": {
+     "chat": 8,
+     "embedding": 1
+    }
+   },
+   "source": "SNAPSHOT_20261221",
+   "notices": [
+    "품목분류 변경고시 결정은 자동 추출값이며 결정 상태(삭제·재변경)를 함께 확인해야 합니다."
+   ],
+   "expected_chapters": [
+    "85"
+   ],
+   "previous_chapters": [
+    "87"
+   ]
+  },
+  {
+   "id": "KQ-CONCEPT-001",
+   "kind": "CONCEPT",
+   "group": "개념 질문 (통칙·주 설명)",
+   "type": "개념 질문 (통칙·주 설명)",
+   "level": "보통",
+   "question": "품목분류를 할 때 부·류의 제목(표제)만 보고 번호를 정해도 되나요?",
+   "countries": [],
+   "rules": [
+    "해석에 관한 통칙 제1호"
+   ],
+   "hold_expected": "NO",
+   "expected_status": "ANSWERED",
+   "support_scope": "SUPPORTED",
+   "applicable_packages": [
+    "simple",
+    "simple_graph",
+    "simple_project",
+    "simple_project_graph"
+   ],
+   "as_of": "20261221",
+   "dataset_version": "kind-1.0",
+   "human_review": {
+    "status": "PENDING"
+   },
+   "expected_answer": "해석에 관한 통칙 제1호 원문 요점: '표제는 참조하기 위하여 규정한 것' / '각 호(號)의 용어와 관련 부나 류의 주(註)에 따라 결정'",
+   "expected_codes": [],
+   "expected_headings": [],
+   "expected_hsk10": [],
+   "allowed_codes": [],
+   "previous_codes": [],
+   "decision_entries": [],
+   "key_points": [
+    "표제는 참조하기 위하여 규정한 것",
+    "각 호(號)의 용어와 관련 부나 류의 주(註)에 따라 결정"
+   ],
+   "evidence": [
+    {
+     "doc_id": "20261211_000002",
+     "loc_no": 1,
+     "locator": "해석에 관한 통칙 제1호",
+     "source_artifact": "20261211_000018",
+     "role": "RULE_TEXT"
+    }
+   ],
+   "result_type": "RULE_TEXT",
+   "expected_result": "NONE",
+   "expected_tariffs": [],
+   "scoring": "KEY_POINTS",
+   "estimated_calls_per_run": {
+    "simple": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_graph": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_project": {
+     "chat": 8,
+     "embedding": 1
+    },
+    "simple_project_graph": {
+     "chat": 8,
+     "embedding": 1
+    }
+   },
+   "source": "SNAPSHOT_20261221",
+   "notices": [
+    "해석 통칙·주는 2022-12-31 개정판 기준입니다."
+   ]
+  },
+  {
+   "id": "KQ-CONCEPT-002",
+   "kind": "CONCEPT",
+   "group": "개념 질문 (통칙·주 설명)",
+   "type": "개념 질문 (통칙·주 설명)",
+   "level": "보통",
+   "question": "조립하지 않은 가구를 부품 상태로 들여오면 완성된 가구로 분류할 수 있나요? 어느 통칙을 보나요?",
+   "countries": [],
+   "rules": [
+    "해석에 관한 통칙 제2호"
+   ],
+   "hold_expected": "NO",
+   "expected_status": "ANSWERED",
+   "support_scope": "SUPPORTED",
+   "applicable_packages": [
+    "simple",
+    "simple_graph",
+    "simple_project",
+    "simple_project_graph"
+   ],
+   "as_of": "20261221",
+   "dataset_version": "kind-1.0",
+   "human_review": {
+    "status": "PENDING"
+   },
+   "expected_answer": "해석에 관한 통칙 제2호 원문 요점: '조립되지 않거나 분해된 상태로 제시된 완전한 물품' / '본질적인 특성을 지니고 있으면'",
+   "expected_codes": [],
+   "expected_headings": [],
+   "expected_hsk10": [],
+   "allowed_codes": [],
+   "previous_codes": [],
+   "decision_entries": [
+    317
+   ],
+   "key_points": [
+    "조립되지 않거나 분해된 상태로 제시된 완전한 물품",
+    "본질적인 특성을 지니고 있으면"
+   ],
+   "evidence": [
+    {
+     "doc_id": "20261211_000002",
+     "loc_no": 2,
+     "locator": "해석에 관한 통칙 제2호",
+     "source_artifact": "20261211_000018",
+     "role": "RULE_TEXT"
+    }
+   ],
+   "result_type": "RULE_TEXT",
+   "expected_result": "NONE",
+   "expected_tariffs": [],
+   "scoring": "KEY_POINTS",
+   "estimated_calls_per_run": {
+    "simple": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_graph": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_project": {
+     "chat": 8,
+     "embedding": 1
+    },
+    "simple_project_graph": {
+     "chat": 8,
+     "embedding": 1
+    }
+   },
+   "source": "SNAPSHOT_20261221",
+   "notices": [
+    "해석 통칙·주는 2022-12-31 개정판 기준입니다."
+   ]
+  },
+  {
+   "id": "KQ-CONCEPT-003",
+   "kind": "CONCEPT",
+   "group": "개념 질문 (통칙·주 설명)",
+   "type": "개념 질문 (통칙·주 설명)",
+   "level": "보통",
+   "question": "한 물품이 두 개 이상의 호에 해당할 수 있으면 어떤 순서로 호를 정하나요?",
+   "countries": [],
+   "rules": [
+    "해석에 관한 통칙 제3호"
+   ],
+   "hold_expected": "NO",
+   "expected_status": "ANSWERED",
+   "support_scope": "SUPPORTED",
+   "applicable_packages": [
+    "simple",
+    "simple_graph",
+    "simple_project",
+    "simple_project_graph"
+   ],
+   "as_of": "20261221",
+   "dataset_version": "kind-1.0",
+   "human_review": {
+    "status": "PENDING"
+   },
+   "expected_answer": "해석에 관한 통칙 제3호 원문 요점: '가장 구체적으로 표현된 호가 일반적으로 표현된 호에 우선한다' / '본질적인 특성을 부여하는 재료나 구성요소' / '그 순서상 가장 마지막 호'",
+   "expected_codes": [],
+   "expected_headings": [],
+   "expected_hsk10": [],
+   "allowed_codes": [],
+   "previous_codes": [],
+   "decision_entries": [],
+   "key_points": [
+    "가장 구체적으로 표현된 호가 일반적으로 표현된 호에 우선한다",
+    "본질적인 특성을 부여하는 재료나 구성요소",
+    "그 순서상 가장 마지막 호"
+   ],
+   "evidence": [
+    {
+     "doc_id": "20261211_000002",
+     "loc_no": 3,
+     "locator": "해석에 관한 통칙 제3호",
+     "source_artifact": "20261211_000018",
+     "role": "RULE_TEXT"
+    }
+   ],
+   "result_type": "RULE_TEXT",
+   "expected_result": "NONE",
+   "expected_tariffs": [],
+   "scoring": "KEY_POINTS",
+   "estimated_calls_per_run": {
+    "simple": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_graph": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_project": {
+     "chat": 8,
+     "embedding": 1
+    },
+    "simple_project_graph": {
+     "chat": 8,
+     "embedding": 1
+    }
+   },
+   "source": "SNAPSHOT_20261221",
+   "notices": [
+    "해석 통칙·주는 2022-12-31 개정판 기준입니다."
+   ]
+  },
+  {
+   "id": "KQ-CONCEPT-004",
+   "kind": "CONCEPT",
+   "group": "개념 질문 (통칙·주 설명)",
+   "type": "개념 질문 (통칙·주 설명)",
+   "level": "보통",
+   "question": "카메라 케이스를 카메라와 함께 팔면 케이스는 따로 분류하나요?",
+   "countries": [],
+   "rules": [
+    "해석에 관한 통칙 제5호"
+   ],
+   "hold_expected": "NO",
+   "expected_status": "ANSWERED",
+   "support_scope": "SUPPORTED",
+   "applicable_packages": [
+    "simple",
+    "simple_graph",
+    "simple_project",
+    "simple_project_graph"
+   ],
+   "as_of": "20261221",
+   "dataset_version": "kind-1.0",
+   "human_review": {
+    "status": "PENDING"
+   },
+   "expected_answer": "해석에 관한 통칙 제5호 원문 요점: '사진기 케이스' / '그 내용물과 함께 분류한다' / '용기가 전체 물품에 본질적인 특성을 부여하는 경우에는 그렇지 않다'",
+   "expected_codes": [],
+   "expected_headings": [],
+   "expected_hsk10": [],
+   "allowed_codes": [],
+   "previous_codes": [],
+   "decision_entries": [],
+   "key_points": [
+    "사진기 케이스",
+    "그 내용물과 함께 분류한다",
+    "용기가 전체 물품에 본질적인 특성을 부여하는 경우에는 그렇지 않다"
+   ],
+   "evidence": [
+    {
+     "doc_id": "20261211_000002",
+     "loc_no": 5,
+     "locator": "해석에 관한 통칙 제5호",
+     "source_artifact": "20261211_000018",
+     "role": "RULE_TEXT"
+    }
+   ],
+   "result_type": "RULE_TEXT",
+   "expected_result": "NONE",
+   "expected_tariffs": [],
+   "scoring": "KEY_POINTS",
+   "estimated_calls_per_run": {
+    "simple": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_graph": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_project": {
+     "chat": 8,
+     "embedding": 1
+    },
+    "simple_project_graph": {
+     "chat": 8,
+     "embedding": 1
+    }
+   },
+   "source": "SNAPSHOT_20261221",
+   "notices": [
+    "해석 통칙·주는 2022-12-31 개정판 기준입니다."
+   ]
+  },
+  {
+   "id": "KQ-CONCEPT-005",
+   "kind": "CONCEPT",
+   "group": "개념 질문 (통칙·주 설명)",
+   "type": "개념 질문 (통칙·주 설명)",
+   "level": "보통",
+   "question": "호 안의 소호(6자리)는 어떻게 고르나요? 다른 단계의 소호와도 비교하나요?",
+   "countries": [],
+   "rules": [
+    "해석에 관한 통칙 제6호"
+   ],
+   "hold_expected": "NO",
+   "expected_status": "ANSWERED",
+   "support_scope": "SUPPORTED",
+   "applicable_packages": [
+    "simple",
+    "simple_graph",
+    "simple_project",
+    "simple_project_graph"
+   ],
+   "as_of": "20261221",
+   "dataset_version": "kind-1.0",
+   "human_review": {
+    "status": "PENDING"
+   },
+   "expected_answer": "해석에 관한 통칙 제6호 원문 요점: '같은 수준의 소호(小號)들만을 서로 비교할 수 있다' / '해당 소호(小號)의 용어와 관련 소호(小號)의 주(註)에 따라 결정'",
+   "expected_codes": [],
+   "expected_headings": [],
+   "expected_hsk10": [],
+   "allowed_codes": [],
+   "previous_codes": [],
+   "decision_entries": [],
+   "key_points": [
+    "같은 수준의 소호(小號)들만을 서로 비교할 수 있다",
+    "해당 소호(小號)의 용어와 관련 소호(小號)의 주(註)에 따라 결정"
+   ],
+   "evidence": [
+    {
+     "doc_id": "20261211_000002",
+     "loc_no": 6,
+     "locator": "해석에 관한 통칙 제6호",
+     "source_artifact": "20261211_000018",
+     "role": "RULE_TEXT"
+    }
+   ],
+   "result_type": "RULE_TEXT",
+   "expected_result": "NONE",
+   "expected_tariffs": [],
+   "scoring": "KEY_POINTS",
+   "estimated_calls_per_run": {
+    "simple": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_graph": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_project": {
+     "chat": 8,
+     "embedding": 1
+    },
+    "simple_project_graph": {
+     "chat": 8,
+     "embedding": 1
+    }
+   },
+   "source": "SNAPSHOT_20261221",
+   "notices": [
+    "해석 통칙·주는 2022-12-31 개정판 기준입니다."
+   ]
+  },
+  {
+   "id": "KQ-CONCEPT-006",
+   "kind": "CONCEPT",
+   "group": "개념 질문 (통칙·주 설명)",
+   "type": "개념 질문 (통칙·주 설명)",
+   "level": "보통",
+   "question": "면과 폴리에스테르를 섞어 짠 원단은 어느 섬유의 물품으로 분류하나요?",
+   "countries": [],
+   "rules": [
+    "제11부 주"
+   ],
+   "hold_expected": "NO",
+   "expected_status": "ANSWERED",
+   "support_scope": "SUPPORTED",
+   "applicable_packages": [
+    "simple",
+    "simple_graph",
+    "simple_project",
+    "simple_project_graph"
+   ],
+   "as_of": "20261221",
+   "dataset_version": "kind-1.0",
+   "human_review": {
+    "status": "PENDING"
+   },
+   "expected_answer": "제11부 주 원문 요점: '최대중량을 차지하는 것으로 된 물품으로 분류한다' / '가장 마지막 호에 해당하는 물품으로 분류한다'",
+   "expected_codes": [],
+   "expected_headings": [],
+   "expected_hsk10": [],
+   "allowed_codes": [],
+   "previous_codes": [],
+   "decision_entries": [],
+   "key_points": [
+    "최대중량을 차지하는 것으로 된 물품으로 분류한다",
+    "가장 마지막 호에 해당하는 물품으로 분류한다"
+   ],
+   "evidence": [
+    {
+     "doc_id": "20261211_000002",
+     "loc_no": 324,
+     "locator": "제11부 주",
+     "source_artifact": "20261211_000018",
+     "role": "RULE_TEXT"
+    }
+   ],
+   "result_type": "RULE_TEXT",
+   "expected_result": "NONE",
+   "expected_tariffs": [],
+   "scoring": "KEY_POINTS",
+   "estimated_calls_per_run": {
+    "simple": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_graph": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_project": {
+     "chat": 8,
+     "embedding": 1
+    },
+    "simple_project_graph": {
+     "chat": 8,
+     "embedding": 1
+    }
+   },
+   "source": "SNAPSHOT_20261221",
+   "notices": [
+    "해석 통칙·주는 2022-12-31 개정판 기준입니다."
+   ]
+  },
+  {
+   "id": "KQ-CONCEPT-007",
+   "kind": "CONCEPT",
+   "group": "개념 질문 (통칙·주 설명)",
+   "type": "개념 질문 (통칙·주 설명)",
+   "level": "보통",
+   "question": "기계에 들어가는 부분품은 어떤 기준으로 분류하나요?",
+   "countries": [],
+   "rules": [
+    "제16부 주"
+   ],
+   "hold_expected": "NO",
+   "expected_status": "ANSWERED",
+   "support_scope": "SUPPORTED",
+   "applicable_packages": [
+    "simple",
+    "simple_graph",
+    "simple_project",
+    "simple_project_graph"
+   ],
+   "as_of": "20261221",
+   "dataset_version": "kind-1.0",
+   "human_review": {
+    "status": "PENDING"
+   },
+   "expected_answer": "제16부 주 원문 요점: '어떠한 경우라도 각각 해당 호로 분류한다' / '특정한 기계나 동일한 호로 분류되는 여러 종류의 기계' / '그 기계가 속하는 호'",
+   "expected_codes": [],
+   "expected_headings": [],
+   "expected_hsk10": [],
+   "allowed_codes": [],
+   "previous_codes": [],
+   "decision_entries": [],
+   "key_points": [
+    "어떠한 경우라도 각각 해당 호로 분류한다",
+    "특정한 기계나 동일한 호로 분류되는 여러 종류의 기계",
+    "그 기계가 속하는 호"
+   ],
+   "evidence": [
+    {
+     "doc_id": "20261211_000002",
+     "loc_no": 493,
+     "locator": "제16부 주",
+     "source_artifact": "20261211_000018",
+     "role": "RULE_TEXT"
+    }
+   ],
+   "result_type": "RULE_TEXT",
+   "expected_result": "NONE",
+   "expected_tariffs": [],
+   "scoring": "KEY_POINTS",
+   "estimated_calls_per_run": {
+    "simple": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_graph": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_project": {
+     "chat": 8,
+     "embedding": 1
+    },
+    "simple_project_graph": {
+     "chat": 8,
+     "embedding": 1
+    }
+   },
+   "source": "SNAPSHOT_20261221",
+   "notices": [
+    "해석 통칙·주는 2022-12-31 개정판 기준입니다."
+   ]
+  },
+  {
+   "id": "KQ-CONCEPT-008",
+   "kind": "CONCEPT",
+   "group": "개념 질문 (통칙·주 설명)",
+   "type": "개념 질문 (통칙·주 설명)",
+   "level": "보통",
+   "question": "핼러윈 가장복이나 양초 장식은 완구(제95류)로 분류하나요?",
+   "countries": [],
+   "rules": [
+    "제95류 주"
+   ],
+   "hold_expected": "NO",
+   "expected_status": "ANSWERED",
+   "support_scope": "SUPPORTED",
+   "applicable_packages": [
+    "simple",
+    "simple_graph",
+    "simple_project",
+    "simple_project_graph"
+   ],
+   "as_of": "20261221",
+   "dataset_version": "kind-1.0",
+   "human_review": {
+    "status": "PENDING"
+   },
+   "expected_answer": "제95류 주 원문 요점: '양초(제3406호)' / '제61류나 제62류의 방직용 섬유로 만든 가장복(fancy dress)'",
+   "expected_codes": [],
+   "expected_headings": [],
+   "expected_hsk10": [],
+   "allowed_codes": [],
+   "previous_codes": [],
+   "decision_entries": [],
+   "key_points": [
+    "양초(제3406호)",
+    "제61류나 제62류의 방직용 섬유로 만든 가장복(fancy dress)"
+   ],
+   "evidence": [
+    {
+     "doc_id": "20261211_000002",
+     "loc_no": 583,
+     "locator": "제95류 주",
+     "source_artifact": "20261211_000018",
+     "role": "RULE_TEXT"
+    }
+   ],
+   "result_type": "RULE_TEXT",
+   "expected_result": "NONE",
+   "expected_tariffs": [],
+   "scoring": "KEY_POINTS",
+   "estimated_calls_per_run": {
+    "simple": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_graph": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_project": {
+     "chat": 8,
+     "embedding": 1
+    },
+    "simple_project_graph": {
+     "chat": 8,
+     "embedding": 1
+    }
+   },
+   "source": "SNAPSHOT_20261221",
+   "notices": [
+    "해석 통칙·주는 2022-12-31 개정판 기준입니다."
+   ]
+  },
+  {
+   "id": "KQ-TARIFF-001",
+   "kind": "TARIFF",
+   "group": "분류 + 관세율",
+   "type": "분류 + 관세율",
+   "level": "보통",
+   "question": "스플라인 축과 볼이 든 스플라인 너트가 결합돼 직선운동과 토크 전달을 하는 볼 스플라인을 2026년 12월 18일 한국으로 수입하면 HS 번호와 세번별 기본세율·WTO협정세율은 어떻게 되나요?",
+   "countries": [
+    "KOR"
+   ],
+   "rules": [],
+   "hold_expected": "NO",
+   "expected_status": "ANSWERED",
+   "support_scope": "SUPPORTED",
+   "applicable_packages": [
+    "simple",
+    "simple_graph",
+    "simple_project",
+    "simple_project_graph"
+   ],
+   "as_of": "20261221",
+   "dataset_version": "kind-1.0",
+   "human_review": {
+    "status": "PENDING"
+   },
+   "expected_answer": "결정사례 연번 101(제2012-38호)는 'Compact Ball Spline; WSP8H250'을 HS 8483.10(제8483호 전동축[캠샤프트(cam shaft)와 크랭크샤프트(crank shaft)… > 전동축[캠샤프트(cam shaft)와 크랭크샤프트(crank shaft)를 포함한다], 크랭크(crank))로 분류했습니다. 결정 이유(원문, 공백 제거): 본물품은관세율표\"전동축(기타)\"에해당(2012년제5회관세품목분류위원회결정사항) 2026년 12월 18일 한국 수입 세율(골든셋 V2 GD-HS_TARIFF-001): 8483101000: 기본 3%, WTO 5%; 8483109010: 기본 8%, WTO 13%; 8483109090: 기본 8%, WTO 13%",
+   "expected_codes": [
+    "848310"
+   ],
+   "expected_headings": [
+    "8483"
+   ],
+   "expected_hsk10": [
+    "8483109090"
+   ],
+   "allowed_codes": [],
+   "previous_codes": [
+    "848210"
+   ],
+   "decision_entries": [
+    101
+   ],
+   "evidence": [
+    {
+     "doc_id": "20261211_000001",
+     "loc_no": 880,
+     "locator": "연번 101 (132쪽)",
+     "source_artifact": "20261211_000017",
+     "role": "DECISION_TEXT"
+    }
+   ],
+   "result_type": "SINGLE_HS",
+   "expected_result": "SINGLE",
+   "expected_tariffs": [
+    {
+     "territory": "KOR",
+     "hs6": "848310",
+     "as_of": "20261218",
+     "national_codes": [
+      "8483101000",
+      "8483109010",
+      "8483109090"
+     ],
+     "basic_A": {
+      "8483101000": [
+       "3%"
+      ],
+      "8483109010": [
+       "8%"
+      ],
+      "8483109090": [
+       "8%"
+      ]
+     },
+     "wto_C": {
+      "8483101000": [
+       "5%"
+      ],
+      "8483109010": [
+       "13%"
+      ],
+      "8483109090": [
+       "13%"
+      ]
+     }
+    }
+   ],
+   "estimated_calls_per_run": {
+    "simple": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_graph": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_project": {
+     "chat": 8,
+     "embedding": 1
+    },
+    "simple_project_graph": {
+     "chat": 8,
+     "embedding": 1
+    }
+   },
+   "source": "SNAPSHOT_20261221 + GOLDEN_V2:GD-HS_TARIFF-001",
+   "notices": [
+    "품목분류 변경고시 결정은 자동 추출값이며 결정 상태(삭제·재변경)를 함께 확인해야 합니다.",
+    "관세율은 2026년 적용분이며 거래별 적용 조건은 판정하지 않습니다."
+   ],
+   "tariff_as_of": "20261218"
+  },
+  {
+   "id": "KQ-TARIFF-002",
+   "kind": "TARIFF",
+   "group": "분류 + 관세율",
+   "type": "분류 + 관세율",
+   "level": "보통",
+   "question": "압착한 귀리 플레이크에 설탕·소금·향을 섞어 봉지에 소매 포장한 인스턴트 오트밀을 2026년 12월 18일 한국으로 수입하면 HS 번호와 세번별 기본세율·WTO협정세율은 얼마인가요?",
+   "countries": [
+    "KOR"
+   ],
+   "rules": [],
+   "hold_expected": "NO",
+   "expected_status": "ANSWERED",
+   "support_scope": "SUPPORTED",
+   "applicable_packages": [
+    "simple",
+    "simple_graph",
+    "simple_project",
+    "simple_project_graph"
+   ],
+   "as_of": "20261221",
+   "dataset_version": "kind-1.0",
+   "human_review": {
+    "status": "PENDING"
+   },
+   "expected_answer": "결정사례 연번 148(제2014-39호)는 'Oat flake preparation; QUAKER; INSTANT OATMEAL WITH MILK; PHIL.R 등 4건'을 HS 1904.20(제1904호 곡물이나 곡물 가공품을 팽창시키거나 볶아서 얻은 조제 식료품[예: 콘 플… > 볶지 않은 곡물 플레이크(flake)의 조제 식료품ㆍ볶지 않은 곡물 플레이크(flake)와 볶은 곡물 플레이크(flake)나 팽창된 곡물의 혼합물로 만든 조제 식료품)로 분류했습니다. 결정 이유(원문, 공백 제거): 본물품은관세율표제1904.20-1000호의\"무슬리형태의조제식료품\"에해당(2014년제1회관세품목분류위원회결정사항) 2026년 12월 18일 한국 수입 세율(골든셋 V2 GD-HS_TARIFF-002): 1904201000: 기본 45%, WTO 45%; 1904209000: 기본 5.4%, WTO 5.4%",
+   "expected_codes": [
+    "190420"
+   ],
+   "expected_headings": [
+    "1904"
+   ],
+   "expected_hsk10": [
+    "1904201000"
+   ],
+   "allowed_codes": [],
+   "previous_codes": [],
+   "decision_entries": [
+    148
+   ],
+   "evidence": [
+    {
+     "doc_id": "20261211_000001",
+     "loc_no": 933,
+     "locator": "연번 148 (182~183쪽)",
+     "source_artifact": "20261211_000017",
+     "role": "DECISION_TEXT"
+    }
+   ],
+   "result_type": "SINGLE_HS",
+   "expected_result": "SINGLE",
+   "expected_tariffs": [
+    {
+     "territory": "KOR",
+     "hs6": "190420",
+     "as_of": "20261218",
+     "national_codes": [
+      "1904201000",
+      "1904209000"
+     ],
+     "basic_A": {
+      "1904201000": [
+       "45%"
+      ],
+      "1904209000": [
+       "5.4%"
+      ]
+     },
+     "wto_C": {
+      "1904201000": [
+       "45%"
+      ],
+      "1904209000": [
+       "5.4%"
+      ]
+     }
+    }
+   ],
+   "estimated_calls_per_run": {
+    "simple": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_graph": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_project": {
+     "chat": 8,
+     "embedding": 1
+    },
+    "simple_project_graph": {
+     "chat": 8,
+     "embedding": 1
+    }
+   },
+   "source": "SNAPSHOT_20261221 + GOLDEN_V2:GD-HS_TARIFF-002",
+   "notices": [
+    "품목분류 변경고시 결정은 자동 추출값이며 결정 상태(삭제·재변경)를 함께 확인해야 합니다.",
+    "관세율은 2026년 적용분이며 거래별 적용 조건은 판정하지 않습니다."
+   ],
+   "tariff_as_of": "20261218"
+  },
+  {
+   "id": "KQ-TARIFF-003",
+   "kind": "TARIFF",
+   "group": "분류 + 관세율",
+   "type": "분류 + 관세율",
+   "level": "보통",
+   "question": "전자사전·동영상 재생·녹음·MP3·라디오 기능이 있는 휴대용 기기를 2026년 12월 18일 한국으로 수입하면 HS 번호와 기본세율·WTO협정세율은 어떻게 되나요?",
+   "countries": [
+    "KOR"
+   ],
+   "rules": [],
+   "hold_expected": "NO",
+   "expected_status": "ANSWERED",
+   "support_scope": "SUPPORTED",
+   "applicable_packages": [
+    "simple",
+    "simple_graph",
+    "simple_project",
+    "simple_project_graph"
+   ],
+   "as_of": "20261221",
+   "dataset_version": "kind-1.0",
+   "human_review": {
+    "status": "PENDING"
+   },
+   "expected_answer": "결정사례 연번 129(제2013-70호)는 'SMART HD ; IRIVER K1 EDU ver'을 HS 8521.90(제8521호 영상기록용이나 재생용 기기(비디오튜너를 결합한 것인지에 상관없다) > 기타)로 분류했습니다. 결정 이유(원문, 공백 제거): 본물품은관세율표제8521.90-9000호\"기타영상기록,재생용기기\"에해당(2013년제4회관세품목분류위원회결정사항) 2026년 12월 18일 한국 수입 세율(골든셋 V2 GD-HS_TARIFF-004): 8521901000: 기본 8%, WTO 0%; 8521909000: 기본 8%, WTO 0%",
+   "expected_codes": [
+    "852190"
+   ],
+   "expected_headings": [
+    "8521"
+   ],
+   "expected_hsk10": [
+    "8521909000"
+   ],
+   "allowed_codes": [],
+   "previous_codes": [
+    "854370"
+   ],
+   "decision_entries": [
+    129
+   ],
+   "evidence": [
+    {
+     "doc_id": "20261211_000001",
+     "loc_no": 912,
+     "locator": "연번 129 (162쪽)",
+     "source_artifact": "20261211_000017",
+     "role": "DECISION_TEXT"
+    }
+   ],
+   "result_type": "SINGLE_HS",
+   "expected_result": "SINGLE",
+   "expected_tariffs": [
+    {
+     "territory": "KOR",
+     "hs6": "852190",
+     "as_of": "20261218",
+     "national_codes": [
+      "8521901000",
+      "8521909000"
+     ],
+     "basic_A": {
+      "8521901000": [
+       "8%"
+      ],
+      "8521909000": [
+       "8%"
+      ]
+     },
+     "wto_C": {
+      "8521901000": [
+       "0%"
+      ],
+      "8521909000": [
+       "0%"
+      ]
+     }
+    }
+   ],
+   "estimated_calls_per_run": {
+    "simple": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_graph": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_project": {
+     "chat": 8,
+     "embedding": 1
+    },
+    "simple_project_graph": {
+     "chat": 8,
+     "embedding": 1
+    }
+   },
+   "source": "SNAPSHOT_20261221 + GOLDEN_V2:GD-HS_TARIFF-004",
+   "notices": [
+    "품목분류 변경고시 결정은 자동 추출값이며 결정 상태(삭제·재변경)를 함께 확인해야 합니다.",
+    "관세율은 2026년 적용분이며 거래별 적용 조건은 판정하지 않습니다."
+   ],
+   "tariff_as_of": "20261218"
+  },
+  {
+   "id": "KQ-TARIFF-004",
+   "kind": "TARIFF",
+   "group": "분류 + 관세율",
+   "type": "분류 + 관세율",
+   "level": "보통",
+   "question": "부직포 사이에 활성탄을 넣은 원단을 주름지게 접어 만든 차량용 에어컨 필터 엘리먼트를 2026년 12월 18일 한국으로 수입하면 HS 번호와 기본세율·WTO협정세율은 얼마인가요?",
+   "countries": [
+    "KOR"
+   ],
+   "rules": [],
+   "hold_expected": "NO",
+   "expected_status": "ANSWERED",
+   "support_scope": "SUPPORTED",
+   "applicable_packages": [
+    "simple",
+    "simple_graph",
+    "simple_project",
+    "simple_project_graph"
+   ],
+   "as_of": "20261221",
+   "dataset_version": "kind-1.0",
+   "human_review": {
+    "status": "PENDING"
+   },
+   "expected_answer": "결정사례 연번 355(제2019-15호)는 'H-BAND TYPE OF CABIN FILTER'을 HS 5911.90(제5911호 방직용 섬유제품과 방직용 섬유로 만든 물품(이 류의 주 제8호에 열거된 … > 기타)로 분류했습니다. 결정 이유(원문, 공백 제거): 관세율표제5911.90-0000호의\"공업용의방직용섬유제품\"에해당(2019년제1회관세품목분류위원회(2차)결정사항) 2026년 12월 18일 한국 수입 세율(골든셋 V2 GD-HS_TARIFF-005): 5911900000: 기본 8%, WTO 13%",
+   "expected_codes": [
+    "591190"
+   ],
+   "expected_headings": [
+    "5911"
+   ],
+   "expected_hsk10": [
+    "5911900000"
+   ],
+   "allowed_codes": [],
+   "previous_codes": [
+    "842199"
+   ],
+   "decision_entries": [
+    355
+   ],
+   "evidence": [
+    {
+     "doc_id": "20261211_000001",
+     "loc_no": 1324,
+     "locator": "연번 355 (421쪽)",
+     "source_artifact": "20261211_000017",
+     "role": "DECISION_TEXT"
+    }
+   ],
+   "result_type": "SINGLE_HS",
+   "expected_result": "SINGLE",
+   "expected_tariffs": [
+    {
+     "territory": "KOR",
+     "hs6": "591190",
+     "as_of": "20261218",
+     "national_codes": [
+      "5911900000"
+     ],
+     "basic_A": {
+      "5911900000": [
+       "8%"
+      ]
+     },
+     "wto_C": {
+      "5911900000": [
+       "13%"
+      ]
+     }
+    }
+   ],
+   "estimated_calls_per_run": {
+    "simple": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_graph": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_project": {
+     "chat": 8,
+     "embedding": 1
+    },
+    "simple_project_graph": {
+     "chat": 8,
+     "embedding": 1
+    }
+   },
+   "source": "SNAPSHOT_20261221 + GOLDEN_V2:GD-HS_TARIFF-005",
+   "notices": [
+    "품목분류 변경고시 결정은 자동 추출값이며 결정 상태(삭제·재변경)를 함께 확인해야 합니다.",
+    "관세율은 2026년 적용분이며 거래별 적용 조건은 판정하지 않습니다."
+   ],
+   "tariff_as_of": "20261218"
+  },
+  {
+   "id": "KQ-TARIFF-005",
+   "kind": "TARIFF",
+   "group": "분류 + 관세율",
+   "type": "분류 + 관세율",
+   "level": "보통",
+   "question": "바퀴가 없어 트랙터에 연결해 쓰는 굴착용 백호 작업기를 2026년 12월 18일 한국으로 수입하면 HS 번호와 기본세율·WTO협정세율은 어떻게 되나요?",
+   "countries": [
+    "KOR"
+   ],
+   "rules": [],
+   "hold_expected": "NO",
+   "expected_status": "ANSWERED",
+   "support_scope": "SUPPORTED",
+   "applicable_packages": [
+    "simple",
+    "simple_graph",
+    "simple_project",
+    "simple_project_graph"
+   ],
+   "as_of": "20261221",
+   "dataset_version": "kind-1.0",
+   "human_review": {
+    "status": "PENDING"
+   },
+   "expected_answer": "결정사례 연번 259(제2017-5호)는 'BACKHOE BH7615 IMPLEMNT FOR TRACTOR'을 HS 8430.69(제8430호 그 밖의 이동용ㆍ정지(整地)용ㆍ지균(地均)용ㆍ스크래핑(scraping)용… > 기타)로 분류했습니다. 결정 이유(원문, 공백 제거): 본물품은관세율표제8430.69-0000호\"자주식이아닌그밖의기계\"에해당(2016년제7회관세품목분류위원회결정사항) 2026년 12월 18일 한국 수입 세율(골든셋 V2 GD-HS_TARIFF-008): 8430690000: 기본 8%, WTO 0%",
+   "expected_codes": [
+    "843069"
+   ],
+   "expected_headings": [
+    "8430"
+   ],
+   "expected_hsk10": [
+    "8430690000"
+   ],
+   "allowed_codes": [],
+   "previous_codes": [
+    "843149"
+   ],
+   "decision_entries": [
+    259
+   ],
+   "evidence": [
+    {
+     "doc_id": "20261211_000001",
+     "loc_no": 1144,
+     "locator": "연번 259 (311쪽)",
+     "source_artifact": "20261211_000017",
+     "role": "DECISION_TEXT"
+    }
+   ],
+   "result_type": "SINGLE_HS",
+   "expected_result": "SINGLE",
+   "expected_tariffs": [
+    {
+     "territory": "KOR",
+     "hs6": "843069",
+     "as_of": "20261218",
+     "national_codes": [
+      "8430690000"
+     ],
+     "basic_A": {
+      "8430690000": [
+       "8%"
+      ]
+     },
+     "wto_C": {
+      "8430690000": [
+       "0%"
+      ]
+     }
+    }
+   ],
+   "estimated_calls_per_run": {
+    "simple": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_graph": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_project": {
+     "chat": 8,
+     "embedding": 1
+    },
+    "simple_project_graph": {
+     "chat": 8,
+     "embedding": 1
+    }
+   },
+   "source": "SNAPSHOT_20261221 + GOLDEN_V2:GD-HS_TARIFF-008",
+   "notices": [
+    "품목분류 변경고시 결정은 자동 추출값이며 결정 상태(삭제·재변경)를 함께 확인해야 합니다.",
+    "관세율은 2026년 적용분이며 거래별 적용 조건은 판정하지 않습니다."
+   ],
+   "tariff_as_of": "20261218"
+  },
+  {
+   "id": "KQ-TARIFF-006",
+   "kind": "TARIFF",
+   "group": "분류 + 관세율",
+   "type": "분류 + 관세율",
+   "level": "보통",
+   "question": "자동차 회사 로고를 새긴 지름 약 6cm 플라스틱 휠 허브캡(알루미늄 커버 접착)을 2026년 12월 18일 한국으로 수입하면 HS 번호와 기본세율·WTO협정세율은 얼마인가요?",
+   "countries": [
+    "KOR"
+   ],
+   "rules": [],
+   "hold_expected": "NO",
+   "expected_status": "ANSWERED",
+   "support_scope": "SUPPORTED",
+   "applicable_packages": [
+    "simple",
+    "simple_graph",
+    "simple_project",
+    "simple_project_graph"
+   ],
+   "as_of": "20261221",
+   "dataset_version": "kind-1.0",
+   "human_review": {
+    "status": "PENDING"
+   },
+   "expected_answer": "결정사례 연번 75(제2011-35호)는 '자동차 휠용 Hub Cap'을 HS 8708.70(제8708호 부분품과 부속품(제8701호부터 제8705호까지의 차량용으로 한정한다) > 로드 휠(road wheel)과 그 부분품ㆍ부속품)로 분류했습니다. 결정 이유(원문, 공백 제거): 본물품은관세율표제8708.70호의‘로드휠의부분품과부속품’에해당(2011년제4회관세품목분류위원회결정사항) 2026년 12월 18일 한국 수입 세율(골든셋 V2 GD-HS_TARIFF-009): 8708700000: 기본 8%, WTO 13%",
+   "expected_codes": [
+    "870870"
+   ],
+   "expected_headings": [
+    "8708"
+   ],
+   "expected_hsk10": [
+    "8708700000"
+   ],
+   "allowed_codes": [],
+   "previous_codes": [
+    "392690"
+   ],
+   "decision_entries": [
+    75
+   ],
+   "evidence": [
+    {
+     "doc_id": "20261211_000001",
+     "loc_no": 854,
+     "locator": "연번 75 (106~107쪽)",
+     "source_artifact": "20261211_000017",
+     "role": "DECISION_TEXT"
+    }
+   ],
+   "result_type": "SINGLE_HS",
+   "expected_result": "SINGLE",
+   "expected_tariffs": [
+    {
+     "territory": "KOR",
+     "hs6": "870870",
+     "as_of": "20261218",
+     "national_codes": [
+      "8708700000"
+     ],
+     "basic_A": {
+      "8708700000": [
+       "8%"
+      ]
+     },
+     "wto_C": {
+      "8708700000": [
+       "13%"
+      ]
+     }
+    }
+   ],
+   "estimated_calls_per_run": {
+    "simple": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_graph": {
+     "chat": 3,
+     "embedding": 1
+    },
+    "simple_project": {
+     "chat": 8,
+     "embedding": 1
+    },
+    "simple_project_graph": {
+     "chat": 8,
+     "embedding": 1
+    }
+   },
+   "source": "SNAPSHOT_20261221 + GOLDEN_V2:GD-HS_TARIFF-009",
+   "notices": [
+    "품목분류 변경고시 결정은 자동 추출값이며 결정 상태(삭제·재변경)를 함께 확인해야 합니다.",
+    "관세율은 2026년 적용분이며 거래별 적용 조건은 판정하지 않습니다."
+   ],
+   "tariff_as_of": "20261218"
+  }
+ ]
+}

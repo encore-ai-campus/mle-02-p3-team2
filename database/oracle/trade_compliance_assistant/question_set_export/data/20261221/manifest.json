@@ -1,0 +1,430 @@
+{
+  "extracted_at": "2026-12-21T13:44:42.712000+09:00",
+  "database": {
+    "user": "ACADEMY_USER",
+    "db_unique_name": "fceqe06e"
+  },
+  "files": {
+    "01_clsf_dcsn.csv": {
+      "row_count": 685,
+      "select_count": 685,
+      "expected_row_count": 685,
+      "expected_count_match": true,
+      "count_match": true,
+      "columns": [
+        "CLSF_DCSN_ID",
+        "CUSTOMS_TERRITORY_KIND_CD",
+        "CUSTOMS_TERRITORY_ID",
+        "DATA_SOURCE_ID",
+        "DCSN_KEY",
+        "DCSN_KIND_CD",
+        "NOTICE_ENTRY_NO",
+        "GOODS_NO",
+        "GOODS_UNIT_CD",
+        "DCSN_REF_NO",
+        "PRIOR_REF_NO",
+        "MEETING_LABEL",
+        "AGENCY_NM",
+        "DECIDED_ON",
+        "DCSN_STATUS_CD",
+        "SUCCESSOR_ENTRY_RAW",
+        "ITEM_NM",
+        "GOODS_FORM_CD",
+        "HEADING_RESULT_CD",
+        "REVIEW_STATE",
+        "APPLY_RULE_TEXT",
+        "GOODS_DESC",
+        "DCSN_REASON",
+        "PUBLISHED_ON",
+        "STATUS_CHANGED_ON",
+        "VALID_START_DATE",
+        "VALID_END_DATE"
+      ],
+      "sha256": "3f27084902f44048b958f14817e9ccc6973134a4d9e6878f3c09b58573fb28ef"
+    },
+    "02_clsf_dcsn_item.csv": {
+      "row_count": 1586,
+      "select_count": 1586,
+      "expected_row_count": 1586,
+      "expected_count_match": true,
+      "count_match": true,
+      "columns": [
+        "CLSF_DCSN_ID",
+        "ITEM_NO",
+        "TERRITORY_KIND_CD",
+        "TERRITORY_ID",
+        "HS_EDITION_ID",
+        "HS_CD",
+        "ITEM_SCOPE_CD",
+        "COMPONENT_NO",
+        "ALTERNATIVE_NO",
+        "CD_ROLE_CD",
+        "COMPONENT_NM",
+        "ROLE_CD",
+        "HS_CD_RAW",
+        "CD_BASIS_RAW",
+        "HS6_CD",
+        "CURRENT_MATCH_CD",
+        "COMPONENT_DESC",
+        "CONDITION_TEXT",
+        "BASIS_TEXT"
+      ],
+      "sha256": "669de877d2e1dbb4a7dc7c87ca95d8df618a6347e61238c4ee8eae47a07e6194"
+    },
+    "03_clsf_dcsn_evd.csv": {
+      "row_count": 685,
+      "select_count": 685,
+      "expected_row_count": 685,
+      "expected_count_match": true,
+      "count_match": true,
+      "columns": [
+        "CLSF_DCSN_ID",
+        "EVD_NO",
+        "ITEM_NO",
+        "DOC_ID",
+        "LOC_NO",
+        "EVD_ROLE",
+        "SOURCE_ARTIFACT_ID",
+        "PAGE_NO",
+        "LOC_KIND",
+        "SOURCE_LOCATOR",
+        "START_OFFSET",
+        "END_OFFSET",
+        "LOCATION_BODY"
+      ],
+      "sha256": "bf0ad37e9cf8345fcdde5d0f5bdb60a744a017c28e2d638f048a6172783d9f04"
+    },
+    "04_doc.csv": {
+      "row_count": 2,
+      "select_count": 2,
+      "expected_row_count": 2,
+      "expected_count_match": true,
+      "count_match": true,
+      "columns": [
+        "DOC_ID",
+        "DATA_SOURCE_ID",
+        "DOC_KEY",
+        "DOC_KIND",
+        "TITLE",
+        "ISSUER_NM",
+        "CANONICAL_URL",
+        "SOURCE_REVISION_REF",
+        "EVENT_DATE",
+        "SOURCE_UPDATED_AT",
+        "BODY_HASH",
+        "EXTRACTION_VERSION",
+        "PROCESS_STATE",
+        "PROMULGATED_DATE",
+        "VALID_START_DATE",
+        "VALID_END_DATE",
+        "BODY_LENGTH"
+      ],
+      "sha256": "30a15524afb20a21dec524329a51ff4b476effe0bbdcf9d2e3f0d5fc7e66d13b"
+    },
+    "05_doc_loc.csv": {
+      "row_count": 2469,
+      "select_count": 2469,
+      "expected_row_count": 2469,
+      "expected_count_match": true,
+      "count_match": true,
+      "columns": [
+        "DOC_ID",
+        "LOC_NO",
+        "PARENT_LOC_NO",
+        "SOURCE_ARTIFACT_ID",
+        "PAGE_NO",
+        "LOC_KIND",
+        "SOURCE_LOCATOR",
+        "START_OFFSET",
+        "END_OFFSET",
+        "VALID_START_DATE",
+        "VALID_END_DATE",
+        "DOC_KIND",
+        "LOC_BODY"
+      ],
+      "sha256": "f3ef140f65b34474c6b561cbecf41c4ad16a3cf83fc921c7b7f4490b00fc444d"
+    },
+    "06_rule_units.csv": {
+      "row_count": 109,
+      "select_count": 109,
+      "expected_row_count": null,
+      "expected_count_match": true,
+      "count_match": true,
+      "columns": [
+        "DOC_ID",
+        "LOC_NO",
+        "LOC_KIND",
+        "UNIT_LOCATOR",
+        "PAGE_NO",
+        "START_OFFSET",
+        "END_OFFSET",
+        "SOURCE_ARTIFACT_ID",
+        "UNIT_BODY",
+        "CHUNK_COUNT",
+        "CHUNK_NOS",
+        "UNIT_TEXT_FROM_CHUNKS"
+      ],
+      "sha256": "6eb94a004de582779db7b46dcad1108f7e4b01e8c14295593539226c8938a3b8"
+    },
+    "07_sem_chunks.csv": {
+      "row_count": 887,
+      "select_count": 887,
+      "expected_row_count": 887,
+      "expected_count_match": true,
+      "count_match": true,
+      "columns": [
+        "DOC_ID",
+        "SEM_CHUNK_NO",
+        "DOC_KIND",
+        "START_OFFSET",
+        "END_OFFSET",
+        "TOKEN_COUNT",
+        "FIRST_LOC_NO",
+        "LAST_LOC_NO",
+        "FIRST_LOCATOR",
+        "LAST_LOCATOR",
+        "UNIT_LOCATOR",
+        "CLSF_DCSN_ID",
+        "SOURCE_ARTIFACT_ID",
+        "CHUNK_BODY"
+      ],
+      "sha256": "613601aa3bef4fecb57ec5da0da68352f9edb873991a63d7fb4c60d74bb4345c"
+    },
+    "08_hs_edition.csv": {
+      "row_count": 4,
+      "select_count": 4,
+      "expected_row_count": 13,
+      "expected_count_match": false,
+      "count_match": true,
+      "columns": [
+        "TERRITORY_KIND_CD",
+        "TERRITORY_ID",
+        "HS_EDITION_ID",
+        "SCHEME_CD",
+        "EDITION_KEY",
+        "EDITION_LABEL",
+        "VALID_START_DATE",
+        "VALID_END_DATE"
+      ],
+      "sha256": "f983e991dbdc846bc75670719379fd68a73009e38a04acff9f46f4fdbbd3d9a6"
+    },
+    "09_hs_cd.csv": {
+      "row_count": 28393,
+      "select_count": 28393,
+      "expected_row_count": null,
+      "expected_count_match": true,
+      "count_match": true,
+      "columns": [
+        "TERRITORY_KIND_CD",
+        "TERRITORY_ID",
+        "HS_EDITION_ID",
+        "SCHEME_CD",
+        "EDITION_LABEL",
+        "EDITION_START",
+        "EDITION_END",
+        "HS_CD",
+        "HS_CD_LENGTH",
+        "PARENT_HS_CD",
+        "NM_KO",
+        "NM_EN",
+        "VALID_START_DATE",
+        "VALID_END_DATE",
+        "CURRENT_EDITION_YN",
+        "EVD_ARTIFACT_IDS"
+      ],
+      "sha256": "5619b693fed0c7846689f34d22a16f6175e3d23972b16eacc441aef225f7ccb0"
+    },
+    "10_cmn_cd.csv": {
+      "row_count": 328,
+      "select_count": 328,
+      "expected_row_count": 312,
+      "expected_count_match": false,
+      "count_match": true,
+      "columns": [
+        "CMN_CD_GRP_ID",
+        "CMN_CD_GRP_NM",
+        "CMN_CD",
+        "CMN_CD_NM",
+        "CMN_CD_DESC",
+        "SORT_NO",
+        "VALID_START_DATE",
+        "VALID_END_DATE"
+      ],
+      "sha256": "dec9d1db3926bf829d82dc8a75124b632cc26303e87f927da8fa3a85d577a689"
+    },
+    "11_data_usage.csv": {
+      "row_count": 14,
+      "select_count": 14,
+      "expected_row_count": null,
+      "expected_count_match": true,
+      "count_match": true,
+      "columns": [
+        "SOURCE_ARTIFACT_ID",
+        "DATA_KIND_CD",
+        "USAGE_NO",
+        "LOAD_STATE_CD",
+        "DATA_USAGE_CD",
+        "RELEASE_KEY",
+        "SOURCE_AS_OF",
+        "SQL_ALLOWED",
+        "RAG_ALLOWED",
+        "EMBEDDING_ALLOWED",
+        "FILE_NM",
+        "DATA_SOURCE_ID",
+        "USAGE_REASON",
+        "USAGE_COND"
+      ],
+      "sha256": "dfa64720ae3f89326f6b7fd0c2e32e654e19595dc43e5879b332021216c1365e"
+    }
+  },
+  "documents_full": {
+    "20261211_000001.txt": {
+      "char_count": 507733,
+      "sha256": "ab0db64a4bd40e1c14e95f2364adc979979c7aba09531c4fe310dc42f69fbe30"
+    },
+    "20261211_000002.txt": {
+      "char_count": 472483,
+      "sha256": "920eb6b8a87394d57be9ad5a62681063427e6e1e653ed07eb8df9eb3db06c5ce"
+    }
+  },
+  "validation": {
+    "csv_count_equals_select_count": true,
+    "file_row_counts": {
+      "01_clsf_dcsn.csv": {
+        "csv_rows": 685,
+        "select_count": 685,
+        "passed": true
+      },
+      "02_clsf_dcsn_item.csv": {
+        "csv_rows": 1586,
+        "select_count": 1586,
+        "passed": true
+      },
+      "03_clsf_dcsn_evd.csv": {
+        "csv_rows": 685,
+        "select_count": 685,
+        "passed": true
+      },
+      "04_doc.csv": {
+        "csv_rows": 2,
+        "select_count": 2,
+        "passed": true
+      },
+      "05_doc_loc.csv": {
+        "csv_rows": 2469,
+        "select_count": 2469,
+        "passed": true
+      },
+      "06_rule_units.csv": {
+        "csv_rows": 109,
+        "select_count": 109,
+        "passed": true
+      },
+      "07_sem_chunks.csv": {
+        "csv_rows": 887,
+        "select_count": 887,
+        "passed": true
+      },
+      "08_hs_edition.csv": {
+        "csv_rows": 4,
+        "select_count": 4,
+        "passed": true
+      },
+      "09_hs_cd.csv": {
+        "csv_rows": 28393,
+        "select_count": 28393,
+        "passed": true
+      },
+      "10_cmn_cd.csv": {
+        "csv_rows": 328,
+        "select_count": 328,
+        "passed": true
+      },
+      "11_data_usage.csv": {
+        "csv_rows": 14,
+        "select_count": 14,
+        "passed": true
+      }
+    },
+    "item_decision_ids_all_in_decisions": true,
+    "item_decision_ids_missing_count": 0,
+    "evidence_decision_ids_all_in_decisions": true,
+    "evidence_decision_ids_missing_count": 0,
+    "decision_text_evidence_exactly_one_per_decision": true,
+    "decision_text_evidence_zero_count": 0,
+    "decision_text_evidence_multiple_count": 0,
+    "rule_chunks_without_unit_count": 0,
+    "rule_chunks_in_multiple_units_count": 0,
+    "doc_loc_prefix_matches_oracle_count": 2469,
+    "doc_loc_prefix_mismatch_count": 0
+  },
+  "distribution": {
+    "01_dcsn_kind_cd": {
+      "CHANGE_NOTICE": 685
+    },
+    "01_dcsn_status_cd": {
+      "ACTIVE": 680,
+      "DELETED": 1,
+      "REPLACED": 4
+    },
+    "01_heading_result_cd": {
+      "UNVERIFIED": 685
+    },
+    "01_goods_form_cd": {
+      "UNVERIFIED": 685
+    },
+    "01_review_state": {
+      "AUTO_EXTRACTED": 662,
+      "NEEDS_REVIEW": 23
+    },
+    "02_cd_role_cd": {
+      "DECIDED": 740,
+      "PREVIOUS": 846
+    },
+    "02_item_scope_cd": {
+      "WHOLE": 1586
+    },
+    "02_current_match_cd": {
+      "EXACT": 1253,
+      "HS6_ONLY": 177,
+      "NOT_FOUND": 156
+    },
+    "05_doc_kind_by_loc_kind": {
+      "CLASSIFICATION_DECISION×PAGE": 779,
+      "CLASSIFICATION_DECISION×SECTION": 680,
+      "CLASSIFICATION_DECISION×TABLE": 408,
+      "CLASSIFICATION_RULE×ARTICLE": 7,
+      "CLASSIFICATION_RULE×NOTE": 493,
+      "CLASSIFICATION_RULE×SECTION": 102
+    },
+    "06_rule_unit_count": 109,
+    "06_first_10_unit_locators": [
+      "해석에 관한 통칙 제1호",
+      "해석에 관한 통칙 제2호",
+      "해석에 관한 통칙 제3호",
+      "해석에 관한 통칙 제4호",
+      "해석에 관한 통칙 제5호",
+      "해석에 관한 통칙 제6호",
+      "해석에 관한 통칙 제7호",
+      "제1부 주",
+      "제1류 주",
+      "제2류 주"
+    ],
+    "09_edition_counts": {
+      "20261211_000001": 7962,
+      "20261211_000002": 20431
+    },
+    "09_hs_cd_length_counts": {
+      "10": 11327,
+      "2": 194,
+      "4": 2456,
+      "5": 2048,
+      "6": 11226,
+      "7": 52,
+      "8": 918,
+      "9": 172
+    },
+    "03_location_body_length_min": 97,
+    "03_location_body_length_max": 3674
+  }
+}

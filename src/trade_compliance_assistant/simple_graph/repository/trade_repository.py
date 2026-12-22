@@ -234,6 +234,43 @@ class TradeRepository:
         log_cypher_result(statement_id, len(rows), (perf_counter() - started) * 1000)                                                     # 결과 건수와 경과 시간 로그
         return rows
 
+
+    # ==============================================================
+    # 세관장 확인 대상(수입 요건)을 HS 6자리 앞자리로 읽는다. imex 는 수집 때 넘긴 수출입 구분 코드(기본 2)
+    # 반환 {HS 6자리: {"checked": 조회한 10자리 번호 수, "items": 요건 행 목록}}. 노드가 없으면 checked 0
+    # ==============================================================
+    def customs_confirm(self, hs6_codes: list[str], imex: str = "2") -> dict[str, dict]:
+        rows = self.select("select_customs_confirm", {"hs6_codes": list(dict.fromkeys(hs6_codes)), "imex": imex})
+        return {row["hs6"]: {"checked": row["checked"], "items": [item for item in row["items"] if item.get("hs_cd")]} for row in rows}
+
+    # ==============================================================
+    # HS 6자리 아래 한국 10자리 세번과 품명 (HS_CODE 정책이 허용한 원천, 기준일 판본 하나)
+    # 반환 {HS 6자리: [{"code": 10자리, "name": 품명}]}. 그래프에 없는 6자리는 빈 목록
+    # ==============================================================
+    def national_codes(self, policy: DataUsagePolicy, hs6_codes: list[str], as_of: str | None = None) -> dict[str, list[dict]]:
+        codes: list[str] = list(dict.fromkeys(code for code in hs6_codes if len(code) == 6))                                              # 6자리만, 순서 유지·중복 제거
+        found: dict[str, list[dict]] = {code: [] for code in codes}                                                                       # 6자리마다 빈 목록으로 시작
+        if not codes:                                                                                                                     # 조회할 번호가 없으면
+            return found                                                                                                                  # Neo4j 를 부르지 않고 반환
+        for row in self.select("select_national_codes", {"artifact_ids": policy.allowed(HS_CODE, SQL_PATH, RAG_PATH), "hs6_codes": codes,  # 정책 허용 품명 파일·6자리 목록
+                                                         "as_of_date": as_of or today_text()}):
+            found.setdefault(row["hs6"], []).append({"code": row["hs_code"], "name": row["name_ko"] or ""})                               # 6자리별로 {10자리, 품명} 누적
+        return found                                                                                                                      # {hs6: [{code, name}]}
+
+    # ==============================================================
+    # 호(4자리) 아래 한국 HSK 6자리와 품명·5자리 묶음 이름 (HS_CODE 정책이 허용한 원천, 기준일 판본 하나)
+    # 반환 {호 4자리: [{"code": 6자리, "name": 품명, "group": 5자리 묶음 이름 또는 ""}]}
+    # ==============================================================
+    def heading_sixes(self, policy: DataUsagePolicy, headings: list[str], as_of: str | None = None) -> dict[str, list[dict]]:
+        codes: list[str] = list(dict.fromkeys(code for code in headings if len(code) == 4))                                               # 4자리만, 순서 유지·중복 제거
+        found: dict[str, list[dict]] = {code: [] for code in codes}                                                                       # 호마다 빈 목록으로 시작
+        if not codes:                                                                                                                     # 조회할 호가 없으면
+            return found                                                                                                                  # Neo4j 를 부르지 않고 반환
+        for row in self.select("select_heading_sixes", {"artifact_ids": policy.allowed(HS_CODE, SQL_PATH, RAG_PATH), "headings": codes,   # 정책 허용 품명 파일·호 목록
+                                                        "as_of_date": as_of or today_text()}):
+            found.setdefault(row["heading"], []).append({"code": row["hs6"], "name": row["name_ko"] or "", "group": row["group_name_ko"] or ""})  # 호별로 {6자리, 품명, 묶음 이름} 누적
+        return found                                                                                                                      # {호: [{code, name, group}]}
+
     # ==============================================================
     # 영역 코드 -> 한글 이름(없으면 영문), 출처 키 -> 표시 정보. 요청 안에서 한 번만 조회
     # ==============================================================

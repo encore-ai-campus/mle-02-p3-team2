@@ -97,6 +97,8 @@ class AgentLogEntry(TypedDict):
     traversals: NotRequired[list[str]]                                                   # 계획이 지정한 탐색 이름
     start_entries: NotRequired[list[int]]                                                # 탐색을 시작한 결정 연번
     paths: NotRequired[dict[str, int]]                                                   # 탐색 이름별로 찾은 경로 수
+    early: NotRequired[bool]                                                             # 미리 시작한 결과를 씀 (질문 분석은 입력 검사와, 규정 단계는 근거 검색과 함께)
+    reused: NotRequired[bool]                                                            # 이어서 답하는 차례에 앞 차례의 결과를 다시 씀 (근거 검색·그래프)
 
 
 # ==============================================================
@@ -110,6 +112,23 @@ class LlmUsage(TypedDict):
     calls: int                                                                           # 완료한 채팅 모델 호출 수
     input_tokens: int                                                                    # 입력 토큰 합계
     output_tokens: int                                                                   # 출력 토큰 합계
+
+
+# ==============================================================
+# 이어서 답하는 차례에 다시 쓸 앞 차례의 근거 검색·그래프 결과
+# Workflow.run 이 결과에 덧붙이고, 화면은 같은 상담에서 이어서 답할 때 그대로 돌려준다.
+# 다시 쓸지는 Workflow 가 정한다(같은 정책·같은 검색 계획·같은 물품일 때만).
+# ==============================================================
+class SearchReuse(TypedDict):
+
+    # ==============================================================
+    # 멤버 변수 (딕셔너리 키)
+    # ==============================================================
+    signature: str                                                                       # 검색할 때의 데이터 사용 정책 서명
+    analysis: dict                                                                       # 검색할 때의 질문 분석 (물품이 같은지 비교하는 기준)
+    plan: dict                                                                           # 검색할 때의 계획 값 중 검색 결과를 바꾸는 것
+    retrieval: dict                                                                      # Retrieval Agent 결과 (evidence·code_names·chunk_hits·target_candidates)
+    graph: dict | None                                                                   # Graph Agent 결과 (graph·graph_documents·그래프 몫 code_names·gaps). 탐색하지 않았으면 None
 
 
 # ==============================================================
@@ -186,6 +205,7 @@ class TradeState(TypedDict, total=False):
     agent_log: Annotated[list[AgentLogEntry], operator.add]                              # 배정 이유·실행 시간·변경 필드를 누적
     # Workflow.run 이 마지막에 덧붙이는 값
     llm_usage: LlmUsage                                                                  # 요청 전체의 채팅 모델 호출 수와 입출력 토큰(Workflow.run 이 완료 뒤 덧붙임)
+    search_reuse: SearchReuse | None                                                     # 다음 차례가 다시 쓸 이번 차례의 근거 검색·그래프 결과 (차단·범위 밖이면 None)
 
 
 # ==============================================================

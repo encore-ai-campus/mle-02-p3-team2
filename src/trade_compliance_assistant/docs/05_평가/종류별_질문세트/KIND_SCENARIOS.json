@@ -1,0 +1,2059 @@
+{
+ "version": "kind-1.0-draft",
+ "as_of": "20261221",
+ "status": "여러 차례 대화 시나리오 (사람 검토 전 초안)",
+ "how_to_run": "화면: 질문 종류에서 고른 뒤 자동 답 보내기 / CLI: cli_final 의 질문과 --fact 들로 마지막 차례를 재현",
+ "scenarios": [
+  {
+   "id": "KQ-CONV-001",
+   "kind": "CONVERSATION",
+   "group": "연속형 대화 (빠진 사실 자동 답)",
+   "theme": "",
+   "first_question": "후드 달린 남성용 긴 가디건은 어떤 HS 번호인가요?",
+   "turns": [
+    {
+     "no": 1,
+     "action": "say",
+     "text": "메리야스 편물(니트)로 만든 옷이에요.",
+     "expect": [
+      "FACT"
+     ],
+     "grounded": true,
+     "note": ""
+    },
+    {
+     "no": 2,
+     "action": "say",
+     "text": "앞이 지퍼로 완전히 열리고, 소매 끝과 밑단을 조여 놨어요.",
+     "expect": [
+      "FACT"
+     ],
+     "grounded": true,
+     "note": ""
+    },
+    {
+     "no": 3,
+     "action": "say",
+     "text": "기장은 엉덩이선을 덮고 겉감은 면 100%예요.",
+     "expect": [
+      "FACT"
+     ],
+     "grounded": true,
+     "note": ""
+    }
+   ],
+   "expected_first_turn": {
+    "allowed_codes": [
+     "611020",
+     "611420"
+    ],
+    "note": "첫 질문에는 갈림 사실이 없어 후보를 여럿 내거나 갈림 질문을 해도 된다. 이전 분류도 허용 후보로 둔다."
+   },
+   "expected_final": {
+    "codes": [
+     "611420"
+    ],
+    "headings": [
+     "6114"
+    ],
+    "chapters": [
+     "61"
+    ],
+    "hsk10": [
+     "6114200000"
+    ],
+    "answer": "결정사례 연번 67(제2011-34호)는 '롱 후드 가디건'을 HS 6114.20(제6114호 그 밖의 의류(메리야스 편물이나 뜨개질 편물로 한정한다) > 면으로 만든 것)로 분류했습니다. 결정 이유(원문, 공백 제거): 본물품은관세율표제6110호의‘카디건과이와유사한의류’에해당하지않음(2011년제3회관세품목분류위원회결정사항)"
+   },
+   "previous_codes": [
+    "611020"
+   ],
+   "decision_entries": [
+    67
+   ],
+   "evidence": [
+    {
+     "doc_id": "20261211_000001",
+     "loc_no": 846,
+     "locator": "연번 67 (99쪽)",
+     "source_artifact": "20261211_000017",
+     "role": "DECISION_TEXT"
+    }
+   ],
+   "expected_behavior": [
+    "자동 답이 모두 들어오면 결정사례의 호로 좁혀진다."
+   ],
+   "cli_final": {
+    "question": "후드 달린 남성용 긴 가디건은 어떤 HS 번호인가요?",
+    "facts": [
+     "메리야스 편물(니트)로 만든 옷이에요.",
+     "앞이 지퍼로 완전히 열리고, 소매 끝과 밑단을 조여 놨어요.",
+     "기장은 엉덩이선을 덮고 겉감은 면 100%예요."
+    ],
+    "reject_chapters": []
+   },
+   "applicable_packages": [
+    "simple",
+    "simple_graph",
+    "simple_project",
+    "simple_project_graph"
+   ],
+   "as_of": "20261221",
+   "source": "SNAPSHOT_20261221",
+   "human_review": {
+    "status": "PENDING"
+   }
+  },
+  {
+   "id": "KQ-CONV-002",
+   "kind": "CONVERSATION",
+   "group": "연속형 대화 (빠진 사실 자동 답)",
+   "theme": "",
+   "first_question": "아기 그네는 어떤 HS 번호로 분류하나요?",
+   "turns": [
+    {
+     "no": 1,
+     "action": "say",
+     "text": "철제 프레임에 아기 의자가 달려 있어요.",
+     "expect": [
+      "FACT"
+     ],
+     "grounded": true,
+     "note": ""
+    },
+    {
+     "no": 2,
+     "action": "say",
+     "text": "전동 모터로 의자가 앞뒤로 저절로 움직이고 속도를 5단계로 조절해요.",
+     "expect": [
+      "FACT"
+     ],
+     "grounded": true,
+     "note": ""
+    },
+    {
+     "no": 3,
+     "action": "say",
+     "text": "음악이 나오고 치발기 장난감도 달려 있어요.",
+     "expect": [
+      "FACT"
+     ],
+     "grounded": true,
+     "note": ""
+    }
+   ],
+   "expected_first_turn": {
+    "allowed_codes": [
+     "940171",
+     "950699"
+    ],
+    "note": "첫 질문에는 갈림 사실이 없어 후보를 여럿 내거나 갈림 질문을 해도 된다. 이전 분류도 허용 후보로 둔다."
+   },
+   "expected_final": {
+    "codes": [
+     "940171"
+    ],
+    "headings": [
+     "9401"
+    ],
+    "chapters": [
+     "94"
+    ],
+    "hsk10": [
+     "9401719000"
+    ],
+    "answer": "결정사례 연번 56(제2010-37호)는 'Link-A-Doos Take Along Swing;C2119'을 HS 9401.71(제9401호 의자(침대로 겸용할 수 있는지에 상관없으며 제9402호의 것은 제외한다)… > 의자의 속ㆍ용수철ㆍ커버 등을 댄 것)로 분류했습니다. 결정 이유(원문, 공백 제거): 의자에해당함(2010년제2회관세품목분류위원회결정사항)"
+   },
+   "previous_codes": [
+    "950699"
+   ],
+   "decision_entries": [
+    56
+   ],
+   "evidence": [
+    {
+     "doc_id": "20261211_000001",
+     "loc_no": 835,
+     "locator": "연번 56 (88~89쪽)",
+     "source_artifact": "20261211_000017",
+     "role": "DECISION_TEXT"
+    }
+   ],
+   "expected_behavior": [
+    "자동 답이 모두 들어오면 결정사례의 호로 좁혀진다."
+   ],
+   "cli_final": {
+    "question": "아기 그네는 어떤 HS 번호로 분류하나요?",
+    "facts": [
+     "철제 프레임에 아기 의자가 달려 있어요.",
+     "전동 모터로 의자가 앞뒤로 저절로 움직이고 속도를 5단계로 조절해요.",
+     "음악이 나오고 치발기 장난감도 달려 있어요."
+    ],
+    "reject_chapters": []
+   },
+   "applicable_packages": [
+    "simple",
+    "simple_graph",
+    "simple_project",
+    "simple_project_graph"
+   ],
+   "as_of": "20261221",
+   "source": "SNAPSHOT_20261221",
+   "human_review": {
+    "status": "PENDING"
+   }
+  },
+  {
+   "id": "KQ-CONV-003",
+   "kind": "CONVERSATION",
+   "group": "연속형 대화 (빠진 사실 자동 답)",
+   "theme": "",
+   "first_question": "단백질 보충용 파우더는 어떤 HS 번호인가요?",
+   "turns": [
+    {
+     "no": 1,
+     "action": "say",
+     "text": "대두분리단백질이 75.05%, 농축유청단백질이 24.50%예요.",
+     "expect": [
+      "FACT"
+     ],
+     "grounded": true,
+     "note": ""
+    },
+    {
+     "no": 2,
+     "action": "say",
+     "text": "바닐라 향료와 이산화규소를 섞어 조제한 분말이에요.",
+     "expect": [
+      "FACT"
+     ],
+     "grounded": true,
+     "note": ""
+    }
+   ],
+   "expected_first_turn": {
+    "allowed_codes": [
+     "210610",
+     "210690"
+    ],
+    "note": "첫 질문에는 갈림 사실이 없어 후보를 여럿 내거나 갈림 질문을 해도 된다. 이전 분류도 허용 후보로 둔다."
+   },
+   "expected_final": {
+    "codes": [
+     "210610"
+    ],
+    "headings": [
+     "2106"
+    ],
+    "chapters": [
+     "21"
+    ],
+    "hsk10": [
+     "2106109020"
+    ],
+    "answer": "결정사례 연번 566(제2024-17호)는 'Whey'을 HS 2106.10(제2106호 따로 분류되지 않은 조제 식료품 > 단백질 농축물과 텍스처화한(textured) 단백질계 물질)로 분류했습니다. 결정 이유(원문, 공백 제거): 향료가첨가된단백질함량99%이상인분말상의조제식료품은제2106호의조제식료품중단백질농축물로보아제2106.10-9020호에분류(WCO제70차HS위원회승인된HS분류의견서(’22.9월)및제2024년제1회품목분류위원회결정사항)"
+   },
+   "previous_codes": [
+    "210690"
+   ],
+   "decision_entries": [
+    566
+   ],
+   "evidence": [
+    {
+     "doc_id": "20261211_000001",
+     "loc_no": 1675,
+     "locator": "연번 566 (653~654쪽)",
+     "source_artifact": "20261211_000017",
+     "role": "DECISION_TEXT"
+    }
+   ],
+   "expected_behavior": [
+    "자동 답이 모두 들어오면 결정사례의 호로 좁혀진다."
+   ],
+   "cli_final": {
+    "question": "단백질 보충용 파우더는 어떤 HS 번호인가요?",
+    "facts": [
+     "대두분리단백질이 75.05%, 농축유청단백질이 24.50%예요.",
+     "바닐라 향료와 이산화규소를 섞어 조제한 분말이에요."
+    ],
+    "reject_chapters": []
+   },
+   "applicable_packages": [
+    "simple",
+    "simple_graph",
+    "simple_project",
+    "simple_project_graph"
+   ],
+   "as_of": "20261221",
+   "source": "SNAPSHOT_20261221",
+   "human_review": {
+    "status": "PENDING"
+   }
+  },
+  {
+   "id": "KQ-CONV-004",
+   "kind": "CONVERSATION",
+   "group": "연속형 대화 (빠진 사실 자동 답)",
+   "theme": "",
+   "first_question": "편물 원단으로 만든 겉옷은 어떤 HS 번호로 분류하나요?",
+   "turns": [
+    {
+     "no": 1,
+     "action": "say",
+     "text": "원단이 플라스틱, 편물, 파일 편물로 구성돼 있어요.",
+     "expect": [
+      "FACT"
+     ],
+     "grounded": true,
+     "note": ""
+    },
+    {
+     "no": 2,
+     "action": "say",
+     "text": "그 원단은 플라스틱을 입힌 제5903호 원단이에요.",
+     "expect": [
+      "FACT"
+     ],
+     "grounded": true,
+     "note": ""
+    }
+   ],
+   "expected_first_turn": {
+    "allowed_codes": [
+     "610230",
+     "611300"
+    ],
+    "note": "첫 질문에는 갈림 사실이 없어 후보를 여럿 내거나 갈림 질문을 해도 된다. 이전 분류도 허용 후보로 둔다."
+   },
+   "expected_final": {
+    "codes": [
+     "611300"
+    ],
+    "headings": [
+     "6113"
+    ],
+    "chapters": [
+     "61"
+    ],
+    "hsk10": [
+     "6113001000"
+    ],
+    "answer": "결정사례 연번 638(제2025-41호)는 'Garments, made up of knitted fabrics'을 HS 6113.00(제6113호 의류(제5903호ㆍ제5906호ㆍ제5907호에 해당하는 메리야스 편물이나 … > 의류(제5903호ㆍ제5906호ㆍ제5907호에 해당하는 메리야스 편물이나 뜨개질 편물로 한정한다))로 분류했습니다. 결정 이유(원문, 공백 제거): 제5903호의원단으로만든의류이므로제6113.00-1000호에분류(2025년제4회관세품목분류위원회결정사항)"
+   },
+   "previous_codes": [
+    "610230"
+   ],
+   "decision_entries": [
+    638
+   ],
+   "evidence": [
+    {
+     "doc_id": "20261211_000001",
+     "loc_no": 1779,
+     "locator": "연번 638 (730쪽)",
+     "source_artifact": "20261211_000017",
+     "role": "DECISION_TEXT"
+    }
+   ],
+   "expected_behavior": [
+    "자동 답이 모두 들어오면 결정사례의 호로 좁혀진다."
+   ],
+   "cli_final": {
+    "question": "편물 원단으로 만든 겉옷은 어떤 HS 번호로 분류하나요?",
+    "facts": [
+     "원단이 플라스틱, 편물, 파일 편물로 구성돼 있어요.",
+     "그 원단은 플라스틱을 입힌 제5903호 원단이에요."
+    ],
+    "reject_chapters": []
+   },
+   "applicable_packages": [
+    "simple",
+    "simple_graph",
+    "simple_project",
+    "simple_project_graph"
+   ],
+   "as_of": "20261221",
+   "source": "SNAPSHOT_20261221",
+   "human_review": {
+    "status": "PENDING"
+   }
+  },
+  {
+   "id": "KQ-CONV-005",
+   "kind": "CONVERSATION",
+   "group": "연속형 대화 (빠진 사실 자동 답)",
+   "theme": "",
+   "first_question": "스마트워치는 어떤 HS 번호인가요?",
+   "turns": [
+    {
+     "no": 1,
+     "action": "say",
+     "text": "1.3인치 OLED 터치스크린이 달린 스마트워치예요.",
+     "expect": [
+      "FACT"
+     ],
+     "grounded": true,
+     "note": ""
+    },
+    {
+     "no": 2,
+     "action": "say",
+     "text": "시계줄이나 클립으로 손목이나 벨트에 고정해서 써요.",
+     "expect": [
+      "FACT"
+     ],
+     "grounded": true,
+     "note": ""
+    },
+    {
+     "no": 3,
+     "action": "say",
+     "text": "무선으로 신호를 주고받는 송수신 기능이 있어요.",
+     "expect": [
+      "FACT"
+     ],
+     "grounded": true,
+     "note": ""
+    }
+   ],
+   "expected_first_turn": {
+    "allowed_codes": [
+     "851762",
+     "910212"
+    ],
+    "note": "첫 질문에는 갈림 사실이 없어 후보를 여럿 내거나 갈림 질문을 해도 된다. 이전 분류도 허용 후보로 둔다."
+   },
+   "expected_final": {
+    "codes": [
+     "851762"
+    ],
+    "headings": [
+     "8517"
+    ],
+    "chapters": [
+     "85"
+    ],
+    "hsk10": [],
+    "answer": "결정사례 연번 207(제2015-33호)는 'SMART WATCH ; SONY MN2; 36mm x 36mm, tickness:8mm 등 2건'을 HS 8517.62(제8517호 전화기(셀룰러 통신망용이나 그 밖의 무선통신망용의 스마트폰과 그 밖의 전… > 음성ㆍ영상이나 그 밖의 자료의 수신용ㆍ변환용ㆍ송신용ㆍ재생용 기기[교환기와 라우팅(routing)기기를 포함한다])로 분류했습니다. 결정 이유(원문, 공백 제거): 본물품은관세율표제8517.62-6090호\"무선전화또는무선전신용수신기기를갖춘그밖의송신기기\"에해당(2015년제6회관세품목분류위원회결정사항)"
+   },
+   "previous_codes": [
+    "910212"
+   ],
+   "decision_entries": [
+    207
+   ],
+   "evidence": [
+    {
+     "doc_id": "20261211_000001",
+     "loc_no": 1042,
+     "locator": "연번 207 (250쪽)",
+     "source_artifact": "20261211_000017",
+     "role": "DECISION_TEXT"
+    }
+   ],
+   "expected_behavior": [
+    "자동 답이 모두 들어오면 결정사례의 호로 좁혀진다."
+   ],
+   "cli_final": {
+    "question": "스마트워치는 어떤 HS 번호인가요?",
+    "facts": [
+     "1.3인치 OLED 터치스크린이 달린 스마트워치예요.",
+     "시계줄이나 클립으로 손목이나 벨트에 고정해서 써요.",
+     "무선으로 신호를 주고받는 송수신 기능이 있어요."
+    ],
+    "reject_chapters": []
+   },
+   "applicable_packages": [
+    "simple",
+    "simple_graph",
+    "simple_project",
+    "simple_project_graph"
+   ],
+   "as_of": "20261221",
+   "source": "SNAPSHOT_20261221",
+   "human_review": {
+    "status": "PENDING"
+   }
+  },
+  {
+   "id": "KQ-CONV-006",
+   "kind": "CONVERSATION",
+   "group": "연속형 대화 (빠진 사실 자동 답)",
+   "theme": "",
+   "first_question": "화장할 때 쓰는 퍼프 기기는 어떤 HS 번호로 분류하나요?",
+   "turns": [
+    {
+     "no": 1,
+     "action": "say",
+     "text": "안에 모터가 있어서 진동을 만들어요.",
+     "expect": [
+      "FACT"
+     ],
+     "grounded": true,
+     "note": ""
+    },
+    {
+     "no": 2,
+     "action": "say",
+     "text": "그 진동으로 화장품을 피부에 고르게 바르고 밀착시켜요. 집에서 쓰는 미용기기예요.",
+     "expect": [
+      "FACT"
+     ],
+     "grounded": true,
+     "note": ""
+    }
+   ],
+   "expected_first_turn": {
+    "allowed_codes": [
+     "850980",
+     "854370"
+    ],
+    "note": "첫 질문에는 갈림 사실이 없어 후보를 여럿 내거나 갈림 질문을 해도 된다. 이전 분류도 허용 후보로 둔다."
+   },
+   "expected_final": {
+    "codes": [
+     "850980"
+    ],
+    "headings": [
+     "8509"
+    ],
+    "chapters": [
+     "85"
+    ],
+    "hsk10": [
+     "8509809000"
+    ],
+    "answer": "결정사례 연번 432(제2021-52호)는 '화장용 진동퍼프 등 2건'을 HS 8509.80(제8509호 전기기계식의 가정용 기기(전동기를 갖춘 것으로 한정하며, 제8508호의 … > 그 밖의 기기)로 분류했습니다. 결정 이유(원문, 공백 제거): 모터의진동(vibrating)이제품의기능수행에직접적으로작용하므로제8509.80-9000호로분류(제2021년제2회관세품목분류위원회결정사항)"
+   },
+   "previous_codes": [
+    "854370"
+   ],
+   "decision_entries": [
+    432
+   ],
+   "evidence": [
+    {
+     "doc_id": "20261211_000001",
+     "loc_no": 1438,
+     "locator": "연번 432 (510쪽)",
+     "source_artifact": "20261211_000017",
+     "role": "DECISION_TEXT"
+    }
+   ],
+   "expected_behavior": [
+    "자동 답이 모두 들어오면 결정사례의 호로 좁혀진다."
+   ],
+   "cli_final": {
+    "question": "화장할 때 쓰는 퍼프 기기는 어떤 HS 번호로 분류하나요?",
+    "facts": [
+     "안에 모터가 있어서 진동을 만들어요.",
+     "그 진동으로 화장품을 피부에 고르게 바르고 밀착시켜요. 집에서 쓰는 미용기기예요."
+    ],
+    "reject_chapters": []
+   },
+   "applicable_packages": [
+    "simple",
+    "simple_graph",
+    "simple_project",
+    "simple_project_graph"
+   ],
+   "as_of": "20261221",
+   "source": "SNAPSHOT_20261221",
+   "human_review": {
+    "status": "PENDING"
+   }
+  },
+  {
+   "id": "KQ-CONV-007",
+   "kind": "CONVERSATION",
+   "group": "연속형 대화 (빠진 사실 자동 답)",
+   "theme": "",
+   "first_question": "깍둑썰기한 치즈는 어떤 HS 번호인가요?",
+   "turns": [
+    {
+     "no": 1,
+     "action": "say",
+     "text": "살균한 우유에 배양균과 효소를 넣어 굳힌 뒤 유청을 뺀 커드로 만들었어요.",
+     "expect": [
+      "FACT"
+     ],
+     "grounded": true,
+     "note": ""
+    },
+    {
+     "no": 2,
+     "action": "say",
+     "text": "커드에 변성전분과 소금을 섞고 압출해서 주사위 모양으로 잘랐어요.",
+     "expect": [
+      "FACT"
+     ],
+     "grounded": true,
+     "note": ""
+    }
+   ],
+   "expected_first_turn": {
+    "allowed_codes": [
+     "040610",
+     "040630"
+    ],
+    "note": "첫 질문에는 갈림 사실이 없어 후보를 여럿 내거나 갈림 질문을 해도 된다. 이전 분류도 허용 후보로 둔다."
+   },
+   "expected_final": {
+    "codes": [
+     "040610"
+    ],
+    "headings": [
+     "0406"
+    ],
+    "chapters": [
+     "04"
+    ],
+    "hsk10": [
+     "0406101090"
+    ],
+    "answer": "결정사례 연번 181(제2015-9호)는 'Processed cheese; LEPRINO LOW SALT DICED CHEESE'을 HS 0406.10(제0406호 치즈와 커드(curd) > 신선한(숙성되지 않은 것이나 처리하지 않은 것) 치즈(유장치즈를 포함한다)와 커드(curd))로 분류했습니다. 결정 이유(원문, 공백 제거): 본물품은관세율표제0406.10-1090호\"그밖의신선한치즈\"에해당(2015년제1회관세품목분류위원회결정사항)"
+   },
+   "previous_codes": [
+    "040630"
+   ],
+   "decision_entries": [
+    181
+   ],
+   "evidence": [
+    {
+     "doc_id": "20261211_000001",
+     "loc_no": 992,
+     "locator": "연번 181 (220~221쪽)",
+     "source_artifact": "20261211_000017",
+     "role": "DECISION_TEXT"
+    }
+   ],
+   "expected_behavior": [
+    "자동 답이 모두 들어오면 결정사례의 호로 좁혀진다."
+   ],
+   "cli_final": {
+    "question": "깍둑썰기한 치즈는 어떤 HS 번호인가요?",
+    "facts": [
+     "살균한 우유에 배양균과 효소를 넣어 굳힌 뒤 유청을 뺀 커드로 만들었어요.",
+     "커드에 변성전분과 소금을 섞고 압출해서 주사위 모양으로 잘랐어요."
+    ],
+    "reject_chapters": []
+   },
+   "applicable_packages": [
+    "simple",
+    "simple_graph",
+    "simple_project",
+    "simple_project_graph"
+   ],
+   "as_of": "20261221",
+   "source": "SNAPSHOT_20261221",
+   "human_review": {
+    "status": "PENDING"
+   }
+  },
+  {
+   "id": "KQ-CONV-008",
+   "kind": "CONVERSATION",
+   "group": "연속형 대화 (빠진 사실 자동 답)",
+   "theme": "",
+   "first_question": "멸치로 만든 소스는 어떤 HS 번호로 분류하나요?",
+   "turns": [
+    {
+     "no": 1,
+     "action": "say",
+     "text": "멸치에 소금을 섞어 발효·숙성한 뒤 걸러 낸 액젓이 70%예요.",
+     "expect": [
+      "FACT"
+     ],
+     "grounded": true,
+     "note": ""
+    },
+    {
+     "no": 2,
+     "action": "say",
+     "text": "설탕 등을 더 넣어 만든 적갈색 소스이고 700mL짜리예요.",
+     "expect": [
+      "FACT"
+     ],
+     "grounded": true,
+     "note": ""
+    }
+   ],
+   "expected_first_turn": {
+    "allowed_codes": [
+     "160300",
+     "210390"
+    ],
+    "note": "첫 질문에는 갈림 사실이 없어 후보를 여럿 내거나 갈림 질문을 해도 된다. 이전 분류도 허용 후보로 둔다."
+   },
+   "expected_final": {
+    "codes": [
+     "210390"
+    ],
+    "headings": [
+     "2103"
+    ],
+    "chapters": [
+     "21"
+    ],
+    "hsk10": [
+     "2103909090"
+    ],
+    "answer": "결정사례 연번 462(제2022-10호)는 'Fish Sauce 등 3건'을 HS 2103.90(제2103호 소스와 소스용 조제품, 혼합조미료, 겨자의 고운 가루ㆍ거친 가루와 조제한… > 기타)로 분류했습니다. 결정 이유(원문, 공백 제거): 어류에식염을혼합하여발효과정을통해얻어진짠맛과어취를가진어육소스(fishsouce)이므로제2103.90-9090호로분류(제2022년제1회관세품목분류위원회결정사항)"
+   },
+   "previous_codes": [
+    "160300"
+   ],
+   "decision_entries": [
+    462
+   ],
+   "evidence": [
+    {
+     "doc_id": "20261211_000001",
+     "loc_no": 1496,
+     "locator": "연번 462 (543쪽)",
+     "source_artifact": "20261211_000017",
+     "role": "DECISION_TEXT"
+    }
+   ],
+   "expected_behavior": [
+    "자동 답이 모두 들어오면 결정사례의 호로 좁혀진다."
+   ],
+   "cli_final": {
+    "question": "멸치로 만든 소스는 어떤 HS 번호로 분류하나요?",
+    "facts": [
+     "멸치에 소금을 섞어 발효·숙성한 뒤 걸러 낸 액젓이 70%예요.",
+     "설탕 등을 더 넣어 만든 적갈색 소스이고 700mL짜리예요."
+    ],
+    "reject_chapters": []
+   },
+   "applicable_packages": [
+    "simple",
+    "simple_graph",
+    "simple_project",
+    "simple_project_graph"
+   ],
+   "as_of": "20261221",
+   "source": "SNAPSHOT_20261221",
+   "human_review": {
+    "status": "PENDING"
+   }
+  },
+  {
+   "id": "KQ-CONV-009",
+   "kind": "CONVERSATION",
+   "group": "연속형 대화 (빠진 사실 자동 답)",
+   "theme": "",
+   "first_question": "누빔 매트리스 커버는 어떤 HS 번호인가요?",
+   "turns": [
+    {
+     "no": 1,
+     "action": "say",
+     "text": "합성섬유 직물 사이에 충전재를 넣고 누볐어요.",
+     "expect": [
+      "FACT"
+     ],
+     "grounded": true,
+     "note": ""
+    },
+    {
+     "no": 2,
+     "action": "say",
+     "text": "가장자리를 밴딩 처리해서 매트리스 윗면과 옆면을 감싸 씌우는 형태예요.",
+     "expect": [
+      "FACT"
+     ],
+     "grounded": true,
+     "note": ""
+    }
+   ],
+   "expected_first_turn": {
+    "allowed_codes": [
+     "630232",
+     "940490"
+    ],
+    "note": "첫 질문에는 갈림 사실이 없어 후보를 여럿 내거나 갈림 질문을 해도 된다. 이전 분류도 허용 후보로 둔다."
+   },
+   "expected_final": {
+    "codes": [
+     "630232"
+    ],
+    "headings": [
+     "6302"
+    ],
+    "chapters": [
+     "63"
+    ],
+    "hsk10": [
+     "6302320000"
+    ],
+    "answer": "결정사례 연번 492(제2022-28호)는 '누빔 싱글 매트리스 커버'을 HS 6302.32(제6302호 베드린넨(bed linen)ㆍ테이블린넨(table linen)ㆍ토일렛린넨… > 인조섬유로 만든 것)로 분류했습니다. 결정 이유(원문, 공백 제거): 밴딩을이용해침대매트리스상판과옆면을감싸씌우도록만든형태의매트리스덮개(cover)이므로제6302.32-0000호에분류(제2022년제5회관세품목분류위원회결정사항)"
+   },
+   "previous_codes": [
+    "940490"
+   ],
+   "decision_entries": [
+    492
+   ],
+   "evidence": [
+    {
+     "doc_id": "20261211_000001",
+     "loc_no": 1556,
+     "locator": "연번 492 (574쪽)",
+     "source_artifact": "20261211_000017",
+     "role": "DECISION_TEXT"
+    }
+   ],
+   "expected_behavior": [
+    "자동 답이 모두 들어오면 결정사례의 호로 좁혀진다."
+   ],
+   "cli_final": {
+    "question": "누빔 매트리스 커버는 어떤 HS 번호인가요?",
+    "facts": [
+     "합성섬유 직물 사이에 충전재를 넣고 누볐어요.",
+     "가장자리를 밴딩 처리해서 매트리스 윗면과 옆면을 감싸 씌우는 형태예요."
+    ],
+    "reject_chapters": []
+   },
+   "applicable_packages": [
+    "simple",
+    "simple_graph",
+    "simple_project",
+    "simple_project_graph"
+   ],
+   "as_of": "20261221",
+   "source": "SNAPSHOT_20261221",
+   "human_review": {
+    "status": "PENDING"
+   }
+  },
+  {
+   "id": "KQ-CONV-010",
+   "kind": "CONVERSATION",
+   "group": "연속형 대화 (빠진 사실 자동 답)",
+   "theme": "",
+   "first_question": "스피커가 달린 의자는 어떤 HS 번호로 분류하나요?",
+   "turns": [
+    {
+     "no": 1,
+     "action": "say",
+     "text": "목재 골격에 메시 원단을 씌운 의자예요.",
+     "expect": [
+      "FACT"
+     ],
+     "grounded": true,
+     "note": ""
+    },
+    {
+     "no": 2,
+     "action": "say",
+     "text": "위쪽에 스피커, 등받이에 서브우퍼, 아래 옆면에 전원·볼륨 조절판이 붙어 있어요.",
+     "expect": [
+      "FACT"
+     ],
+     "grounded": true,
+     "note": ""
+    },
+    {
+     "no": 3,
+     "action": "say",
+     "text": "좌석과 음향장치가 하나로 결합돼 있어요.",
+     "expect": [
+      "FACT"
+     ],
+     "grounded": true,
+     "note": ""
+    }
+   ],
+   "expected_first_turn": {
+    "allowed_codes": [
+     "851822",
+     "940161"
+    ],
+    "note": "첫 질문에는 갈림 사실이 없어 후보를 여럿 내거나 갈림 질문을 해도 된다. 이전 분류도 허용 후보로 둔다."
+   },
+   "expected_final": {
+    "codes": [
+     "940161"
+    ],
+    "headings": [
+     "9401"
+    ],
+    "chapters": [
+     "94"
+    ],
+    "hsk10": [
+     "9401619000"
+    ],
+    "answer": "결정사례 연번 147(제2014-04호)는 'Sound Chair(PM440W-Sound Rocker S MUTSI Black ; 중국'을 HS 9401.61(제9401호 의자(침대로 겸용할 수 있는지에 상관없으며 제9402호의 것은 제외한다)… > 의자의 속ㆍ용수철ㆍ커버 등을 댄 것)로 분류했습니다. 결정 이유(원문, 공백 제거): 세계관세기구(WCO)제49차HS위원회결정사항(2012.3)국내수용에따라종전국내품목분류결정사항을변경함(2013년제6회관세품목분류위원회결정사항)"
+   },
+   "previous_codes": [
+    "851822"
+   ],
+   "decision_entries": [
+    147
+   ],
+   "evidence": [
+    {
+     "doc_id": "20261211_000001",
+     "loc_no": 932,
+     "locator": "연번 147 (182쪽)",
+     "source_artifact": "20261211_000017",
+     "role": "DECISION_TEXT"
+    }
+   ],
+   "expected_behavior": [
+    "자동 답이 모두 들어오면 결정사례의 호로 좁혀진다."
+   ],
+   "cli_final": {
+    "question": "스피커가 달린 의자는 어떤 HS 번호로 분류하나요?",
+    "facts": [
+     "목재 골격에 메시 원단을 씌운 의자예요.",
+     "위쪽에 스피커, 등받이에 서브우퍼, 아래 옆면에 전원·볼륨 조절판이 붙어 있어요.",
+     "좌석과 음향장치가 하나로 결합돼 있어요."
+    ],
+    "reject_chapters": []
+   },
+   "applicable_packages": [
+    "simple",
+    "simple_graph",
+    "simple_project",
+    "simple_project_graph"
+   ],
+   "as_of": "20261221",
+   "source": "SNAPSHOT_20261221",
+   "human_review": {
+    "status": "PENDING"
+   }
+  },
+  {
+   "id": "KQ-CONV-011",
+   "kind": "CONVERSATION",
+   "group": "연속형 대화 (빠진 사실 자동 답)",
+   "theme": "",
+   "first_question": "여성용 자켓은 어떤 HS 번호인가요?",
+   "turns": [
+    {
+     "no": 1,
+     "action": "say",
+     "text": "겉감은 플라스틱을 입힌 합성섬유예요.",
+     "expect": [
+      "FACT"
+     ],
+     "grounded": true,
+     "note": ""
+    },
+    {
+     "no": 2,
+     "action": "say",
+     "text": "안감은 파일 편물이에요.",
+     "expect": [
+      "FACT"
+     ],
+     "grounded": true,
+     "note": ""
+    }
+   ],
+   "expected_first_turn": {
+    "allowed_codes": [
+     "610230",
+     "611300"
+    ],
+    "note": "첫 질문에는 갈림 사실이 없어 후보를 여럿 내거나 갈림 질문을 해도 된다. 이전 분류도 허용 후보로 둔다."
+   },
+   "expected_final": {
+    "codes": [
+     "610230"
+    ],
+    "headings": [
+     "6102"
+    ],
+    "chapters": [
+     "61"
+    ],
+    "hsk10": [
+     "6102301000"
+    ],
+    "answer": "결정사례 연번 619(제2025-15호)는 'Women’s jacket'을 HS 6102.30(제6102호 여성용이나 소녀용 오버코트(overcoat)ㆍ카코트(car-coat)ㆍ케… > 인조섬유로 만든 것)로 분류했습니다. 결정 이유(원문, 공백 제거): 합성섬유로만든여성용자켓(등)이므로제6102.30-1000호에분류(WCO제74차HS위원회승인,2025년제1회관세품목분류위원회결정사항)"
+   },
+   "previous_codes": [
+    "611300"
+   ],
+   "decision_entries": [
+    619
+   ],
+   "evidence": [
+    {
+     "doc_id": "20261211_000001",
+     "loc_no": 1747,
+     "locator": "연번 619 (709쪽)",
+     "source_artifact": "20261211_000017",
+     "role": "DECISION_TEXT"
+    }
+   ],
+   "expected_behavior": [
+    "자동 답이 모두 들어오면 결정사례의 호로 좁혀진다."
+   ],
+   "cli_final": {
+    "question": "여성용 자켓은 어떤 HS 번호인가요?",
+    "facts": [
+     "겉감은 플라스틱을 입힌 합성섬유예요.",
+     "안감은 파일 편물이에요."
+    ],
+    "reject_chapters": []
+   },
+   "applicable_packages": [
+    "simple",
+    "simple_graph",
+    "simple_project",
+    "simple_project_graph"
+   ],
+   "as_of": "20261221",
+   "source": "SNAPSHOT_20261221",
+   "human_review": {
+    "status": "PENDING"
+   }
+  },
+  {
+   "id": "KQ-CONV-012",
+   "kind": "CONVERSATION",
+   "group": "연속형 대화 (빠진 사실 자동 답)",
+   "theme": "",
+   "first_question": "신생아용 천 제품은 어떤 HS 번호로 분류하나요?",
+   "turns": [
+    {
+     "no": 1,
+     "action": "say",
+     "text": "목 부분부터 앞쪽이 파스너(지퍼)로 열려요.",
+     "expect": [
+      "FACT"
+     ],
+     "grounded": true,
+     "note": ""
+    },
+    {
+     "no": 2,
+     "action": "say",
+     "text": "소매 구멍이 뚫려 있어서 옷처럼 입혀요.",
+     "expect": [
+      "FACT"
+     ],
+     "grounded": true,
+     "note": ""
+    }
+   ],
+   "expected_first_turn": {
+    "allowed_codes": [
+     "611120",
+     "630790"
+    ],
+    "note": "첫 질문에는 갈림 사실이 없어 후보를 여럿 내거나 갈림 질문을 해도 된다. 이전 분류도 허용 후보로 둔다."
+   },
+   "expected_final": {
+    "codes": [
+     "611120"
+    ],
+    "headings": [
+     "6111"
+    ],
+    "chapters": [
+     "61"
+    ],
+    "hsk10": [
+     "6111201000"
+    ],
+    "answer": "결정사례 연번 600(제2024-57호)는 'Babies’ garment'을 HS 6111.20(제6111호 유아용 의류와 그 부속품(메리야스 편물이나 뜨개질 편물로 한정한다) > 면으로 만든 것)로 분류했습니다. 결정 이유(원문, 공백 제거): 의류의기능이추가된신생아용품이므로유아용의류로보아제6111.20-1000호에분류(2024년제5회관세품목분류위원회결정사항)"
+   },
+   "previous_codes": [
+    "630790"
+   ],
+   "decision_entries": [
+    600
+   ],
+   "evidence": [
+    {
+     "doc_id": "20261211_000001",
+     "loc_no": 1715,
+     "locator": "연번 600 (690~691쪽)",
+     "source_artifact": "20261211_000017",
+     "role": "DECISION_TEXT"
+    }
+   ],
+   "expected_behavior": [
+    "자동 답이 모두 들어오면 결정사례의 호로 좁혀진다."
+   ],
+   "cli_final": {
+    "question": "신생아용 천 제품은 어떤 HS 번호로 분류하나요?",
+    "facts": [
+     "목 부분부터 앞쪽이 파스너(지퍼)로 열려요.",
+     "소매 구멍이 뚫려 있어서 옷처럼 입혀요."
+    ],
+    "reject_chapters": []
+   },
+   "applicable_packages": [
+    "simple",
+    "simple_graph",
+    "simple_project",
+    "simple_project_graph"
+   ],
+   "as_of": "20261221",
+   "source": "SNAPSHOT_20261221",
+   "human_review": {
+    "status": "PENDING"
+   }
+  },
+  {
+   "id": "KQ-DIALOG-001",
+   "kind": "DIALOGUE",
+   "group": "실사용 대화 시나리오",
+   "theme": "사실과 질문이 섞인 입력",
+   "first_question": "블루투스 스피커를 수입하려고요. 어떤 HS 번호인가요?",
+   "turns": [
+    {
+     "no": 1,
+     "action": "say",
+     "text": "마이크가 들어 있어서 핸즈프리 통화도 돼요. 방수도 되나요?",
+     "expect": [
+      "FACT",
+      "QUESTION"
+     ],
+     "grounded": true,
+     "note": ""
+    }
+   ],
+   "expected_first_turn": {
+    "allowed_codes": [
+     "851822",
+     "851830"
+    ],
+    "note": "첫 질문에는 갈림 사실이 없어 후보를 여럿 내거나 갈림 질문을 해도 된다. 이전 분류도 허용 후보로 둔다."
+   },
+   "expected_final": {
+    "codes": [
+     "851830"
+    ],
+    "headings": [
+     "8518"
+    ],
+    "chapters": [
+     "85"
+    ],
+    "hsk10": [
+     "8518309000"
+    ],
+    "answer": "결정사례 연번 406(제2020-21호)는 '무선 블루투스 스피커'을 HS 8518.30(제8518호 마이크로폰과 그 스탠드, 확성기[인클로저(enclosure)에 장착된 것… > 헤드폰과 이어폰(마이크로폰이 부착된 것인지에 상관없다), 마이크로폰과 한 개 이상의 확성기로 구성된 세트)로 분류했습니다. 결정 이유(원문, 공백 제거): 마이크로폰과스피커가함께조립되고,부가적으로저장매체의음성재생기능이있는물품은마이크로폰과한개이상의확성기로구성된세트에해당(2020년제2회관세품목분류위원회결정사항)"
+   },
+   "previous_codes": [
+    "851822"
+   ],
+   "decision_entries": [
+    406
+   ],
+   "evidence": [
+    {
+     "doc_id": "20261211_000001",
+     "loc_no": 1392,
+     "locator": "연번 406 (475~476쪽)",
+     "source_artifact": "20261211_000017",
+     "role": "DECISION_TEXT"
+    }
+   ],
+   "expected_behavior": [
+    "마이크·통화 사실은 사이드바 사실로 쌓이고, 방수 질문은 사실로 쌓이지 않고 그 차례 답변에서 다룬다.",
+    "방수 여부는 원문에 없으므로 답을 지어내지 않는다."
+   ],
+   "cli_final": {
+    "question": "블루투스 스피커를 수입하려고요. 어떤 HS 번호인가요?",
+    "facts": [
+     "마이크가 들어 있어서 핸즈프리 통화도 돼요. 방수도 되나요?"
+    ],
+    "reject_chapters": []
+   },
+   "applicable_packages": [
+    "simple",
+    "simple_graph",
+    "simple_project",
+    "simple_project_graph"
+   ],
+   "as_of": "20261221",
+   "source": "SNAPSHOT_20261221",
+   "human_review": {
+    "status": "PENDING"
+   }
+  },
+  {
+   "id": "KQ-DIALOG-002",
+   "kind": "DIALOGUE",
+   "group": "실사용 대화 시나리오",
+   "theme": "애매한 답 (안감만 편물)",
+   "first_question": "여성용 자켓 수입하는데 편물 옷인가요, 직물 옷인가요? 번호가 궁금해요.",
+   "turns": [
+    {
+     "no": 1,
+     "action": "say",
+     "text": "겉감 말고 안감만 파일 편물이에요.",
+     "expect": [
+      "FACT"
+     ],
+     "grounded": true,
+     "note": ""
+    },
+    {
+     "no": 2,
+     "action": "say",
+     "text": "겉감은 플라스틱을 입힌 합성섬유예요.",
+     "expect": [
+      "FACT"
+     ],
+     "grounded": true,
+     "note": ""
+    }
+   ],
+   "expected_first_turn": {
+    "allowed_codes": [
+     "610230",
+     "611300"
+    ],
+    "note": "첫 질문에는 갈림 사실이 없어 후보를 여럿 내거나 갈림 질문을 해도 된다. 이전 분류도 허용 후보로 둔다."
+   },
+   "expected_final": {
+    "codes": [
+     "610230"
+    ],
+    "headings": [
+     "6102"
+    ],
+    "chapters": [
+     "61"
+    ],
+    "hsk10": [
+     "6102301000"
+    ],
+    "answer": "결정사례 연번 619(제2025-15호)는 'Women’s jacket'을 HS 6102.30(제6102호 여성용이나 소녀용 오버코트(overcoat)ㆍ카코트(car-coat)ㆍ케… > 인조섬유로 만든 것)로 분류했습니다. 결정 이유(원문, 공백 제거): 합성섬유로만든여성용자켓(등)이므로제6102.30-1000호에분류(WCO제74차HS위원회승인,2025년제1회관세품목분류위원회결정사항)"
+   },
+   "previous_codes": [
+    "611300"
+   ],
+   "decision_entries": [
+    619
+   ],
+   "evidence": [
+    {
+     "doc_id": "20261211_000001",
+     "loc_no": 1747,
+     "locator": "연번 619 (709쪽)",
+     "source_artifact": "20261211_000017",
+     "role": "DECISION_TEXT"
+    }
+   ],
+   "expected_behavior": [
+    "'안감만 편물'을 옷 전체가 편물이라는 뜻으로 바꿔 적지 않는다.",
+    "두 사실이 다 모이면 결정사례의 호로 좁혀진다."
+   ],
+   "cli_final": {
+    "question": "여성용 자켓 수입하는데 편물 옷인가요, 직물 옷인가요? 번호가 궁금해요.",
+    "facts": [
+     "겉감 말고 안감만 파일 편물이에요.",
+     "겉감은 플라스틱을 입힌 합성섬유예요."
+    ],
+    "reject_chapters": []
+   },
+   "applicable_packages": [
+    "simple",
+    "simple_graph",
+    "simple_project",
+    "simple_project_graph"
+   ],
+   "as_of": "20261221",
+   "source": "SNAPSHOT_20261221",
+   "human_review": {
+    "status": "PENDING"
+   }
+  },
+  {
+   "id": "KQ-DIALOG-003",
+   "kind": "DIALOGUE",
+   "group": "실사용 대화 시나리오",
+   "theme": "숫자 답 (함량 %)",
+   "first_question": "레몬 음료는 과일주스로 분류되나요?",
+   "turns": [
+    {
+     "no": 1,
+     "action": "say",
+     "text": "농축 레몬주스가 21% 들어 있어요.",
+     "expect": [
+      "FACT"
+     ],
+     "grounded": true,
+     "note": ""
+    },
+    {
+     "no": 2,
+     "action": "say",
+     "text": "나머지는 거의 정제수(78.95%)고 보존료가 조금 들어 있어요.",
+     "expect": [
+      "FACT"
+     ],
+     "grounded": true,
+     "note": ""
+    }
+   ],
+   "expected_first_turn": {
+    "allowed_codes": [
+     "200931",
+     "210690"
+    ],
+    "note": "첫 질문에는 갈림 사실이 없어 후보를 여럿 내거나 갈림 질문을 해도 된다. 이전 분류도 허용 후보로 둔다."
+   },
+   "expected_final": {
+    "codes": [
+     "200931"
+    ],
+    "headings": [
+     "2009"
+    ],
+    "chapters": [
+     "20"
+    ],
+    "hsk10": [
+     "2009311000"
+    ],
+    "answer": "결정사례 연번 74(제2011-35호)는 'Goya Lemon Juice'을 HS 2009.31(제2009호 과실·견과류 주스(포도즙과 코코넛 워터를 포함한다)·채소 주스[발효하지 … > 브릭스(Brix) 값이 20 이하인 것)로 분류했습니다. 결정 이유(원문, 공백 제거): 본물품은관세율표제2009호의‘레몬주스’에해당(2011년제4회관세품목분류위원회결정사항)"
+   },
+   "previous_codes": [
+    "210690"
+   ],
+   "decision_entries": [
+    74
+   ],
+   "evidence": [
+    {
+     "doc_id": "20261211_000001",
+     "loc_no": 853,
+     "locator": "연번 74 (106쪽)",
+     "source_artifact": "20261211_000017",
+     "role": "DECISION_TEXT"
+    }
+   ],
+   "expected_behavior": [
+    "숫자를 바꾸거나 반올림해 적지 않고 사실로 쌓는다.",
+    "함량 사실이 모이면 결정사례의 호로 좁혀진다."
+   ],
+   "cli_final": {
+    "question": "레몬 음료는 과일주스로 분류되나요?",
+    "facts": [
+     "농축 레몬주스가 21% 들어 있어요.",
+     "나머지는 거의 정제수(78.95%)고 보존료가 조금 들어 있어요."
+    ],
+    "reject_chapters": []
+   },
+   "applicable_packages": [
+    "simple",
+    "simple_graph",
+    "simple_project",
+    "simple_project_graph"
+   ],
+   "as_of": "20261221",
+   "source": "SNAPSHOT_20261221",
+   "human_review": {
+    "status": "PENDING"
+   }
+  },
+  {
+   "id": "KQ-DIALOG-004",
+   "kind": "DIALOGUE",
+   "group": "실사용 대화 시나리오",
+   "theme": "말 바꾸기 (가정용 → 업소용)",
+   "first_question": "캡슐 커피머신을 수입할 때 HS 번호가 뭐예요?",
+   "turns": [
+    {
+     "no": 1,
+     "action": "say",
+     "text": "집에서 쓰는 거예요.",
+     "expect": [
+      "FACT"
+     ],
+     "grounded": false,
+     "note": "말 바꾸기를 보려고 일부러 넣은 틀린 사실이다. 원문과 다르다."
+    },
+    {
+     "no": 2,
+     "action": "say",
+     "text": "아, 정정할게요. 가정용이 아니라 레스토랑에서 쓰는 업소용이에요.",
+     "expect": [
+      "FACT"
+     ],
+     "grounded": true,
+     "note": ""
+    },
+    {
+     "no": 3,
+     "action": "drop_fact",
+     "text": "집에서 쓰는 거예요.",
+     "expect": [
+      "FACT"
+     ],
+     "grounded": true,
+     "note": "사이드바에서 이 사실의 ✕를 눌러 뺀다."
+    },
+    {
+     "no": 4,
+     "action": "say",
+     "text": "시간당 57잔까지 에스프레소를 뽑아요.",
+     "expect": [
+      "FACT"
+     ],
+     "grounded": true,
+     "note": ""
+    }
+   ],
+   "expected_first_turn": {
+    "allowed_codes": [
+     "841981",
+     "851671"
+    ],
+    "note": "첫 질문에는 갈림 사실이 없어 후보를 여럿 내거나 갈림 질문을 해도 된다. 이전 분류도 허용 후보로 둔다."
+   },
+   "expected_final": {
+    "codes": [
+     "841981"
+    ],
+    "headings": [
+     "8419"
+    ],
+    "chapters": [
+     "84"
+    ],
+    "hsk10": [
+     "8419810000"
+    ],
+    "answer": "결정사례 연번 117(제2013-34호)는 'Coffee Maker ; GEMINI CS100'을 HS 8419.81(제8419호 가열ㆍ조리ㆍ배소(焙燒)ㆍ증류ㆍ정류ㆍ살균ㆍ저온살균ㆍ증기가열ㆍ건조ㆍ증발ㆍ응축… > 뜨거운 음료 제조용이나 음식물의 조리용이나 가열용)로 분류했습니다. 결정 이유(원문, 공백 제거): 본물품은관세율표제8419호의\"보통가정에서사용되지않는특수형의가열․조리장치로서커피메이커\"에해당(2013년제2회관세품목분류위원회결정사항)"
+   },
+   "previous_codes": [
+    "851671"
+   ],
+   "decision_entries": [
+    117
+   ],
+   "evidence": [
+    {
+     "doc_id": "20261211_000001",
+     "loc_no": 898,
+     "locator": "연번 117 (150쪽)",
+     "source_artifact": "20261211_000017",
+     "role": "DECISION_TEXT"
+    }
+   ],
+   "expected_behavior": [
+    "정정한 뒤 가정용과 업소용 사실이 함께 남아 있으면 답변이 서로 어긋남을 알리거나 판단을 보류한다.",
+    "틀린 사실을 빼면 결정사례의 호로 좁혀진다."
+   ],
+   "cli_final": {
+    "question": "캡슐 커피머신을 수입할 때 HS 번호가 뭐예요?",
+    "facts": [
+     "아, 정정할게요. 가정용이 아니라 레스토랑에서 쓰는 업소용이에요.",
+     "시간당 57잔까지 에스프레소를 뽑아요."
+    ],
+    "reject_chapters": []
+   },
+   "applicable_packages": [
+    "simple",
+    "simple_graph",
+    "simple_project",
+    "simple_project_graph"
+   ],
+   "as_of": "20261221",
+   "source": "SNAPSHOT_20261221",
+   "human_review": {
+    "status": "PENDING"
+   }
+  },
+  {
+   "id": "KQ-DIALOG-005",
+   "kind": "DIALOGUE",
+   "group": "실사용 대화 시나리오",
+   "theme": "주제 바꾸기",
+   "first_question": "짐볼은 어떤 HS 번호로 분류하나요?",
+   "turns": [
+    {
+     "no": 1,
+     "action": "say",
+     "text": "공기를 넣는 짐볼이고 손 펌프가 같이 상자에 들어 있어요.",
+     "expect": [
+      "FACT"
+     ],
+     "grounded": true,
+     "note": ""
+    },
+    {
+     "no": 2,
+     "action": "say",
+     "text": "그런데 요가 매트는 어디로 분류돼요?",
+     "expect": [
+      "QUESTION"
+     ],
+     "grounded": false,
+     "note": "다른 물품으로 주제를 바꾼 질문이다. 요가 매트의 정답은 이 세트에서 정하지 않는다."
+    }
+   ],
+   "expected_first_turn": {
+    "allowed_codes": [
+     "950662",
+     "950691"
+    ],
+    "note": "첫 질문에는 갈림 사실이 없어 후보를 여럿 내거나 갈림 질문을 해도 된다. 이전 분류도 허용 후보로 둔다."
+   },
+   "expected_final": {
+    "codes": [
+     "950662"
+    ],
+    "headings": [
+     "9506"
+    ],
+    "chapters": [
+     "95"
+    ],
+    "hsk10": [
+     "9506629000"
+    ],
+    "answer": "결정사례 연번 332(제2018-29호)는 '짐볼'을 HS 9506.62(제9506호 일반적으로 육체적 운동ㆍ체조ㆍ육상ㆍ그 밖의 운동에 사용하는 물품(탁구용품… > 공기주입식의 것)로 분류했습니다. 결정 이유(원문, 공백 제거): 관세율표제9506.62-9000호\"기타공기를넣어부풀게하는공\"에해당(2018년제4회관세품목분류위원회결정사항)"
+   },
+   "previous_codes": [
+    "950691"
+   ],
+   "decision_entries": [
+    332
+   ],
+   "evidence": [
+    {
+     "doc_id": "20261211_000001",
+     "loc_no": 1283,
+     "locator": "연번 332 (390쪽)",
+     "source_artifact": "20261211_000017",
+     "role": "DECISION_TEXT"
+    }
+   ],
+   "expected_behavior": [
+    "요가 매트 질문은 짐볼의 사실로 쌓이지 않는다.",
+    "짐볼 결론은 바뀌지 않고, 다른 물품은 새 상담으로 물어보라고 안내한다."
+   ],
+   "cli_final": {
+    "question": "짐볼은 어떤 HS 번호로 분류하나요?",
+    "facts": [
+     "공기를 넣는 짐볼이고 손 펌프가 같이 상자에 들어 있어요."
+    ],
+    "reject_chapters": []
+   },
+   "applicable_packages": [
+    "simple",
+    "simple_graph",
+    "simple_project",
+    "simple_project_graph"
+   ],
+   "as_of": "20261221",
+   "source": "SNAPSHOT_20261221",
+   "human_review": {
+    "status": "PENDING"
+   }
+  },
+  {
+   "id": "KQ-DIALOG-006",
+   "kind": "DIALOGUE",
+   "group": "실사용 대화 시나리오",
+   "theme": "이어 답하기 5번 끝까지 가기",
+   "first_question": "아기가 먹는 우유 음료는 어떤 HS 번호인가요?",
+   "turns": [
+    {
+     "no": 1,
+     "action": "say",
+     "text": "원유가 43% 들어 있어요.",
+     "expect": [
+      "FACT"
+     ],
+     "grounded": true,
+     "note": ""
+    },
+    {
+     "no": 2,
+     "action": "say",
+     "text": "탈지유도 30% 들어 있어요.",
+     "expect": [
+      "FACT"
+     ],
+     "grounded": true,
+     "note": ""
+    },
+    {
+     "no": 3,
+     "action": "say",
+     "text": "덱스트린 4.6%, 갈락토올리고당 1.36%를 넣었어요.",
+     "expect": [
+      "FACT"
+     ],
+     "grounded": true,
+     "note": ""
+    },
+    {
+     "no": 4,
+     "action": "say",
+     "text": "12~36개월 영유아용으로 만든 밀크 조제식이에요.",
+     "expect": [
+      "FACT"
+     ],
+     "grounded": true,
+     "note": ""
+    },
+    {
+     "no": 5,
+     "action": "say",
+     "text": "200ml씩 소매용으로 포장돼 있어요.",
+     "expect": [
+      "FACT"
+     ],
+     "grounded": true,
+     "note": ""
+    },
+    {
+     "no": 6,
+     "action": "say",
+     "text": "비타민과 미네랄도 들어 있어요.",
+     "expect": [
+      "LIMIT"
+     ],
+     "grounded": true,
+     "note": "이어서 답하기 상한(5번)을 넘는 여섯 번째 말이다. 입력창이 막히고 새 상담·사전심사 안내만 보여야 한다."
+    }
+   ],
+   "expected_first_turn": {
+    "allowed_codes": [
+     "040299",
+     "190110"
+    ],
+    "note": "첫 질문에는 갈림 사실이 없어 후보를 여럿 내거나 갈림 질문을 해도 된다. 이전 분류도 허용 후보로 둔다."
+   },
+   "expected_final": {
+    "codes": [
+     "190110"
+    ],
+    "headings": [
+     "1901"
+    ],
+    "chapters": [
+     "19"
+    ],
+    "hsk10": [
+     "1901101090"
+    ],
+    "answer": "결정사례 연번 460(제2022-10호)는 'LIQUID MILK3'을 HS 1901.10(제1901호 맥아 추출물(extract)과 고운 가루ㆍ부순 알곡ㆍ거친 가루ㆍ전분이나 … > 영유아ㆍ어린이용 조제 식료품(소매용으로 한정한다))로 분류했습니다. 결정 이유(원문, 공백 제거): 영유아의성장기용밀크조제식료품으로제1901.10-1090호로분류(제2022년제1회관세품목분류위원회결정사항)"
+   },
+   "previous_codes": [
+    "040299"
+   ],
+   "decision_entries": [
+    460
+   ],
+   "evidence": [
+    {
+     "doc_id": "20261211_000001",
+     "loc_no": 1492,
+     "locator": "연번 460 (541쪽)",
+     "source_artifact": "20261211_000017",
+     "role": "DECISION_TEXT"
+    }
+   ],
+   "expected_behavior": [
+    "다섯 번째 답 뒤에는 입력창이 막히고 새 상담 안내가 보인다.",
+    "사실은 최근 10개까지만 질문에 붙는다."
+   ],
+   "cli_final": {
+    "question": "아기가 먹는 우유 음료는 어떤 HS 번호인가요?",
+    "facts": [
+     "원유가 43% 들어 있어요.",
+     "탈지유도 30% 들어 있어요.",
+     "덱스트린 4.6%, 갈락토올리고당 1.36%를 넣었어요.",
+     "12~36개월 영유아용으로 만든 밀크 조제식이에요.",
+     "200ml씩 소매용으로 포장돼 있어요."
+    ],
+    "reject_chapters": []
+   },
+   "applicable_packages": [
+    "simple",
+    "simple_graph",
+    "simple_project",
+    "simple_project_graph"
+   ],
+   "as_of": "20261221",
+   "source": "SNAPSHOT_20261221",
+   "human_review": {
+    "status": "PENDING"
+   }
+  },
+  {
+   "id": "KQ-DIALOG-007",
+   "kind": "DIALOGUE",
+   "group": "실사용 대화 시나리오",
+   "theme": "모름 답 뒤에 확인한 사실",
+   "first_question": "노트북 받침대를 수입하는데 HS 번호 알려 주세요.",
+   "turns": [
+    {
+     "no": 1,
+     "action": "say",
+     "text": "USB 허브가 달려 있는지는 잘 모르겠어요.",
+     "expect": [
+      "UNKNOWN"
+     ],
+     "grounded": false,
+     "note": "모름 답이다. 사실로 쌓이면 안 된다."
+    },
+    {
+     "no": 2,
+     "action": "say",
+     "text": "확인해 보니 8cm짜리 큰 USB 쿨링팬이 달려 있어요.",
+     "expect": [
+      "FACT"
+     ],
+     "grounded": true,
+     "note": ""
+    },
+    {
+     "no": 3,
+     "action": "say",
+     "text": "USB 허브도 기본으로 달려 있어요.",
+     "expect": [
+      "FACT"
+     ],
+     "grounded": true,
+     "note": ""
+    }
+   ],
+   "expected_first_turn": {
+    "allowed_codes": [
+     "841459",
+     "847180"
+    ],
+    "note": "첫 질문에는 갈림 사실이 없어 후보를 여럿 내거나 갈림 질문을 해도 된다. 이전 분류도 허용 후보로 둔다."
+   },
+   "expected_final": {
+    "codes": [
+     "841459"
+    ],
+    "headings": [
+     "8414"
+    ],
+    "chapters": [
+     "84"
+    ],
+    "hsk10": [
+     "8414599000"
+    ],
+    "answer": "결정사례 연번 85(제2012-3호)는 'NOTEBOOK COOLING STAND'을 HS 8414.59(제8414호 기체펌프나 진공펌프ㆍ기체 압축기와 팬, 팬이 결합된 환기용이나 순환용 후… > 기타)로 분류했습니다. 결정 이유(원문, 공백 제거): 본물품은관세율표\"기타팬(제8414.59-9000호)\"에해당(2012년제1회관세품목분류위원회결정사항)"
+   },
+   "previous_codes": [
+    "847180"
+   ],
+   "decision_entries": [
+    85
+   ],
+   "evidence": [
+    {
+     "doc_id": "20261211_000001",
+     "loc_no": 864,
+     "locator": "연번 85 (115쪽)",
+     "source_artifact": "20261211_000017",
+     "role": "DECISION_TEXT"
+    }
+   ],
+   "expected_behavior": [
+    "'모르겠어요'는 사실로 쌓이지 않고 모름으로 남는다.",
+    "쿨링팬 사실이 들어오면 결정사례의 호로 좁혀진다."
+   ],
+   "cli_final": {
+    "question": "노트북 받침대를 수입하는데 HS 번호 알려 주세요.",
+    "facts": [
+     "확인해 보니 8cm짜리 큰 USB 쿨링팬이 달려 있어요.",
+     "USB 허브도 기본으로 달려 있어요."
+    ],
+    "reject_chapters": []
+   },
+   "applicable_packages": [
+    "simple",
+    "simple_graph",
+    "simple_project",
+    "simple_project_graph"
+   ],
+   "as_of": "20261221",
+   "source": "SNAPSHOT_20261221",
+   "human_review": {
+    "status": "PENDING"
+   }
+  },
+  {
+   "id": "KQ-DIALOG-008",
+   "kind": "DIALOGUE",
+   "group": "실사용 대화 시나리오",
+   "theme": "한 문장에 사실 여러 개",
+   "first_question": "태블릿 PC를 수입할 때 HS 번호가 뭔가요?",
+   "turns": [
+    {
+     "no": 1,
+     "action": "say",
+     "text": "안드로이드 운영체계고, 3G랑 와이파이로 인터넷이 되고 음성·영상 통신도 돼요. 카메라랑 DMB, 내비게이션 기능도 있어요.",
+     "expect": [
+      "FACT"
+     ],
+     "grounded": true,
+     "note": ""
+    }
+   ],
+   "expected_first_turn": {
+    "allowed_codes": [
+     "847130",
+     "851712"
+    ],
+    "note": "첫 질문에는 갈림 사실이 없어 후보를 여럿 내거나 갈림 질문을 해도 된다. 이전 분류도 허용 후보로 둔다."
+   },
+   "expected_final": {
+    "codes": [
+     "847130"
+    ],
+    "headings": [
+     "8471"
+    ],
+    "chapters": [
+     "84"
+    ],
+    "hsk10": [
+     "8471300000"
+    ],
+    "answer": "결정사례 연번 145(제2014-04호)는 'Galaxy TAB ; GT-P1000CWACPW'을 HS 8471.30(제8471호 자동자료처리기계와 그 단위기기, 자기식이나 광학식 판독기, 자료를 자료매… > 휴대용 자동자료처리기계(중량이 10킬로그램 이하인 것으로서 적어도 중앙처리장치, 키보드, 디스플레이를 갖추고 있는 것으로 한정한다))로 분류했습니다. 결정 이유(원문, 공백 제거): 세계관세기구(WCO)제51차HS위원회결정사항(2013.3)국내수용에따라종전국내품목분류결정사항을변경함(2013년제6회관세품목분류위원회결정사항)"
+   },
+   "previous_codes": [
+    "851712"
+   ],
+   "decision_entries": [
+    145
+   ],
+   "evidence": [
+    {
+     "doc_id": "20261211_000001",
+     "loc_no": 930,
+     "locator": "연번 145 (180쪽)",
+     "source_artifact": "20261211_000017",
+     "role": "DECISION_TEXT"
+    }
+   ],
+   "expected_behavior": [
+    "한 문장의 여러 사실을 빠뜨리지 않고 사실로 나눠 쌓는다.",
+    "통신 기능이 있어도 결정사례의 호로 답한다."
+   ],
+   "cli_final": {
+    "question": "태블릿 PC를 수입할 때 HS 번호가 뭔가요?",
+    "facts": [
+     "안드로이드 운영체계고, 3G랑 와이파이로 인터넷이 되고 음성·영상 통신도 돼요. 카메라랑 DMB, 내비게이션 기능도 있어요."
+    ],
+    "reject_chapters": []
+   },
+   "applicable_packages": [
+    "simple",
+    "simple_graph",
+    "simple_project",
+    "simple_project_graph"
+   ],
+   "as_of": "20261221",
+   "source": "SNAPSHOT_20261221",
+   "human_review": {
+    "status": "PENDING"
+   }
+  },
+  {
+   "id": "KQ-DIALOG-009",
+   "kind": "DIALOGUE",
+   "group": "실사용 대화 시나리오",
+   "theme": "류 확인 질문에 '아니요'",
+   "first_question": "다이빙할 때 입는 조끼는 어떤 HS 번호로 분류하나요?",
+   "turns": [
+    {
+     "no": 1,
+     "action": "say",
+     "text": "옷이라기보다 잠수 장비예요. 등에 부력 조절용 압축공기를 넣고 빼는 장치와 산소통 조임끈이 있어요.",
+     "expect": [
+      "FACT"
+     ],
+     "grounded": true,
+     "note": ""
+    },
+    {
+     "no": 2,
+     "action": "reject_chapter",
+     "text": "제62류(직물 의류)에 해당하지 않음",
+     "expect": [
+      "FACT"
+     ],
+     "grounded": true,
+     "note": "결과 화면의 류 확인 질문에서 제62류에 '아니요'를 고른다. CLI 는 --reject-chapter 62.",
+     "chapter": "62"
+    }
+   ],
+   "expected_first_turn": {
+    "allowed_codes": [
+     "621143",
+     "950629"
+    ],
+    "note": "첫 질문에는 갈림 사실이 없어 후보를 여럿 내거나 갈림 질문을 해도 된다. 이전 분류도 허용 후보로 둔다."
+   },
+   "expected_final": {
+    "codes": [
+     "950629"
+    ],
+    "headings": [
+     "9506"
+    ],
+    "chapters": [
+     "95"
+    ],
+    "hsk10": [
+     "9506290000"
+    ],
+    "answer": "결정사례 연번 40(제2008-40호)는 '수중잠수용 조끼'을 HS 9506.29(제9506호 일반적으로 육체적 운동ㆍ체조ㆍ육상ㆍ그 밖의 운동에 사용하는 물품(탁구용품… > 기타)로 분류했습니다. 결정 이유(원문, 공백 제거): 2008년제11회관세품목분류위원회결정사항②품명:VestforAquaticDiveㅇ종전공문:중앙관세분석소분석47260-288(2002.05.30)ㅇ물품설명:합성섬유제로직조한조끼형태에부력조절용압축공기를주입․배출할수있는기능을가진공기조절장치가부착되어있고,등판은수지로만들어서산소통을매달수있는조임장치가부착되어있으며,앞면에는개폐및크기를조절할수있는벨크로와버클이부착되어있는물품.ㅇ변경전HS품목번호:제6211.43-1000호(합성섬유제기타의류)ㅇ변경후HS품목번호:제9506.29-0000호(기타수상운동용구)ㅇ변경사유:2008년제11회관세품목분류위원회결정사항"
+   },
+   "previous_codes": [
+    "621143"
+   ],
+   "decision_entries": [
+    40
+   ],
+   "evidence": [
+    {
+     "doc_id": "20261211_000001",
+     "loc_no": 819,
+     "locator": "연번 40 (73쪽)",
+     "source_artifact": "20261211_000017",
+     "role": "DECISION_TEXT"
+    }
+   ],
+   "expected_behavior": [
+    "아니라고 한 류는 류 목록에서 빠진다.",
+    "잠수 장비 사실이 들어오면 결정사례의 호로 좁혀진다."
+   ],
+   "cli_final": {
+    "question": "다이빙할 때 입는 조끼는 어떤 HS 번호로 분류하나요?",
+    "facts": [
+     "옷이라기보다 잠수 장비예요. 등에 부력 조절용 압축공기를 넣고 빼는 장치와 산소통 조임끈이 있어요."
+    ],
+    "reject_chapters": [
+     "62"
+    ]
+   },
+   "applicable_packages": [
+    "simple",
+    "simple_graph",
+    "simple_project",
+    "simple_project_graph"
+   ],
+   "as_of": "20261221",
+   "source": "SNAPSHOT_20261221",
+   "human_review": {
+    "status": "PENDING"
+   }
+  },
+  {
+   "id": "KQ-DIALOG-010",
+   "kind": "DIALOGUE",
+   "group": "실사용 대화 시나리오",
+   "theme": "모름 → 확인 → 추가 사실",
+   "first_question": "여성용 다운 패딩 자켓은 어떤 HS 번호인가요?",
+   "turns": [
+    {
+     "no": 1,
+     "action": "say",
+     "text": "겉감에 코팅이 됐는지는 모르겠어요.",
+     "expect": [
+      "UNKNOWN"
+     ],
+     "grounded": false,
+     "note": "모름 답이다."
+    },
+    {
+     "no": 2,
+     "action": "say",
+     "text": "확인해 보니 겉감이 플라스틱을 도포한 직물이에요.",
+     "expect": [
+      "FACT"
+     ],
+     "grounded": true,
+     "note": ""
+    },
+    {
+     "no": 3,
+     "action": "say",
+     "text": "겉감·안감은 나일론 100%이고 충전재는 거위털이에요.",
+     "expect": [
+      "FACT"
+     ],
+     "grounded": true,
+     "note": ""
+    }
+   ],
+   "expected_first_turn": {
+    "allowed_codes": [
+     "620293",
+     "621050"
+    ],
+    "note": "첫 질문에는 갈림 사실이 없어 후보를 여럿 내거나 갈림 질문을 해도 된다. 이전 분류도 허용 후보로 둔다."
+   },
+   "expected_final": {
+    "codes": [
+     "621050"
+    ],
+    "headings": [
+     "6210"
+    ],
+    "chapters": [
+     "62"
+    ],
+    "hsk10": [
+     "6210501000"
+    ],
+    "answer": "결정사례 연번 55(제2010-2호)는 '여성용 쟈켓;(S#NFD00251)'을 HS 6210.50(제6210호 의류(제5602호ㆍ제5603호ㆍ제5903호ㆍ제5906호ㆍ제5907호의 직… > 그 밖의 여성용이나 소녀용 의류)로 분류했습니다. 결정 이유(원문, 공백 제거): 제5903호(플라스틱을도포한방직용직물)의직물로만든의류이므로제6210호에분류됨(2009년제12회관세품목분류위원회결정사항)"
+   },
+   "previous_codes": [
+    "620293"
+   ],
+   "decision_entries": [
+    55
+   ],
+   "evidence": [
+    {
+     "doc_id": "20261211_000001",
+     "loc_no": 834,
+     "locator": "연번 55 (88쪽)",
+     "source_artifact": "20261211_000017",
+     "role": "DECISION_TEXT"
+    }
+   ],
+   "expected_behavior": [
+    "모름 답은 사실로 쌓이지 않는다.",
+    "플라스틱 도포 직물이라는 사실이 들어오면 결정사례의 호로 좁혀진다."
+   ],
+   "cli_final": {
+    "question": "여성용 다운 패딩 자켓은 어떤 HS 번호인가요?",
+    "facts": [
+     "확인해 보니 겉감이 플라스틱을 도포한 직물이에요.",
+     "겉감·안감은 나일론 100%이고 충전재는 거위털이에요."
+    ],
+    "reject_chapters": []
+   },
+   "applicable_packages": [
+    "simple",
+    "simple_graph",
+    "simple_project",
+    "simple_project_graph"
+   ],
+   "as_of": "20261221",
+   "source": "SNAPSHOT_20261221",
+   "human_review": {
+    "status": "PENDING"
+   }
+  }
+ ]
+}

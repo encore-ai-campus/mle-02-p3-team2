@@ -92,7 +92,7 @@ flowchart TD
 | 관세율 조회 결과 | `TradeSearchService._last_rates` | `select_tariff_artifacts` + `select_rate_codes` | 요청 하나. 정책 서명·영역·HS·기준일이 같을 때만 재사용 |
 
 - 화면 앱은 시작할 때 `warm_up()`이 백그라운드 스레드에서 `shared_resources()`를 실행해 I-1~I-5를 미리 한다. CLI는 첫 질문의 `shared_resources()`에서 한다.
-- `graph_agent`는 `retrieval_agent`가 만든 결정 사례(`evidence`)와 요청의 정책 객체를 그대로 쓴다. 탐색 결과 결정의 원문은 같은 Neo4j에서 현재 정책으로 다시 읽는다(R-10·R-11).
+- `graph_agent`는 `retrieval_agent`가 만든 관세청 분류 고시(`evidence`)와 요청의 정책 객체를 그대로 쓴다. 탐색 결과 결정의 원문은 같은 Neo4j에서 현재 정책으로 다시 읽는다(R-10·R-11).
 
 ### 1.4 조회 흐름 그림
 
@@ -179,7 +179,7 @@ Label 17개와 보조 Label이 있다. 각 Label에는 키 속성의 `NODE KEY` 
 
 | Label | 한글 역할 | 키 속성 | 질의가 쓰는 주요 속성 |
 |---|---|---|---|
-| `TCA_DECISION` | 품목분류 결정 사례 | `decision_id` | `notice_entry_no`, `item_nm`, `dcsn_ref_no`, `published_on`, `meeting_label`, `agency_nm`, `dcsn_status_cd`, `status_changed_on`, `successor_entry_raw`, `heading_result_cd`, `review_state`, `goods_desc`, `dcsn_reason` |
+| `TCA_DECISION` | 관세청 분류 고시 | `decision_id` | `notice_entry_no`, `item_nm`, `dcsn_ref_no`, `published_on`, `meeting_label`, `agency_nm`, `dcsn_status_cd`, `status_changed_on`, `successor_entry_raw`, `heading_result_cd`, `review_state`, `goods_desc`, `dcsn_reason` |
 | `TCA_DECISION_ITEM` | 결정 품목·HS 번호 | `item_key` | `item_no`, `cd_role_cd`(`PREVIOUS`·`DECIDED`), `hs_cd_raw`, `hs6_cd`, `current_match_cd` |
 | `TCA_HS6` | HS 6자리 | `hs6_code` | `hs6_code` |
 | `TCA_HS_CODE` | HS·HSK 코드(4·5·6·10자리 계층) | `hs_code_key` | `hs_code`, `level`, `scheme_cd`, `nm_ko`, `nm_en`, `source_artifact_id` |
@@ -231,7 +231,7 @@ Label 17개와 보조 Label이 있다. 각 Label에는 키 속성의 `NODE KEY` 
 
 ```mermaid
 flowchart TD
-    DE["TCA_DECISION<br/>품목분류 결정 사례"]:::db
+    DE["TCA_DECISION<br/>관세청 분류 고시"]:::db
     IT["TCA_DECISION_ITEM<br/>결정 품목"]:::db
     H6["TCA_HS6<br/>HS 6자리"]:::db
     HC["TCA_HS_CODE<br/>HS·HSK 코드 계층"]:::db

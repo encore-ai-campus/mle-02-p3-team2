@@ -2,7 +2,8 @@
 
 from typing import NotRequired, TypedDict                                                                                   # TypedDict 선언과 선택 키
 
-from .agent_state_model import AgentLogEntry, DataRestriction, LlmUsage, QuestionReference, SearchPlan, VerificationReport  # Agent 공유 자료형
+from .agent_state_model import (AgentLogEntry, DataRestriction, LlmUsage, QuestionReference, SearchPlan, SearchReuse,
+                                VerificationReport)                                                                         # Agent 공유 자료형
 from .evidence_model import EvidenceDocument, CaseDocument                                                                  # 근거 문서 자료형
 from .search_model import ChunkHitView, HsCandidate                                                                         # 검색 청크·HS 후보 자료형
 from .rule_model import ChoiceAnswers, RulePath                                                                             # 규정 단계 결과와 사용자 답
@@ -34,6 +35,7 @@ class TradeResult(TypedDict, total=False):
     withheld_reason: str | None                                                                                             # 보류 사유 코드
     rule_path: NotRequired[RulePath | None]                                                                                 # 규정 단계 경로(류·주·호·갈림 질문). 규정 단계를 안 쓰면 None
     badge: NotRequired[str | None]                                                                                          # 답변 전체 근거 등급(A·B·C·보류)
+    national_codes: NotRequired[dict[str, list[dict]]]                                                                      # HS6별 한국 10자리 세번·품명 {hs6: [{code, name}]}. 조회 실패면 빈 dict
     branch_points: NotRequired[list[str]]                                                                                   # 분류가 갈리는 지점 문장
     choices: NotRequired[ChoiceAnswers]                                                                                     # 이번 실행에 넘어온 사용자 답
     blocked_reason: str | None                                                                                              # 차단 사유 코드
@@ -54,6 +56,8 @@ class TradeResult(TypedDict, total=False):
     trace_url: str | None                                                                                                   # Langfuse Trace 주소
     graph: GraphTrace | None                                                                                                # 그래프 탐색 결과. 차단·범위 밖이면 None
     graph_documents: list[CaseDocument]                                                                                     # 그래프로 찾아 Neo4j 에서 다시 읽은 결정 원문
+    requirements: NotRequired[dict | None]                                                                                  # 후보 HS6별 세관장 확인 대상(수입 요건) {checked, items}. 조회 실패면 None
+    search_reuse: NotRequired[SearchReuse | None]                                                                           # 이어서 답하는 차례가 다시 쓸 근거 검색·그래프 결과 (화면이 그대로 돌려줌)
     verification_history: list[VerificationReport]                                                                          # 검증 판정 이력
     cited_ids: list[str]                                                                                                    # 답변이 인용한 근거 ID(ANSWERED 일 때만)
 

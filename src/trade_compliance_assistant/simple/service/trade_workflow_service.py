@@ -20,9 +20,9 @@ from .trade_classification_service import check_stance_wording, judge           
 from .trade_answer_service import (POLICY_WITHHELD_ANSWER, WITHHELD_ANSWER, WITHHOLD_MARK, TradeAnswerService,
                                    build_notices, check_answer)                                                           # 답변 생성과 코드 검사, 보류·안내 문구 구성
 from .trade_planner_service import TradePlannerService                                                                    # 질문 분석과 조회 계획 수립
-from .trade_evidence_grade_service import ADVANCE_RULING, GRADE_LABELS, answer_badge, branch_points, grade_candidates     # 근거 등급·갈림 지점·사전심사 안내
+from .trade_evidence_grade_service import ADVANCE_RULING, GRADE_LABELS, GRADE_NOTES, answer_badge, branch_points, grade_candidates  # 근거 등급·갈림 지점·사전심사 안내
 from .trade_rule_navigation_service import RuleNavigator, question_with_facts, tidy_choices, with_said                    # 규정 단계(류 → 주 → 호)와 사용자 답 붙이기
-from .trade_search_service import TradeSearchService                                                                      # 정책을 적용한 문서 검색과 관세율 조회
+from .trade_search_service import TradeSearchService, pick_sixes                                                          # 정책을 적용한 문서 검색과 관세율 조회
 from ..model.agent_state_model import (AgentConditions, AgentLogEntry, AgentNode, AgentWork, DataRestriction, ProgressCallback,
                                         SearchPlan, SupervisorUpdate, TradeState)                                         # Agent 공유 자료형. TradeState 는 Supervisor 와 순환하지 않도록 model 에 둔다
 from ..model.evidence_model import CaseDocument, EvidenceDocument, TariffDocument                                         # 근거 문서 자료형
@@ -48,7 +48,7 @@ def rule_notices(state: TradeState) -> list[str]:
     if not state.get("rule_path"):                                                                                        # 규정 단계를 쓰지 않은 실행은 기존 안내만
         return []
     badge: str = state.get("badge") or "보류"                                                                               # 답변 전체 근거 등급
-    return [f"근거 등급: {badge} ({GRADE_LABELS[badge]})", ADVANCE_RULING]                                                    # 배지와 사전심사 안내
+    return [f"근거 등급: {GRADE_LABELS[badge]} · {GRADE_NOTES[badge]}", ADVANCE_RULING]                                       # 배지와 사전심사 안내
 
 
 # ==============================================================
@@ -186,7 +186,7 @@ class TradeWorkflowService:
                                                                                                                           # 분석된 검색 문장으로 결정 사례·해석 규정을 찾고 검색 조건을 기록
                                                                                                                           # ==============================================================
     def retrieval_work(self, state: TradeState) -> tuple[TradeState, AgentConditions]:
-        self.progress("공식 품목분류 사례 검색 중")                                                                                  # 공식 분류 사례 검색 단계를 UI에 알림
+        self.progress("관세청 분류 고시 검색 중")                                                                                  # 공식 분류 사례 검색 단계를 UI에 알림
         analysis: QuestionAnalysis = QuestionAnalysis(**state["analysis"])                                                # 분석 dict의 키를 이름 있는 인자로 펼쳐 검증된 모델로 복원
         found: TradeState = self.search.find_evidence(state["question"], analysis)                                        # 정규화된 질문 분석을 검색 Service에 전달해 원문 근거 취득
         return found, {"search_query": analysis.search_query, "vector_top_k": SEARCH_TOP_K,                               # 검색 결과와 사용한 쿼리·순위 제한·문서 ID를 추적에 반환
@@ -209,8 +209,9 @@ class TradeWorkflowService:
         path: RulePath = navigator.navigate(state["question"], analysis, state.get("choices"))                            # 질문·분석·사용자 답 → 류·호·갈림 질문
         self.progress("품목번호 후보 확인 중")                                                                                     # 후보 선택 단계 진행 표시
         judgment = judge(analysis)                                                                                        # 확정 상태(등급 판정에 씀)
-        candidates: list[HsCandidate] = grade_candidates(
-            self.search.hs_candidates(state["question"], analysis, cases, path), cases, judgment)                         # 규정 호 아래 번호 + 사례 번호 → 후보 → 등급
+        rows = pick_sixes(self.search.hs_candidates(state["question"], analysis, cases, path),
+                          (state.get("choices") or {}).get("six_picks") or {}, corpus.heading_by_code)                    # 규정 호 아래 번호 + 사례 번호 → 후보 (6자리 질문에서 고른 번호 반영)
+        candidates: list[HsCandidate] = grade_candidates(rows, cases, judgment)                                           # 후보 → 등급
         notes: list[RuleDocument] = self.note_documents(evidence, path, navigator)                                        # 답변 근거로 덧붙일 류의 주 원문
         return ({"rule_path": path, "hs_candidates": candidates, "evidence": [*evidence, *notes],
                  "badge": answer_badge(candidates, judgment), "branch_points": branch_points(candidates, path)},

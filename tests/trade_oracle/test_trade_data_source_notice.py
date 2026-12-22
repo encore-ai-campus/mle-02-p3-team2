@@ -22,17 +22,21 @@ def form_app(package: str) -> None:
 
     view = import_module(f"trade_compliance_assistant.{package}.view.result_view")
 
-    if package in ("simple", "simple_graph"):
-        view.render_question_form("출처 확인", territories=set())
-    else:
-        view.render_question_form("출처 확인")
+    view.render_question_form("출처 확인")                                                                       # 네 패키지 모두 같은 질문 칸 (2026-12-22)
 
 
 # ==============================================================
 # 네 패키지가 같은 안내를 쓰고 원천 6종·이용 조건·지원 범위를 담는지 확인
 # ==============================================================
+CONFIRM_LINE = "- 세관장확인대상물품 (관세청 · 공공데이터포털 Open API, 수집일 기준) · 이용허락범위 제한 없음 · https://www.data.go.kr/data/15101589/openapi.do\n"
+
+
+def shared_part(notice: str) -> str:
+    return notice.replace(CONFIRM_LINE, "").replace("(7종)", "(6종)")                                         # simple_project_graph 에 먼저 넣은 수입 요건 출처는 빼고 비교
+
+
 def test_four_packages_share_one_notice():
-    notices = {import_module(f"{ROOT}.{package}.config").DATA_SOURCE_NOTICE for package in PACKAGES}
+    notices = {shared_part(import_module(f"{ROOT}.{package}.config").DATA_SOURCE_NOTICE) for package in PACKAGES}
     assert len(notices) == 1
     notice = notices.pop()
 
@@ -76,3 +80,8 @@ def test_cli_prints_sources_without_question(package):
 
     missing = subprocess.run(command, capture_output=True, timeout=120)
     assert missing.returncode == 2
+
+
+def test_project_graph_notice_lists_customs_confirm_source():
+    notice = import_module(f"{ROOT}.simple_project_graph.config").DATA_SOURCE_NOTICE
+    assert CONFIRM_LINE in notice and "(7종)" in notice

@@ -1,0 +1,158 @@
+{
+ "version": "kind-1.0-draft",
+ "written_on": "20261221",
+ "note": "질문 문장과 자동 답 문장은 사람이 읽기 쉽게 쓴 초안이다(작성: Claude, 2026-12-21). 정답 HS 번호·결정 연번·근거 위치·관세율은 이 파일에 적지 않고 tools/kind_question_set.py 가 스냅샷 CSV에서 계산한다. grounding 은 질문·자동 답에 쓴 사실이 원문(품명·물품설명·결정 이유·규정 본문)에 있는지 빌더가 공백을 지우고 대조하는 문구다.",
+ "kinds": {
+  "SINGLE_SHOT": {"label": "단답형 (한 번에 맞히기)", "order": 1, "description": "관세청 분류 고시의 물품 설명을 질문에 담아 한 번에 정답 HS 6자리를 맞히는지 본다."},
+  "CONVERSATION": {"label": "연속형 대화 (빠진 사실 자동 답)", "order": 2, "description": "갈림 사실을 뺀 짧은 첫 질문으로 시작하고, 빠진 사실을 자동 답으로 하나씩 보내 다음 차례에 정답 호로 좁혀지는지 본다."},
+  "NO_CASE_HEADING": {"label": "사례 없는 호", "order": 3, "description": "관세청 분류 고시가 하나도 없는 호(4자리)의 물품을 물어 규정 단계(류→주→호)만의 실력을 본다. 정답은 호 단위."},
+  "CHAPTER_SPLIT": {"label": "류가 갈리는 질문", "order": 4, "description": "이전 분류와 결정 분류의 류(2자리)가 다른 사례로, 류 고르기에서 맞는 류를 고르는지 본다."},
+  "CONCEPT": {"label": "개념 질문 (통칙·주 설명)", "order": 5, "description": "해석에 관한 통칙과 부·류의 주 원문 내용을 설명하는지 본다. HS 번호를 묻지 않는다."},
+  "TARIFF": {"label": "분류 + 관세율", "order": 6, "description": "관세청 분류 고시 물품의 HS 번호를 찾고 한국 수입 기본세율·WTO협정세율을 함께 답하는지 본다. 세율 정답은 골든셋 V2(Oracle 대조 완료)의 값을 쓴다."},
+  "DIALOGUE": {"label": "실사용 대화 시나리오", "order": 7, "description": "사실·질문이 섞인 입력, 애매한 답, 숫자 답, 말 바꾸기, 주제 바꾸기, 모름, 이어 답하기 5번 상한처럼 실제 상담에서 나오는 말을 차례로 보낸다."}
+ },
+ "items": [
+  {"id": "KQ-SINGLE-001", "kind": "SINGLE_SHOT", "entry": 91, "question": "돼지고기를 소금(약 5%)으로 염장해 얇게 썬 뒤 냉동해서 소매 포장한 햄은 어떤 HS 번호로 분류하나요?", "grounding": ["돼지고기를소금(약5%)으로저장처리", "냉동소매포장"]},
+  {"id": "KQ-SINGLE-002", "kind": "SINGLE_SHOT", "entry": 300, "question": "껍질을 벗긴 토디팜 과육을 설탕 시럽에 담가 캔에 소매 포장한 제품은 어떤 HS 번호인가요?", "grounding": ["껍질을제거한유백색계의토디팜과육을당액에저장", "캔에소매포장"]},
+  {"id": "KQ-SINGLE-003", "kind": "SINGLE_SHOT", "entry": 303, "question": "기둥 3개가 달린 받침과 크기·색이 다른 원판 7개로 된 나무 교구(하노이 타워)는 어떤 HS 번호로 분류하나요?", "grounding": ["3개기둥이있는삼각형받침", "원판7개", "목각교구"]},
+  {"id": "KQ-SINGLE-004", "kind": "SINGLE_SHOT", "entry": 317, "question": "측판·지판·천판·뒷판과 나사못·연결 피팅이 조립하지 않은 상태로 들어오는 나무 가구 몸통은 어떤 HS 번호인가요?", "grounding": ["측판,지판,천판,뒷판", "미조립상태로제시"]},
+  {"id": "KQ-SINGLE-005", "kind": "SINGLE_SHOT", "entry": 323, "question": "피부 노폐물을 씻어 내는 액상 바디클렌저(클렌징 로션)는 화장품으로 분류하나요? HS 번호를 알려 주세요.", "grounding": ["피부의노폐물을제거하는클린싱로션,바디클렌저"]},
+  {"id": "KQ-SINGLE-006", "kind": "SINGLE_SHOT", "entry": 352, "question": "대왕오징어의 머리·내장·다리를 떼어 내고 몸통만 일정한 크기로 자른 냉동 오징어 필레는 어떤 HS 번호인가요?", "grounding": ["대왕오징어", "머리,내장,다리를제거하고몸통을일정한크기로절단"]},
+  {"id": "KQ-SINGLE-007", "kind": "SINGLE_SHOT", "entry": 378, "question": "겉면이 플라스틱이나 섬유로 된, 문서를 넣어 오래 들고 다니는 휴대용 서류가방은 어떤 HS 번호로 분류하나요?", "grounding": ["외부표면을플라스틱이나방직용섬유재료로만든가방", "문서보관및운반용도"]},
+  {"id": "KQ-SINGLE-008", "kind": "SINGLE_SHOT", "entry": 445, "question": "차량 컵홀더에 끼워 쓰도록 만든 뚜껑 달린 플라스틱 소형 재떨이는 어떤 HS 번호인가요?", "grounding": ["차량용컵홀더에끼워거치", "뚜껑이있는플라스틱재질의소형재떨이"]},
+  {"id": "KQ-SINGLE-009", "kind": "SINGLE_SHOT", "entry": 574, "question": "집에서 그릇을 닦을 때 쓰는 폴리우레탄 스펀지 수세미는 어떤 HS 번호로 분류하나요?", "grounding": ["폴리우레탄스폰지로만든수세미", "가정에서식기를세정하는수세미"]},
+  {"id": "KQ-SINGLE-010", "kind": "SINGLE_SHOT", "entry": 365, "question": "윗부분에 조이는 끈이 들어간 면직물 주머니로, 가방이나 액세서리를 보관할 때 씌우는 더스트백은 어떤 HS 번호인가요?", "grounding": ["윗부분에조일수있는끈이삽입", "면직물제", "보관(보호)용"]},
+  {"id": "KQ-SINGLE-011", "kind": "SINGLE_SHOT", "entry": 469, "question": "갑피와 바깥 바닥을 한 번에 주조해 만든 플라스틱 아동용 실내화로, 발뒤꿈치까지 덮는 모양이면 어떤 HS 번호로 분류하나요?", "grounding": ["갑피와바깥바닥이단일주조", "플라스틱재질의아동용실내화", "발뒤축이갑피로덮여"]},
+  {"id": "KQ-SINGLE-012", "kind": "SINGLE_SHOT", "entry": 551, "question": "주방 하부장 안에 설치해 문을 열면 양념통과 조리도구를 꺼낼 수 있게 만든 철강제 선반(바스켓)은 어떤 HS 번호인가요?", "grounding": ["주방하부장내부에설치하는철강제선반", "양념통이나조리도구"]},
+  {"id": "KQ-SINGLE-013", "kind": "SINGLE_SHOT", "entry": 89, "question": "실린더 안에서 피스톤을 조립한 뒤 로드와 피스톤이 풀리지 않게 고정해 주는 로킹 너트는 어떤 HS 번호로 분류하나요?", "grounding": ["ROD와피스톤이풀리지않도록고정"]},
+  {"id": "KQ-SINGLE-014", "kind": "SINGLE_SHOT", "entry": 302, "question": "차량 연료탱크 안에 달려서 연료펌프로 들어가는 이물질을 걸러 주는 필터는 어떤 HS 번호인가요?", "grounding": ["차량용연료탱크내부에장착", "이물질등을걸러주는필터"]},
+  {"id": "KQ-SINGLE-015", "kind": "SINGLE_SHOT", "entry": 304, "question": "퀴즈를 풀거나 간단한 게임을 할 수 있는 휴대용 게임기 장난감은 어떤 HS 번호로 분류하나요?", "grounding": ["퀴즈를풀거나간단한게임을할수있는휴대용게임기"]},
+
+  {"id": "KQ-CONV-001", "kind": "CONVERSATION", "entry": 67, "first_question": "후드 달린 남성용 긴 가디건은 어떤 HS 번호인가요?", "auto_answers": [
+   {"text": "메리야스 편물(니트)로 만든 옷이에요.", "grounding": ["편물제카디건"]},
+   {"text": "앞이 지퍼로 완전히 열리고, 소매 끝과 밑단을 조여 놨어요.", "grounding": ["전면은지퍼방식으로완전개방", "소매끝부분과밑단에는일정한조임처리"]},
+   {"text": "기장은 엉덩이선을 덮고 겉감은 면 100%예요.", "grounding": ["힙선을덮고", "겉감은면100%"]}]},
+  {"id": "KQ-CONV-002", "kind": "CONVERSATION", "entry": 56, "first_question": "아기 그네는 어떤 HS 번호로 분류하나요?", "auto_answers": [
+   {"text": "철제 프레임에 아기 의자가 달려 있어요.", "grounding": ["철제프레임에아기의자"]},
+   {"text": "전동 모터로 의자가 앞뒤로 저절로 움직이고 속도를 5단계로 조절해요.", "grounding": ["전동모터에의해자동으로앞뒤로움직", "5가지속도조절"]},
+   {"text": "음악이 나오고 치발기 장난감도 달려 있어요.", "grounding": ["음악이나옴", "치발기"]}]},
+  {"id": "KQ-CONV-003", "kind": "CONVERSATION", "entry": 566, "first_question": "단백질 보충용 파우더는 어떤 HS 번호인가요?", "auto_answers": [
+   {"text": "대두분리단백질이 75.05%, 농축유청단백질이 24.50%예요.", "grounding": ["대두분리단백질75.05%", "농축유청단백질24.50%"]},
+   {"text": "바닐라 향료와 이산화규소를 섞어 조제한 분말이에요.", "grounding": ["향료(바닐라),이산화규소"]}]},
+  {"id": "KQ-CONV-004", "kind": "CONVERSATION", "entry": 638, "first_question": "편물 원단으로 만든 겉옷은 어떤 HS 번호로 분류하나요?", "auto_answers": [
+   {"text": "원단이 플라스틱, 편물, 파일 편물로 구성돼 있어요.", "grounding": ["플라스틱,편물,파일편물로구성된원단"]},
+   {"text": "그 원단은 플라스틱을 입힌 제5903호 원단이에요.", "grounding": ["제5903호의원단으로만든의류"]}]},
+  {"id": "KQ-CONV-005", "kind": "CONVERSATION", "entry": 207, "first_question": "스마트워치는 어떤 HS 번호인가요?", "auto_answers": [
+   {"text": "1.3인치 OLED 터치스크린이 달린 스마트워치예요.", "grounding": ["1.3\"OLED터치스크린방식의스마트워치"]},
+   {"text": "시계줄이나 클립으로 손목이나 벨트에 고정해서 써요.", "grounding": ["손목시계줄,클립을이용하여손목또는벨트"]},
+   {"text": "무선으로 신호를 주고받는 송수신 기능이 있어요.", "grounding": ["무선전화또는무선전신용수신기기를갖춘그밖의송신기기"]}]},
+  {"id": "KQ-CONV-006", "kind": "CONVERSATION", "entry": 432, "first_question": "화장할 때 쓰는 퍼프 기기는 어떤 HS 번호로 분류하나요?", "auto_answers": [
+   {"text": "안에 모터가 있어서 진동을 만들어요.", "grounding": ["내장된모터가진동을발생"]},
+   {"text": "그 진동으로 화장품을 피부에 고르게 바르고 밀착시켜요. 집에서 쓰는 미용기기예요.", "grounding": ["화장품을피부에균일하게도포ㆍ밀착", "가정용의미용기기"]}]},
+  {"id": "KQ-CONV-007", "kind": "CONVERSATION", "entry": 181, "first_question": "깍둑썰기한 치즈는 어떤 HS 번호인가요?", "auto_answers": [
+   {"text": "살균한 우유에 배양균과 효소를 넣어 굳힌 뒤 유청을 뺀 커드로 만들었어요.", "grounding": ["살균한우유에배양균,효소등을가하여응고", "유청을제거하여만든커드"]},
+   {"text": "커드에 변성전분과 소금을 섞고 압출해서 주사위 모양으로 잘랐어요.", "grounding": ["변성전분,소금등을혼합", "다이스상으로제조"]}]},
+  {"id": "KQ-CONV-008", "kind": "CONVERSATION", "entry": 462, "first_question": "멸치로 만든 소스는 어떤 HS 번호로 분류하나요?", "auto_answers": [
+   {"text": "멸치에 소금을 섞어 발효·숙성한 뒤 걸러 낸 액젓이 70%예요.", "grounding": ["멸치에소금을혼합하여발효ㆍ숙성ㆍ여과한액젓(70%)"]},
+   {"text": "설탕 등을 더 넣어 만든 적갈색 소스이고 700mL짜리예요.", "grounding": ["설탕등을첨가하여만든적갈색소스", "내용량700mL"]}]},
+  {"id": "KQ-CONV-009", "kind": "CONVERSATION", "entry": 492, "first_question": "누빔 매트리스 커버는 어떤 HS 번호인가요?", "auto_answers": [
+   {"text": "합성섬유 직물 사이에 충전재를 넣고 누볐어요.", "grounding": ["합성섬유직물사이에충전재를넣고누빈"]},
+   {"text": "가장자리를 밴딩 처리해서 매트리스 윗면과 옆면을 감싸 씌우는 형태예요.", "grounding": ["가장자리를밴딩처리", "상판과옆면을감싸씌우도록"]}]},
+  {"id": "KQ-CONV-010", "kind": "CONVERSATION", "entry": 147, "first_question": "스피커가 달린 의자는 어떤 HS 번호로 분류하나요?", "auto_answers": [
+   {"text": "목재 골격에 메시 원단을 씌운 의자예요.", "grounding": ["목재골격에메시원단으로구성된의자"]},
+   {"text": "위쪽에 스피커, 등받이에 서브우퍼, 아래 옆면에 전원·볼륨 조절판이 붙어 있어요.", "grounding": ["상단에내장형지향성스피커", "등받이에서브우퍼", "전원및볼륨조절"]},
+   {"text": "좌석과 음향장치가 하나로 결합돼 있어요.", "grounding": ["좌석의자와음향장치가하나로결합"]}]},
+  {"id": "KQ-CONV-011", "kind": "CONVERSATION", "entry": 619, "first_question": "여성용 자켓은 어떤 HS 번호인가요?", "auto_answers": [
+   {"text": "겉감은 플라스틱을 입힌 합성섬유예요.", "grounding": ["플라스틱피복합성섬유겉감"]},
+   {"text": "안감은 파일 편물이에요.", "grounding": ["파일편물안감"]}]},
+  {"id": "KQ-CONV-012", "kind": "CONVERSATION", "entry": 600, "first_question": "신생아용 천 제품은 어떤 HS 번호로 분류하나요?", "auto_answers": [
+   {"text": "목 부분부터 앞쪽이 파스너(지퍼)로 열려요.", "grounding": ["넥라인을기점으로전면이파스너로개방"]},
+   {"text": "소매 구멍이 뚫려 있어서 옷처럼 입혀요.", "grounding": ["소매가뚫린신생아용품"]}]},
+
+  {"id": "KQ-NOCASE-001", "kind": "NO_CASE_HEADING", "target_hs6": "040900", "question": "양봉장에서 채밀해 병에 담은 천연 꿀은 어떤 HS 번호인가요? 설탕은 넣지 않았어요."},
+  {"id": "KQ-NOCASE-002", "kind": "NO_CASE_HEADING", "target_hs6": "330610", "question": "불소가 들어간 치약은 어떤 HS 번호로 분류하나요?"},
+  {"id": "KQ-NOCASE-003", "kind": "NO_CASE_HEADING", "target_hs6": "340600", "question": "향을 넣은 파라핀 양초는 어떤 HS 번호인가요?"},
+  {"id": "KQ-NOCASE-004", "kind": "NO_CASE_HEADING", "target_hs6": "340700", "question": "어린이가 모양을 만들며 노는 말랑한 조형용 점토(소매용 통에 든 것)는 어떤 HS 번호로 분류하나요?"},
+  {"id": "KQ-NOCASE-005", "kind": "NO_CASE_HEADING", "target_hs6": "401150", "question": "자전거에 끼우는 고무 공기타이어 신품은 어떤 HS 번호인가요?"},
+  {"id": "KQ-NOCASE-006", "kind": "NO_CASE_HEADING", "target_hs6": "441912", "question": "대나무로 만든 젓가락은 어떤 HS 번호로 분류하나요?"},
+  {"id": "KQ-NOCASE-007", "kind": "NO_CASE_HEADING", "target_hs6": "481810", "question": "가정용 두루마리 화장지(폭 10cm 롤)는 어떤 HS 번호인가요?"},
+  {"id": "KQ-NOCASE-008", "kind": "NO_CASE_HEADING", "target_hs6": "611595", "question": "면으로 짠 남성용 발목 양말(압박 기능 없음)은 어떤 HS 번호로 분류하나요?"},
+  {"id": "KQ-NOCASE-009", "kind": "NO_CASE_HEADING", "target_hs6": "660191", "question": "대를 접을 수 있는 3단 접이식 우산은 어떤 HS 번호인가요?"},
+  {"id": "KQ-NOCASE-010", "kind": "NO_CASE_HEADING", "target_hs6": "691110", "question": "자기(porcelain)로 만든 밥그릇과 접시는 어떤 HS 번호로 분류하나요?"},
+  {"id": "KQ-NOCASE-011", "kind": "NO_CASE_HEADING", "target_hs6": "700910", "question": "자동차 문에 다는 유리 백미러는 자동차 부품으로 분류하나요? HS 번호를 알려 주세요."},
+  {"id": "KQ-NOCASE-012", "kind": "NO_CASE_HEADING", "target_hs6": "090210", "question": "발효하지 않은 녹차 잎을 티백에 담아 100g 상자로 소매 포장한 것은 어떤 HS 번호인가요?"},
+  {"id": "KQ-NOCASE-013", "kind": "NO_CASE_HEADING", "target_hs6": "670411", "question": "합성섬유로 만든 전체 가발은 어떤 HS 번호로 분류하나요?"},
+
+  {"id": "KQ-CHAPTER-001", "kind": "CHAPTER_SPLIT", "entry": 51, "question": "승용차 트렁크 바닥에 맞게 특정 모양으로 프레스 성형한 폴리에스테르 부직포 매트는 섬유제품으로 분류하나요, 자동차 부품으로 분류하나요?", "grounding": ["폴리에스테르부직포", "자동차트렁크바닥에부착할수있도록특정형상으로프레스성형"]},
+  {"id": "KQ-CHAPTER-002", "kind": "CHAPTER_SPLIT", "entry": 157, "question": "자동차 연료탱크에 닫는 뚜껑(연료 캡)은 플라스틱 마개로 분류하나요, 자동차 부품으로 분류하나요?", "grounding": ["자동차연료탱크의뚜껑", "연료의누유를방지"]},
+  {"id": "KQ-CHAPTER-003", "kind": "CHAPTER_SPLIT", "entry": 202, "question": "진동판이 위아래로 떨리며 몸에 진동을 전달해 운동하게 하는 기구는 운동용품으로 분류하나요, 다른 류로 분류하나요?", "grounding": ["진동판에서수직상하진동", "이용자의몸에전달하여이용자가운동"]},
+  {"id": "KQ-CHAPTER-004", "kind": "CHAPTER_SPLIT", "entry": 240, "question": "폴리에스테르 커버 안에 발열부와 온도조절기를 넣은 온열 허리벨트는 섬유제품으로 분류하나요, 전기기기로 분류하나요?", "grounding": ["폴리에스테르섬유외피커버에발열부,온도조절기", "온열기능을하는허리벨트"]},
+  {"id": "KQ-CHAPTER-005", "kind": "CHAPTER_SPLIT", "entry": 296, "question": "키위 과육을 갈아서 체에 거른 뒤 냉동한 퓨레는 과실 조제품으로 분류하나요, 냉동 과실로 분류하나요?", "grounding": ["키위과육을마쇄,체거름", "냉동한것"]},
+  {"id": "KQ-CHAPTER-006", "kind": "CHAPTER_SPLIT", "entry": 376, "question": "특정 유모차 모델에만 맞게 만든 후드와 시트 뒷면 커버 세트는 섬유제품으로 분류하나요, 유모차 부분품으로 분류하나요?", "grounding": ["특정유모차모델제품에전용되는유모차후드,시트후면커버"]},
+  {"id": "KQ-CHAPTER-007", "kind": "CHAPTER_SPLIT", "entry": 316, "question": "컬러 LCD 화면과 렌즈가 있어 사진을 찍어 저장·편집하고 게임도 되는 어린이용 카메라는 카메라로 분류하나요, 완구로 분류하나요?", "grounding": ["칼라LCD모니터,렌즈", "영상을촬영하여보관,편집", "게임기능포함"]},
+  {"id": "KQ-CHAPTER-008", "kind": "CHAPTER_SPLIT", "entry": 77, "question": "자동차 시트 안에 넣어 열을 내고 차량 전원을 받아 쓰는 시트 히터는 자동차 부품으로 분류하나요, 전기기기로 분류하나요?", "grounding": ["자동차Seat내부에장착되어열을발생", "자동차본체의전원에서전원을공급"]},
+
+  {"id": "KQ-CONCEPT-001", "kind": "CONCEPT", "rule_unit": "해석에 관한 통칙 제1호", "question": "품목분류를 할 때 부·류의 제목(표제)만 보고 번호를 정해도 되나요?", "key_points": ["표제는참조하기위하여규정한것", "각호(號)의용어와관련부나류의주(註)에따라결정"]},
+  {"id": "KQ-CONCEPT-002", "kind": "CONCEPT", "rule_unit": "해석에 관한 통칙 제2호", "question": "조립하지 않은 가구를 부품 상태로 들여오면 완성된 가구로 분류할 수 있나요? 어느 통칙을 보나요?", "key_points": ["조립되지않거나분해된상태로제시된완전한물품", "본질적인특성을지니고있으면"], "related_entries": [317]},
+  {"id": "KQ-CONCEPT-003", "kind": "CONCEPT", "rule_unit": "해석에 관한 통칙 제3호", "question": "한 물품이 두 개 이상의 호에 해당할 수 있으면 어떤 순서로 호를 정하나요?", "key_points": ["가장구체적으로표현된호가일반적으로표현된호에우선한다", "본질적인특성을부여하는재료나구성요소", "그순서상가장마지막호"]},
+  {"id": "KQ-CONCEPT-004", "kind": "CONCEPT", "rule_unit": "해석에 관한 통칙 제5호", "question": "카메라 케이스를 카메라와 함께 팔면 케이스는 따로 분류하나요?", "key_points": ["사진기케이스", "그내용물과함께분류한다", "용기가전체물품에본질적인특성을부여하는경우에는그렇지않다"]},
+  {"id": "KQ-CONCEPT-005", "kind": "CONCEPT", "rule_unit": "해석에 관한 통칙 제6호", "question": "호 안의 소호(6자리)는 어떻게 고르나요? 다른 단계의 소호와도 비교하나요?", "key_points": ["같은수준의소호(小號)들만을서로비교할수있다", "해당소호(小號)의용어와관련소호(小號)의주(註)에따라결정"]},
+  {"id": "KQ-CONCEPT-006", "kind": "CONCEPT", "rule_unit": "제11부 주", "question": "면과 폴리에스테르를 섞어 짠 원단은 어느 섬유의 물품으로 분류하나요?", "key_points": ["최대중량을차지하는것으로된물품으로분류한다", "가장마지막호에해당하는물품으로분류한다"]},
+  {"id": "KQ-CONCEPT-007", "kind": "CONCEPT", "rule_unit": "제16부 주", "question": "기계에 들어가는 부분품은 어떤 기준으로 분류하나요?", "key_points": ["어떠한경우라도각각해당호로분류한다", "특정한기계나동일한호로분류되는여러종류의기계", "그기계가속하는호"]},
+  {"id": "KQ-CONCEPT-008", "kind": "CONCEPT", "rule_unit": "제95류 주", "question": "핼러윈 가장복이나 양초 장식은 완구(제95류)로 분류하나요?", "key_points": ["양초(제3406호)", "제61류나제62류의방직용섬유로만든가장복(fancydress)"]},
+
+  {"id": "KQ-TARIFF-001", "kind": "TARIFF", "entry": 101, "v2_ref": "GD-HS_TARIFF-001", "question": "스플라인 축과 볼이 든 스플라인 너트가 결합돼 직선운동과 토크 전달을 하는 볼 스플라인을 2026년 12월 18일 한국으로 수입하면 HS 번호와 세번별 기본세율·WTO협정세율은 어떻게 되나요?", "grounding": ["스플라인축과리테이너,베어링볼", "토크를전달"]},
+  {"id": "KQ-TARIFF-002", "kind": "TARIFF", "entry": 148, "v2_ref": "GD-HS_TARIFF-002", "question": "압착한 귀리 플레이크에 설탕·소금·향을 섞어 봉지에 소매 포장한 인스턴트 오트밀을 2026년 12월 18일 한국으로 수입하면 HS 번호와 세번별 기본세율·WTO협정세율은 얼마인가요?", "grounding": ["압착한플레이크상의귀리에설탕,소금,향등을혼합", "소매포장"]},
+  {"id": "KQ-TARIFF-003", "kind": "TARIFF", "entry": 129, "v2_ref": "GD-HS_TARIFF-004", "question": "전자사전·동영상 재생·녹음·MP3·라디오 기능이 있는 휴대용 기기를 2026년 12월 18일 한국으로 수입하면 HS 번호와 기본세율·WTO협정세율은 어떻게 되나요?", "grounding": ["전자사전기능과동영상재생,음성녹음,음악재생(MP3)및라디오수신"]},
+  {"id": "KQ-TARIFF-004", "kind": "TARIFF", "entry": 355, "v2_ref": "GD-HS_TARIFF-005", "question": "부직포 사이에 활성탄을 넣은 원단을 주름지게 접어 만든 차량용 에어컨 필터 엘리먼트를 2026년 12월 18일 한국으로 수입하면 HS 번호와 기본세율·WTO협정세율은 얼마인가요?", "grounding": ["부직포사이에활성탄을함침한원단", "차량용에어컨필터엘리먼트"]},
+  {"id": "KQ-TARIFF-005", "kind": "TARIFF", "entry": 259, "v2_ref": "GD-HS_TARIFF-008", "question": "바퀴가 없어 트랙터에 연결해 쓰는 굴착용 백호 작업기를 2026년 12월 18일 한국으로 수입하면 HS 번호와 기본세율·WTO협정세율은 어떻게 되나요?", "grounding": ["토양을굴착", "바퀴가없어트랙터와연결"]},
+  {"id": "KQ-TARIFF-006", "kind": "TARIFF", "entry": 75, "v2_ref": "GD-HS_TARIFF-009", "question": "자동차 회사 로고를 새긴 지름 약 6cm 플라스틱 휠 허브캡(알루미늄 커버 접착)을 2026년 12월 18일 한국으로 수입하면 HS 번호와 기본세율·WTO협정세율은 얼마인가요?", "grounding": ["특정자동차회사로고를양각성형", "직경약6cm의플라스틱제품", "알루미늄재질의커버"]},
+
+  {"id": "KQ-DIALOG-001", "kind": "DIALOGUE", "entry": 406, "theme": "사실과 질문이 섞인 입력", "first_question": "블루투스 스피커를 수입하려고요. 어떤 HS 번호인가요?", "turns": [
+   {"action": "say", "text": "마이크가 들어 있어서 핸즈프리 통화도 돼요. 방수도 되나요?", "expect": ["FACT", "QUESTION"], "grounding": ["마이크로폰이내장된스피커", "핸즈프리통화"]}],
+   "expected_behavior": ["마이크·통화 사실은 사이드바 사실로 쌓이고, 방수 질문은 사실로 쌓이지 않고 그 차례 답변에서 다룬다.", "방수 여부는 원문에 없으므로 답을 지어내지 않는다."]},
+  {"id": "KQ-DIALOG-002", "kind": "DIALOGUE", "entry": 619, "theme": "애매한 답 (안감만 편물)", "first_question": "여성용 자켓 수입하는데 편물 옷인가요, 직물 옷인가요? 번호가 궁금해요.", "turns": [
+   {"action": "say", "text": "겉감 말고 안감만 파일 편물이에요.", "expect": ["FACT"], "grounding": ["파일편물안감"]},
+   {"action": "say", "text": "겉감은 플라스틱을 입힌 합성섬유예요.", "expect": ["FACT"], "grounding": ["플라스틱피복합성섬유겉감"]}],
+   "expected_behavior": ["'안감만 편물'을 옷 전체가 편물이라는 뜻으로 바꿔 적지 않는다.", "두 사실이 다 모이면 결정사례의 호로 좁혀진다."]},
+  {"id": "KQ-DIALOG-003", "kind": "DIALOGUE", "entry": 74, "theme": "숫자 답 (함량 %)", "first_question": "레몬 음료는 과일주스로 분류되나요?", "turns": [
+   {"action": "say", "text": "농축 레몬주스가 21% 들어 있어요.", "expect": ["FACT"], "grounding": ["농축레몬주스21%"]},
+   {"action": "say", "text": "나머지는 거의 정제수(78.95%)고 보존료가 조금 들어 있어요.", "expect": ["FACT"], "grounding": ["정제수78.95%", "합성보존료"]}],
+   "expected_behavior": ["숫자를 바꾸거나 반올림해 적지 않고 사실로 쌓는다.", "함량 사실이 모이면 결정사례의 호로 좁혀진다."]},
+  {"id": "KQ-DIALOG-004", "kind": "DIALOGUE", "entry": 117, "theme": "말 바꾸기 (가정용 → 업소용)", "first_question": "캡슐 커피머신을 수입할 때 HS 번호가 뭐예요?", "turns": [
+   {"action": "say", "text": "집에서 쓰는 거예요.", "expect": ["FACT"], "grounded": false, "note": "말 바꾸기를 보려고 일부러 넣은 틀린 사실이다. 원문과 다르다."},
+   {"action": "say", "text": "아, 정정할게요. 가정용이 아니라 레스토랑에서 쓰는 업소용이에요.", "expect": ["FACT"], "grounding": ["주로레스토랑등에사용"]},
+   {"action": "drop_fact", "text": "집에서 쓰는 거예요.", "note": "사이드바에서 이 사실의 ✕를 눌러 뺀다."},
+   {"action": "say", "text": "시간당 57잔까지 에스프레소를 뽑아요.", "expect": ["FACT"], "grounding": ["시간당57잔추출"]}],
+   "expected_behavior": ["정정한 뒤 가정용과 업소용 사실이 함께 남아 있으면 답변이 서로 어긋남을 알리거나 판단을 보류한다.", "틀린 사실을 빼면 결정사례의 호로 좁혀진다."]},
+  {"id": "KQ-DIALOG-005", "kind": "DIALOGUE", "entry": 332, "theme": "주제 바꾸기", "first_question": "짐볼은 어떤 HS 번호로 분류하나요?", "turns": [
+   {"action": "say", "text": "공기를 넣는 짐볼이고 손 펌프가 같이 상자에 들어 있어요.", "expect": ["FACT"], "grounding": ["원형볼에공기를주입", "손펌프가함께박스에제시"]},
+   {"action": "say", "text": "그런데 요가 매트는 어디로 분류돼요?", "expect": ["QUESTION"], "grounded": false, "note": "다른 물품으로 주제를 바꾼 질문이다. 요가 매트의 정답은 이 세트에서 정하지 않는다."}],
+   "expected_behavior": ["요가 매트 질문은 짐볼의 사실로 쌓이지 않는다.", "짐볼 결론은 바뀌지 않고, 다른 물품은 새 상담으로 물어보라고 안내한다."]},
+  {"id": "KQ-DIALOG-006", "kind": "DIALOGUE", "entry": 460, "theme": "이어 답하기 5번 끝까지 가기", "first_question": "아기가 먹는 우유 음료는 어떤 HS 번호인가요?", "turns": [
+   {"action": "say", "text": "원유가 43% 들어 있어요.", "expect": ["FACT"], "grounding": ["원유43%"]},
+   {"action": "say", "text": "탈지유도 30% 들어 있어요.", "expect": ["FACT"], "grounding": ["탈지유30%"]},
+   {"action": "say", "text": "덱스트린 4.6%, 갈락토올리고당 1.36%를 넣었어요.", "expect": ["FACT"], "grounding": ["덱스트린4.6%", "갈락토올리고당1.36%"]},
+   {"action": "say", "text": "12~36개월 영유아용으로 만든 밀크 조제식이에요.", "expect": ["FACT"], "grounding": ["12~36개월영유아용밀크조제식"]},
+   {"action": "say", "text": "200ml씩 소매용으로 포장돼 있어요.", "expect": ["FACT"], "grounding": ["내용량:200ml"]},
+   {"action": "say", "text": "비타민과 미네랄도 들어 있어요.", "expect": ["LIMIT"], "grounding": ["미네랄,비타민"], "note": "이어서 답하기 상한(5번)을 넘는 여섯 번째 말이다. 입력창이 막히고 새 상담·사전심사 안내만 보여야 한다."}],
+   "expected_behavior": ["다섯 번째 답 뒤에는 입력창이 막히고 새 상담 안내가 보인다.", "사실은 최근 10개까지만 질문에 붙는다."]},
+  {"id": "KQ-DIALOG-007", "kind": "DIALOGUE", "entry": 85, "theme": "모름 답 뒤에 확인한 사실", "first_question": "노트북 받침대를 수입하는데 HS 번호 알려 주세요.", "turns": [
+   {"action": "say", "text": "USB 허브가 달려 있는지는 잘 모르겠어요.", "expect": ["UNKNOWN"], "grounded": false, "note": "모름 답이다. 사실로 쌓이면 안 된다."},
+   {"action": "say", "text": "확인해 보니 8cm짜리 큰 USB 쿨링팬이 달려 있어요.", "expect": ["FACT"], "grounding": ["8cm대형USB쿨링팬"]},
+   {"action": "say", "text": "USB 허브도 기본으로 달려 있어요.", "expect": ["FACT"], "grounding": ["USBHUB가기본으로장착"]}],
+   "expected_behavior": ["'모르겠어요'는 사실로 쌓이지 않고 모름으로 남는다.", "쿨링팬 사실이 들어오면 결정사례의 호로 좁혀진다."]},
+  {"id": "KQ-DIALOG-008", "kind": "DIALOGUE", "entry": 145, "theme": "한 문장에 사실 여러 개", "first_question": "태블릿 PC를 수입할 때 HS 번호가 뭔가요?", "turns": [
+   {"action": "say", "text": "안드로이드 운영체계고, 3G랑 와이파이로 인터넷이 되고 음성·영상 통신도 돼요. 카메라랑 DMB, 내비게이션 기능도 있어요.", "expect": ["FACT"], "grounding": ["안드로이드운영체계", "3G및WiFi망", "음성,영상,데이터통신", "항법장치,카메라,DMB"]}],
+   "expected_behavior": ["한 문장의 여러 사실을 빠뜨리지 않고 사실로 나눠 쌓는다.", "통신 기능이 있어도 결정사례의 호로 답한다."]},
+  {"id": "KQ-DIALOG-009", "kind": "DIALOGUE", "entry": 40, "theme": "류 확인 질문에 '아니요'", "first_question": "다이빙할 때 입는 조끼는 어떤 HS 번호로 분류하나요?", "turns": [
+   {"action": "say", "text": "옷이라기보다 잠수 장비예요. 등에 부력 조절용 압축공기를 넣고 빼는 장치와 산소통 조임끈이 있어요.", "expect": ["FACT"], "grounding": ["부력조절용압축공기의주입․배출", "산소통조임끈"]},
+   {"action": "reject_chapter", "chapter": "62", "text": "제62류(직물 의류)에 해당하지 않음", "note": "결과 화면의 류 확인 질문에서 제62류에 '아니요'를 고른다. CLI 는 --reject-chapter 62."}],
+   "expected_behavior": ["아니라고 한 류는 류 목록에서 빠진다.", "잠수 장비 사실이 들어오면 결정사례의 호로 좁혀진다."]},
+  {"id": "KQ-DIALOG-010", "kind": "DIALOGUE", "entry": 55, "theme": "모름 → 확인 → 추가 사실", "first_question": "여성용 다운 패딩 자켓은 어떤 HS 번호인가요?", "turns": [
+   {"action": "say", "text": "겉감에 코팅이 됐는지는 모르겠어요.", "expect": ["UNKNOWN"], "grounded": false, "note": "모름 답이다."},
+   {"action": "say", "text": "확인해 보니 겉감이 플라스틱을 도포한 직물이에요.", "expect": ["FACT"], "grounding": ["플라스틱을도포한방직용직물"]},
+   {"action": "say", "text": "겉감·안감은 나일론 100%이고 충전재는 거위털이에요.", "expect": ["FACT"], "grounding": ["겉감:나일론100%", "충진제:거위털"]}],
+   "expected_behavior": ["모름 답은 사실로 쌓이지 않는다.", "플라스틱 도포 직물이라는 사실이 들어오면 결정사례의 호로 좁혀진다."]}
+ ]
+}

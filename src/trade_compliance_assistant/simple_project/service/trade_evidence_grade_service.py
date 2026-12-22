@@ -20,7 +20,12 @@ from .trade_classification_service import ClassificationJudgment                
 
 Grade = Literal["A", "B", "C", "보류"]                                                                         # 등급 값
 GRADE_ORDER: dict[str, int] = {"A": 3, "B": 2, "C": 1, "보류": 0}                                              # 높을수록 근거가 강함
-GRADE_LABELS: dict[str, str] = {"A": "근거 강함", "B": "근거 보통", "C": "근거 약함", "보류": "확인 필요"}                     # 화면 배지 이름
+GRADE_LABELS: dict[str, str] = {"A": "고시 일치", "B": "고시 유사", "C": "관세율표 기준", "보류": "확인 필요"}                   # 화면 배지 이름 (A·B·C 글자는 화면에 보이지 않음)
+GRADE_NOTES: dict[str, str] = {"A": "관세청이 같은 물품을 이 번호로 정한 고시가 있어요.",
+                               "B": "비슷한 물품을 이 번호로 정한 고시가 있어요.",
+                               "C": "관세율표 문구로 좁힌 번호예요. 같은 번호의 고시는 아직 없어요.",
+                               "보류": "검증이 막혀서 다시 봐야 해요."}                                                    # 배지 아래 한 줄 설명
+GRADE_COLORS: dict[str, str] = {"A": "green", "B": "blue", "C": "gray", "보류": "orange"}                      # 배지 색
 ADVANCE_RULING = "이 결과는 후보이며 확정 분류가 아닙니다. 분류를 확정하려면 관세청 품목분류 사전심사(관세법 제86조)를 받으세요."                          # 모든 답변에 붙는 안내
 RECHANGED = "다시 변경되었다"                                                                                       # 사례 본문에서 후속 변경을 알리는 문구 (trade_repository.case_document)
 UNVERIFIED = " 답변이 근거와 맞다는 검증을 통과하지 못해 A 로 보지 않았습니다."                                                        # 검증 실패로 A 를 내릴 때 붙이는 이유
@@ -38,8 +43,8 @@ def candidate_grade(candidate: HsCandidate, cases: list[CaseDocument], judgment:
 
     if not deciding:                                                                                         # 결정사례에서 나오지 않은 번호
         if "규정 단계" in candidate["basis"]:                                                                    # 규정 단계 호 아래에서 고른 번호
-            return "C", "결정사례 없이 관세율표의 류·호 이름과 주로 좁힌 번호입니다."
-        return "C", "결정사례 없이 품명 검색으로 고른 번호입니다."
+            return "C", "관세청 분류 고시 없이 관세율표의 류·호 이름과 주로 좁힌 번호입니다."
+        return "C", "관세청 분류 고시 없이 품명 검색으로 고른 번호입니다."
     entries: str = ", ".join(str(case["decision"]["entry_no"]) for case in deciding)                         # 사례 연번 표시
     linked: list[CaseDocument] = [case for case in deciding
                                   if case["decision"]["entry_no"] in (candidate.get("entries") or [])]       # A2: 후보가 지목한 사례
@@ -50,7 +55,7 @@ def candidate_grade(candidate: HsCandidate, cases: list[CaseDocument], judgment:
     elif not any(case["decision"]["status"] == "유효" and RECHANGED not in case["text"] for case in linked):   # A3
         missing.append("이 결정이 이후 다시 변경되었거나 유효하지 않습니다")
     elif not any(not case["decision"]["review_state"] for case in linked):                                   # A4
-        missing.append("사례 자료에 검토 표시가 있습니다")
+        missing.append("고시 자료에 검토 표시가 있습니다")
 
     if candidate["hs6"] not in current:                                                                      # A5
         missing.append("결정 당시 번호가 지금 품명표에 없습니다")
@@ -59,7 +64,7 @@ def candidate_grade(candidate: HsCandidate, cases: list[CaseDocument], judgment:
         missing.append("포장·판매 형태 같은 사실에 따라 번호가 달라질 수 있습니다")
 
     if conflict:                                                                                             # A7
-        missing.append("비슷한 결정사례가 서로 다른 번호로 결정했습니다")
+        missing.append("비슷한 관세청 분류 고시가 서로 다른 번호로 결정했습니다")
 
     if not missing:
         return "A", f"같은 물품으로 연결된 유효한 결정사례(연번 {entries})가 이 번호로 결정했습니다."
