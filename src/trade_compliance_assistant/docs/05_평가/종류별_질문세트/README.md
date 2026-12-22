@@ -3,7 +3,7 @@
 네 패키지(`simple`, `simple_graph`, `simple_project`, `simple_project_graph`)를 질문 종류별로 시험하고 화면에서 바로 시연하기 위한 질문 세트다. 2026-12-21 Oracle 스냅샷에서 정답을 계산했다.
 
 - 작성일: 2026-12-21
-- 상태: **초안 72문항(7종), 사람 검토 전.** 질문으로 실제 평가(유료 API)는 돌리지 않았다. 아카이브 `main` 병합(2026-12-21, Codex 점검 통과), 팀 저장소 미반영.
+- 상태: **초안 72문항(7종), 사람 검토 전.** 질문으로 실제 평가(유료 API)는 돌리지 않았다. 아카이브 `main` 병합(2026-12-21, Codex 점검 통과), 팀 저장소 PR #27(2026-12-22).
 - 기준 데이터: `database/oracle/trade_compliance_assistant/question_set_export/data/20261221/` (Codex 추출, 아카이브 `1a824c9`). 관세율은 골든셋 V2(2026-12-18)
 - 비교 기준: [공통 골든셋](../골든셋/README.md) V1·V2는 그대로 두고 읽기만 했다.
 - 문서 목차: [프로젝트 README](../../README.md)
