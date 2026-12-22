@@ -251,7 +251,7 @@ flowchart LR
 | Agent 순서 | `input_guard` → `supervisor` ⇄ `planner` → `retrieval_agent` → `graph_agent` → `rule_agent` → `data_agent` → `answer_agent` → `verification_agent` → `output_guard`. 질문에 따라 일부만 실행하며(`rule_agent`는 HS 번호 없는 분류·관세 질문에서만, 다시 검색 뒤에는 앞의 경로를 재사용), 근거가 부족하면 `planner`부터 한 번 다시 찾아요(1.4절 R-11) |
 | DB 연결 | `TradeRepository` 하나를 프로세스가 공유해요(`create_resources()`의 `lru_cache`). Neo4j Driver(연결 풀), 모든 조회는 `READ` 접근 모드의 `execute_read` |
 | 키워드 검색(BM25) | **Python 메모리**. 순위(청크 ID 목록)만 만들어 목록 바인드로 통합 Cypher에 넘겨요 |
-| 벡터 검색·RRF·상위 후보 | **Neo4j Cypher 한 문장** `select_fused_chunks`(검색어마다 1회, 벡터 인덱스 `TCA_CHUNK_EMBEDDING`, 관세청 분류 고시·해석 규정을 함께 처리) |
+| 벡터 검색·RRF·상위 후보 | **Neo4j Cypher 한 문장** `select_fused_chunks`(검색어마다 1회, 벡터 인덱스 `TCA_CHUNK_EMBEDDING`, 관세청 분류 고시(「수출입물품 등에 대한 품목분류 변경고시」, 관세청고시 제2026-55호 별표 685건)·해석 규정을 함께 처리) |
 | 결정 원문·품목 | **Cypher 한 문장** `select_decisions`(번호 항목을 `collect`로 같은 행에 반환). 비교 질문의 후보 확인(`matching_hits`)과 관계 탐색 결과의 원문 조회도 이 문장을 써요 |
 | 관계 탐색 | **고정 관계 탐색 4종**(`reclassification`, `same_hs6`, `same_rule`, `hs_hierarchy`)을 `select_graph_bundle` 한 문장의 `UNION ALL` 갈래로 묶었어요(`TradeRepository.graph_bundle`). 계획에 없는 탐색은 0행이에요 |
 | 관세율 | Cypher `select_rate_codes`가 JSON 속성을 읽고 **Python**이 날짜·협정 조건을 판정 |
