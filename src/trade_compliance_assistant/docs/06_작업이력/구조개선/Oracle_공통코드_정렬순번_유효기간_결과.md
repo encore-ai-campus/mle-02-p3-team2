@@ -1,6 +1,6 @@
 # Oracle 공통코드 정렬 순번·유효기간 추가 결과
 
-2026-12-15, `ACADEMY_USER` 로 `TRADE_COMPLIANCE_ASSISTANT` 의 `TCA_CMN_CD_GRP`, `TCA_CMN_CD` 를 재생성 방식으로 변경했다. 적용 SQL 은 저장소의 `database/oracle/trade_compliance_assistant/104_oracle_common_code_period_apply.sql`, 검증 SQL 은 같은 폴더의 `105_oracle_common_code_period_verify.sql` 이다. 신규 공통코드는 적재하지 않았다.
+2026-12-15, `ACADEMY_USER` 로 `TRADE_COMPLIANCE_ASSISTANT` 의 `TCA_CMN_CD_GRP`, `TCA_CMN_CD` 를 재생성 방식으로 변경했어요. 적용 SQL 은 저장소의 `database/oracle/trade_compliance_assistant/104_oracle_common_code_period_apply.sql`, 검증 SQL 은 같은 폴더의 `105_oracle_common_code_period_verify.sql` 이에요. 신규 공통코드는 적재하지 않았어요.
 
 ## 구조
 
@@ -20,8 +20,8 @@
 - 그룹: `TERRITORY_KIND` 10, `HS_SCHEME` 20.
 - 상세: `COUNTRY`·`CUSTOMS_UNION`·`GLOBAL` 10·20·30, `INTERNATIONAL_HS`·`KOREAN_HSK`·`TERRITORY_TARIFF` 10·20·30.
 - 8행 모두 `START_DATE` NULL, `END_DATE` `99991231`.
-- **공통코드 전용 규칙:** `START_DATE` 가 NULL 인 코드는 현재 사용 가능 코드 조회에서 제외하지 않는다. 과거 유효 시작일은 미확인으로 구분한다. 일반 업무 데이터의 유효기간 규칙에는 적용하지 않는다.
-- 그룹과 상세의 유효기간을 함께 검사한다. 사용 종료는 행을 지우지 않고 `END_DATE` 를 닫는다.
+- **공통코드 전용 규칙:** `START_DATE` 가 NULL 인 코드는 현재 사용 가능 코드 조회에서 제외하지 않아요. 과거 유효 시작일은 미확인으로 구분해요. 일반 업무 데이터의 유효기간 규칙에는 적용하지 않아요.
+- 그룹과 상세의 유효기간을 함께 검사해요. 사용 종료는 행을 지우지 않고 `END_DATE` 를 닫아요.
 
 ## 검증 결과
 
@@ -49,13 +49,13 @@
 | `TEMP_CMN_20261215_GRP_ORIG` | 2 | 이름을 바꾼 원본 (PK `PK_TEMP_CMN_20261215_GRP_ORIG`) |
 | `TEMP_CMN_20261215_CD_ORIG` | 6 | 이름을 바꾼 원본 (PK `PK_TEMP_CMN_20261215_CD_ORIG`) |
 
-네 테이블은 보존한다. 정리 SQL `107_proposed_common_code_period_cleanup.sql` 은 별도 승인 전 실행하지 않는다. 원복 SQL `106_oracle_common_code_period_restore.sql` 은 공통코드 값이 바뀌기 전까지만 쓸 수 있고 실행하지 않았다.
+네 테이블은 보존해요. 정리 SQL `107_proposed_common_code_period_cleanup.sql` 은 별도 승인 전 실행하지 않아요. 원복 SQL `106_oracle_common_code_period_restore.sql` 은 공통코드 값이 바뀌기 전까지만 쓸 수 있고 실행하지 않았어요.
 
 ## 한계
 
-- 새 테이블은 옵티마이저 통계를 수집하지 않았다.
-- 백업 공간 잔여량과 DDL 원문(`DBMS_METADATA`)은 실행 계정에 권한이 없어 확인하지 못했다.
-- `database/ERD/` 의 PNG 그림은 다시 만들지 않았다.
+- 새 테이블은 옵티마이저 통계를 수집하지 않았어요.
+- 백업 공간 잔여량과 DDL 원문(`DBMS_METADATA`)은 실행 계정에 권한이 없어 확인하지 못했어요.
+- `database/ERD/` 의 PNG 그림은 다시 만들지 않았어요.
 
 ## 기록
 

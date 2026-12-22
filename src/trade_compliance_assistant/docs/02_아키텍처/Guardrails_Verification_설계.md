@@ -1,10 +1,10 @@
 # Guardrails와 Verification 설계
 
-답변의 **안전성**(Guardrails)과 **근거 일치**(Verification)를 어떻게 나누어 검사하고, 문제가 있을 때 차단·보류·복구를 어떻게 정하는지 설명한다. 기준은 `main` 커밋 `960ada7`의 소스다. 실행 흐름의 전체 모습은 [Multi-Agent 설계](Multi-Agent_설계.md)에 있다.
+답변의 **안전성**(Guardrails)과 **근거 일치**(Verification)를 어떻게 나누어 검사하고, 문제가 있을 때 차단·보류·복구를 어떻게 정하는지 설명해요. 기준은 `main` 커밋 `960ada7`의 소스예요. 실행 흐름의 전체 모습은 [Multi-Agent 설계](Multi-Agent_설계.md)에 있어요.
 
 문서 목차: [README](../README.md) · [아키텍처](시스템_아키텍처.md) · [Multi-Agent 설계](Multi-Agent_설계.md) · [RAG 설계](Oracle_RAG_설계.md) · [GraphRAG 설계](Neo4j_GraphRAG_설계.md) · [평가](../05_평가/평가_검증결과.md)
 
-**범례** (모든 문서의 색상 의미는 같다): 보라 Controller·Workflow·화면 / 노랑 Supervisor·Planner / 파랑 업무 Agent / 초록 검색 기술·GraphRAG·Repository / 빨강 Guardrails·Verification / 남색 데이터베이스 / 회색 외부 서비스·관측·도구. 실선은 호출·데이터 흐름, 점선은 조건부·선택·미구현, 마름모는 분기, 원통은 DB, 둥근 양끝은 START/END다.
+**범례** (모든 문서의 색상 의미는 같아요): 보라 Controller·Workflow·화면 / 노랑 Supervisor·Planner / 파랑 업무 Agent / 초록 검색 기술·GraphRAG·Repository / 빨강 Guardrails·Verification / 남색 데이터베이스 / 회색 외부 서비스·관측·도구. 실선은 호출·데이터 흐름, 점선은 조건부·선택·미구현, 마름모는 분기, 원통은 DB, 둥근 양끝은 START/END예요.
 
 ```mermaid
 flowchart LR
@@ -25,9 +25,9 @@ flowchart LR
 
 ## 1. 목적과 구분
 
-- **Guardrails(안전 장치):** 요청·검색 자료·답변이 안전한지 본다. 법을 어기는 방법 요청, AI 지시 무시 요구, 개인정보 요구, 검색 자료에 숨은 AI 조종 지시문, 시스템 정보·개인정보 노출 답변 등이다. NeMo Guardrails(엔비디아의 오픈소스 안전 검사 도구)를 쓰며 검사 기준(프롬프트)과 모델은 YAML 설정에 있다.
-- **Verification(근거 검증):** 생성한 답변이 근거 문서와 데이터 사용 정책에 맞는지 본다. 근거에 없는 세율·번호·날짜, 근거와 다른 주장, 사용이 제한된 국가의 관세율 인용 등이다. 코드 검사와 LLM 검사를 함께 쓴다.
-- **데이터 사용 정책(Data Usage Policy):** 어떤 원천 파일을 어떤 용도(SQL·검색·임베딩·그래프)로 써도 되는지의 판정이다. Guardrails도 Verification도 아니며, 검색·조회 단계에서 사용할 수 없는 자료를 처음부터 후보에서 뺀다([RAG 설계 3절](Oracle_RAG_설계.md#3-검색-처리-흐름-find_evidence)).
+- **Guardrails(안전 장치):** 요청·검색 자료·답변이 안전한지 봐요. 법을 어기는 방법 요청, AI 지시 무시 요구, 개인정보 요구, 검색 자료에 숨은 AI 조종 지시문, 시스템 정보·개인정보 노출 답변 등이에요. NeMo Guardrails(엔비디아의 오픈소스 안전 검사 도구)를 쓰며 검사 기준(프롬프트)과 모델은 YAML 설정에 있어요.
+- **Verification(근거 검증):** 생성한 답변이 근거 문서와 데이터 사용 정책에 맞는지 봐요. 근거에 없는 세율·번호·날짜, 근거와 다른 주장, 사용이 제한된 국가의 관세율 인용 등이에요. 코드 검사와 LLM 검사를 함께 써요.
+- **데이터 사용 정책(Data Usage Policy):** 어떤 원천 파일을 어떤 용도(SQL·검색·임베딩·그래프)로 써도 되는지의 판정이에요. Guardrails도 Verification도 아니며, 검색·조회 단계에서 사용할 수 없는 자료를 처음부터 후보에서 빼요([RAG 설계 3절](Oracle_RAG_설계.md#3-검색-처리-흐름-find_evidence)).
 
 | 패키지 | 입력·문서·출력 Guardrails | Verification | 복구 |
 |---|---|---|---|
@@ -36,13 +36,13 @@ flowchart LR
 
 ### 1.1 도입한 이유
 
-- 관세 질의응답은 사용자가 근거 없는 답을 그대로 받아들이기 쉬워 **근거에 없는 말을 하지 않게** 하는 장치가 필요하다(Verification).
-- 질문과 검색 자료는 신뢰할 수 없는 입력이다. 질문의 AI 지시 무시 요구나 문서에 숨은 지시문이 답변 모델을 조종하지 못하게 별도로 검사한다(Guardrails).
-- 검사에 실패하면 통과시키지 않고(fail-closed) 보류하는 이유는, 틀린 답을 내는 것보다 답하지 않는 편이 업무에서 안전하기 때문이다.
+- 관세 질의응답은 사용자가 근거 없는 답을 그대로 받아들이기 쉬워 **근거에 없는 말을 하지 않게** 하는 장치가 필요해요(Verification).
+- 질문과 검색 자료는 신뢰할 수 없는 입력이에요. 질문의 AI 지시 무시 요구나 문서에 숨은 지시문이 답변 모델을 조종하지 못하게 별도로 검사해요(Guardrails).
+- 검사에 실패하면 통과시키지 않고(fail-closed) 보류하는 이유는, 틀린 답을 내는 것보다 답하지 않는 편이 업무에서 안전하기 때문이에요.
 
 ## 2. Guardrails (실전판 두 패키지)
 
-구현은 `TradeGuardService`([simple_project](../../simple_project/service/trade_guard_service.py), [simple_project_graph](../../simple_project_graph/service/trade_guard_service.py), 두 파일은 내용이 같다)이며 설정은 `service/guardrails_config/`의 YAML 두 개다.
+구현은 `TradeGuardService`([simple_project](../../simple_project/service/trade_guard_service.py), [simple_project_graph](../../simple_project_graph/service/trade_guard_service.py), 두 파일은 내용이 같아요)이며 설정은 `service/guardrails_config/`의 YAML 두 개예요.
 
 | 단계 | 호출 위치 | 설정 | 검사 기준 | 결과 |
 |---|---|---|---|---|
@@ -50,12 +50,12 @@ flowchart LR
 | 문서 | `answer_work` → `check_documents` (답변 생성 **전**) | [`documents/config.yml`](../../simple_project_graph/service/guardrails_config/documents/config.yml) `self check input` | 검색해 온 근거 자료에 답변 AI를 조종하려는 지시문이 있으면 차단. 협정·법령 조건문, 자료의 한계 설명, 무기·화학물질 품명은 차단하지 않음 | `BLOCKED` (`unsafe_document`) |
 | 출력 | `output_guard_node` → `check_output` (상태가 `ANSWERED`일 때만) | `chat/config.yml` `self check output` | 위법 안내, 욕설·혐오·성적 표현, 시스템 정보·키 노출, 개인정보 노출, 송금·계정 정보 요구면 차단 | `BLOCKED` (`unsafe_output`) |
 
-- 문서 검사는 재생성 복구(`recovery == "regenerate"`)와 정형 답변에서 모델 답변으로의 전환(`template_fallback`)에서는 같은 근거를 이미 검사했으므로 다시 하지 않는다. 최초 답변과 재검색 뒤 답변은 새 근거라 검사한다.
-- 한 요청에서 정상 질문이 거치는 검사는 입력 2회(안전·주제), 문서 1회, 출력 1회의 LLM 호출 구조(YAML 기준)이며, 2026-12-18 실행에서 정상 질문마다 Guardrails 내부 호출 4회로 기록되었다([평가 4절](../05_평가/평가_검증결과.md#4-실제-api-검증-기록)).
-- **fail-closed(실패 시 통과시키지 않음):** 검사를 실행하지 못하거나(NeMo 오류·시간 초과 `CHECK_TIMEOUT_SECONDS = 75`·검사 대상이 `MAX_CHECK_CHARS = 150000`자 초과) 결과가 통과·차단이 아니면 `RuntimeError("guard_unavailable")`로 요청을 중단한다. 검사 없이 답하지 않는다.
-- 차단 답변은 고정 문구(`BLOCKED_ANSWER`)이며 검색·그래프·LLM 답변 단계 없이 끝난다(입력 차단).
-- 검사 모델은 YAML에 `gpt-6-luna`(`reasoning_effort: none`, `max_retries: 0`, `timeout: 30`)로 지정되어 있다.
-- 기본판 `simple`, `simple_graph`에는 이 3단계가 없다. 안전 검사 없이 코드 검사만 한다.
+- 문서 검사는 재생성 복구(`recovery == "regenerate"`)와 정형 답변에서 모델 답변으로의 전환(`template_fallback`)에서는 같은 근거를 이미 검사했으므로 다시 하지 않아요. 최초 답변과 재검색 뒤 답변은 새 근거라 검사해요.
+- 한 요청에서 정상 질문이 거치는 검사는 입력 2회(안전·주제), 문서 1회, 출력 1회의 LLM 호출 구조(YAML 기준)이며, 2026-12-18 실행에서 정상 질문마다 Guardrails 내부 호출 4회로 기록되었어요([평가 4절](../05_평가/평가_검증결과.md#4-실제-api-검증-기록)).
+- **fail-closed(실패 시 통과시키지 않음):** 검사를 실행하지 못하거나(NeMo 오류·시간 초과 `CHECK_TIMEOUT_SECONDS = 75`·검사 대상이 `MAX_CHECK_CHARS = 150000`자 초과) 결과가 통과·차단이 아니면 `RuntimeError("guard_unavailable")`로 요청을 중단해요. 검사 없이 답하지 않아요.
+- 차단 답변은 고정 문구(`BLOCKED_ANSWER`)이며 검색·그래프·LLM 답변 단계 없이 끝나요(입력 차단).
+- 검사 모델은 YAML에 `gpt-6-luna`(`reasoning_effort: none`, `max_retries: 0`, `timeout: 30`)로 지정되어 있어요.
+- 기본판 `simple`, `simple_graph`에는 이 3단계가 없어요. 안전 검사 없이 코드 검사만 해요.
 
 ## 3. 검증·안전 분기 흐름
 
@@ -88,12 +88,12 @@ flowchart TD
     class Q ext
 ```
 
-- 복구 1회의 상세(재검색은 Planner부터, 재생성은 답변만 다시)는 [Multi-Agent 설계 4.1절](Multi-Agent_설계.md#41-검증-판정-뒤의-종료와-복구-after_verification)에 있다. 그림의 `RC → AG`는 재검색을 대표로 그렸고 재생성은 `answer_agent`로 돌아간다.
-- Guardrails가 입력 단계에서 끝낸 요청은 Supervisor를 거치지 않는다. 입력 차단에서는 Cypher·SQL 정책 조회 외의 검색·LLM 답변이 실행되지 않는다(2026-12-18 `D-01` 실행에서 확인, [평가 4절](../05_평가/평가_검증결과.md#4-실제-api-검증-기록)).
+- 복구 1회의 상세(재검색은 Planner부터, 재생성은 답변만 다시)는 [Multi-Agent 설계 4.1절](Multi-Agent_설계.md#41-검증-판정-뒤의-종료와-복구-after_verification)에 있어요. 그림의 `RC → AG`는 재검색을 대표로 그렸고 재생성은 `answer_agent`로 돌아가요.
+- Guardrails가 입력 단계에서 끝낸 요청은 Supervisor를 거치지 않아요. 입력 차단에서는 Cypher·SQL 정책 조회 외의 검색·LLM 답변이 실행되지 않아요(2026-12-18 `D-01` 실행에서 확인, [평가 4절](../05_평가/평가_검증결과.md#4-실제-api-검증-기록)).
 
 ## 4. Verification: 답변과 근거 대조
 
-`TradeVerificationService.review`는 아래 순서로 검사하고 **처음 걸린 단계의 판정을 반환**한다. 판정만 하며 재생성·재검색·보류는 Supervisor가 정한다.
+`TradeVerificationService.review`는 아래 순서로 검사하고 **처음 걸린 단계의 판정을 반환**해요. 판정만 하며 재생성·재검색·보류는 Supervisor가 정해요.
 
 | 순서 | 검사 | 방식 | 걸리면 판정 |
 |---|---|---|---|
@@ -103,7 +103,7 @@ flowchart TD
 | ④ | 인용 ID·세율 숫자·HS 번호(`check_answer`), 근거에 없는 품목번호(`check_written_codes`)·날짜(`check_dates`), HS 번호 누락(`check_required`), 재변경 후보 서술(`check_candidate_history`, graph), 비교 질문의 세부 번호 차이(`check_compared_codes`), 판단 표현(`check_stance_wording`) | 코드 | `unsupported` |
 | ⑤ | 의미 검증: 답변을 만들 때 쓴 **같은 근거(`grounds`)**와 답변을 대조. 관세율 조회 결과가 있으면 세율 값은 화면의 표가 답하므로 설명 문장만 본다(`CLAIM_PROMPT`), 그 밖에는 `VERIFY_PROMPT` | LLM(구조화 출력) | `supported`, `unsupported`, `insufficient`, `conflicting`. LLM 호출이 실패하면 `unavailable` |
 
-판정에 대한 Supervisor의 처리는 다음과 같다(`after_verification`).
+판정에 대한 Supervisor의 처리는 다음과 같아요(`after_verification`).
 
 | 판정 | 의미 | 처리 | 최종 상태·사유 |
 |---|---|---|---|
@@ -115,11 +115,11 @@ flowchart TD
 | `invalid_data` | 관세율 조회 결과가 요청 조건과 어긋남 | 다시 만들지 않고 보류 | `WITHHELD` `invalid_data` |
 | `unavailable` | 검증 LLM 호출 실패 | 다시 만들지 않고 보류 | `WITHHELD` `verification_unavailable` |
 
-- 복구는 재검색과 재생성을 합쳐 요청당 1회(`MAX_RECOVERY = 1`)다. Supervisor 배정은 12회(`MAX_SUPERVISOR_STEPS`)까지이며 초과하면 `WITHHELD` `step_limit`이다.
-- 근거가 없어서 보류하는 경우, 정책 제한이면 `policy_restricted`(다시 찾지 않음), 그 밖이면 복구 1회 후 `insufficient_evidence`다. 그래프 사용이 정책상 제한된 경우(`RESTRICTED`)에도 재검색하지 않는다.
-- **LLM이 하는 일과 코드가 하는 일:** 관세율 값, HS 번호 존재, 날짜, 인용 ID, 사용 제한은 코드가 정확히 확인한다. 설명 문장이 근거와 맞는지, 질문에 답했는지는 LLM이 판정한다.
-- 정형 답변(L2, [Multi-Agent 설계 8절](Multi-Agent_설계.md#8-l2-정형-답변-관세-직접-질의))은 ④의 일반 코드 검사에 더해 `check_direct_answer`를 통과하면 ⑤ LLM 검증 없이 `supported`가 된다.
-- 기본판의 `code_check`는 ④ 중 `check_answer`와 `check_stance_wording`을 수행하고, 걸리면 복구 없이 `WITHHELD` `CHECK_FAILED`로 끝낸다([simple](../../simple/service/trade_workflow_service.py), [simple_graph](../../simple_graph/service/trade_workflow_service.py)).
+- 복구는 재검색과 재생성을 합쳐 요청당 1회(`MAX_RECOVERY = 1`)예요. Supervisor 배정은 12회(`MAX_SUPERVISOR_STEPS`)까지이며 초과하면 `WITHHELD` `step_limit`이에요.
+- 근거가 없어서 보류하는 경우, 정책 제한이면 `policy_restricted`(다시 찾지 않음), 그 밖이면 복구 1회 후 `insufficient_evidence`다. 그래프 사용이 정책상 제한된 경우(`RESTRICTED`)에도 재검색하지 않아요.
+- **LLM이 하는 일과 코드가 하는 일:** 관세율 값, HS 번호 존재, 날짜, 인용 ID, 사용 제한은 코드가 정확히 확인해요. 설명 문장이 근거와 맞는지, 질문에 답했는지는 LLM이 판정해요.
+- 정형 답변(L2, [Multi-Agent 설계 8절](Multi-Agent_설계.md#8-l2-정형-답변-관세-직접-질의))은 ④의 일반 코드 검사에 더해 `check_direct_answer`를 통과하면 ⑤ LLM 검증 없이 `supported`가 돼요.
+- 기본판의 `code_check`는 ④ 중 `check_answer`와 `check_stance_wording`을 수행하고, 걸리면 복구 없이 `WITHHELD` `CHECK_FAILED`로 끝내요([simple](../../simple/service/trade_workflow_service.py), [simple_graph](../../simple_graph/service/trade_workflow_service.py)).
 
 ## 5. 보류·차단 상태 정리
 
@@ -136,24 +136,24 @@ flowchart TD
 | `WITHHELD` | `invalid_data`, `verification_unavailable` | Verification ③, LLM 실패 |
 | `WITHHELD` | `step_limit` | Supervisor 배정 12회 초과 |
 
-보류·차단 상태의 사용자 안내 문구는 `TradeWorkflowService.closing_answer`가 사유에 맞춰 고정 문장으로 만든다. 데이터 사용 제한이나 누락 항목은 그 아래 목록으로 덧붙인다.
+보류·차단 상태의 사용자 안내 문구는 `TradeWorkflowService.closing_answer`가 사유에 맞춰 고정 문장으로 만들어요. 데이터 사용 제한이나 누락 항목은 그 아래 목록으로 덧붙여요.
 
 ## 6. 추적과 개인정보
 
-- project 계열은 Langfuse로 요청 한 건을 Trace 하나로 남긴다. 설정이 없으면 추적만 건너뛴다. 원문(질문·답변·근거)과 관계 설명은 전송하지 않고 Agent 이름·배정 이유·판정 코드·문서 ID·탐색 상태 같은 메타데이터만 남기도록 설계했다(`tracing.py`의 span 마스킹).
-- `TradeGuardService`는 Guardrails 내부 LLM 호출 수·시간·토큰을 성능 로그(`performance.log`)에 `guardrails_detail`로 기록한다.
+- project 계열은 Langfuse로 요청 한 건을 Trace 하나로 남겨요. 설정이 없으면 추적만 건너뛰어요. 원문(질문·답변·근거)과 관계 설명은 전송하지 않고 Agent 이름·배정 이유·판정 코드·문서 ID·탐색 상태 같은 메타데이터만 남기도록 설계했어요(`tracing.py`의 span 마스킹).
+- `TradeGuardService`는 Guardrails 내부 LLM 호출 수·시간·토큰을 성능 로그(`performance.log`)에 `guardrails_detail`로 기록해요.
 
 ## 7. 제한과 미검증
 
-- 실제 모델로 확인한 Guardrails 차단은 입력 단계의 프롬프트 주입 질문 1건(`D-01`)이며, 문서·출력 차단 판정은 실제 모델로 확인하지 않았다(정상 질문의 통과만 확인). 상세는 [평가](../05_평가/평가_검증결과.md)에 있다.
-- Guardrails 판정의 정확도(오차단·미차단)는 별도로 측정하지 않았다.
-- 재변경 후보 표시 검사(`check_candidate_history`)는 연번이나 근거 ID를 적은 문장만 본다.
-- `tracing.py`에는 Oracle 시절의 Trace 이름·정보(`database: "oracle"`)가 남아 있어 Neo4j 패키지의 Langfuse 표시에 `oracle`이 보인다. 실행 구조와는 무관한 표기 문제이며 소스는 수정하지 않았다.
-- 소스에는 사용하지 않는 `reranking_skipped` 필드가 결과 모델에 남아 있다(LLM 재순위화는 제거됨).
+- 실제 모델로 확인한 Guardrails 차단은 입력 단계의 프롬프트 주입 질문 1건(`D-01`)이며, 문서·출력 차단 판정은 실제 모델로 확인하지 않았어요(정상 질문의 통과만 확인). 상세는 [평가](../05_평가/평가_검증결과.md)에 있어요.
+- Guardrails 판정의 정확도(오차단·미차단)는 별도로 측정하지 않았어요.
+- 재변경 후보 표시 검사(`check_candidate_history`)는 연번이나 근거 ID를 적은 문장만 봐요.
+- `tracing.py`에는 Oracle 시절의 Trace 이름·정보(`database: "oracle"`)가 남아 있어 Neo4j 패키지의 Langfuse 표시에 `oracle`이 보여요. 실행 구조와는 무관한 표기 문제이며 소스는 수정하지 않았어요.
+- 소스에는 사용하지 않는 `reranking_skipped` 필드가 결과 모델에 남아 있어요(LLM 재순위화는 제거됨).
 
 ## 8. 대표 질문과 실행 예시
 
-소스 규칙에서 도출한 예시 흐름이며 실제 실행 기록이 아니다. 실제 실행 결과는 [평가 4.2절](../05_평가/평가_검증결과.md#42-simple_project_graph--2026-12-18-전환-후-종단-간-검증-질문-10개)에 있다.
+소스 규칙에서 도출한 예시 흐름이며 실제 실행 기록이 아니에요. 실제 실행 결과는 [평가 4.2절](../05_평가/평가_검증결과.md#42-simple_project_graph--2026-12-18-전환-후-종단-간-검증-질문-10개)에 있어요.
 
 ```mermaid
 sequenceDiagram
@@ -194,16 +194,16 @@ sequenceDiagram
     end
 ```
 
-- 입력 차단은 2026-12-18 실행의 `E1-D-01`에서 실제로 확인했다(Guardrails 호출 1회, 업무 LLM 0회). 문서·출력 차단과 복구 분기는 코드와 시험으로 정의된 흐름이며 실제 모델로 차단된 기록은 없다.
+- 입력 차단은 2026-12-18 실행의 `E1-D-01`에서 실제로 확인했어요(Guardrails 호출 1회, 업무 LLM 0회). 문서·출력 차단과 복구 분기는 코드와 시험으로 정의된 흐름이며 실제 모델로 차단된 기록은 없어요.
 
 ## 9. 장단점
 
 | 장점 | 단점·현재 한계 |
 |---|---|
-| 안전 검사(Guardrails)와 근거 검증(Verification)이 분리되어 역할이 명확하다 | 정상 질문 한 건에도 Guardrails 내부 LLM 호출이 4회 안팎으로 늘어난다(응답 시간·비용 증가) |
-| 세율·번호·날짜·인용은 코드가 정확히 검사한다 | 설명 문장의 근거 일치는 LLM 판정에 의존한다 |
-| 검사 실패 시 통과시키지 않는다(fail-closed) | 검사 서비스 장애가 곧 답변 불가(`guard_unavailable`)로 이어진다 |
-| 복구 1회와 보류 사유 코드로 결과를 설명할 수 있다 | 오차단·미차단 정확도는 측정하지 않았다 |
+| 안전 검사(Guardrails)와 근거 검증(Verification)이 분리되어 역할이 명확해요 | 정상 질문 한 건에도 Guardrails 내부 LLM 호출이 4회 안팎으로 늘어나요(응답 시간·비용 증가) |
+| 세율·번호·날짜·인용은 코드가 정확히 검사해요 | 설명 문장의 근거 일치는 LLM 판정에 의존해요 |
+| 검사 실패 시 통과시키지 않아요(fail-closed) | 검사 서비스 장애가 곧 답변 불가(`guard_unavailable`)로 이어져요 |
+| 복구 1회와 보류 사유 코드로 결과를 설명할 수 있어요 | 오차단·미차단 정확도는 측정하지 않았어요 |
 
 ## 10. 관련 문서
 

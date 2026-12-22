@@ -1,5 +1,9 @@
 # 공유 정책: DATA_LICENSE.md. data/ 는 허용한 파일만 추적한다 (새 파일은 기본 제외).
 data/raw/*
+!data/raw/open/
+data/raw/open/*
+# 수입 요건(세관장 확인 대상) 원천: 공공데이터포털 15101589, 이용허락 제한 없음, 키 없음 확인 (2026-12-22)
+!data/raw/open/kr_customs_confirm/
 !data/raw/hs_code_kr.xlsx
 !data/raw/hs_unit_names.xlsx
 !data/raw/country_tariffs.zip

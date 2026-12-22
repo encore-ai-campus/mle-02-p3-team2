@@ -1,0 +1,65 @@
+{
+  "step": "probe",
+  "at": "2026-12-22T09:43:45+09:00",
+  "params": {
+    "imexTpcd": "2",
+    "numOfRows": 100,
+    "pageNo": 1,
+    "hsSgn": "3307903000"
+  },
+  "result_code": "00",
+  "message": "정상서비스.",
+  "total": null,
+  "rows": 2,
+  "distinct_hs": 1,
+  "tags": [
+    "aplyStrtDt",
+    "bfhnAffcRtmTpcd",
+    "dcerCfrmLworCd",
+    "dcerCfrmLworNm",
+    "hsSgn",
+    "reqApreIttCd",
+    "reqApreIttNm",
+    "reqCfrmIstmNm"
+  ],
+  "sample": [
+    {
+      "aplyStrtDt": "20200406",
+      "bfhnAffcRtmTpcd": "2",
+      "dcerCfrmLworCd": "01",
+      "dcerCfrmLworNm": "약사법",
+      "hsSgn": "3307903000",
+      "reqApreIttCd": "243",
+      "reqApreIttNm": "한국의약품수출입협회",
+      "reqCfrmIstmNm": "표준통관예정보고서(의약품등)"
+    },
+    {
+      "aplyStrtDt": "20200406",
+      "bfhnAffcRtmTpcd": "2",
+      "dcerCfrmLworCd": "01",
+      "dcerCfrmLworNm": "약사법",
+      "hsSgn": "3307903000",
+      "reqApreIttCd": "261",
+      "reqApreIttNm": "한국동물약품협회",
+      "reqCfrmIstmNm": "표준통관예정보고서(의약품등)"
+    }
+  ],
+  "mapped": [
+    {
+      "hs": "3307903000",
+      "law_cd": "01",
+      "law_nm": "약사법",
+      "agency_cd": "243",
+      "agency_nm": "한국의약품수출입협회",
+      "start": "20200406"
+    },
+    {
+      "hs": "3307903000",
+      "law_cd": "01",
+      "law_nm": "약사법",
+      "agency_cd": "261",
+      "agency_nm": "한국동물약품협회",
+      "start": "20200406"
+    }
+  ]
+}

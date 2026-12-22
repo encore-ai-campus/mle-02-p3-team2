@@ -1,6 +1,6 @@
-"""질문 칸의 예시 질문을 단계별 골든셋 초안(영국 ATaR 기반 20건)에서 읽어 Streamlit 화면에 그립니다.
+"""질문 칸의 예시 질문을 단계별 골든셋 v2(영국 ATaR 기반 90건)에서 읽어 Streamlit 화면에 그립니다.
 
-질문 목록은 docs/05_평가/골든셋/ATaR_단계별_초안/ATaR_단계별_골든셋_초안_20건.csv 에서 읽습니다
+질문 목록은 docs/05_평가/골든셋/ATaR_단계별_v2/ATaR_단계별_골든셋_v2_90건.csv 에서 읽습니다
 (맨 위 # 줄은 출처·라이선스 주석이라 건너뜀). 화면과 나중 평가가 같은 파일을 읽게 하려는 것입니다.
 이 모듈은 DB·API 를 부르지 않습니다. 네 패키지가 같은 파일을 쓰고 같은 CSV 를 읽습니다 (2026-12-22 사용자 요청).
 """
@@ -12,21 +12,21 @@ from pathlib import Path                                                        
 
 import streamlit as st                                                                                                         # 종류 설명·접힌 기대 답 칸
 
-GOLDEN_PATH = (Path(__file__).resolve().parents[2] / "docs" / "05_평가" / "골든셋" / "ATaR_단계별_초안"
-               / "ATaR_단계별_골든셋_초안_20건.csv")                                                                                  # 화면과 평가가 함께 읽는 골든셋 초안 파일
+GOLDEN_PATH = (Path(__file__).resolve().parents[2] / "docs" / "05_평가" / "골든셋" / "ATaR_단계별_v2"
+               / "ATaR_단계별_골든셋_v2_90건.csv")                                                                                    # 화면과 평가가 함께 읽는 골든셋 v2 파일 (20건 초안은 ATaR_단계별_초안 에 그대로 둠)
 GOLDEN_KINDS = {"일반": "한 번에 6자리까지 좁힐 수 있는 질문",
                 "Multi-hop": "질문에 답하며 류 → 호 → 6자리 → 10자리로 좁히는 질문",
                 "근거부족": "물품 설명이 모자라 확인할 사실을 물어야 하는 질문"}                                                                 # CSV 유형 값 → 화면 설명 (이 순서로 묶음을 보임)
 OGL_URL = "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/"                                         # 영국 열린 정부 라이선스 v3.0 원문
-GOLDEN_SOURCE = ("예시 질문은 영국 HMRC 사전 품목분류 결정(Advance Tariff Rulings, ATaR)의 물품 사실을 한국식 질문으로 고쳐 쓴 것이에요. "
+GOLDEN_SOURCE = ("예시 질문은 영국 HMRC 사전 품목분류 결정(Advance Tariff Rulings, ATaR)의 물품 설명을 한국어로 옮긴 것이에요. "
                  "정답은 우리 HSK 2026·관세율표 자료로 정했어요. "
                  f"Contains public sector information licensed under the [Open Government Licence v3.0]({OGL_URL}).")          # 예시 선택 칸 아래 출처 한 줄 (2026-12-22 사용자 요청)
-GOLDEN_NOTICE = ("영국 HMRC Advance Tariff Rulings 의 물품 사실을 한국어 질문으로 고쳐 쓴 초안이에요. 기대 답은 우리 HSK 2026·관세율표로 채운 추정이에요. "
+GOLDEN_NOTICE = ("영국 HMRC Advance Tariff Rulings 의 물품 설명을 한국어로 옮긴 질문이에요. 기대 답은 우리 HSK 2026·관세율 자료로 채운 추정이고, AI 검토를 마쳤고 사람 검토 예정이에요. "
                  "Contains public sector information licensed under the Open Government Licence v3.0. HMRC 가 승인한 자료가 아니에요.")  # 출처 표시
 
 
 # ==============================================================
-# 골든셋 초안 CSV 를 한 번만 읽어 행 목록을 반환 (# 주석 줄은 건너뜀)
+# 골든셋 v2 CSV 를 한 번만 읽어 행 목록을 반환 (# 주석 줄은 건너뜀)
 #   반환: [{ID, 유형, 첫질문, 기대_추가질문, 답할사실, 기대_6자리, 기대_10자리, 10자리_상태, …}]. 없거나 깨졌으면 빈 목록
 # ==============================================================
 @lru_cache(maxsize=1)
@@ -69,7 +69,7 @@ def golden_row(question: str) -> dict | None:
 
 # ==============================================================
 # 예시 질문을 고르면 종류 설명 한 줄과, 접힌 칸에 평가용 기대 답(실행하지 않음)
-#   기대 추가 질문·사용자가 답할 사실·기대 번호·10자리 상태·검토 메모·출처 표시
+#   기대 추가 질문·사용자가 답할 사실·기대 번호·10자리 상태·기대 세율(세율 문항)·검토 메모·AI 검토·영문 원문·출처 표시
 # ==============================================================
 def render_golden_hint(question: str) -> None:
     row: dict | None = golden_row(question)                                                                                    # 고른 예시의 골든셋 행
@@ -82,6 +82,9 @@ def render_golden_hint(question: str) -> None:
                     f"- 기대 번호: 제{row.get('기대_류')}류 · 제{row.get('기대_호')}호 · {row.get('기대_6자리')} · {row.get('기대_10자리')}"
                     f" ({row.get('10자리_상태')})\n"
                     f"- 핵심 근거: {row.get('핵심근거') or '없음'}\n"
-                    f"- 검토 메모: {row.get('검토메모') or '없음'}\n"
-                    f"- 출처: 영국 HMRC ATaR 결정 번호 {row.get('출처_ATaR') or '없음'}")                                                  # 기대 답 목록 (끝에 원래 영국 결정 번호)
+                    + (f"- 기대 세율: 기본 {row.get('기대_기본세율(A)')} · WTO 협정 {row.get('기대_WTO협정세율(C)')} ({row.get('세율_출처')})\n" if row.get("세율질문") == "Y" else "")
+                    + f"- 검토 메모: {row.get('검토메모') or '없음'}\n"
+                    + (f"- AI 검토: {row.get('AI검토_결과')} · {row.get('AI검토_이유')}\n" if row.get("AI검토_결과") else "")
+                    + f"- 원문(영문): {row.get('원문_영문') or '없음'}\n"
+                    + f"- 출처: 영국 HMRC ATaR 결정 번호 {row.get('출처_ATaR') or '없음'}")                                                # 기대 답 목록 (끝에 원래 영국 결정 번호)
         st.caption(GOLDEN_NOTICE)                                                                                              # 출처 표시

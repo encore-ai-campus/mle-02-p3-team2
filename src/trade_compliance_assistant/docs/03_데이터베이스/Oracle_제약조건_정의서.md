@@ -1,14 +1,14 @@
 # 무역규제 Oracle 제약조건 정의서
 
-> 컬럼 순서 표준화 후 PK의 POSITION, UNIQUE, NOT NULL, 업무 인덱스 정의를 대조했다. [실물 검증 결과](../06_작업이력/DB_백업_검증/20261214_Oracle_컬럼순서_표준화_결과.md)
+> 컬럼 순서 표준화 후 PK의 POSITION, UNIQUE, NOT NULL, 업무 인덱스 정의를 대조했어요. [실물 검증 결과](../06_작업이력/DB_백업_검증/20261214_Oracle_컬럼순서_표준화_결과.md)
 
-> A-2 전환 후 [현행 제약 및 인덱스](Oracle_현행_스키마.md#constraints-and-indexes)는 PK 31개, UNIQUE 15개, NOT NULL 320개, 업무 인덱스 85개다. 물리 FK와 업무용 CHECK는 각각 0개다.
+> A-2 전환 후 [현행 제약 및 인덱스](Oracle_현행_스키마.md#constraints-and-indexes)는 PK 31개, UNIQUE 15개, NOT NULL 320개, 업무 인덱스 85개예요. 물리 FK와 업무용 CHECK는 각각 0개예요.
 
 [이중 청킹 이관 결과](../06_작업이력/마이그레이션/Oracle_이중청킹_이관결과.md)
 
-`TCA_DOC_CHUNK`의 PK는 `(DOC_ID, PAGE_NO, CHUNK_NO)`이며 기존 의미 청크는 `TCA_DOC_SEM_CHUNK`의 `(DOC_ID, SEM_CHUNK_NO)`를 사용한다. [청크 PK 이관 결과](../06_작업이력/구조개선/Oracle_청크PK_단순화_결과.md)
+`TCA_DOC_CHUNK`의 PK는 `(DOC_ID, PAGE_NO, CHUNK_NO)`이며 기존 의미 청크는 `TCA_DOC_SEM_CHUNK`의 `(DOC_ID, SEM_CHUNK_NO)`를 사용해요. [청크 PK 이관 결과](../06_작업이력/구조개선/Oracle_청크PK_단순화_결과.md)
 
-현행 기간 컬럼은 `VALID_START_DATE`·`VALID_END_DATE`이며 `YYYYMMDD` 문자열로 양쪽 경계를 포함한다. 종료일 기본값은 `99991231`이다. 시작일 미확인은 NULL이며, 기존 관세 원천에서 의미가 불명확한 종료일 NULL은 보존한다.
+현행 기간 컬럼은 `VALID_START_DATE`·`VALID_END_DATE`이며 `YYYYMMDD` 문자열로 양쪽 경계를 포함해요. 종료일 기본값은 `99991231`이에요. 시작일 미확인은 NULL이며, 기존 관세 원천에서 의미가 불명확한 종료일 NULL은 보존해요.
 
 ## 현재 제약조건
 
@@ -20,11 +20,11 @@
 | 물리 FK | 0 |
 | 업무용 CHECK | 0 |
 
-Oracle의 C 유형 304개는 단일 컬럼 IS NOT NULL 조건과 NULLABLE=N이 일치하는 NOT NULL이다. 공통코드의 PK는 그룹 `CMN_CD_GRP_ID`, 상세 `(CMN_CD_GRP_ID, CMN_CD)`다. 개별 PK·UK와 컬럼 필수 여부는 [테이블 정의서](Oracle_테이블_정의서.md)를 참조한다.
+Oracle의 C 유형 304개는 단일 컬럼 IS NOT NULL 조건과 NULLABLE=N이 일치하는 NOT NULL이에요. 공통코드의 PK는 그룹 `CMN_CD_GRP_ID`, 상세 `(CMN_CD_GRP_ID, CMN_CD)`다. 개별 PK·UK와 컬럼 필수 여부는 [테이블 정의서](Oracle_테이블_정의서.md)를 참조해요.
 
 ## 제거한 업무용 CHECK 58개
 
-아래 식은 실제 Oracle SEARCH_CONDITION 원문이다. 운영·신규 구축 DDL에는 포함하지 않는다. 복구는 별도 승인 후에만 적용한다.
+아래 식은 실제 Oracle SEARCH_CONDITION 원문이에요. 운영·신규 구축 DDL에는 포함하지 않아요. 복구는 별도 승인 후에만 적용해요.
 
 ### `TCA_CLSF_DCSN.CK_TCA_CLSF_DCSN_FORM`
 
@@ -374,4 +374,4 @@ EFFECTIVE_TO_EXCL IS NULL OR EFFECTIVE_FROM IS NULL OR EFFECTIVE_TO_EXCL > EFFEC
 TARGET_NO > 0
 ```
 
-`TCA_REL_TERRITORY_COUNTRY`의 PK는 `(TERRITORY_KIND_CD, TERRITORY_ID, COUNTRY_CD, REL_SEQ)`다. `VALID_START_DATE`는 미확인을 NULL로 저장하고 `CONFIRM_DATE`는 공식 확인일을 기록한다.
+`TCA_REL_TERRITORY_COUNTRY`의 PK는 `(TERRITORY_KIND_CD, TERRITORY_ID, COUNTRY_CD, REL_SEQ)`다. `VALID_START_DATE`는 미확인을 NULL로 저장하고 `CONFIRM_DATE`는 공식 확인일을 기록해요.

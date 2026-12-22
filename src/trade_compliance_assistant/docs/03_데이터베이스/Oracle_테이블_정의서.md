@@ -1,24 +1,24 @@
 # 무역규제 Oracle 전체 테이블 정의서
 
-> 2026-12-15 업무 유효기간 컬럼 26개를 `VALID_START_DATE`·`VALID_END_DATE` 로 바꿨고, 공통코드 두 테이블의 `VALID_START_DATE` 는 NOT NULL 이다. [변경 결과](../06_작업이력/DB표준화/Oracle_유효시간_컬럼표준_결과.md)
+> 2026-12-15 업무 유효기간 컬럼 26개를 `VALID_START_DATE`·`VALID_END_DATE` 로 바꿨고, 공통코드 두 테이블의 `VALID_START_DATE` 는 NOT NULL 이에요. [변경 결과](../06_작업이력/DB표준화/Oracle_유효시간_컬럼표준_결과.md)
 
-> 2026-12-15 공통코드 두 테이블에 정렬 순번·유효기간을 더해 현재 업무 테이블 31개, 컬럼 474개다 (`TCA_TARIFF_ENTRY.RATE_KIND_RAW` 제거, [결과](../06_작업이력/구조개선/Oracle_RAW컬럼_정리결과.md)). `TCA_CMN_CD_GRP`·`TCA_CMN_CD` 절은 현행 정의다. [변경 결과](../06_작업이력/구조개선/Oracle_공통코드_정렬순번_유효기간_결과.md)
+> 2026-12-15 공통코드 두 테이블에 정렬 순번·유효기간을 더해 현재 업무 테이블 31개, 컬럼 474개다 (`TCA_TARIFF_ENTRY.RATE_KIND_RAW` 제거, [결과](../06_작업이력/구조개선/Oracle_RAW컬럼_정리결과.md)). `TCA_CMN_CD_GRP`·`TCA_CMN_CD` 절은 현행 정의예요. [변경 결과](../06_작업이력/구조개선/Oracle_공통코드_정렬순번_유효기간_결과.md)
 
-> 2026-12-15 공통코드 그룹 31개·상세 312건을 등록했다. 컬럼 정의는 그대로이고 업무 테이블 전체는 1,727,890행이다. [공통코드 등록 결과](../06_작업이력/데이터적재/Oracle_공통코드_등록결과.md)
+> 2026-12-15 공통코드 그룹 31개·상세 312건을 등록했어요. 컬럼 정의는 그대로이고 업무 테이블 전체는 1,727,890행이에요. [공통코드 등록 결과](../06_작업이력/데이터적재/Oracle_공통코드_등록결과.md)
 
 > [현행 474개 컬럼](Oracle_현행_스키마.md#columns) · [테이블별 변경 전후 컬럼 순서](../06_작업이력/DB_백업_검증/20261214_Oracle_컬럼순서_계획.md)
 
-> 2026-12-14 A-2 전환 후 당시 469개 컬럼과 이후 추가분을 합한 현행 정의는 [실물 스키마](Oracle_현행_스키마.md#columns)에 있다. 아래의 영역 및 판본 정의는 전환 전 이력이다.
+> 2026-12-14 A-2 전환 후 당시 469개 컬럼과 이후 추가분을 합한 현행 정의는 [실물 스키마](Oracle_현행_스키마.md#columns)에 있어요. 아래의 영역 및 판본 정의는 전환 전 이력이에요.
 
-2026-12-14 실물 카탈로그에서 업무 테이블 31개와 컬럼 447개를 다시 확인했다. [DDL 스냅샷](../06_작업이력/DB_백업_검증/20261214_Oracle_DDL_스냅샷.md) · [보존 테이블 정리 결과](../06_작업이력/구조개선/Oracle_보존테이블_정리결과_20261214.md)
+2026-12-14 실물 카탈로그에서 업무 테이블 31개와 컬럼 447개를 다시 확인했어요. [DDL 스냅샷](../06_작업이력/DB_백업_검증/20261214_Oracle_DDL_스냅샷.md) · [보존 테이블 정리 결과](../06_작업이력/구조개선/Oracle_보존테이블_정리결과_20261214.md)
 
 Oracle 실물 기준 업무 테이블 31개, 컬럼 474개 (2026-12-15 최종, 실제 카탈로그에서 재생성). 물리 FK 및 업무용 CHECK 0개. [제약조건 정의서](Oracle_제약조건_정의서.md) · [전체 ERD](Oracle_ERD_물리구조.md) · [논리 관계 정의서](Oracle_논리관계_정의서.md)
 
-현행 기간 컬럼은 `VALID_START_DATE`·`VALID_END_DATE`이며 `YYYYMMDD` 문자열로 양쪽 경계를 포함한다. 종료일 기본값은 `99991231`이다. 시작일 미확인은 NULL이며, 기존 관세 원천에서 의미가 불명확한 종료일 NULL은 보존한다.
+현행 기간 컬럼은 `VALID_START_DATE`·`VALID_END_DATE`이며 `YYYYMMDD` 문자열로 양쪽 경계를 포함해요. 종료일 기본값은 `99991231`이에요. 시작일 미확인은 NULL이며, 기존 관세 원천에서 의미가 불명확한 종료일 NULL은 보존해요.
 
-일반 본문과 설명에는 `VARCHAR2(32767 BYTE)`를 적용했다. `TCA_DOC.EXTRACTED_BODY`는 문서 전문 2건이 한도를 초과하고 한 문서의 위치 정보가 전문 전체를 덮지 못하므로 CLOB으로 보존했다. `EMBEDDING`은 1,536차원 FLOAT32이며 코사인 HNSW 검색을 사용한다.
+일반 본문과 설명에는 `VARCHAR2(32767 BYTE)`를 적용했어요. `TCA_DOC.EXTRACTED_BODY`는 문서 전문 2건이 한도를 초과하고 한 문서의 위치 정보가 전문 전체를 덮지 못하므로 CLOB으로 보존했어요. `EMBEDDING`은 1,536차원 FLOAT32이며 코사인 HNSW 검색을 사용해요.
 
-> 2026-12-15 이 문서의 테이블별 컬럼·제약조건·인덱스 표는 실제 Oracle 카탈로그(ACADEMY_USER 읽기 전용 조회)에서 재생성해 `TCA_TERRITORY`, `TCA_REL_TERRITORY_COUNTRY` 와 현행 컬럼명(`TERRITORY_KIND_CD`, `TERRITORY_ID` 등)으로 맞췄다. 위의 이력 문장의 옛 이름은 당시 기록이다. 채번 DEFAULT 는 없다 ([채번 함수](Oracle_현행_스키마.md)).
+> 2026-12-15 이 문서의 테이블별 컬럼·제약조건·인덱스 표는 실제 Oracle 카탈로그(ACADEMY_USER 읽기 전용 조회)에서 재생성해 `TCA_TERRITORY`, `TCA_REL_TERRITORY_COUNTRY` 와 현행 컬럼명(`TERRITORY_KIND_CD`, `TERRITORY_ID` 등)으로 맞췄어요. 위의 이력 문장의 옛 이름은 당시 기록이에요. 채번 DEFAULT 는 없다 ([채번 함수](Oracle_현행_스키마.md)).
 
 ### `TCA_CMN_CD_GRP`
 
@@ -888,7 +888,7 @@ Oracle 실물 기준 업무 테이블 31개, 컬럼 474개 (2026-12-15 최종, �
 | ORIGIN_CUSTOMS_TERRITORY_ID | VARCHAR2(20 CHAR) | Y |  | 확인된 단일 원산지 관세 영역 식별 값 |
 | SOURCE_ARTIFACT_ID | VARCHAR2(20 CHAR) | N |  | 원천 파일 ID |
 | NATIONAL_CD_RAW | VARCHAR2(80 CHAR) | N |  | 원천 관세 세번 표기 |
-| RATE_KIND_CD | VARCHAR2(40 CHAR) | Y |  | 원천 세율 구분 값. 공통코드 그룹 TARIFF_RATE_KIND 를 논리 참조하며 미등록 값은 적재하지 않고 공통코드를 먼저 검토한다 |
+| RATE_KIND_CD | VARCHAR2(40 CHAR) | Y |  | 원천 세율 구분 값. 공통코드 그룹 TARIFF_RATE_KIND 를 논리 참조하며 미등록 값은 적재하지 않고 공통코드를 먼저 검토해요 |
 | RATE_FORM_CD | VARCHAR2(20 CHAR) | N |  | 세율 표현 형식 |
 | AGREEMENT_LABEL | VARCHAR2(500 CHAR) | Y |  | 원천 협정 표기 |
 | USAGE_CD | VARCHAR2(80 CHAR) | Y |  | 검증된 용도세율 부호 |

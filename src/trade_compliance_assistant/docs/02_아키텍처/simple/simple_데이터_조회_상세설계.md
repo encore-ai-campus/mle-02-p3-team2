@@ -1,10 +1,10 @@
 # simple 데이터 조회 상세설계 (Oracle 기본형 RAG)
 
-`simple` 패키지가 질문 하나를 처리할 때 **어떤 SQL을, 어떤 순서로, 어떤 조건과 값으로 실행하는지**를 실제 소스 기준으로 설명한다. 이 문서만 읽어도 `simple`의 데이터 조회 과정 전체를 이해할 수 있게 썼다. 네 패키지의 간략한 비교는 [데이터 조회 상세설계 종합 안내](../데이터_조회_상세설계.md)에 있다.
+`simple` 패키지가 질문 하나를 처리할 때 **어떤 SQL을, 어떤 순서로, 어떤 조건과 값으로 실행하는지**를 실제 소스 기준으로 설명해요. 이 문서만 읽어도 `simple`의 데이터 조회 과정 전체를 이해할 수 있게 썼어요. 네 패키지의 간략한 비교는 [데이터 조회 상세설계 종합 안내](../데이터_조회_상세설계.md)에 있어요.
 
 문서 목차: [한눈에 보기 (데이터 조회 설계)](simple_데이터_조회_설계.md) · [종합 안내](../데이터_조회_상세설계.md) · [simple LangGraph 요약 흐름도](simple_LangGraph_요약흐름도.md) · [LangGraph 상세 흐름도](simple_LangGraph_상세흐름도.md) · [실제 값 실행 쿼리 파일](실행쿼리/) · [README](../../README.md) · [Oracle RAG 설계](../Oracle_RAG_설계.md) · [Multi-Agent 설계](../Multi-Agent_설계.md) · [Oracle 테이블 정의서](../../03_데이터베이스/Oracle_테이블_정의서.md) · [평가 검증결과](../../05_평가/평가_검증결과.md)
 
-> 쿼리마다 **언제·목적·입력 값·원문**만 남겼다. 실제 값을 넣은 쿼리는 [실행쿼리](실행쿼리/) 파일로 연결했고, 조회 결과와 실행 기록·실측 수치는 이 문서에 싣지 않는다(실측은 [종합 안내 5절](../데이터_조회_상세설계.md#5-읽기-전용-실측-비교-실측-12-19)).
+> 쿼리마다 **언제·목적·입력 값·원문**만 남겼어요. 실제 값을 넣은 쿼리는 [실행쿼리](실행쿼리/) 파일로 연결했고, 조회 결과와 실행 기록·실측 수치는 이 문서에 싣지 않아요(실측은 [종합 안내 5절](../데이터_조회_상세설계.md#5-읽기-전용-실측-비교-실측-12-19)).
 
 ## 목차
 
@@ -18,7 +18,7 @@
 - [8. 근거 표기와 미확인](#8-근거-표기와-미확인)
 - [9. 관련 문서](#9-관련-문서)
 
-> 1절 한눈에 보기와 2절 패키지 개요는 [simple 데이터 조회 설계](simple_데이터_조회_설계.md)로 옮겼다(2026-12-20). 이 문서는 3절 쿼리 상세부터다.
+> 1절 한눈에 보기와 2절 패키지 개요는 [simple 데이터 조회 설계](simple_데이터_조회_설계.md)로 옮겼어요(2026-12-20). 이 문서는 3절 쿼리 상세부터예요.
 
 ## 3. 쿼리 상세 (실행 순서)
 
@@ -27,10 +27,10 @@
 | 항목 | 내용 |
 |---|---|
 | 실행 순서 | I-1 (초기화, 모든 조회보다 먼저) |
-| 언제 | 세션을 처음 만들 때 한 번. 결과가 2 미만이면 세션을 닫고 `PermissionError`를 낸다. 세션은 인스턴스에 보관되어 이후 조회는 이 확인을 다시 하지 않는다(캐시: 세션 객체) |
-| 목적 | 접속 계정이 업무 스키마의 필수 테이블(`TCA_DOC_SEM_CHUNK`, `TCA_TARIFF_ENTRY`)을 볼 수 있는지 확인한다. 권한이 없는 계정으로 이후 조회를 하지 않게 막는다 |
+| 언제 | 세션을 처음 만들 때 한 번. 결과가 2 미만이면 세션을 닫고 `PermissionError`를 내요. 세션은 인스턴스에 보관되어 이후 조회는 이 확인을 다시 하지 않아요(캐시: 세션 객체) |
+| 목적 | 접속 계정이 업무 스키마의 필수 테이블(`TCA_DOC_SEM_CHUNK`, `TCA_TARIFF_ENTRY`)을 볼 수 있는지 확인해요. 권한이 없는 계정으로 이후 조회를 하지 않게 막아요 |
 | 호출 경로 | `TradeRepository.select()` → `TradeRepository.session` (프로퍼티, 세션이 없을 때) → `OracleDbSession.select_one("trade_repository.select_schema_check")` |
-| 결과를 쓰는 곳 | 값은 전달하지 않는다. 확인을 통과한 세션(`TradeRepository._session`)이 이후 모든 조회에 쓰인다. |
+| 결과를 쓰는 곳 | 값은 전달하지 않아요. 확인을 통과한 세션(`TradeRepository._session`)이 이후 모든 조회에 쓰여요. |
 
 **입력 값.** 없음.
 
@@ -51,7 +51,7 @@ WHERE  OWNER = 'TRADE_COMPLIANCE_ASSISTANT'                                     
   AND  TABLE_NAME IN ('TCA_DOC_SEM_CHUNK', 'TCA_TARIFF_ENTRY')                  -- 의미 청크 테이블, 관세율 한 줄 테이블
 ```
 
-처리 순서: 데이터 사전 `ALL_TABLES`에서 소유자와 테이블 이름이 일치하는 행 수를 센다.
+처리 순서: 데이터 사전 `ALL_TABLES`에서 소유자와 테이블 이름이 일치하는 행 수를 세요.
 
 **실제 값 넣은 쿼리:** [00 초기화](실행쿼리/00_init_select_schema_check.sql)
 
@@ -59,13 +59,13 @@ WHERE  OWNER = 'TRADE_COMPLIANCE_ASSISTANT'                                     
 
 | 항목 | 내용 |
 |---|---|
-| 실행 순서 | I-2 (초기화). S-2의 영역 목록 재료이기도 하다 |
+| 실행 순서 | I-2 (초기화). S-2의 영역 목록 재료이기도 해요 |
 | 언제 | 프로세스에서 처음 접근할 때 한 번(화면은 `warm_up`, CLI는 첫 질문). 이후는 캐시(프로세스 수명) |
-| 목적 | 수입국이 될 수 있는 관세 영역 코드와 이름을 읽는다. 질문 분석이 국가 이름을 영역 코드로 바꾸고, 관세율 근거 문서·안내 문구가 영역 이름을 표시한다 |
+| 목적 | 수입국이 될 수 있는 관세 영역 코드와 이름을 읽어요. 질문 분석이 국가 이름을 영역 코드로 바꾸고, 관세율 근거 문서·안내 문구가 영역 이름을 표시해요 |
 | 호출 경로 | `TradeController.run` → `shared_resources()` → `TradeRepository.territories` (`@cached_property`) → `select("select_territories")` |
-| 결과를 쓰는 곳 | `{영역 코드: 국문 이름(없으면 영문)}` 사전. `QuestionAnalysisService`(질문 속 국가 → 영역 코드), `restrictions()`(정책 제한 안내 문구), `tariff_document()`(근거 문서 제목), `supported_territories()`(S-2의 영역 목록)가 쓴다. |
+| 결과를 쓰는 곳 | `{영역 코드: 국문 이름(없으면 영문)}` 사전. `QuestionAnalysisService`(질문 속 국가 → 영역 코드), `restrictions()`(정책 제한 안내 문구), `tariff_document()`(근거 문서 제목), `supported_territories()`(S-2의 영역 목록)가 써요. |
 
-**입력 값.** 없음. 업무 데이터 값을 내지 않는 기준 정보라 이용 정책으로 거르지 않는다([소스] SQL 파일 머리 주석).
+**입력 값.** 없음. 업무 데이터 값을 내지 않는 기준 정보라 이용 정책으로 거르지 않아요([소스] SQL 파일 머리 주석).
 
 **원문 SQL**
 
@@ -84,7 +84,7 @@ WHERE  TERRITORY_KIND_CD <> 'GLOBAL'                                            
 ORDER BY TERRITORY_CD                                                           -- 영역 코드 순
 ```
 
-처리 순서: `GLOBAL` 종류를 뺀 관세 영역을 영역 코드 순으로 읽는다.
+처리 순서: `GLOBAL` 종류를 뺀 관세 영역을 영역 코드 순으로 읽어요.
 
 **실제 값 넣은 쿼리:** [01 초기화](실행쿼리/01_init_select_territories.sql)
 
@@ -94,11 +94,11 @@ ORDER BY TERRITORY_CD                                                           
 |---|---|
 | 실행 순서 | I-3 (초기화) |
 | 언제 | 프로세스에서 처음 접근할 때 한 번. 이후는 캐시(프로세스 수명) |
-| 목적 | 근거 문서마다 붙일 출처 제목·제공 기관·URL·화면 안내 문구를 읽는다 |
+| 목적 | 근거 문서마다 붙일 출처 제목·제공 기관·URL·화면 안내 문구를 읽어요 |
 | 호출 경로 | `TradeController.run` → `shared_resources()` → `TradeRepository.sources` (`@cached_property`) → `select("select_sources")` |
-| 결과를 쓰는 곳 | `{출처 키: {title, provider, url, notice}}` 사전. `repository.source(key, url)`이 관세청 분류 고시(`CASE:`)·해석 규정(`RULE:`)·관세율(`TARIFF:`) 근거 문서의 `source` 항목을 만든다. |
+| 결과를 쓰는 곳 | `{출처 키: {title, provider, url, notice}}` 사전. `repository.source(key, url)`이 관세청 분류 고시(`CASE:`)·해석 규정(`RULE:`)·관세율(`TARIFF:`) 근거 문서의 `source` 항목을 만들어요. |
 
-**입력 값.** 없음(기준 정보라 이용 정책으로 거르지 않는다).
+**입력 값.** 없음(기준 정보라 이용 정책으로 거르지 않아요).
 
 **원문 SQL**
 
@@ -124,7 +124,7 @@ JOIN   TRADE_COMPLIANCE_ASSISTANT.TCA_SOURCE_TERMS T                            
 WHERE  T.RAG_ALLOWED = 1 OR T.SQL_ALLOWED = 1                                   -- RAG 또는 SQL 사용이 허용된 출처만
 ```
 
-처리 순서: (1) 출처마다 최신 순번의 이용 조건을 `JOIN`한다. (2) RAG 또는 SQL 사용이 허용된 출처만 남긴다.
+처리 순서: (1) 출처마다 최신 순번의 이용 조건을 `JOIN`해요. (2) RAG 또는 SQL 사용이 허용된 출처만 남겨요.
 
 **실제 값 넣은 쿼리:** [02 초기화](실행쿼리/02_init_select_sources.sql)
 
@@ -133,12 +133,12 @@ WHERE  T.RAG_ALLOWED = 1 OR T.SQL_ALLOWED = 1                                   
 | 항목 | 내용 |
 |---|---|
 | 실행 순서 | I-4(초기화), S-1(화면), R-1·R-2·R-10(요청마다 3회) |
-| 언제 | 요청마다 항상. 결과는 요청의 서비스 객체(`_policy`)에만 보관하고 프로세스 캐시는 없다. R-1의 결과로 만든 서명이 코퍼스 키와 다르면 I-5·I-6을 다시 실행하고, R-10의 서명이 R-2와 다르면 결과를 모두 버린다(`POLICY_CHANGED`) |
-| 목적 | 원천 파일마다 사용 판정 이력과 출처의 **최신 이용 조건**을 읽어, Python `DataUsagePolicy`가 다른 모든 조회의 허용 원천 목록을 만들게 한다. 최신 판정 선택은 SQL이 아니라 Python이 한다 |
+| 언제 | 요청마다 항상. 결과는 요청의 서비스 객체(`_policy`)에만 보관하고 프로세스 캐시는 없어요. R-1의 결과로 만든 서명이 코퍼스 키와 다르면 I-5·I-6을 다시 실행하고, R-10의 서명이 R-2와 다르면 결과를 모두 버려요(`POLICY_CHANGED`) |
+| 목적 | 원천 파일마다 사용 판정 이력과 출처의 **최신 이용 조건**을 읽어, Python `DataUsagePolicy`가 다른 모든 조회의 허용 원천 목록을 만들게 해요. 최신 판정 선택은 SQL이 아니라 Python이 해요 |
 | 호출 경로 | 공통: `TradeRepository.load_policy()` → `select("select_usage_policy")` → `DataUsagePolicy(rows)`. 호출자: I-4·R-1 `shared_resources()` → `TradeSearchService.corpus` → `policy`, R-2 `TradePlannerService.plan` → `search.policy`, S-1 `supported_territories()`, R-10 `TradeController.run` 끝 |
-| 결과를 쓰는 곳 | `DataUsagePolicy` 객체. `policy.allowed(데이터 종류, 경로…)`가 3.5~3.12의 허용 원천 바인드(`CASE_IDS_JSON`, `ARTIFACT_IDS_JSON`, `NAME_IDS_JSON` 등)를, `policy.tariff_sources(원천, 기준일)`이 관세율 원천과 제한 사유를, `policy.signature`가 코퍼스 키와 정책 재확인 값을 만든다. 5.1절에 실제 바인드 값이 있다. |
+| 결과를 쓰는 곳 | `DataUsagePolicy` 객체. `policy.allowed(데이터 종류, 경로…)`가 3.5~3.12의 허용 원천 바인드(`CASE_IDS_JSON`, `ARTIFACT_IDS_JSON`, `NAME_IDS_JSON` 등)를, `policy.tariff_sources(원천, 기준일)`이 관세율 원천과 제한 사유를, `policy.signature`가 코퍼스 키와 정책 재확인 값을 만들어요. 5.1절에 실제 바인드 값이 있어요. |
 
-**입력 값.** 없음(전체 이력을 읽는다).
+**입력 값.** 없음(전체 이력을 읽어요).
 
 **원문 SQL**
 
@@ -167,7 +167,7 @@ LEFT JOIN TRADE_COMPLIANCE_ASSISTANT.TCA_SOURCE_TERMS T                         
           )
 ```
 
-처리 순서: (1) 사용 판정 이력에 원천 파일을 `JOIN`한다. (2) 출처별 최신 순번의 이용 조건을 `LEFT JOIN`한다. (3) 이력 전체를 돌려주면 Python이 데이터 종류별 최신 판정을 골라 기준일에 허용되는 원천 파일 ID 목록을 만든다.
+처리 순서: (1) 사용 판정 이력에 원천 파일을 `JOIN`해요. (2) 출처별 최신 순번의 이용 조건을 `LEFT JOIN`해요. (3) 이력 전체를 돌려주면 Python이 데이터 종류별 최신 판정을 골라 기준일에 허용되는 원천 파일 ID 목록을 만들어요.
 
 **실제 값 넣은 쿼리:** [03 초기화](실행쿼리/03_init_select_usage_policy.sql) · [14 요청 끝](실행쿼리/14_post_select_usage_policy.sql)
 
@@ -176,10 +176,10 @@ LEFT JOIN TRADE_COMPLIANCE_ASSISTANT.TCA_SOURCE_TERMS T                         
 | 항목 | 내용 |
 |---|---|
 | 실행 순서 | I-5 (초기화) |
-| 언제 | 코퍼스 캐시 `CORPUS["oracle"]`이 없거나 키(정책 서명, 조회 당일)가 다를 때만. 보통 프로세스 시작(화면 `warm_up`) 또는 첫 질문에 한 번이고, 날짜가 바뀌거나 정책이 바뀌면 다시 실행된다. 이후 요청은 캐시를 쓴다 |
-| 목적 | 정책이 허용한 관세청 분류 고시·해석 규정 청크를 **전부** 읽어 Python이 BM25 색인을 만들게 한다. 순위를 매기지 않고 색인 재료만 준다. 청크가 속한 최상위 단위(연번·통칙·주)와 그 결정 ID를 함께 읽는다 |
+| 언제 | 코퍼스 캐시 `CORPUS["oracle"]`이 없거나 키(정책 서명, 조회 당일)가 다를 때만. 보통 프로세스 시작(화면 `warm_up`) 또는 첫 질문에 한 번이고, 날짜가 바뀌거나 정책이 바뀌면 다시 실행돼요. 이후 요청은 캐시를 써요 |
+| 목적 | 정책이 허용한 관세청 분류 고시·해석 규정 청크를 **전부** 읽어 Python이 BM25 색인을 만들게 해요. 순위를 매기지 않고 색인 재료만 줘요. 청크가 속한 최상위 단위(연번·통칙·주)와 그 결정 ID를 함께 읽어요 |
 | 호출 경로 | `shared_resources()` → `TradeSearchService.corpus` → `TradeRepository.load_chunks(policy)` → `select("select_chunks")` |
-| 결과를 쓰는 곳 | `Corpus(chunks, headings)`가 `unit_locator + chunk_body`를 Kiwi로 토큰화해 BM25 색인을 만들고 `by_id`(청크 ID → 행) 사전을 보관한다. R-5의 키워드 검색(`search_chunks`), 벡터 결과의 청크 행 복원, 해석 규정 근거 찾기(`find_rule`), 결정 ID 수집(`case_documents`)이 이 데이터를 쓴다. `retrieval_agent`가 사용한다. 규정 단계 `rule_agent`도 여기서 부·류의 주 청크(`CLASSIFICATION_RULE`)를 단위 이름으로 골라 모델 입력과 답변 근거(`RULE:`)로 쓴다(새 SQL 없음). |
+| 결과를 쓰는 곳 | `Corpus(chunks, headings)`가 `unit_locator + chunk_body`를 Kiwi로 토큰화해 BM25 색인을 만들고 `by_id`(청크 ID → 행) 사전을 보관해요. R-5의 키워드 검색(`search_chunks`), 벡터 결과의 청크 행 복원, 해석 규정 근거 찾기(`find_rule`), 결정 ID 수집(`case_documents`)이 이 데이터를 써요. `retrieval_agent`가 사용해요. 규정 단계 `rule_agent`도 여기서 부·류의 주 청크(`CLASSIFICATION_RULE`)를 단위 이름으로 골라 모델 입력과 답변 근거(`RULE:`)로 써요(새 SQL 없음). |
 
 **입력 값**
 
@@ -241,7 +241,7 @@ WHERE  (D.DOC_KIND = 'CLASSIFICATION_DECISION'                                  
 ORDER BY C.DOC_ID, C.SEM_CHUNK_NO                                               -- 문서 ID, 청크 번호 순
 ```
 
-처리 순서: (1) 청크에 문서·출처·첫 위치·끝 위치를 `JOIN`한다. (2) 청크 시작 위치를 포함하는 최상위 단위(`U`)를 `LEFT JOIN`한다(없어도 청크는 나온다). (3) 그 단위가 결정 연번이면 `TCA_CLSF_DCSN_EVD`로 결정 ID를 얻는다. (4) 문서 종류별로 허용된 원천 파일의 청크만 남기고 문서·청크 번호 순으로 정렬한다. 순위·유사도 계산은 없다.
+처리 순서: (1) 청크에 문서·출처·첫 위치·끝 위치를 `JOIN`해요. (2) 청크 시작 위치를 포함하는 최상위 단위(`U`)를 `LEFT JOIN`해요(없어도 청크는 나와요). (3) 그 단위가 결정 연번이면 `TCA_CLSF_DCSN_EVD`로 결정 ID를 얻어요. (4) 문서 종류별로 허용된 원천 파일의 청크만 남기고 문서·청크 번호 순으로 정렬해요. 순위·유사도 계산은 없어요.
 
 **실제 값 넣은 쿼리:** [04 초기화](실행쿼리/04_init_select_chunks.sql)
 
@@ -250,10 +250,10 @@ ORDER BY C.DOC_ID, C.SEM_CHUNK_NO                                               
 | 항목 | 내용 |
 |---|---|
 | 실행 순서 | I-6 (초기화, I-5 바로 뒤) |
-| 언제 | I-5와 같은 코퍼스 캐시를 만들 때만. 기준일은 **조회 당일**이다(코퍼스를 만드는 시점의 `today_text()`, 질문의 기준일이 아님) |
-| 목적 | 기준일에 유효한 한국 HSK 판본 **하나**를 골라, 허용 원천에 근거가 있는 6자리 소호의 품명과 4자리 상위 호 품명을 모두 읽는다. 품명 BM25의 색인 재료다 |
+| 언제 | I-5와 같은 코퍼스 캐시를 만들 때만. 기준일은 **조회 당일**이에요(코퍼스를 만드는 시점의 `today_text()`, 질문의 기준일이 아님) |
+| 목적 | 기준일에 유효한 한국 HSK 판본 **하나**를 골라, 허용 원천에 근거가 있는 6자리 소호의 품명과 4자리 상위 호 품명을 모두 읽어요. 품명 BM25의 색인 재료예요 |
 | 호출 경로 | `TradeSearchService.corpus` → `TradeRepository.load_hs_headings(policy)` → `select("select_hs_headings")` |
-| 결과를 쓰는 곳 | `Corpus`가 `heading_name_ko + name_ko + name_en`으로 품명 BM25 색인과 `heading_by_code`(코드 → 행)를 만든다. `data_agent`의 `hs_candidates`(구성품 이름으로 BM25 상위 8개 품명 → HS 후보 풀), 규정 단계 `rule_agent`의 호 이름 목록(4자리 호 이름)과 고른 호 아래 6자리 후보 풀(5.4절), `retrieval_agent`의 `code_names`(결정 HS6의 품명 표시), `edition_notices`(판본 기간 안내)가 쓴다. |
+| 결과를 쓰는 곳 | `Corpus`가 `heading_name_ko + name_ko + name_en`으로 품명 BM25 색인과 `heading_by_code`(코드 → 행)를 만들어요. `data_agent`의 `hs_candidates`(구성품 이름으로 BM25 상위 8개 품명 → HS 후보 풀), 규정 단계 `rule_agent`의 호 이름 목록(4자리 호 이름)과 고른 호 아래 6자리 후보 풀(5.4절), `retrieval_agent`의 `code_names`(결정 HS6의 품명 표시), `edition_notices`(판본 기간 안내)가 써요. |
 
 **입력 값**
 
@@ -330,7 +330,7 @@ WHERE  LENGTH(C.HS_CD) = 6                                                      
 ORDER BY C.HS_CD                                                                -- 코드 순
 ```
 
-처리 순서: (1) `USABLE`: 허용 원천 파일에 근거가 있는 코드 집합. (2) `EDITION`: `KOREAN_HSK` 판본 중 (1)에 걸리는 것을 기준일 포함 우선·최신 순으로 정렬해 **하나**만 고른다. (3) 그 판본의 6자리 코드(`C`)와 앞 4자리 상위 호(`H`)를 이어 반환한다.
+처리 순서: (1) `USABLE`: 허용 원천 파일에 근거가 있는 코드 집합. (2) `EDITION`: `KOREAN_HSK` 판본 중 (1)에 걸리는 것을 기준일 포함 우선·최신 순으로 정렬해 **하나**만 골라요. (3) 그 판본의 6자리 코드(`C`)와 앞 4자리 상위 호(`H`)를 이어 반환해요.
 
 **실제 값 넣은 쿼리:** [05 초기화](실행쿼리/05_init_select_hs_headings.sql)
 
@@ -340,9 +340,9 @@ ORDER BY C.HS_CD                                                                
 |---|---|
 | 실행 순서 | S-2(화면), R-3·R-4·R-9(조건부, 요청 중 여러 번 가능) |
 | 언제 | S-2: Streamlit이 화면을 다시 그릴 때마다(전체 영역). R-4: 분석 주제에 관세가 있고 수입국이 있을 때(요청 수입국, 최대 3개). R-3·R-9: 세율 조회(`rates_for`)를 할 때마다 먼저. 캐시 없음(단 R-9는 `_last_rates`가 맞으면 `rates_for` 자체를 건너뜀) |
-| 목적 | 요청한 관세 영역에 관세율 행이 적재된 원천 파일 ID를 찾는다. 세율 값은 읽지 않는다. 결과를 이용 정책과 맞춰 "자료 없음"과 "정책 제한"을 구분하고, 세율 조회에 쓸 허용 원천을 정한다 |
+| 목적 | 요청한 관세 영역에 관세율 행이 적재된 원천 파일 ID를 찾아요. 세율 값은 읽지 않아요. 결과를 이용 정책과 맞춰 "자료 없음"과 "정책 제한"을 구분하고, 세율 조회에 쓸 허용 원천을 정해요 |
 | 호출 경로 | 공통: `TradeRepository.tariff_artifacts(territories)` → `select("select_tariff_artifacts")`. 호출자: S-2 `supported_territories()`, R-4 `TradeSearchService.restrictions`, R-3·R-9 `TradeRepository.rates_for`(세율 조회 직전) |
-| 결과를 쓰는 곳 | `{영역: [원천 파일 ID]}`(적재가 없는 영역은 빈 목록). `policy.tariff_sources(원천, 기준일)`이 (허용 원천, 제한 사유, 기간)을 돌려주며, R-4에서는 제한 사유가 있는 영역을 `restrictions`(제한 안내)로 State에 넣고, R-3·R-9에서는 허용 원천을 `select_rates`의 `:ARTIFACT_IDS_JSON`으로 넘긴다. 허용 원천이 없으면 세율 조회를 하지 않고 빈 결과를 돌려준다. |
+| 결과를 쓰는 곳 | `{영역: [원천 파일 ID]}`(적재가 없는 영역은 빈 목록). `policy.tariff_sources(원천, 기준일)`이 (허용 원천, 제한 사유, 기간)을 돌려주며, R-4에서는 제한 사유가 있는 영역을 `restrictions`(제한 안내)로 State에 넣고, R-3·R-9에서는 허용 원천을 `select_rates`의 `:ARTIFACT_IDS_JSON`으로 넘겨요. 허용 원천이 없으면 세율 조회를 하지 않고 빈 결과를 돌려줘요. |
 
 **입력 값**
 
@@ -379,7 +379,7 @@ WHERE  T.TERRITORY_CD IN (                                                      
        )
 ```
 
-처리 순서: (1) 요청한 영역과 모든 원천 파일을 `CROSS JOIN`으로 짝짓는다. (2) 그 영역·원천 파일 조합의 관세율 행이 실제로 있는 짝만 `EXISTS`로 남긴다.
+처리 순서: (1) 요청한 영역과 모든 원천 파일을 `CROSS JOIN`으로 짝지어요. (2) 그 영역·원천 파일 조합의 관세율 행이 실제로 있는 짝만 `EXISTS`로 남겨요.
 
 **실제 값 넣은 쿼리:** [06 계획](실행쿼리/06_plan_select_tariff_artifacts.sql) · [11 관세율](실행쿼리/11_tariff_select_tariff_artifacts.sql)
 
@@ -389,9 +389,9 @@ WHERE  T.TERRITORY_CD IN (                                                      
 |---|---|
 | 실행 순서 | R-5 (조건부, 한 요청에 2회: 관세청 분류 고시 → 해석 규정) |
 | 언제 | 계획 `plan.search`가 참일 때(분류·규정 주제이거나 HS 번호가 없을 때). 질문 임베딩(`text-embedding-3-small`, 1,536차원)을 한 번 만든 뒤 종류마다 1회씩. 캐시 없음 |
-| 목적 | 질문 임베딩과 **가까운** 청크 상위 N개를 DB가 직접 골라 `(청크 ID, 거리)`를 돌려준다 |
+| 목적 | 질문 임베딩과 **가까운** 청크 상위 N개를 DB가 직접 골라 `(청크 ID, 거리)`를 돌려줘요 |
 | 호출 경로 | `retrieval_agent` → `TradeWorkflowService.retrieval_work` → `TradeSearchService.find_evidence` → `search(query, vector, 종류)` (스레드 1개에서 BM25와 동시에) → `TradeRepository.search_chunks_by_vector` → `select("select_chunks_by_vector")` |
-| 결과를 쓰는 곳 | `[(청크 ID, 1 − 거리)]`. Python `search()`가 코퍼스에 있는 청크만 남겨 **벡터 순위 목록**을 만들고, 같은 종류의 BM25 순위 목록과 `rrf_fusion`으로 합쳐 상위 12개 청크(`ChunkHit`, 유사도·벡터 순위·키워드 순위·최종 순위 포함)를 만든다(5.3절). 관세청 분류 고시 청크의 결정 ID는 R-6·R-7로, 해석 규정 청크는 `rule_documents`의 `RULE:` 근거로 간다. |
+| 결과를 쓰는 곳 | `[(청크 ID, 1 − 거리)]`. Python `search()`가 코퍼스에 있는 청크만 남겨 **벡터 순위 목록**을 만들고, 같은 종류의 BM25 순위 목록과 `rrf_fusion`으로 합쳐 상위 12개 청크(`ChunkHit`, 유사도·벡터 순위·키워드 순위·최종 순위 포함)를 만들어요(5.3절). 관세청 분류 고시 청크의 결정 ID는 R-6·R-7로, 해석 규정 청크는 `rule_documents`의 `RULE:` 근거로 가요. |
 
 **입력 값**
 
@@ -433,7 +433,7 @@ ORDER BY DISTANCE, CHUNK_ID                                                     
 FETCH FIRST :LIMIT_COUNT ROWS ONLY                                              -- 상위 N개 (기본 20)
 ```
 
-처리 순서: (1) 청크에 문서·첫 위치를 `JOIN`한다. (2) `WHERE`로 문서 종류·임베딩 존재·허용 원천을 **먼저** 거른다. (3) 남은 청크마다 코사인 거리를 계산한다. (4) 거리·청크 ID 순으로 정렬해 상위 N개만 남긴다.
+처리 순서: (1) 청크에 문서·첫 위치를 `JOIN`해요. (2) `WHERE`로 문서 종류·임베딩 존재·허용 원천을 **먼저** 걸러요. (3) 남은 청크마다 코사인 거리를 계산해요. (4) 거리·청크 ID 순으로 정렬해 상위 N개만 남겨요.
 
 **실제 값 넣은 쿼리:** [07 검색](실행쿼리/07_retrieval_select_chunks_by_vector.sql) · [08 검색](실행쿼리/08_retrieval_select_chunks_by_vector.sql)
 
@@ -443,9 +443,9 @@ FETCH FIRST :LIMIT_COUNT ROWS ONLY                                              
 |---|---|
 | 실행 순서 | R-6 (조건부, R-5 뒤) |
 | 언제 | 질문 분석 결과에 연번(`entry_numbers`)이 있을 때만. 없으면 쿼리 없이 빈 목록. 캐시 없음 |
-| 목적 | 질문에 적힌 고시 연번을 결정 ID로 바꾼다. 허용 원천에 결정 본문이 있는 결정만 돌려준다 |
+| 목적 | 질문에 적힌 고시 연번을 결정 ID로 바꿔요. 허용 원천에 결정 본문이 있는 결정만 돌려줘요 |
 | 호출 경로 | `find_evidence` → `TradeSearchService.case_documents` → `TradeRepository.decision_ids_by_entry(policy, analysis.entry_numbers)` → `select("select_decision_ids_by_entry")` |
-| 결과를 쓰는 곳 | 결정 ID 목록. `case_documents`가 이 ID를 **검색 결과보다 앞에** 두고 검색 청크의 결정 ID를 뒤에 붙여 중복을 지운 뒤 최대 `MAX_CASES = 5`개를 R-7로 넘긴다. |
+| 결과를 쓰는 곳 | 결정 ID 목록. `case_documents`가 이 ID를 **검색 결과보다 앞에** 두고 검색 청크의 결정 ID를 뒤에 붙여 중복을 지운 뒤 최대 `MAX_CASES = 5`개를 R-7로 넘겨요. |
 
 **입력 값**
 
@@ -489,7 +489,7 @@ WHERE  D.NOTICE_ENTRY_NO IN (                                                   
 ORDER BY D.NOTICE_ENTRY_NO                                                      -- 연번 순
 ```
 
-처리 순서: (1) 연번이 일치하는 결정을 찾는다. (2) 결정 본문 근거 위치의 원천 파일이 허용 목록에 있는 결정만 남긴다(`EXISTS`). (3) 연번 순으로 정렬한다.
+처리 순서: (1) 연번이 일치하는 결정을 찾아요. (2) 결정 본문 근거 위치의 원천 파일이 허용 목록에 있는 결정만 남겨요(`EXISTS`). (3) 연번 순으로 정렬해요.
 
 **실제 값 넣은 쿼리:** [13 연번](실행쿼리/13_entry_select_decision_ids_by_entry.sql)
 
@@ -498,10 +498,10 @@ ORDER BY D.NOTICE_ENTRY_NO                                                      
 | 항목 | 내용 |
 |---|---|
 | 실행 순서 | R-7 (조건부, R-6 뒤) |
-| 언제 | 결정 ID가 하나 이상일 때(질문 연번 + 검색된 관세청 분류 고시 청크의 결정). 없으면 쿼리 없이 빈 목록. 캐시 없음. 번호 항목은 이 쿼리에 없고 바로 뒤 R-8에서 따로 읽는다 |
-| 목적 | 결정 ID마다 결정 메타데이터(연번, 품명, 고시 번호, 공표일, 상태 등)와 **결정 원문**(문서 전문에서 해당 위치 범위를 잘라 온 본문)을 읽는다 |
+| 언제 | 결정 ID가 하나 이상일 때(질문 연번 + 검색된 관세청 분류 고시 청크의 결정). 없으면 쿼리 없이 빈 목록. 캐시 없음. 번호 항목은 이 쿼리에 없고 바로 뒤 R-8에서 따로 읽어요 |
+| 목적 | 결정 ID마다 결정 메타데이터(연번, 품명, 고시 번호, 공표일, 상태 등)와 **결정 원문**(문서 전문에서 해당 위치 범위를 잘라 온 본문)을 읽어요 |
 | 호출 경로 | `find_evidence` → `case_documents` → `TradeRepository.decision_documents(policy, ids)` → `select("select_decisions")` |
-| 결과를 쓰는 곳 | 결정 ID → 행 사전. 이 사전의 키 목록이 바로 R-8의 바인드가 되고, 두 결과를 결정 ID로 묶어 `CASE:<연번>` 근거 문서(고시 원문은 앞 `CASE_TEXT_LIMIT = 3000`자)를 만든다. 이 근거가 `answer_agent`의 답변 재료이고 `code_check`가 인용 ID를 대조한다. |
+| 결과를 쓰는 곳 | 결정 ID → 행 사전. 이 사전의 키 목록이 바로 R-8의 바인드가 되고, 두 결과를 결정 ID로 묶어 `CASE:<연번>` 근거 문서(고시 원문은 앞 `CASE_TEXT_LIMIT = 3000`자)를 만들어요. 이 근거가 `answer_agent`의 답변 재료이고 `code_check`가 인용 ID를 대조해요. |
 
 **입력 값**
 
@@ -555,7 +555,7 @@ WHERE  D.CLSF_DCSN_ID IN (                                                      
        )
 ```
 
-처리 순서: (1) 요청한 결정 ID로 결정·출처를 읽는다. (2) 결정 본문 근거 위치와 문서 위치를 이어 원문의 시작·끝 오프셋을 얻는다. (3) 허용 원천 파일의 위치만 남긴다. (4) `DBMS_LOB.SUBSTR`로 문서 전문에서 그 범위(최대 32,000자)를 잘라 `LOCATION_BODY`로 돌려준다. 정렬 지정은 없고 Python이 요청한 ID 순서로 다시 놓는다.
+처리 순서: (1) 요청한 결정 ID로 결정·출처를 읽어요. (2) 결정 본문 근거 위치와 문서 위치를 이어 원문의 시작·끝 오프셋을 얻어요. (3) 허용 원천 파일의 위치만 남겨요. (4) `DBMS_LOB.SUBSTR`로 문서 전문에서 그 범위(최대 32,000자)를 잘라 `LOCATION_BODY`로 돌려줘요. 정렬 지정은 없고 Python이 요청한 ID 순서로 다시 놓아요.
 
 **실제 값 넣은 쿼리:** [09 검색](실행쿼리/09_retrieval_select_decisions.sql)
 
@@ -564,10 +564,10 @@ WHERE  D.CLSF_DCSN_ID IN (                                                      
 | 항목 | 내용 |
 |---|---|
 | 실행 순서 | R-8 (조건부, R-7 바로 뒤) |
-| 언제 | R-7을 실행하면 항상 바로 뒤에 실행한다(R-7이 0행이어도 빈 목록으로 실행). 캐시 없음 |
-| 목적 | 결정이 낸 HS 번호를 읽는다. 변경 전(`PREVIOUS`)과 결정(`DECIDED`) 번호가 함께 온다 |
+| 언제 | R-7을 실행하면 항상 바로 뒤에 실행해요(R-7이 0행이어도 빈 목록으로 실행). 캐시 없음 |
+| 목적 | 결정이 낸 HS 번호를 읽어요. 변경 전(`PREVIOUS`)과 결정(`DECIDED`) 번호가 함께 와요 |
 | 호출 경로 | `TradeRepository.decision_documents` (R-7과 같은 메서드 안) → `select("select_decision_items")` |
-| 결과를 쓰는 곳 | 결정별 품목 목록이 `CASE:` 근거 문서의 "변경 전/변경 후 번호" 줄과 `decision.decided_hs6`(역할이 `DECIDED`인 HS6)가 된다. `decided_hs6`은 `rule_agent` 또는 `data_agent`의 HS 후보 풀(`hs_candidates`)과 근거 등급(사례 결정 번호면 B), `code_names`, 이후 관세율 조회(R-9)의 HS6 입력이 된다. |
+| 결과를 쓰는 곳 | 결정별 품목 목록이 `CASE:` 근거 문서의 "변경 전/변경 후 번호" 줄과 `decision.decided_hs6`(역할이 `DECIDED`인 HS6)가 돼요. `decided_hs6`은 `rule_agent` 또는 `data_agent`의 HS 후보 풀(`hs_candidates`)과 근거 등급(사례 결정 번호면 B), `code_names`, 이후 관세율 조회(R-9)의 HS6 입력이 돼요. |
 
 **입력 값**
 
@@ -598,7 +598,7 @@ WHERE  I.CLSF_DCSN_ID IN (                                                      
 ORDER BY I.CLSF_DCSN_ID, I.ITEM_NO                                              -- 결정 ID, 품목 순번 순
 ```
 
-처리 순서: 결정 ID로 품목을 읽어 결정·품목 순번 순으로 정렬한다. 원천 파일 필터는 없다(결정 ID가 이미 허용된 결정이다).
+처리 순서: 결정 ID로 품목을 읽어 결정·품목 순번 순으로 정렬해요. 원천 파일 필터는 없어요(결정 ID가 이미 허용된 결정이에요).
 
 **실제 값 넣은 쿼리:** [10 검색](실행쿼리/10_retrieval_select_decision_items.sql)
 
@@ -607,10 +607,10 @@ ORDER BY I.CLSF_DCSN_ID, I.ITEM_NO                                              
 | 항목 | 내용 |
 |---|---|
 | 실행 순서 | R-3(조건부, 직접 관세율 질문의 품명 확인), R-9(조건부, `data_agent`) |
-| 언제 | `plan.tariff`이고 수입국과 HS 대상(질문의 HS 번호 또는 선택된 후보, 최대 4개)이 있으며 정책 제한이 없는 영역이 있을 때. 3.7의 허용 원천이 없으면 실행하지 않는다. 캐시: 요청 안의 `_last_rates`(같은 정책 서명·영역·HS·기준일이면 재사용) |
-| 목적 | 요청한 수입 관세 영역과 HS 6자리의 **세율 행 전체**를 한 번에 읽는다(관세 영역 목록 × HS6 목록). 세율 한 줄에 구성 요소(종가·종량 등)가 붙어 여러 행이 된다. 순위·추정 없이 `WHERE` 조건으로만 거른다 |
+| 언제 | `plan.tariff`이고 수입국과 HS 대상(질문의 HS 번호 또는 선택된 후보, 최대 4개)이 있으며 정책 제한이 없는 영역이 있을 때. 3.7의 허용 원천이 없으면 실행하지 않아요. 캐시: 요청 안의 `_last_rates`(같은 정책 서명·영역·HS·기준일이면 재사용) |
+| 목적 | 요청한 수입 관세 영역과 HS 6자리의 **세율 행 전체**를 한 번에 읽어요(관세 영역 목록 × HS6 목록). 세율 한 줄에 구성 요소(종가·종량 등)가 붙어 여러 행이 돼요. 순위·추정 없이 `WHERE` 조건으로만 걸러요 |
 | 호출 경로 | R-9: `data_agent` → `TradeWorkflowService.data_work` → `TradeSearchService.tariffs` → `read_rates` → `TradeRepository.rates_for` → (`tariff_artifacts` 뒤) `select("select_rates")`. R-3: `TradePlannerService.direct_analysis` → `TradeSearchService.is_official_name` → `read_rates` → 같은 경로 |
-| 결과를 쓰는 곳 | `rates_for`가 행을 `TARIFF_ENTRY_ID`별로 묶어 구성 요소를 `components`에 모으고 `{(영역, HS6): [세율 행]}`을 돌려준다(한국 행의 원천 기준일이 비면 정책에서 보충). `tariffs()`가 `tariff_document()`로 같은 세번끼리 묶어 `TARIFF:KOR:<HS6>` 근거 문서를 만들고(5.5절), `answer_agent`가 표로 보여 준다. R-3에서는 `is_official_name`이 품명 일치 여부만 판단한다. 답변 본문에는 세율 숫자를 쓰지 않고 `code_check`가 세율·번호 인용을 검사한다. |
+| 결과를 쓰는 곳 | `rates_for`가 행을 `TARIFF_ENTRY_ID`별로 묶어 구성 요소를 `components`에 모으고 `{(영역, HS6): [세율 행]}`을 돌려줘요(한국 행의 원천 기준일이 비면 정책에서 보충). `tariffs()`가 `tariff_document()`로 같은 세번끼리 묶어 `TARIFF:KOR:<HS6>` 근거 문서를 만들고(5.5절), `answer_agent`가 표로 보여 줘요. R-3에서는 `is_official_name`이 품명 일치 여부만 판단해요. 답변 본문에는 세율 숫자를 쓰지 않고 `code_check`가 세율·번호 인용을 검사해요. |
 
 **입력 값**
 
@@ -711,11 +711,11 @@ ORDER BY E.NATIONAL_CD_RAW, E.AGREEMENT_LABEL NULLS FIRST,                      
          E.RATE_KIND_CD, E.TARIFF_ENTRY_ID, C.COMPONENT_NO                      -- 세율 구분, 세율 행, 구성 요소 순
 ```
 
-처리 순서: (1) 세율 행(`E`)을 수입 관세 영역·원천 파일·출처와 `JOIN`한다. (2) 품명·세율 구분 이름·용도 이름·구성 요소를 `LEFT JOIN`한다(없어도 세율 행은 나온다). (3) `WHERE`로 영역·HS6·허용 원천·유효기간·협정 조건을 적용한다. (4) 세번·협정·세율 구분·세율 행·구성 요소 순으로 정렬한다.
+처리 순서: (1) 세율 행(`E`)을 수입 관세 영역·원천 파일·출처와 `JOIN`해요. (2) 품명·세율 구분 이름·용도 이름·구성 요소를 `LEFT JOIN`해요(없어도 세율 행은 나와요). (3) `WHERE`로 영역·HS6·허용 원천·유효기간·협정 조건을 적용해요. (4) 세번·협정·세율 구분·세율 행·구성 요소 순으로 정렬해요.
 
 **실제 값 넣은 쿼리:** [12 관세율](실행쿼리/12_tariff_select_rates.sql)
 
-> **2026-12-22 추가.** 답변이 끝난 뒤 컨트롤러가 화면에 보일 값을 따로 읽는 조회다. LangGraph 노드 밖에서 돌고, 실패해도 답변은 그대로 둔다(빈 값 → 화면은 6자리 표기 유지·6자리 질문 없음·수입 요건 `확인 필요`). 네 패키지가 같은 화면을 쓰게 되면서 네 패키지에 모두 들어갔다. 이 환경에서는 실제 DB 실행 기록이 없고 시험은 가짜 저장소로만 했다.
+> **2026-12-22 추가.** 답변이 끝난 뒤 컨트롤러가 화면에 보일 값을 따로 읽는 조회예요. LangGraph 노드 밖에서 돌고, 실패해도 답변은 그대로 둬요(빈 값 → 화면은 6자리 표기 유지·6자리 질문 없음·수입 요건 `확인 필요`). 네 패키지가 같은 화면을 쓰게 되면서 네 패키지에 모두 들어갔어요. 이 환경에서는 실제 DB 실행 기록이 없고 시험은 가짜 저장소로만 했어요.
 
 ### 3.13 `select_national_codes`: HS 6자리 아래 한국 10자리 세번
 
@@ -724,7 +724,7 @@ ORDER BY E.NATIONAL_CD_RAW, E.AGREEMENT_LABEL NULLS FIRST,                      
 | 실행 순서 | 응답 조립 끝 (화면 보조, LangGraph 실행 뒤) |
 | 실행 시점·조건 | 결과 조립 때 후보 HS6 또는 답변·질문 칸에 이름이 나온 6자리가 있을 때만. 차단·업무 범위 밖이면 건너뜀. 캐시 없음 |
 | 호출 클래스·메서드 | `TradeController.respond` → `screen_lookups` → `national_codes` → `TradeRepository.national_codes` → `select("select_national_codes")` |
-| 조회 목적 | 후보 6자리 아래 한국 HSK 10자리 세번과 품명을 읽는다. 화면의 `8482.10-□□□□ · 세번 N개` 표기, 6자리가 하나로 정해졌을 때의 10자리 보기 질문, 세율 칸의 `번호: 세율` 에 쓴다 |
+| 조회 목적 | 후보 6자리 아래 한국 HSK 10자리 세번과 품명을 읽어요. 화면의 `8482.10-□□□□ · 세번 N개` 표기, 6자리가 하나로 정해졌을 때의 10자리 보기 질문, 세율 칸의 `번호: 세율` 에 써요 |
 
 **입력 파라미터**
 
@@ -773,9 +773,9 @@ ORDER BY C.HS_CD
 | `HS_CODE` | 10자리 세번 |
 | `NAME_KO` | 한국어 품명 |
 
-**실제 실행 결과.** 이 환경에서 실행한 기록은 없다(시험은 가짜 저장소).
+**실제 실행 결과.** 이 환경에서 실행한 기록은 없어요(시험은 가짜 저장소).
 
-**다음 단계로 넘기는 값.** `{6자리: [{code, name}]}`. 표에 없는 6자리는 빈 목록이고, 화면은 6자리 표기를 그대로 둔다. 조회가 실패하면 빈 dict 로 두고 답변은 막지 않는다.
+**다음 단계로 넘기는 값.** `{6자리: [{code, name}]}`. 표에 없는 6자리는 빈 목록이고, 화면은 6자리 표기를 그대로 둬요. 조회가 실패하면 빈 dict 로 두고 답변은 막지 않아요.
 
 ### 3.14 `select_heading_sixes`: 호(4자리) 아래 6자리와 5자리 묶음 이름
 
@@ -784,7 +784,7 @@ ORDER BY C.HS_CD
 | 실행 순서 | 응답 조립 끝 (화면 보조, LangGraph 실행 뒤) |
 | 실행 시점·조건 | 결과 조립 때 후보 HS6 가 있을 때만(호 = 앞 4자리). 차단·업무 범위 밖이면 건너뜀. 캐시 없음 |
 | 호출 클래스·메서드 | `TradeController.respond` → `screen_lookups` → `heading_sixes` → `TradeRepository.heading_sixes` → `select("select_heading_sixes")` |
-| 조회 목적 | 후보 호 아래 한국 HSK 6자리 소호, 품명, 바로 위 5자리 묶음 이름을 읽는다. 화면의 6자리 질문 보기(`기타`만으로는 어느 묶음인지 몰라 묶음 이름을 함께 보인다)에 쓴다 |
+| 조회 목적 | 후보 호 아래 한국 HSK 6자리 소호, 품명, 바로 위 5자리 묶음 이름을 읽어요. 화면의 6자리 질문 보기(`기타`만으로는 어느 묶음인지 몰라 묶음 이름을 함께 보여요)에 써요 |
 
 **입력 파라미터**
 
@@ -838,9 +838,9 @@ ORDER BY C.HS_CD
 | `NAME_KO` | 한국어 품명 |
 | `GROUP_NAME_KO` | 바로 위 5자리 묶음 이름(바로 위가 호면 비움) |
 
-**실제 실행 결과.** 이 환경에서 실행한 기록은 없다(시험은 가짜 저장소).
+**실제 실행 결과.** 이 환경에서 실행한 기록은 없어요(시험은 가짜 저장소).
 
-**다음 단계로 넘기는 값.** `{호: [{code, name, group}]}`. 규정 단계의 6자리 질문(`six_picks`)이 이 목록을 보기로 쓴다. 조회가 실패하면 빈 dict 로 두고 6자리 질문을 띄우지 않는다.
+**다음 단계로 넘기는 값.** `{호: [{code, name, group}]}`. 규정 단계의 6자리 질문(`six_picks`)이 이 목록을 보기로 써요. 조회가 실패하면 빈 dict 로 두고 6자리 질문을 띄우지 않아요.
 
 ### 3.15 `select_customs_confirm_checks`: 수입 요건 조회 기록 수
 
@@ -849,7 +849,7 @@ ORDER BY C.HS_CD
 | 실행 순서 | 응답 조립 끝 (화면 보조, LangGraph 실행 뒤) |
 | 실행 시점·조건 | 결과 조립 때 후보 HS6 가 있을 때만. 차단·업무 범위 밖이면 건너뜀. 캐시 없음 |
 | 호출 클래스·메서드 | `TradeController.respond` → `screen_lookups` → `customs_requirements` → `TradeRepository.customs_confirm` → `select("select_customs_confirm_checks")` |
-| 조회 목적 | HS 6자리마다 수입 요건(세관장 확인 대상)을 정상 조회한 10자리 번호 수와, 같은 판본 품목 코드 표의 10자리 번호 수를 센다. 일부만 조회됐으면 화면은 `확인 필요(10자리 N개 중 M개)` 로 보인다 |
+| 조회 목적 | HS 6자리마다 수입 요건(세관장 확인 대상)을 정상 조회한 10자리 번호 수와, 같은 판본 품목 코드 표의 10자리 번호 수를 세요. 일부만 조회됐으면 화면은 `확인 필요(10자리 N개 중 M개)` 로 보여요 |
 
 **입력 파라미터**
 
@@ -888,7 +888,7 @@ GROUP BY C.TERRITORY_KIND_CD, C.TERRITORY_ID, C.HS_EDITION_ID, C.HS6_CD
 | `CHECKED` | 정상 조회한 10자리 번호 수(요건 0건 번호 포함) |
 | `TOTAL` | 같은 판본 품목 코드 표의 10자리 번호 수 |
 
-**실제 실행 결과.** 이 환경에서 실행한 기록은 없다(시험은 가짜 저장소).
+**실제 실행 결과.** 이 환경에서 실행한 기록은 없어요(시험은 가짜 저장소).
 
 **다음 단계로 넘기는 값.** `{6자리: {checked, total, items}}` 의 `checked`·`total`. 테이블이 아직 없거나 조회가 실패하면 `None` 이고 화면은 `확인 필요`.
 
@@ -899,7 +899,7 @@ GROUP BY C.TERRITORY_KIND_CD, C.TERRITORY_ID, C.HS_EDITION_ID, C.HS6_CD
 | 실행 순서 | 응답 조립 끝 (화면 보조, LangGraph 실행 뒤) |
 | 실행 시점·조건 | `select_customs_confirm_checks` 바로 뒤에 같은 입력으로 |
 | 호출 클래스·메서드 | `TradeController.respond` → `screen_lookups` → `customs_requirements` → `TradeRepository.customs_confirm` → `select("select_customs_confirm_items")` |
-| 조회 목적 | 10자리 번호와 요건 기준의 연결(`TCA_CSTM_CFRM_LINK`)에서 확인 법령·요건 승인 기관(공통코드 이름)·확인 서류·적용 시작일을 읽는다. 같은 번호·법령·기관이 시작일만 다르면 가장 늦은 줄만 쓴다 |
+| 조회 목적 | 10자리 번호와 요건 기준의 연결(`TCA_CSTM_CFRM_LINK`)에서 확인 법령·요건 승인 기관(공통코드 이름)·확인 서류·적용 시작일을 읽어요. 같은 번호·법령·기관이 시작일만 다르면 가장 늦은 줄만 써요 |
 
 **입력 파라미터**
 
@@ -947,13 +947,13 @@ ORDER BY HS_CD, LAW_NM, AGENCY_NM
 | `DOC_NM` | 확인 서류 |
 | `START_DATE` | 연결의 적용 시작일 |
 
-**실제 실행 결과.** 이 환경에서 실행한 기록은 없다(시험은 가짜 저장소).
+**실제 실행 결과.** 이 환경에서 실행한 기록은 없어요(시험은 가짜 저장소).
 
-**다음 단계로 넘기는 값.** `{6자리: {..., items: [{hs_cd, law_cd, law_nm, agency_cd, agency_nm, doc_nm, start_date}]}}`. 화면의 수입 요건 줄과 자세히 보기가 쓴다.
+**다음 단계로 넘기는 값.** `{6자리: {..., items: [{hs_cd, law_cd, law_nm, agency_cd, agency_nm, doc_nm, start_date}]}}`. 화면의 수입 요건 줄과 자세히 보기가 써요.
 
 ## 4. 실제 값을 넣은 실행 쿼리
 
-바인드 자리에 실제 값을 넣은 쿼리 파일이다. 2026-12-20 읽기 전용 재현 실행에서 기록했고, 파일 이름 앞 번호가 실행 순서다. 그대로 복사해 읽기 전용 세션에서 실행할 수 있다.
+바인드 자리에 실제 값을 넣은 쿼리 파일이에요. 2026-12-20 읽기 전용 재현 실행에서 기록했고, 파일 이름 앞 번호가 실행 순서예요. 그대로 복사해 읽기 전용 세션에서 실행할 수 있어요.
 
 | 번호 | 단계 | 파일 |
 |---|---|---|
@@ -977,7 +977,7 @@ ORDER BY HS_CD, LAW_NM, AGENCY_NM
 
 ### 5.1 이용 정책 필터와 실제 바인드 값
 
-모든 검색·조회 SQL은 `DataUsagePolicy`가 허용한 **원천 파일 ID 목록**을 JSON 배열 문자열로 받아 `JSON_TABLE`로 펼쳐 `SOURCE_ARTIFACT_ID IN (...)`으로 거른다. 기준 정보(`select_territories`, `select_sources`, `select_tariff_artifacts`)는 업무 데이터 값을 내지 않아 거르지 않는다. 아래는 [로그 12-17]에서 확인한 실제 바인드 값이다(당시 `simple_project`의 분리 SQL, `simple`과 같은 문장).
+모든 검색·조회 SQL은 `DataUsagePolicy`가 허용한 **원천 파일 ID 목록**을 JSON 배열 문자열로 받아 `JSON_TABLE`로 펼쳐 `SOURCE_ARTIFACT_ID IN (...)`으로 걸러요. 기준 정보(`select_territories`, `select_sources`, `select_tariff_artifacts`)는 업무 데이터 값을 내지 않아 거르지 않아요. 아래는 [로그 12-17]에서 확인한 실제 바인드 값이에요(당시 `simple_project`의 분리 SQL, `simple`과 같은 문장).
 
 | 바인드 | 문장 | 실제 값 [로그 12-17] |
 |---|---|---|
@@ -992,30 +992,30 @@ ORDER BY HS_CD, LAW_NM, AGENCY_NM
 | `AS_OF_DATE`, `CONFIRMED_ONLY` | 〃 | `'20261217'`, `0` |
 | `NAME_IDS_JSON` | 〃 | HS 품명 원천 ID 목록(`20261211_000001`, `_000002`, `_000006`, `_000007` 등 여러 개) |
 
-`select_rates`의 위 값은 같은 날 21:53의 별도 실행이며 질문 머리글이 로그에 없다. 반환 행은 193행과 124행이었다. [실측 12-19]에서는 `NAME_IDS_JSON = ["20261211_000001","20261211_000002","20261211_000008","20261211_000011"]`이었다.
+`select_rates`의 위 값은 같은 날 21:53의 별도 실행이며 질문 머리글이 로그에 없어요. 반환 행은 193행과 124행이었어요. [실측 12-19]에서는 `NAME_IDS_JSON = ["20261211_000001","20261211_000002","20261211_000008","20261211_000011"]`이었어요.
 
 ### 5.2 키워드 BM25 [소스]
 
 | 항목 | 내용 |
 |---|---|
-| 실행 위치 | **Python 메모리**(`Corpus`, [소스](../../../simple/service/trade_search_service.py)). Oracle은 색인 입력만 준다 |
-| 대상 1: 청크 | `select_chunks`가 읽은 청크 887행. 문서 한 건은 `unit_locator`(예: 연번·통칙 위치) + `chunk_body`를 이어 붙인 문자열이다. 관세청 분류 고시와 해석 규정을 `document_kind`로 나눠 검색한다 |
-| 대상 2: 품명 | `select_hs_headings`가 읽은 HS6 5,613행. 한 건은 `heading_name_ko`(상위 호 품명) + `name_ko` + `name_en`이다 |
-| 형태소 | Kiwi. 명사(`N*`)·동사(`V*`)와 외래어·숫자·한자·어근(`SL`,`SN`,`SH`,`XR`) 토큰의 표면형만 남기고, 질문에서는 일반어 불용어(관세, 세율, 수입, 품목, 번호 등)를 뺀다 |
-| 점수 | `rank_bm25`의 `BM25Okapi`. 매개변수를 지정하지 않아 라이브러리 기본값(k1 1.5, b 0.75, epsilon 0.25)이다. 점수가 0 이하이면 결과에서 뺀다 |
+| 실행 위치 | **Python 메모리**(`Corpus`, [소스](../../../simple/service/trade_search_service.py)). Oracle은 색인 입력만 줘요 |
+| 대상 1: 청크 | `select_chunks`가 읽은 청크 887행. 문서 한 건은 `unit_locator`(예: 연번·통칙 위치) + `chunk_body`를 이어 붙인 문자열이에요. 관세청 분류 고시와 해석 규정을 `document_kind`로 나눠 검색해요 |
+| 대상 2: 품명 | `select_hs_headings`가 읽은 HS6 5,613행. 한 건은 `heading_name_ko`(상위 호 품명) + `name_ko` + `name_en`이에요 |
+| 형태소 | Kiwi. 명사(`N*`)·동사(`V*`)와 외래어·숫자·한자·어근(`SL`,`SN`,`SH`,`XR`) 토큰의 표면형만 남기고, 질문에서는 일반어 불용어(관세, 세율, 수입, 품목, 번호 등)를 빼요 |
+| 점수 | `rank_bm25`의 `BM25Okapi`. 매개변수를 지정하지 않아 라이브러리 기본값(k1 1.5, b 0.75, epsilon 0.25)이에요. 점수가 0 이하이면 결과에서 빼요 |
 | 결과 | 청크: 문서 종류별 상위 `SEARCH_TOP_K = 20`의 청크 ID. 품명: 구성품당 상위 `HS_NAME_TOP_K = 8`의 HS6 |
 
-원리 요약: 질문 단어가 청크에 **자주 나오면서 전체 청크에서는 드문 단어**일수록 점수가 높다. 연번 번호나 "립스틱" 같은 정확한 단어를 놓치지 않는다. 뜻이 같아도 단어가 다르면 찾지 못한다(그래서 벡터 검색을 함께 쓴다).
+원리 요약: 질문 단어가 청크에 **자주 나오면서 전체 청크에서는 드문 단어**일수록 점수가 높아요. 연번 번호나 "립스틱" 같은 정확한 단어를 놓치지 않아요. 뜻이 같아도 단어가 다르면 찾지 못하아요(그래서 벡터 검색을 함께 써요).
 
 ### 5.3 RRF 결합 [소스]
 
-실행 위치는 **Python 메모리**(`rrf_fusion`)다. Oracle SQL이 순위를 합치지 않는다.
+실행 위치는 **Python 메모리**(`rrf_fusion`)예요. Oracle SQL이 순위를 합치지 않아요.
 
-- 벡터 순위 목록과 BM25 순위 목록에서, `r`위인 청크 ID에 `1 / (RRF_C + r)`을 더한다(`RRF_C = 60`). 점수는 합이 큰 순, 같으면 ID 순이며 상위 `FUSED_TOP_K = 12`를 쓴다. 한쪽에만 있는 청크도 그 한쪽 점수로 오른다.
-- `simple`은 검색어가 하나다(`analysis.search_query`).
-- 관세청 분류 고시는 최대 `MAX_CASES = 5`, 해석 규정은 `MAX_RULES = 3`까지 근거로 쓴다. 해석 규정은 질문·결정 원문이 인용한 통칙·주를 코퍼스에서 먼저 찾고(`find_rule`, DB 조회 없음) 검색 결과를 뒤에 붙인다.
+- 벡터 순위 목록과 BM25 순위 목록에서, `r`위인 청크 ID에 `1 / (RRF_C + r)`을 더해요(`RRF_C = 60`). 점수는 합이 큰 순, 같으면 ID 순이며 상위 `FUSED_TOP_K = 12`를 써요. 한쪽에만 있는 청크도 그 한쪽 점수로 올라요.
+- `simple`은 검색어가 하나예요(`analysis.search_query`).
+- 관세청 분류 고시는 최대 `MAX_CASES = 5`, 해석 규정은 `MAX_RULES = 3`까지 근거로 써요. 해석 규정은 질문·결정 원문이 인용한 통칙·주를 코퍼스에서 먼저 찾고(`find_rule`, DB 조회 없음) 검색 결과를 뒤에 붙여요.
 
-**[계산] RRF 산술 예.** [기록 12-11]의 블루투스 이어폰 질문에서 청크별 (벡터 순위, 키워드 순위)는 연번 592 (1, 1), 연번 480 (2, 14), 연번 406 (3, 4), 연번 405 (4, 11)이었다. 이 순위로 RRF를 계산하면 다음과 같다.
+**[계산] RRF 산술 예.** [기록 12-11]의 블루투스 이어폰 질문에서 청크별 (벡터 순위, 키워드 순위)는 연번 592 (1, 1), 연번 480 (2, 14), 연번 406 (3, 4), 연번 405 (4, 11)이었어요. 이 순위로 RRF를 계산하면 다음과 같아요.
 
 | 연번 | 벡터 순위 | 키워드 순위 | RRF 점수 = 1/(60+벡터) + 1/(60+키워드) |
 |---:|---:|---:|---:|
@@ -1024,50 +1024,50 @@ ORDER BY HS_CD, LAW_NM, AGENCY_NM
 | 405 | 4 | 11 | 0.015625 + 0.014085 = 0.029710 |
 | 480 | 2 | 14 | 0.016129 + 0.013514 = 0.029643 |
 
-순수 RRF 순서는 592 → 406 → 405 → 480이다. 당시 기록의 최종 순위(592, 480, 406, 405)와 다른 것은 12-11 실행이 LLM 재순위화를 쓰던 시기라서다. 재순위화는 같은 날 `e312b98`에서 제거되었고 현재 코드는 RRF 순서를 그대로 쓴다.
+순수 RRF 순서는 592 → 406 → 405 → 480이에요. 당시 기록의 최종 순위(592, 480, 406, 405)와 다른 것은 12-11 실행이 LLM 재순위화를 쓰던 시기라서예요. 재순위화는 같은 날 `e312b98`에서 제거되었고 현재 코드는 RRF 순서를 그대로 써요.
 
 ### 5.4 HS 후보 풀과 관세율 대상
 
-질문에 HS·HSK 번호가 있으면 검색 없이 그 번호로 관세율을 바로 조회한다. 번호가 없으면 아래 후보 풀에서 HS6를 얻는다.
+질문에 HS·HSK 번호가 있으면 검색 없이 그 번호로 관세율을 바로 조회해요. 번호가 없으면 아래 후보 풀에서 HS6를 얻어요.
 
 | 경우 | 데이터 | 실행 위치 |
 |---|---|---|
-| 질문에 적힌 6자리 이상 번호 | 앞 6자리를 `:HS6_JSON`에 바인드. 10자리(HSK)이면 **SQL은 6자리로 읽고**, Python `tariff_document`가 `NATIONAL_CD_RAW`가 입력 번호로 시작하는 세번만 남긴다. 일치하는 세번이 없으면 6자리 전체를 보인다 | SQL + Python |
-| 번호가 없고 물품만 있는 질문 | 후보 풀 = ① 근거 관세청 분류 고시의 `DECIDED` HS6(`select_decision_items`) + ② 구성품 이름 BM25 상위 8개 품명(`select_hs_headings`의 6자리). 후보에 현행 HS 품명이 있어야 한다 | SQL 결과 + Python BM25 |
-| 규정 단계를 쓴 질문 (2026-12-21 `e900485`, 기본 켬) | 후보 풀 = ① 근거 관세청 분류 고시의 `DECIDED` HS6 + ② `rule_agent`가 고른 4자리 호 아래의 6자리 전부(`select_hs_headings` 행 중 앞 4자리가 같은 것). 품명 BM25는 규정 단계가 호를 하나도 못 골랐을 때만 쓴다. 이 후보를 `rule_agent`가 만들고 `data_agent`는 다시 고르지 않는다. 사용자가 답한 사실은 질문 뒤에 붙어 후보 고르기 입력에 들어간다 | SQL 결과 + Python |
-| 후보에서 최종 선택 | LLM이 **후보 풀 안에서만** 최대 8개를 고른다. 풀 밖 번호는 버린다(자유 생성 아님). 관세율 조회는 HS6 최대 4개(`MAX_HS_CODES`) | LLM(선택만) |
-| 근거 등급 (규정 단계를 쓴 질문만) | 사례 결정 번호에 있는 후보는 B, 규정 단계·품명 검색으로만 나온 후보는 C, 사실이 부족하거나 후보가 없으면 보류. 이 패키지는 후보와 사례를 잇는 연번과 검증 Agent가 없어 A는 붙지 않는다([근거 등급 설계](../품목분류_근거등급_설계.md)) | Python |
+| 질문에 적힌 6자리 이상 번호 | 앞 6자리를 `:HS6_JSON`에 바인드. 10자리(HSK)이면 **SQL은 6자리로 읽고**, Python `tariff_document`가 `NATIONAL_CD_RAW`가 입력 번호로 시작하는 세번만 남겨요. 일치하는 세번이 없으면 6자리 전체를 보여요 | SQL + Python |
+| 번호가 없고 물품만 있는 질문 | 후보 풀 = ① 근거 관세청 분류 고시의 `DECIDED` HS6(`select_decision_items`) + ② 구성품 이름 BM25 상위 8개 품명(`select_hs_headings`의 6자리). 후보에 현행 HS 품명이 있어야 해요 | SQL 결과 + Python BM25 |
+| 규정 단계를 쓴 질문 (2026-12-21 `e900485`, 기본 켬) | 후보 풀 = ① 근거 관세청 분류 고시의 `DECIDED` HS6 + ② `rule_agent`가 고른 4자리 호 아래의 6자리 전부(`select_hs_headings` 행 중 앞 4자리가 같은 것). 품명 BM25는 규정 단계가 호를 하나도 못 골랐을 때만 써요. 이 후보를 `rule_agent`가 만들고 `data_agent`는 다시 고르지 않아요. 사용자가 답한 사실은 질문 뒤에 붙어 후보 고르기 입력에 들어가요 | SQL 결과 + Python |
+| 후보에서 최종 선택 | LLM이 **후보 풀 안에서만** 최대 8개를 골라요. 풀 밖 번호는 버려요(자유 생성 아님). 관세율 조회는 HS6 최대 4개(`MAX_HS_CODES`) | LLM(선택만) |
+| 근거 등급 (규정 단계를 쓴 질문만) | 사례 결정 번호에 있는 후보는 B, 규정 단계·품명 검색으로만 나온 후보는 C, 사실이 부족하거나 후보가 없으면 보류. 이 패키지는 후보와 사례를 잇는 연번과 검증 Agent가 없어 A는 붙지 않아요([근거 등급 설계](../품목분류_근거등급_설계.md)) | Python |
 
 ### 5.5 관세율 근거 문서 구성
 
-세율 수치는 `select_rates`가 가져온 행에서만 나온다. Python `tariff_document`는 같은 세번(`NATIONAL_CD_RAW`)끼리 묶어 `TARIFF:KOR:330499` 형식의 근거 문서를 만들고, 세번 최대 6개(`MAX_TARIFF_LINES`), 세번당 세율 행 최대 14개(`MAX_RATE_ROWS`)를 표시한다. 기본·MFN 세율과 `A`·`C`를 앞에 둔다. 구성 요소(숫자)가 없는 행은 0%로 보지 않고 "숫자 해석 없음"으로 표시하며, 시작일이 없는 세율은 `START_UNKNOWN`으로 구분한다.
+세율 수치는 `select_rates`가 가져온 행에서만 나와요. Python `tariff_document`는 같은 세번(`NATIONAL_CD_RAW`)끼리 묶어 `TARIFF:KOR:330499` 형식의 근거 문서를 만들고, 세번 최대 6개(`MAX_TARIFF_LINES`), 세번당 세율 행 최대 14개(`MAX_RATE_ROWS`)를 표시해요. 기본·MFN 세율과 `A`·`C`를 앞에 둬요. 구성 요소(숫자)가 없는 행은 0%로 보지 않고 "숫자 해석 없음"으로 표시하며, 시작일이 없는 세율은 `START_UNKNOWN`으로 구분해요.
 
 ## 6. 대표 질문으로 보는 조회 흐름
 
-질문 하나가 어떤 쿼리를 거쳐 답변 근거가 되는지 대표 질문 3개로 보인다. 조회 결과 데이터는 싣지 않는다.
+질문 하나가 어떤 쿼리를 거쳐 답변 근거가 되는지 대표 질문 3개로 보여요. 조회 결과 데이터는 싣지 않아요.
 
 ### 6.1 대표 질문 1: 정형 관세율 (HS 330499, 한국 수입)
 
 | 항목 | 내용 |
 |---|---|
 | 사용자 질문 | "2026년 12월 18일 기준으로 HS 330499 화장품을 한국으로 수입할 때 관세율은 얼마인가요?" (E1-K-T01) |
-| 조회 목적 | 한국 수입, HS6 330499에 속한 국가 세번별 세율(기본·WTO·협정)을 **정확 조회**한다. 사례·규정 검색은 필요 없다(실행 Agent: planner, data_agent, answer_agent, code_check) |
+| 조회 목적 | 한국 수입, HS6 330499에 속한 국가 세번별 세율(기본·WTO·협정)을 **정확 조회**해요. 사례·규정 검색은 필요 없어요(실행 Agent: planner, data_agent, answer_agent, code_check) |
 | 실행 쿼리 | R-2 `select_usage_policy`, R-4 `select_tariff_artifacts`(`["KOR"]`), R-9 `select_tariff_artifacts` → `select_rates`, R-10 `select_usage_policy` [소스 기준 순서] |
 | 조건·바인드 | 관세 영역 `["KOR"]`, HS6 `["330499"]`, 평가 기준일 `20261218`(질문의 날짜), 허용 원천은 정책 판정 결과(한국 관세율 원천 `["20261211_000005"]`) |
 
-**답변 근거로 쓰이는 방식:** 읽은 세율 행이 근거 문서 `TARIFF:KOR:330499`가 되어 답변이 이 ID를 인용하고, 화면은 표를 그대로 보여 준다. 답변 본문에는 세율 숫자를 쓰지 않으며 이를 `code_check`가 검사한다.
+**답변 근거로 쓰이는 방식:** 읽은 세율 행이 근거 문서 `TARIFF:KOR:330499`가 되어 답변이 이 ID를 인용하고, 화면은 표를 그대로 보여 줘요. 답변 본문에는 세율 숫자를 쓰지 않으며 이를 `code_check`가 검사해요.
 
 ### 6.2 대표 질문 2: 관계 질문 (연번 563과 같은 번호로 결정된 다른 사례)
 
 | 항목 | 내용 |
 |---|---|
 | 사용자 질문 | "연번 563 스마트폰 앞면 강화유리 결정과 같은 번호로 결정된 다른 관세청 분류 고시가 있나요?" (E1-G-02) |
-| 조회 목적 | 연번 563이 결정된 HS6와 **같은 HS6로 결정된 다른 사례**를 찾는다(관계 탐색) |
-| `simple`의 처리 | `select_decision_ids_by_entry`(`ENTRIES_JSON = [563]`)와 `select_decisions`로 **연번 563 자신**은 읽는다. 같은 HS6의 다른 결정은 벡터·BM25 검색에 우연히 올라온 청크일 때만 근거가 되며 보장이 없다. 관계를 따라가는 SQL이 없다 |
+| 조회 목적 | 연번 563이 결정된 HS6와 **같은 HS6로 결정된 다른 사례**를 찾아요(관계 탐색) |
+| `simple`의 처리 | `select_decision_ids_by_entry`(`ENTRIES_JSON = [563]`)와 `select_decisions`로 **연번 563 자신**은 읽어요. 같은 HS6의 다른 결정은 벡터·BM25 검색에 우연히 올라온 청크일 때만 근거가 되며 보장이 없어요. 관계를 따라가는 SQL이 없어요 |
 
-**참고 SQL (현재 구현 아님, [실측 12-19]로 실행·검증).** `TCA_CLSF_DCSN_ITEM`의 인덱스(`HS6_CD, CD_ROLE_CD, CLSF_DCSN_ID`)를 쓴다.
+**참고 SQL (현재 구현 아님, [실측 12-19]로 실행·검증).** `TCA_CLSF_DCSN_ITEM`의 인덱스(`HS6_CD, CD_ROLE_CD, CLSF_DCSN_ID`)를 써요.
 
-- 조회 목적: 연번 563이 결정된 HS6와 같은 HS6로 결정된 다른 결정을 JOIN 한 번으로 찾는다.
+- 조회 목적: 연번 563이 결정된 HS6와 같은 HS6로 결정된 다른 결정을 JOIN 한 번으로 찾아요.
 - 사용 테이블: `TCA_CLSF_DCSN_ITEM`(결정 품목, 자기 조인 `A`·`B`), `TCA_CLSF_DCSN`(결정, 시작 결정 `C`와 도착 결정 `D`).
 - 입력 바인드: `:ENTRY`(시작 고시 연번, 실측에서 563).
 
@@ -1097,26 +1097,26 @@ WHERE  A.CLSF_DCSN_ID IN (                                                      
 ORDER BY D.PUBLISHED_ON DESC, D.NOTICE_ENTRY_NO                                 -- 최신 공표일, 연번 순
 ```
 
-- 처리 순서: (1) 연번으로 시작 결정의 `DECIDED` 품목을 찾는다. (2) 같은 `HS6_CD`를 가진 다른 결정의 `DECIDED` 품목을 이어 붙인다. (3) 도착 결정의 연번·공표일을 읽어 최신순으로 정렬한다.
-- 반환: 도착 결정 한 건당 한 행(결정 ID, 연번, 공표일). 현재 어떤 Agent도 쓰지 않는다.
+- 처리 순서: (1) 연번으로 시작 결정의 `DECIDED` 품목을 찾아요. (2) 같은 `HS6_CD`를 가진 다른 결정의 `DECIDED` 품목을 이어 붙여요. (3) 도착 결정의 연번·공표일을 읽어 최신순으로 정렬해요.
+- 반환: 도착 결정 한 건당 한 행(결정 ID, 연번, 공표일). 현재 어떤 Agent도 쓰지 않아요.
 
 ### 6.3 대표 질문 3: 사례 검색과 분류 (마이크 달린 블루투스 이어폰)
 
 | 항목 | 내용 |
 |---|---|
 | 사용자 질문 | "마이크 달린 블루투스 이어폰을 미국과 인도에 수출할 때 관세율을 비교해 주세요." [기록 12-11] |
-| 조회 목적 | 같은 물품의 **분류 근거 사례**(관세청 분류 고시·해석 규정)를 검색한다 |
+| 조회 목적 | 같은 물품의 **분류 근거 사례**(관세청 분류 고시·해석 규정)를 검색해요 |
 | 실행 쿼리 | 3.8 `select_chunks_by_vector`(관세청 분류 고시·해석 규정, `LIMIT_COUNT = 20`), 3.9~3.11 결정 조회. BM25·RRF는 Python |
 | 조회 대상 | `TCA_DOC_SEM_CHUNK`(+ `TCA_DOC`, `TCA_DOC_LOC`, `TCA_CLSF_DCSN_EVD`, `TCA_CLSF_DCSN`, `TCA_CLSF_DCSN_ITEM`) |
 
-**답변 근거로 쓰이는 방식:** 관세청 분류 고시의 `DECIDED` HS6(연번 592의 8518.30 계열)와 품명 BM25 결과가 HS 후보 풀이 되고(기록 당시. 지금은 규정 단계가 켜져 있으면 품명 BM25 대신 고른 호 아래 6자리가 들어간다, 5.4절), LLM이 풀 안에서만 고른다. 근거 ID(`CASE:592` 등)를 답변이 인용하며 인용 ID가 근거에 있는지는 코드가 검사한다. 분류는 후보이며 확정 분류가 아니라는 안내가 함께 나온다.
+**답변 근거로 쓰이는 방식:** 관세청 분류 고시의 `DECIDED` HS6(연번 592의 8518.30 계열)와 품명 BM25 결과가 HS 후보 풀이 되고(기록 당시. 지금은 규정 단계가 켜져 있으면 품명 BM25 대신 고른 호 아래 6자리가 들어간다, 5.4절), LLM이 풀 안에서만 골라요. 근거 ID(`CASE:592` 등)를 답변이 인용하며 인용 ID가 근거에 있는지는 코드가 검사해요. 분류는 후보이며 확정 분류가 아니라는 안내가 함께 나와요.
 
 ## 7. 현재 구현의 한계
 
-- Oracle RAG에는 **결정 사이의 관계를 따라가는 SQL이 없다.** "같은 번호로 결정된 다른 사례", "같은 종전공문을 인용한 결정" 같은 질문은 검색 순위에 우연히 들어온 사례로만 답한다(6.2절).
-- `TCA_CLSF_DCSN_ITEM`에는 `HS6_CD` 인덱스(`IDX_TCA_CLSF_DCSN_ITEM_HS6`)가 있어 자기 조인으로 같은 HS6 결정을 찾는 SQL은 가능하나(6.2절 실측) **구현하지 않았다.**
-- 한국 외 관세율은 지원하지 않는다. BM25는 형태소 분석 결과에 의존한다.
-- 질문 하나에 `select_usage_policy`를 3회 읽는다(1.2절). 매번 32행 수준의 작은 조회지만 같은 내용을 반복해 읽는 구조다. 기준 모델이라 바꾸지 않는다.
+- Oracle RAG에는 **결정 사이의 관계를 따라가는 SQL이 없어요.** "같은 번호로 결정된 다른 사례", "같은 종전공문을 인용한 결정" 같은 질문은 검색 순위에 우연히 들어온 사례로만 답해요(6.2절).
+- `TCA_CLSF_DCSN_ITEM`에는 `HS6_CD` 인덱스(`IDX_TCA_CLSF_DCSN_ITEM_HS6`)가 있어 자기 조인으로 같은 HS6 결정을 찾는 SQL은 가능하나(6.2절 실측) **구현하지 않았어요.**
+- 한국 외 관세율은 지원하지 않아요. BM25는 형태소 분석 결과에 의존해요.
+- 질문 하나에 `select_usage_policy`를 3회 읽어요(1.2절). 매번 32행 수준의 작은 조회지만 같은 내용을 반복해 읽는 구조예요. 기준 모델이라 바꾸지 않아요.
 
 ## 8. 근거 표기와 미확인
 
@@ -1125,9 +1125,9 @@ ORDER BY D.PUBLISHED_ON DESC, D.NOTICE_ENTRY_NO                                 
 | 표기 | 뜻 |
 |---|---|
 | **[소스]** | 현재 `.sql`·`.py` 소스에서 확인 |
-| **[로그 12-17]** | 2026-12-17 Oracle 실제 실행 로그 `sql.log`. `simple_project`가 통합 전(이 문서의 분리 SQL과 같은 문장)으로 실행한 기록이다. 바인드 값과 반환 행 수만 있고 행 내용은 없다. Git에서 제외된 내부 기록이다 |
-| **[기록 12-11]** | 2026-12-11 Oracle 최종 질문 실행 검증. 당시 스키마·코드 기준이라 SQL 텍스트와 테이블 이름은 현재와 다르며 결과 값(검색 순위, 세율)만 인용한다 |
-| **[실측 12-19]** | 2026-12-19에 읽기 전용(`SET TRANSACTION READ ONLY`)으로 직접 실행한 결과. 시간은 한 번 실행한 왕복 시간이다 |
+| **[로그 12-17]** | 2026-12-17 Oracle 실제 실행 로그 `sql.log`. `simple_project`가 통합 전(이 문서의 분리 SQL과 같은 문장)으로 실행한 기록이에요. 바인드 값과 반환 행 수만 있고 행 내용은 없어요. Git에서 제외된 내부 기록이에요 |
+| **[기록 12-11]** | 2026-12-11 Oracle 최종 질문 실행 검증. 당시 스키마·코드 기준이라 SQL 텍스트와 테이블 이름은 현재와 다르며 결과 값(검색 순위, 세율)만 인용해요 |
+| **[실측 12-19]** | 2026-12-19에 읽기 전용(`SET TRANSACTION READ ONLY`)으로 직접 실행한 결과. 시간은 한 번 실행한 왕복 시간이에요 |
 | **[계산]** | 기록된 순위·값으로 이 문서가 산술한 결과 |
 | **예시** | 실행 기록이 아닌 설명용 값 |
 | **미확인** | 소스로는 정해지나 실행 기록이 없어 확인하지 않은 내용 |
@@ -1136,11 +1136,11 @@ ORDER BY D.PUBLISHED_ON DESC, D.NOTICE_ENTRY_NO                                 
 
 | 항목 | 상태 |
 |---|---|
-| SQL 문장과 바인드 이름 | 소스에서 확인했다 |
-| Oracle 바인드 값, 호출 순서, 반환 행 수 | [로그 12-17]에서 확인했다(통합 전 `simple_project`, 같은 SQL). 행 내용은 로그에 없다 |
-| `simple`의 요청당 쿼리 수(`select_usage_policy` 3회 등) | 소스 분석 결과이며 실행 기록으로 확인하지 않았다(**미확인**) |
-| Oracle 벡터 SQL 실행 계획 | 확인하지 않음. 이 계정은 `V$SESSION` 조회 권한이 없어 `DBMS_XPLAN.DISPLAY_CURSOR`가 거부되었다([통합 쿼리 최적화 사전 분석](../통합_쿼리_최적화_사전분석.md) 참고) |
-| 기존 `replay.sql` 기록 | 저장소와 로그 폴더에서 찾지 못했다(기록 기능은 코드에 있으나 파일이 남아 있지 않다) |
+| SQL 문장과 바인드 이름 | 소스에서 확인했어요 |
+| Oracle 바인드 값, 호출 순서, 반환 행 수 | [로그 12-17]에서 확인했어요(통합 전 `simple_project`, 같은 SQL). 행 내용은 로그에 없어요 |
+| `simple`의 요청당 쿼리 수(`select_usage_policy` 3회 등) | 소스 분석 결과이며 실행 기록으로 확인하지 않았어요(**미확인**) |
+| Oracle 벡터 SQL 실행 계획 | 확인하지 않음. 이 계정은 `V$SESSION` 조회 권한이 없어 `DBMS_XPLAN.DISPLAY_CURSOR`가 거부되었어요([통합 쿼리 최적화 사전 분석](../통합_쿼리_최적화_사전분석.md) 참고) |
+| 기존 `replay.sql` 기록 | 저장소와 로그 폴더에서 찾지 못했어요(기록 기능은 코드에 있으나 파일이 남아 있지 않아요) |
 | 같은 질문·같은 날의 Oracle·Neo4j 질문 전체 비교(LLM 호출 포함) | **미실시** |
 
 ## 9. 관련 문서
