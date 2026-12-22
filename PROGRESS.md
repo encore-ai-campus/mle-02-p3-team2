@@ -11,7 +11,12 @@
 - [x] M1 평가 질문 세트 작성과 평가 모듈 연결 | 12/10
 - [x] M1 Oracle 원천 데이터 적재와 DB 표준화 | 12/14
 - [x] M1 공통 골든셋 V1·V2 구축 (V2 59문항) | 12/20
+- [x] M1 종류별 질문 세트 7종 72문항 | 12/22
+- [x] M1 단계별 골든셋 초안 20건 (영국 HMRC 사전 관세 결정에서 물품 사실만 빌림, 화면 예시 질문) | 12/22
+- [x] M1 수입 요건(세관장 확인 대상) 수집 도구와 중간분 수집 (11,326개 번호 중 8,357개) | 12/22
 - [ ] M1 골든셋 V2 사람 검토 | 미정
+- [ ] M1 단계별 골든셋 v2 (약 90건, 작업 중. 나오면 CSV 파일 하나만 바꿈) | 미정
+- [ ] M1 수입 요건 남은 2,969개 번호 수집과 Oracle 적재 확인 | 미정
 
 **M2 하이브리드 인덱싱**
 
@@ -22,11 +27,15 @@
 
 - [x] M3 질문 유형별 검색 경로(Planner)와 Neo4j 관계 탐색(GraphRAG) | 12/16
 - [x] M3 규정 류→주→호 선택식 품목분류 흐름 (네 패키지) | 12/21
+- [x] M3 규정 단계 고침: 정해진 류 다시 묻지 않기, 앞 답과 다른 답은 이번 답 따르기, 6자리 질문 (네 패키지) | 12/22
+- [ ] M3 손난로 질문: 후보가 두 호로 갈렸는데 갈림 질문이 안 나오는 문제 | 미정
+- [ ] M3 그래프 두 패키지의 새 Neo4j 조회(10자리 세번·호 아래 6자리) 실제 그래프에서 확인, 수입 요건 노드 올리기 | 미정
 
 **M4 근거 검증 · 보류**
 
 - [x] M4 Verification Agent 근거 검증, 복구 1회, 보류 답변 | 12/16
 - [x] M4 품목분류 근거 등급(A·B·C·보류) 설계와 화면 배지 | 12/21
+- [ ] M4 후보마다 근거 등급이 다를 때 등급 줄이 가장 약한 후보 등급 하나로 보이는 문제 | 미정
 
 **M5 RAGAS**
 
@@ -47,9 +56,17 @@
 
 - [x] M8 네 패키지 Streamlit 화면 | 12/16
 - [x] M8 대화형 Streamlit 화면 (확인된 사실, 이어 답하기) | 12/21
+- [x] M8 네 패키지 같은 화면 (근거 표시 [관세청 분류 고시]·[관세율표], 6자리·10자리 질문, 마무리 카드, 단계별 진행 상자) | 12/22
 - [ ] M8 README 최종 발표 자료 정리 | 미정
 
 ## 일지
+
+### 12/22
+- 수입 요건(세관장 확인 대상) 수집 도구(파일 저장), 키 승계 4개 테이블 DDL 150~154 와 적재 도구, 중간분 8,357개 번호 수집
+- 후보마다 근거 출처 줄([관세청 분류 고시]·[관세율표]), 6자리만 정해지면 `□□□□` 표기와 10자리 질문, 단계별 진행 상자, 마무리 카드
+- 단계별 골든셋 초안 20건을 네 패키지 예시 질문으로 (출처 OGL v3.0), 발표 자료 2건(분류 근거, 골든셋 질문을 만든 방법)
+- 사다리 시험(M04) 고침, 네 패키지 같은 화면, LangGraph 흐름도 갱신 (노드·간선은 그대로)
+- PR #27 오늘 변경을 팀 저장소에 반영, 문서 최신화 (상세설계 화면 보조 조회, 진행 현황)
 
 ### 12/21
 - PR #17·#18 품목분류 답변 근거 등급 설계와 업무 정의 문서
@@ -109,13 +126,16 @@ main 에는 PR 병합으로 반영한다(12/16 PR #1부터). 실제 값이 든 `
 - 평가 질문: docs/reports/trade/evaluation_questions.jsonl
 - 평가 질문 세트 설명: src/trade_compliance_assistant/docs/05_평가/평가_질문세트.md
 - 발표 질문 세트: src/trade_compliance_assistant/docs/QUESTION_SET.json
+- 단계별 골든셋 초안: src/trade_compliance_assistant/docs/05_평가/골든셋/ATaR_단계별_초안/ATaR_단계별_골든셋_초안_20건.csv
 - 골든셋: src/trade_compliance_assistant/docs/05_평가/골든셋/GOLDEN_DATASET_V2.jsonl
+- 종류별 질문 세트: src/trade_compliance_assistant/docs/05_평가/종류별_질문세트/KIND_QUESTION_SET.json
 - 평가 결과: src/trade_compliance_assistant/docs/05_평가/평가_검증결과.md
 - 검색 성능 비교: src/trade_compliance_assistant/docs/05_평가/검색_성능_비교/통합쿼리_전후_비교.md
 - Guardrails: src/trade_compliance_assistant/docs/02_아키텍처/Guardrails_Verification_설계.md
 - Supervisor·Multi-Agent: src/trade_compliance_assistant/docs/02_아키텍처/Multi-Agent_설계.md
 - LangGraph 흐름도: src/trade_compliance_assistant/docs/02_아키텍처/LangGraph_흐름도.md
 - 근거 등급: src/trade_compliance_assistant/docs/02_아키텍처/품목분류_근거등급_설계.md
+- 수입 요건 수집·적재: src/trade_compliance_assistant/docs/04_실행가이드/수입요건_수집_PC_실행.md
 - 실행 가이드: src/trade_compliance_assistant/docs/04_실행가이드/Oracle_RAG_가이드.md
 - Streamlit 화면: src/trade_compliance_assistant/simple_project/view/streamlit_app.py
 - 검증 보고: docs/reports/trade/VERIFICATION_REPORT.md
