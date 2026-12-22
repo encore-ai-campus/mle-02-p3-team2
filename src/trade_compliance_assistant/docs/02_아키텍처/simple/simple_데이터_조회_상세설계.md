@@ -177,7 +177,7 @@ LEFT JOIN TRADE_COMPLIANCE_ASSISTANT.TCA_SOURCE_TERMS T                         
 |---|---|
 | 실행 순서 | I-5 (초기화) |
 | 언제 | 코퍼스 캐시 `CORPUS["oracle"]`이 없거나 키(정책 서명, 조회 당일)가 다를 때만. 보통 프로세스 시작(화면 `warm_up`) 또는 첫 질문에 한 번이고, 날짜가 바뀌거나 정책이 바뀌면 다시 실행돼요. 이후 요청은 캐시를 써요 |
-| 목적 | 정책이 허용한 관세청 분류 고시·해석 규정 청크를 **전부** 읽어 Python이 BM25 색인을 만들게 해요. 순위를 매기지 않고 색인 재료만 줘요. 청크가 속한 최상위 단위(연번·통칙·주)와 그 결정 ID를 함께 읽어요 |
+| 목적 | 정책이 허용한 관세청 분류 고시(「수출입물품 등에 대한 품목분류 변경고시」, 관세청고시 제2026-55호 별표 685건)·해석 규정 청크를 **전부** 읽어 Python이 BM25 색인을 만들게 해요. 순위를 매기지 않고 색인 재료만 줘요. 청크가 속한 최상위 단위(연번·통칙·주)와 그 결정 ID를 함께 읽어요 |
 | 호출 경로 | `shared_resources()` → `TradeSearchService.corpus` → `TradeRepository.load_chunks(policy)` → `select("select_chunks")` |
 | 결과를 쓰는 곳 | `Corpus(chunks, headings)`가 `unit_locator + chunk_body`를 Kiwi로 토큰화해 BM25 색인을 만들고 `by_id`(청크 ID → 행) 사전을 보관해요. R-5의 키워드 검색(`search_chunks`), 벡터 결과의 청크 행 복원, 해석 규정 근거 찾기(`find_rule`), 결정 ID 수집(`case_documents`)이 이 데이터를 써요. `retrieval_agent`가 사용해요. 규정 단계 `rule_agent`도 여기서 부·류의 주 청크(`CLASSIFICATION_RULE`)를 단위 이름으로 골라 모델 입력과 답변 근거(`RULE:`)로 써요(새 SQL 없음). |
 

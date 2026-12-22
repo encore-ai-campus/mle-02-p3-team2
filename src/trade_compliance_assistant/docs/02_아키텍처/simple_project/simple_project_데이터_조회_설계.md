@@ -225,7 +225,7 @@ flowchart LR
 | Agent 순서 | `input_guard` → `supervisor` ⇄ `planner` → `retrieval_agent` → `rule_agent` → `data_agent` → `answer_agent` → `verification_agent` → `output_guard`. 질문에 따라 일부만 실행하며(`rule_agent`는 HS 번호 없는 분류·관세 질문에서만, 다시 검색 뒤에는 앞의 경로를 재사용), 근거가 부족하면 `planner`부터 한 번 다시 찾아요(1.4절 R-9) |
 | DB 세션 | `TradeRepository` 하나를 프로세스가 공유해요(`create_resources()`의 `lru_cache`). Common `OracleDbSession`, `read_only=True`, `ADMIN` 거부, 접속 계정 확인 |
 | 키워드 검색(BM25) | **Python 메모리**(`Corpus`, Kiwi + `BM25Okapi`). 순위(청크 ID 목록)만 만들어 JSON 바인드로 통합 SQL에 넘겨요 |
-| 벡터 검색·RRF·상위 후보 | **Oracle SQL 한 문장** `select_fused_chunks`(검색어마다 1회, 관세청 분류 고시·해석 규정을 함께 처리) |
+| 벡터 검색·RRF·상위 후보 | **Oracle SQL 한 문장** `select_fused_chunks`(검색어마다 1회, 관세청 분류 고시(「수출입물품 등에 대한 품목분류 변경고시」, 관세청고시 제2026-55호 별표 685건)·해석 규정을 함께 처리) |
 | 결정 원문·품목 | **Oracle SQL 한 문장** `select_decisions`(번호 항목을 `JSON_ARRAYAGG`로 같은 행에 반환). 비교 질문의 후보 확인(`matching_hits`)도 이 문장을 대상당 1회 써요 |
 | 관세율 | SQL `select_rates`(JOIN, 날짜·협정 조건은 `WHERE`) |
 | 결정 사이 관계 탐색 | **없음** |
