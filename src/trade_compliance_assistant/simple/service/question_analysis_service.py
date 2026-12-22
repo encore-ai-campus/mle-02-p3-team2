@@ -27,6 +27,7 @@ Topic = Literal["classification", "rule", "tariff"]                             
 TOPIC_WORDS = {"classification": ("분류", "사례", "세번", "HS", "품목번호"), "rule": ("통칙", "주 ", "규정"),                                  # 규칙 기반 대체 분석에서 주제를 판정할 키워드 묶음
                "tariff": ("관세", "세율", "세금")}
 HS_PATTERN = re.compile(r"(?<![\d.])\d{4}(?:[.\-]?\d{2}){0,3}(?![\d])")                                                         # 점·하이픈이 있거나 없는 HS 번호 후보를 문장에서 찾음
+ANSWER_BLOCKS = re.compile(r"\n\n\[(?:사용자가 답한 사실|이번 차례)\]\n")                                                                   # 질문 뒤에 붙는 사용자 답 묶음의 제목 (규정 단계가 붙임)
 ENTRY_PATTERN = re.compile(r"연번\s*(\d{1,3})")                                                                                   # 질문이 직접 지정한 결정 고시 연번 추출 패턴
 # 기준일 표기는 'YYYY년 M월 D일'·'YYYY-MM-DD'·'YYYY/MM/DD' 만 인정한다. 점 표기(2008.10.20)는 HS 번호와 구분되지 않아 제외한다.
 DATE_PATTERN = re.compile(r"(?<!\d)((?:19|20)\d{2})(?:\s*년\s*(\d{1,2})\s*월\s*(\d{1,2})\s*일|[-/](\d{1,2})[-/](\d{1,2}))(?!\d)")  # 질문에서 지원하는 달력 날짜만 추출하며 점 표기는 제외
@@ -132,6 +133,14 @@ def ask_structured(client: OpenAI, schema: type[StructuredAnswer], instruction: 
         logger.warning("LLM 호출 실패: %s %s", schema.__name__, type(error).__name__)                                               # 응답 원문을 남기지 않고 스키마와 예외 유형만 기록
         return None                                                                                                             # 호출 실패는 호출자가 규칙 기반 대체를 선택하도록 None 전달
     return result if isinstance(result, schema) else None                                                                       # 스키마 인스턴스가 아닌 결과도 실패 신호인 None으로 통일
+
+
+# ==============================================================
+# 질문에서 사용자가 직접 쓴 부분만 반환 (화면이 뒤에 붙인 답 묶음을 뺌)
+# 6자리 질문의 답 사실에는 "(0712.39)" 처럼 번호가 들어 있어, 그대로 읽으면 코드 조회 질문이 되어 후보·규정 단계가 사라진다.
+# ==============================================================
+def user_written(question: str) -> str:
+    return ANSWER_BLOCKS.split(question, maxsplit=1)[0]                                                                         # 첫 답 묶음 앞까지
 
 
 # ==============================================================
@@ -285,10 +294,11 @@ class QuestionAnalysisService:
 
         if result is None:                                                                                                      # 모델 호출 실패나 스키마 불일치이면 규칙 기반 결과 사용
             result = self.analyze_by_rules(question)                                                                            # 모델 결과가 없을 때만 규칙 기반 분석으로 전환
-        digits = re.sub(r"[.\-\s]", "", question)                                                                               # 모델 코드가 질문 원문에 실제로 있었는지 검사할 정규화 문자열
+        own: str = user_written(question)                                                                                       # 번호는 사용자가 처음 쓴 질문에서만 읽음 (뒤에 붙은 답 묶음 제외)
+        digits = re.sub(r"[.\-\s]", "", own)                                                                                    # 모델 코드가 질문 원문에 실제로 있었는지 검사할 정규화 문자열
         asked = [re.sub(r"\D", "", code) for code in result.hs_codes]                                                           # 모델이 반환한 코드를 숫자만 남긴 비교 형태로 변환
         kept = [code for code in asked if 4 <= len(code) <= 10 and code in digits]                                              # 모델이 읽은 번호라도 숫자가 원문에 있고 길이가 적절한 것만 유지
-        written = [code for code in codes_in_question(question) if len(code) >= 6]                                              # 질문에 적혔으나 모델이 빠뜨렸을 수 있는 6자리 이상 코드를 보충
+        written = [code for code in codes_in_question(own) if len(code) >= 6]                                                   # 질문에 적혔으나 모델이 빠뜨렸을 수 있는 6자리 이상 코드를 보충
         return result.model_copy(update={                                                                                       # 기존 Pydantic 객체를 복제하고 원문 검증을 거친 필드만 덮어씀
             "hs_codes": list(dict.fromkeys(kept + written)),                                                                    # 모델 결과와 원문 추출 번호를 합치고 중복은 첫 등장 기준으로 제거
             "importers": [code for code in dict.fromkeys(result.importers) if code in self.territories],                        # 허용 영역 사전에 존재하는 국가 코드만 보존
@@ -308,4 +318,4 @@ class QuestionAnalysisService:
             importers.insert(0, "KOR")                                                                                          # 질문에 명시한 한국을 다른 국가보다 먼저 검사
         topics = [topic for topic, words in TOPIC_WORDS.items() if any(word in question for word in words)]                     # 키워드가 포함된 주제만 목록으로 선택
         return QuestionAnalysis(goods=question, components=[question], search_query=question,                                   # 원 질문을 대상·구성품·검색문으로 사용해 최소 분석 결과 구성
-                                hs_codes=codes_in_question(question), importers=importers, topics=topics)
+                                hs_codes=codes_in_question(user_written(question)), importers=importers, topics=topics)

@@ -1198,6 +1198,27 @@ def test_grade_line_shows_badge_name_and_one_line_note(package, tmp_path):
 
 
 # ==============================================================
+# 후보마다 근거 등급이 다르면 아래 줄을 높은 등급 하나로 뭉치지 않고 번호별로 보인다 (2026-12-22 실DB 점검)
+# ==============================================================
+MIXED_GRADE_APP = '''
+import streamlit as st
+from trade_compliance_assistant.{package}.view import result_view as rv
+rv.render_grade_line("B", True, [{{"hs6": "871500", "grade": "B"}}, {{"hs6": "950300", "grade": "C"}}])
+'''
+
+
+@pytest.mark.parametrize("package", PACKAGES)
+def test_grade_line_keeps_each_candidate_grade(package, tmp_path):
+    from streamlit.testing.v1 import AppTest
+
+    script = tmp_path / "mixed.py"
+    script.write_text(MIXED_GRADE_APP.format(package=package), encoding="utf-8")
+    app = AppTest.from_file(str(script), default_timeout=30).run()
+    line = app.markdown[0].value
+    assert "8715.00 :blue-badge[고시 유사]" in line and "9503.00 :gray-badge[관세율표 기준]" in line
+
+
+# ==============================================================
 # (PC 시험 반영) 답마다 이어지는 호 후보와 답 조합 요약, 이미 답한 사실을 말만 바꿔 다시 묻지 않기
 # ==============================================================
 def split_result() -> dict:
@@ -1808,7 +1829,7 @@ def test_navigate_puts_back_the_chapter_of_the_picked_answer(project, monkeypatc
     monkeypatch.setattr(navigator, "choose_chapters", lambda *args: ([nav.chapter_row("19", "", "kept")], ""), raising=False)
     seen = {}
 
-    def ask_step(question, analysis, chapters, facts, leads=None):
+    def ask_step(question, analysis, chapters, facts, leads=None, unknown=None):
         seen["chapters"], seen["leads"] = [row["chapter"] for row in chapters], leads
         return None
     monkeypatch.setattr(navigator, "ask_step", ask_step, raising=False)
@@ -1982,8 +2003,8 @@ def test_question_tips_list_candidate_numbers_and_ten_digit_codes():
 def test_question_whose_answers_lead_to_the_same_heading_is_dropped():
     nav = importlib.import_module(f"{BASE}.simple_project.service.trade_rule_navigation_service")
     from types import SimpleNamespace as Item
-    step = Item(questions=[Item(question="즉석식품인가요?", yes_fact="즉석식품이다", no_fact="즉석식품이 아니다", yes_heading="1904", no_heading="1904"),
-                           Item(question="인스턴트인가요?", yes_fact="인스턴트다", no_fact="인스턴트가 아니다", yes_heading="1904", no_heading="1901")])
+    step = Item(questions=[Item(question="즉석식품인가요?", yes_fact="즉석식품이다", no_fact="즉석식품이 아니다", yes_heading="1904", no_heading="1904", axis=""),
+                           Item(question="인스턴트인가요?", yes_fact="인스턴트다", no_fact="인스턴트가 아니다", yes_heading="1904", no_heading="1901", axis="")])
     navigator = nav.RuleNavigator.__new__(nav.RuleNavigator)
     found = navigator.pick_questions(step, [{"heading": "1904"}, {"heading": "1901"}])
     assert [row["question"] for row in found] == ["인스턴트인가요?"] and found[0]["id"] == "Q1"
