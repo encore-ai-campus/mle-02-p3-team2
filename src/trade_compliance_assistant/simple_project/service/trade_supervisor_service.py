@@ -58,7 +58,7 @@ def pending_work(state: TradeState) -> SupervisorUpdate | None:
     if state.get("replan"):                                                                                                                                    # 복구 플래그가 있으면 다른 미완료 업무보다 계획을 먼저 수정
         return send("planner", "근거가 부족해 검색 계획을 다시 세움")                                                                                                         # 재검색 전에 Planner가 질의 계획을 갱신
     if plan["search"] and state.get("evidence") is None:                                                                                                       # 검색 완료 후 evidence가 빈 목록이어도 여기서는 다시 실행하지 않음
-        return send("retrieval_agent", "결정 사례·해석 규정 근거가 필요함")                                                                                                  # None은 아직 미실행이므로 사례·규정 검색 Agent를 배정
+        return send("retrieval_agent", "관세청 분류 고시·해석 규정 근거가 필요함")                                                                                                  # None은 아직 미실행이므로 사례·규정 검색 Agent를 배정
     if plan.get("rule_navigation") and (state.get("rule_path") is None or state.get("hs_candidates") is None):
         return send("rule_agent", "규정 단계(류 → 주 → 호)로 후보와 갈림 질문을 만듦")                                                                                           # 재검색 뒤에는 앞 경로를 다시 쓰고 후보·근거만 새로 만든다
 

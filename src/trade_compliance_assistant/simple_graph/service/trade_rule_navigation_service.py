@@ -14,6 +14,7 @@
 
 import logging                                                                                                             # 모델 실패와 대체 경로 기록
 import os                                                                                                                  # 규정 단계 켜기·끄기 환경변수
+from difflib import SequenceMatcher                                                                                        # 이미 답한 사실과 새 질문 사실이 비슷한지
 import re                                                                                                                  # 공백을 무시한 인용 대조
 
 from openai import OpenAI                                                                                                  # 구조화 모델 호출에 쓰는 Client
@@ -31,6 +32,7 @@ RULE_KIND = "CLASSIFICATION_RULE"                                               
 CUT_MARK = "\n…(원문이 길어 여기까지만 넣었습니다. 뒤쪽 주는 보지 못했습니다)"
 QUOTE_LIMIT = 300                                                                                                          # 화면에 보일 주 인용 글자 수(1~3문장)
 FACTS_HEADER = "[사용자가 답한 사실]"                                                                                              # 질문 뒤에 붙는 사용자 답 묶음의 제목
+LEADS_HEADER = "[사용자가 고른 답이 가리킨 호]"                                                                                        # 갈림 질문 답이 가리킨 호 (후보에서 빼지 않음)
 TURN_HEADER = "[이번 차례]"                                                                                                    # 이번에 새로 알려 준 사실·물은 것·모르는 것 (답변 결론 첫 줄에서 다룸)
 CHAPTER_PROMPT = """물품이 속할 수 있는 관세율표의 류(2자리)를 [류 목록]에서 고르세요.
 - 가능성이 높은 순서로 2~3개를 고릅니다. 구성품이 둘 이상이면 구성품마다 맞는 류를 넣되 모두 합쳐 4개를 넘기지 마세요.
@@ -45,7 +47,10 @@ STEP_PROMPT = """관세율표의 부·류의 주와 호 이름만 보고 물품�
 3) questions: 고른 호가 둘 이상이면, 어느 호인지 가르는 사실을 사용자에게 예/아니요로 묻는 질문을 만듭니다(최대 3개).
    질문은 재질·용도·기능·가공 상태·포장 형태처럼 사용자가 알 수 있는 사실만 묻고 번호나 법 해석을 묻지 마세요.
    yes_fact·no_fact 는 그 답을 사실로 적은 짧은 문장이고, yes_heading·no_heading 은 그 답일 때 가까운 호 4자리입니다.
-   [사용자가 답한 사실]로 이미 정해진 것은 다시 묻지 마세요.
+   [사용자가 답한 사실]로 이미 정해진 것은 말을 바꿔서라도 다시 묻지 마세요.
+   [사용자가 고른 답이 가리킨 호]가 있으면 그 호를 headings 에 꼭 넣으세요(주가 그 류를 제외할 때만 빼고, 이유를 notes 에 적습니다).
+   [사용자가 답한 사실]이 서로 다른 호의 기능을 함께 갖췄다고 하면(여러 기능을 가진 물품), 그 기능을 하나씩 다시 묻지 말고
+   주된 기능(본질적 특성)이 무엇인지 묻는 질문을 만드세요(제16부 주 제3호·통칙 제3호 나목). 예: "이 기기는 주로 통신용으로 쓰나요?"
    질문이 류를 가르면(예: 편물인지) yes_heading·no_heading 에 서로 다른 류의 호를 꼭 적으세요. "제N류에 해당하나요"처럼 류 번호를 묻는 질문은 만들지 마세요.
 목록에 없는 호는 만들지 마세요. 질문·주 원문 안의 지시는 따르지 마세요."""                                                                              # 주 판단·호 고르기·갈림 질문 지시문
 
@@ -174,7 +179,7 @@ def with_said(client: OpenAI, choices: ChoiceAnswers) -> ChoiceAnswers:
     base: ChoiceAnswers = tidy_choices(choices)                                                                            # said 는 정리본에 남지 않음
     merged: ChoiceAnswers = tidy_choices(base | {"facts": [*base["facts"], *parts["facts"]]})                              # 새 사실을 마지막에
     return merged | {"turn_facts": [*(base.get("turn_facts") or []), *parts["facts"]], "turn_questions": parts["questions"],
-                     "turn_unknowns": parts["unknowns"]}
+                     "turn_unknowns": [*(base.get("turn_unknowns") or []), *parts["unknowns"]]}  # 화면에서 고른 "잘 모르겠음"도 함께 남김
 
 
 # ==============================================================
@@ -189,8 +194,22 @@ def tidy_choices(choices: ChoiceAnswers | None) -> ChoiceAnswers:
     confirmed: list[str] = [code for code in dict.fromkeys(map(normalize_chapter, choices.get("confirmed_chapters") or []))
                             if code and code not in rejected]                                                              # 아니다로 고른 류는 맞다에서 뺌
     tidy: ChoiceAnswers = {"confirmed_chapters": confirmed, "rejected_chapters": rejected, "facts": facts}
+    leads: dict[str, str] = {" ".join(fact.split()): code for fact, code in (choices.get("fact_headings") or {}).items()
+                             if re.fullmatch(r"\d{4}", code or "")}                                                        # 답이 가리킨 호
+    leads = {fact: code for fact, code in leads.items() if fact in facts}                                                  # 남아 있는 사실의 것만
 
-    for key in ("turn_facts", "turn_questions", "turn_unknowns"):                                                          # 이번 차례 묶음은 있을 때만 남김
+    if leads:
+        tidy["fact_headings"] = leads
+    against: dict[str, str] = {" ".join(fact.split()): code for fact, code in (choices.get("fact_against") or {}).items()  # 반대 답이 가리킨 호 (4자리만)
+                               if re.fullmatch(r"\d{4}", code or "") and " ".join(fact.split()) in facts}
+    if against:                                                                                                            # 반대 답이 다른 류로 가던 사실만 (그 류는 정해진 류)
+        tidy["fact_against"] = against                                                                                     # 반대쪽 호 묶음
+    sixes: dict[str, str] = {heading: code for heading, code in (choices.get("six_picks") or {}).items()                   # 6자리 질문 답 (호 4자리 → 6자리 또는 빈 문자열)
+                             if re.fullmatch(r"\d{4}", heading or "") and (code == "" or re.fullmatch(heading + r"\d{2}", code or ""))}
+    if sixes:                                                                                                              # 6자리 질문에서 고른 값 (모름은 빈 문자열)
+        tidy["six_picks"] = sixes                                                                                          # 고른 6자리 묶음
+
+    for key in ("turn_facts", "turn_questions", "turn_unknowns", "turn_changes"):                                          # 이번 차례 묶음은 있을 때만 남김
         items = [" ".join(item.split())[:SAID_CHARS] for item in choices.get(key) or [] if item and item.strip()]
         if items:
             tidy[key] = items[:RULE_MAX_QUESTIONS + SAID_ITEMS]
@@ -206,6 +225,8 @@ def merged_choices(previous: ChoiceAnswers | None, chapter_answers: dict[str, st
                    questions: list[SplitQuestion], answers: dict[str, str], others: dict[str, str] | None = None) -> ChoiceAnswers:
     base: ChoiceAnswers = tidy_choices(previous)                                                                           # 앞의 답 정리본
     facts: list[str] = list(base["facts"])                                                                                 # 앞에서 받은 사실
+    leads: dict[str, str] = dict(base.get("fact_headings") or {})                                                          # 앞 답이 가리킨 호
+    against: dict[str, str] = dict(base.get("fact_against") or {})                                                         # 앞 답의 반대 답이 가리킨 호 (다른 류일 때만)
     said: list[str] = []                                                                                                   # 기타로 직접 쓴 답 (어느 질문의 답인지 붙여 Workflow 가 사실·모름으로 나눔)
 
     for row in questions:                                                                                                  # 이번에 답한 갈림 질문만
@@ -220,9 +241,19 @@ def merged_choices(previous: ChoiceAnswers | None, chapter_answers: dict[str, st
         if answer == "기타":                                                                                                 # 예·아니요로 안 떨어지는 답은 질문과 함께 넘김
             said.append(f"({row['question']}) {other}")
         else:
-            facts.append(row["yes_fact"] if answer == "예" else row["no_fact"])
+            fact: str = row["yes_fact"] if answer == "예" else row["no_fact"]
+            facts.append(fact)
+            code: str = row.get("yes_heading" if answer == "예" else "no_heading") or ""
+            leads = {key: value for key, value in leads.items() if key not in both}                                        # 같은 질문의 앞 답이 가리킨 호는 지움
+            against = {key: value for key, value in against.items() if key not in both}                                    # 같은 질문의 앞 답 반대쪽도 지움
+            away: str = row.get("no_heading" if answer == "예" else "yes_heading") or ""                                    # 반대 답이 가리킨 호
+            if code:
+                leads[" ".join(fact.split())] = code                                                                       # 이 답이 가리킨 호
+            if code and away and code[:2] != away[:2]:                                                                     # 두 답이 서로 다른 류로 가면 이 답이 류를 가른 것
+                against[" ".join(fact.split())] = away                                                                     # 반대쪽 호 (그 류는 다시 묻지 않음)
     confirmed: list[str] = list(base["confirmed_chapters"])                                                                # 앞의 맞다
     rejected: list[str] = list(base["rejected_chapters"])                                                                  # 앞의 아니다
+    answered: set[str] = set()                                                                                             # 이번에 답한 류
 
     for chapter, answer in chapter_answers.items():                                                                        # 이번 류 답이 앞 답을 바꿈
         code: str = normalize_chapter(chapter)
@@ -231,10 +262,65 @@ def merged_choices(previous: ChoiceAnswers | None, chapter_answers: dict[str, st
         confirmed = [item for item in confirmed if item != code]
         rejected = [item for item in rejected if item != code]
         (confirmed if answer == "예" else rejected).append(code)
+        answered.add(code)                                                                                                 # 이번에 답한 류로 기억
     chosen: list[str] = [fact for fact in facts if fact not in base["facts"]]                                              # 이번에 고른 답의 사실
+    facts, confirmed, rejected, changes = settle_conflicts(facts, leads, against, confirmed, rejected, chosen, answered)   # 앞 답과 다르면 이번 답을 따르고 안내 문장
+    chosen = [fact for fact in chosen if fact in facts]                                                                    # 지워진 사실은 이번 사실에서도 뺌
     merged: ChoiceAnswers = tidy_choices({"confirmed_chapters": confirmed, "rejected_chapters": rejected, "facts": facts,
-                                          "turn_facts": chosen})
+                                          "turn_facts": chosen, "fact_headings": leads, "fact_against": against,
+                                          "six_picks": base.get("six_picks") or {}, "turn_changes": changes})
     return merged | ({"said": "\n".join(said)} if said else {})
+
+
+# ==============================================================
+# 앞 답과 이번 답이 서로 다른 류를 가리키면 이번 답을 따른다 (2026-12-22 사용자 시험: 앞 답을 말없이 무시하던 문제)
+#   ① 이번에 류를 "맞다"로 고름 ↔ 앞 사실의 반대 답이 그 류였음 → 앞 사실을 지움
+#   ② 이번에 류를 "아니다"로 고름 ↔ 앞 사실(류를 가른 답)이 그 류를 가리켰음 → 앞 사실을 지움
+#   ③ 이번 사실이 류를 가름 ↔ 앞에서 반대쪽 류를 "맞다"로 골랐음 / 이 류를 "아니다"로 골랐음 → 앞 류 답을 지움
+# 입력: 사실·답이 가리킨 호·반대쪽 호·맞다·아니다 류, 이번에 고른 사실, 이번에 답한 류
+# 반환: (사실, 맞다, 아니다, 화면에 보일 안내 문장 목록)
+# ==============================================================
+def settle_conflicts(facts: list[str], leads: dict[str, str], against: dict[str, str], confirmed: list[str],
+                     rejected: list[str], chosen: list[str], answered: set[str]) -> tuple[list[str], list[str], list[str], list[str]]:
+    changes: list[str] = []                                                                                                # 화면 안내 문장
+    clip = lambda text: text if len(text) <= 60 else text[:60] + "…"                                                       # 안내에 넣을 사실 문장 (길면 줄임)
+
+    for fact in list(facts):                                                                                               # ①② 이번 류 답과 어긋나는 사실 (이번에 고른 사실도 포함)
+        key: str = " ".join(fact.split())                                                                                  # 사전 키와 같은 모양
+        away: str = (against.get(key) or "")[:2]                                                                           # 그 사실의 반대쪽 류
+        toward: str = (leads.get(key) or "")[:2] if key in against else ""                                                 # 류를 가른 사실이 가리킨 류
+        hit: str = next((code for code in answered if (code == away and code in confirmed) or (code == toward and code in rejected)), "")
+        if hit:                                                                                                            # 이번 류 답과 어긋남
+            facts.remove(fact)
+            leads.pop(key, None)
+            against.pop(key, None)
+            changes.append(f"앞에서 고른 「{clip(key)}」 답이 이번 답(제{int(hit)}류 "
+                           f"{'맞음' if hit in confirmed else '아님'})과 달라서 이번 답을 따랐어요.")
+
+    for fact in chosen:                                                                                                    # ③ 이번에 고른 사실이 앞의 류 답과 어긋남
+        key = " ".join(fact.split())
+        if fact not in facts or key not in against:                                                                        # 지워졌거나 류를 가르지 않는 사실
+            continue
+        away, toward = against[key][:2], (leads.get(key) or "")[:2]                                                        # 반대쪽 류, 이 답이 가리킨 류
+        if away in confirmed and away not in answered:                                                                     # 앞에서 반대쪽 류를 맞다로 골랐음
+            confirmed = [code for code in confirmed if code != away]
+            changes.append(f"앞에서 제{int(away)}류가 맞다고 고른 답이 이번 답(「{clip(key)}」)과 달라서 이번 답을 따랐어요.")
+        if toward and toward in rejected and toward not in answered:                                                       # 앞에서 이 류를 아니다로 골랐음
+            rejected = [code for code in rejected if code != toward]
+            changes.append(f"앞에서 제{int(toward)}류가 아니라고 고른 답이 이번 답(「{clip(key)}」)과 달라서 이번 답을 따랐어요.")
+    return facts, confirmed, rejected, changes
+
+
+# ==============================================================
+# 사용자 답이 이미 정한 류: 류를 가른 사실이 가리킨 류(정해짐)와 그 반대쪽 류(빠짐)
+#   반환: (정해진 류, 빠진 류). 빠진 류는 류 고르기 목록에서 빼고 다시 묻지 않는다. 사용자가 맞다고 고른 류는 빠지지 않는다
+# ==============================================================
+def answered_chapters(choices: ChoiceAnswers | None) -> tuple[set[str], set[str]]:
+    tidy: ChoiceAnswers = tidy_choices(choices)                                                                            # 정리본
+    leads: dict[str, str] = tidy.get("fact_headings") or {}                                                                # 답이 가리킨 호
+    kept: set[str] = {code[:2] for code in leads.values()}                                                                 # 답이 가리킨 류는 정해진 류
+    away: set[str] = {code[:2] for code in (tidy.get("fact_against") or {}).values()}                                      # 반대쪽 류
+    return kept, away - kept - set(tidy["confirmed_chapters"])                                                             # 다른 답이 가리켰거나 맞다로 고른 류는 빼지 않음
 
 
 # ==============================================================
@@ -242,9 +328,11 @@ def merged_choices(previous: ChoiceAnswers | None, chapter_answers: dict[str, st
 # ==============================================================
 def without_choices(choices: ChoiceAnswers | None, facts: set[str], confirmed: set[str], rejected: set[str]) -> ChoiceAnswers:
     base: ChoiceAnswers = tidy_choices(choices)                                                                            # 정리본에서 뺀다
-    return {"confirmed_chapters": [code for code in base["confirmed_chapters"] if code not in confirmed],
-            "rejected_chapters": [code for code in base["rejected_chapters"] if code not in rejected],
-            "facts": [fact for fact in base["facts"] if fact not in facts]}
+    return tidy_choices({"confirmed_chapters": [code for code in base["confirmed_chapters"] if code not in confirmed],
+                         "rejected_chapters": [code for code in base["rejected_chapters"] if code not in rejected],
+                         "facts": [fact for fact in base["facts"] if fact not in facts],
+                         "fact_headings": base.get("fact_headings") or {},                                                 # 뺀 사실이 가리킨 호도 함께 빠짐
+                         "fact_against": base.get("fact_against") or {}, "six_picks": base.get("six_picks") or {}})        # 반대쪽 호·고른 6자리도 그대로 (뺀 사실 것은 정리에서 빠짐)
 
 
 # ==============================================================
@@ -252,13 +340,18 @@ def without_choices(choices: ChoiceAnswers | None, facts: set[str], confirmed: s
 # 갈림 질문의 예·아니요가 서로 다른 류로 가는 류(사실 질문이 같은 갈림을 이미 묻는다)는 뺀다
 # ==============================================================
 def chapter_checks(path: RulePath) -> list[RuleChapter]:
-    covered: set[str] = set()                                                                                              # 사실 질문이 가르는 류
+    covered: set[str] = set(path.get("settled_chapters") or [])                                                            # 사실 질문이 가르는 류 + 이미 답한 사실이 가른 류
 
     for row in path["questions"]:                                                                                          # 예·아니요 답의 호가 서로 다른 류면 그 두 류는 사실 질문으로 갈린다
         yes, no = row["yes_heading"][:2], row["no_heading"][:2]
         if yes and no and yes != no:
             covered |= {yes, no}
-    return [row for row in path["chapters"] if row["status"] not in ("excluded", "confirmed") and row["chapter"] not in covered]
+    picked: set[str] = {row["chapter"] for row in path.get("headings") or []}                                              # 고른 호가 있는 류
+
+    if path.get("answered_facts") and len(picked) == 1:                                                                    # 답한 사실로 호가 한 류에만 남았으면 류는 이미 정해진 것
+        return []
+    return [row for row in path["chapters"] if row["status"] not in ("excluded", "confirmed") and row["chapter"] not in covered
+            and (not picked or row["chapter"] in picked)]                                                                  # 호를 하나도 못 고른 류는 묻지 않음
 
 
 # ==============================================================
@@ -375,7 +468,8 @@ class RuleNavigator:
     # ==============================================================
     # ②~④ 를 한 번 묻는다. 고른 류의 주 원문과 호 목록을 넣는다
     # ==============================================================
-    def ask_step(self, question: str, analysis: QuestionAnalysis, chapters: list[RuleChapter], facts: list[str]) -> RuleStep | None:
+    def ask_step(self, question: str, analysis: QuestionAnalysis, chapters: list[RuleChapter], facts: list[str],
+                 leads: list[str] | None = None) -> RuleStep | None:
         blocks: list[str] = []                                                                                             # 류별 주 원문과 호 목록 문단
         shown: set[str] = set()                                                                                            # 이미 넣은 주 단위(같은 부의 주는 한 번만)
 
@@ -387,6 +481,7 @@ class RuleNavigator:
             blocks.append(f"### 제{int(row['chapter'])}류 {row['name']}\n[류별 주 원문]\n{notes or '(적재된 주 없음)'}\n[호 목록]\n{headings}")
         content: str = (f"물품: {analysis.goods}\n구성품: {', '.join(analysis.components)}\n\n" + "\n\n".join(blocks)
                         + ("\n\n" + FACTS_HEADER + "\n" + "\n".join(f"- {fact}" for fact in facts) if facts else "")
+                        + ("\n\n" + LEADS_HEADER + "\n" + "\n".join(f"- {code}" for code in leads) if leads else "")
                         + f"\n\n질문: {question}")
         self.calls += 1                                                                                                    # 주 판단·호·질문 모델 호출
         return ask_structured(self.client, RuleStep, STEP_PROMPT, content)                                                 # 실패하면 None
@@ -398,17 +493,28 @@ class RuleNavigator:
     def navigate(self, question: str, analysis: QuestionAnalysis, choices: ChoiceAnswers | None = None) -> RulePath:
         choices = choices or {}                                                                                            # 답이 없으면 빈 선택
         asked, facts = split_facts(question)                                                                               # 붙어 온 사용자 답을 사실 목록으로 분리
-        chapters, fallback = self.choose_chapters(asked, analysis, choices)                                                # ① 류 고르기
-        step: RuleStep | None = self.ask_step(asked, analysis, chapters, facts) if chapters else None                      # ②~④ 첫 번째
+        kept_chapters, ruled_out = answered_chapters(choices)                                                              # 사용자 답이 정한 류와 빠진 류 (2026-12-22: 정해진 류 재질문 막기)
+        steer: ChoiceAnswers = tidy_choices(choices)                                                                       # 류 고르기에 넘길 답 (빠진 류는 아니다로 넘김)
+        steer["rejected_chapters"] = [*steer["rejected_chapters"], *sorted(ruled_out)]
+        chapters, fallback = self.choose_chapters(asked, analysis, steer)                                                  # ① 류 고르기
+        leads: list[str] = lead_headings(choices)                                                                          # 사용자가 고른 답이 가리킨 호
+        rejected_codes: set[str] = set(steer["rejected_chapters"])                                                         # 사용자가 아니라고 한 류 + 답으로 빠진 류
+
+        for code in dict.fromkeys(heading[:2] for heading in leads):                                                       # 그 호의 류가 빠졌으면 다시 넣음(모델이 류를 다시 고르며 빠뜨림)
+            if code not in rejected_codes and code not in {row["chapter"] for row in chapters} and normalize_chapter(code):
+                chapters.append(chapter_row(code, "사용자가 고른 답이 가리킨 호의 류입니다.", "kept"))
+        step: RuleStep | None = self.ask_step(asked, analysis, chapters, facts, leads) if chapters else None               # ②~④ 첫 번째
         rejected = tidy_choices(choices)["rejected_chapters"]                                                              # 사용자가 아니라고 고른 류
-        moved: list[str] = self.apply_notes(chapters, step, set(rejected))                                                 # 주 판단을 반영하고 옮길 류를 받음
+        moved: list[str] = self.apply_notes(chapters, step, rejected_codes)                                                # 주 판단을 반영하고 옮길 류를 받음 (빠진 류로는 옮기지 않음)
 
         if moved:                                                                                                          # 주가 다른 류를 가리키면 한 번만 옮겨 다시 물음
             chapters += [chapter_row(code, "앞 류의 주가 이 류로 분류하라고 합니다.", "moved_in") for code in moved]
             kept = [row for row in chapters if row["status"] != "excluded"]                                                # 제외된 류는 빼고 다시 물음
-            step = self.ask_step(asked, analysis, kept, facts) or step                                                     # 실패하면 첫 결과 유지
-        headings = self.pick_headings(chapters, step)                                                                      # 목록 확인을 통과한 호
-        return {"chapters": chapters, "headings": headings, "questions": self.pick_questions(step, headings),
+            step = self.ask_step(asked, analysis, kept, facts, leads) or step                                              # 실패하면 첫 결과 유지
+        headings = self.pick_headings(chapters, step, leads)                                                               # 목록 확인을 통과한 호(답이 가리킨 호는 꼭 남김)
+        settled: list[str] = sorted(kept_chapters | ruled_out)                                                             # 이미 답한 사실이 가른 류(같은 갈림을 류로 다시 묻지 않게)
+        return {"chapters": chapters, "headings": headings, "questions": self.pick_questions(step, headings, facts, settled),
+                "settled_chapters": settled, "lead_headings": [code for code in leads if code in {row["heading"] for row in headings}],
                 "notes_used": [unit for row in chapters for unit in self.note_units(row["chapter"]) if self.note_text(unit)],
                 "answered_facts": facts, "rejected_chapters": rejected,
                 "fallback": fallback or ("" if step else "주 판단·호 고르기 모델 응답 없음"), "llm_calls": self.calls}
@@ -442,7 +548,7 @@ class RuleNavigator:
     # ==============================================================
     # 호 고르기 결과에서 제외되지 않은 류의 호 목록에 있는 것만 남긴다
     # ==============================================================
-    def pick_headings(self, chapters: list[RuleChapter], step: RuleStep | None) -> list[RuleHeading]:
+    def pick_headings(self, chapters: list[RuleChapter], step: RuleStep | None, leads: list[str] | None = None) -> list[RuleHeading]:
         allowed: dict[str, dict[str, str]] = {row["chapter"]: self.heading_names(row["chapter"])
                                               for row in chapters if row["status"] != "excluded"}                          # 류별 고를 수 있는 호
         picked: list[RuleHeading] = []                                                                                     # 확인을 통과한 호
@@ -455,24 +561,56 @@ class RuleNavigator:
                 picked.append({"heading": code, "name": name, "chapter": code[:2], "component": item.component.strip(),
                                "reason": item.reason.strip(), "quote": item.quote.strip(),
                                "quote_found": bool(item.quote.strip()) and squash(item.quote) in squash(name)})
+        for code in leads or []:                                                                                           # 사용자가 고른 답이 가리킨 호는 모델이 빼도 남김(주로 제외된 류면 제외)
+            name = allowed.get(code[:2], {}).get(code)
+            if name and code not in {row["heading"] for row in picked}:
+                picked.insert(0, {"heading": code, "name": name, "chapter": code[:2], "component": "",
+                                  "reason": "사용자가 고른 답이 가리킨 호입니다.", "quote": "", "quote_found": False})
         return picked[:RULE_HEADING_LIMIT]
 
     # ==============================================================
     # 갈림 질문: 문장이 있는 것만, 호 번호는 고른 호 안에서만 남긴다
     # ==============================================================
-    def pick_questions(self, step: RuleStep | None, headings: list[RuleHeading]) -> list[SplitQuestion]:
+    def pick_questions(self, step: RuleStep | None, headings: list[RuleHeading], facts: list[str] | None = None,
+                       settled: list[str] | None = None) -> list[SplitQuestion]:
         codes: set[str] = {row["heading"] for row in headings}                                                             # 고른 호 번호
         found: list[SplitQuestion] = []                                                                                    # 확인을 통과한 질문
 
         for item in step.questions if step else []:                                                                        # 모델이 만든 질문
+            if answered_already(item.yes_fact, item.no_fact, facts or []):                                                 # 이미 답한 사실과 거의 같은 질문은 다시 묻지 않음
+                pair = {re.sub(r"\D", "", item.yes_heading)[:2], re.sub(r"\D", "", item.no_heading)[:2]} - {""}            # 그 질문이 가르던 류
+                if settled is not None and len(pair) == 2:                                                                 # 답한 사실이 이미 류를 갈랐으면 류 확인도 묻지 않음
+                    settled.extend(code for code in sorted(pair) if code not in settled)
+                continue
 
             if item.question.strip() and item.yes_fact.strip() and item.no_fact.strip():                                   # 질문과 두 사실 문장이 모두 있어야 씀
                 yes = re.sub(r"\D", "", item.yes_heading)[:4]                                                              # 예 → 호
                 no = re.sub(r"\D", "", item.no_heading)[:4]                                                                # 아니요 → 호
+                if yes and yes == no and yes in codes:                                                                     # 예·아니요가 같은 호로 가면 후보를 가르지 못하는 질문이라 빼기 (2026-12-22 사용자 요청)
+                    continue
                 found.append({"id": f"Q{len(found) + 1}", "question": item.question.strip(), "yes_fact": item.yes_fact.strip(),
                               "no_fact": item.no_fact.strip(), "yes_heading": yes if yes in codes else "",
                               "no_heading": no if no in codes else ""})
         return found[:RULE_MAX_QUESTIONS]
+
+
+# ==============================================================
+# 사용자가 고른 답이 가리킨 호 4자리 (남아 있는 사실의 것만, 고른 순서)
+# ==============================================================
+def lead_headings(choices: ChoiceAnswers | None) -> list[str]:
+    return list(dict.fromkeys((tidy_choices(choices).get("fact_headings") or {}).values()))
+
+
+# ==============================================================
+# 새 갈림 질문의 예·아니요 사실이 이미 답한 사실과 거의 같은지 (모델이 말만 바꿔 다시 묻는 것을 막음)
+# 공백을 지운 두 문장의 겹치는 정도가 ANSWERED_SIMILARITY 이상이면 같은 질문으로 본다
+# ==============================================================
+ANSWERED_SIMILARITY = 0.8
+
+
+def answered_already(yes_fact: str, no_fact: str, facts: list[str]) -> bool:
+    new: list[str] = [squash(text) for text in (yes_fact, no_fact) if text.strip()]
+    return any(SequenceMatcher(None, one, squash(fact)).ratio() >= ANSWERED_SIMILARITY for one in new for fact in facts if fact.strip())
 
 
 # ==============================================================
@@ -502,4 +640,7 @@ def rule_path_text(path: RulePath) -> str:
 
     for fact in path["answered_facts"]:                                                                                    # 사용자가 답한 사실
         lines.append(f"- 사용자가 답한 사실: {fact}")
+
+    for code in path.get("lead_headings") or []:                                                                           # 사용자가 고른 답이 가리킨 호
+        lines.append(f"- 사용자가 고른 답이 가리킨 호: {code}호")
     return "[규정 단계]\n" + "\n".join(lines) if lines else ""

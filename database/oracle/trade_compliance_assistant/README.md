@@ -23,3 +23,7 @@
 ## 이전 설계의 파일 (현행 구조에는 쓰지 않는다)
 
 `02_create_tables.sql` 은 이전 `TC_` 모델용이고, `06`~`09`, `12` 는 그 다음 설계 단계(테이블 32개)의 것이다. 현행 구조는 `90` 이 정의한다.
+
+## 150~154 세관장 확인 요건 (2026-12-22 작성, 2차 키 승계 구조, 미실행)
+
+전략물자(`TCA_STRATEGIC_CONTROL` → `TCA_STRATEGIC_LINK` → `TCA_STRATEGIC_LINK_EVD`)와 같은 구조다. 150 은 `TCA_CSTM_CFRM`(요건 기준, 시퀀스 `SEQ_TCA_CSTM_CFRM` 하나)·`TCA_CSTM_CFRM_LINK`(TCA_HS_CD 키 + 기준 ID + 적용 시작일)·`TCA_CSTM_CFRM_CHK`(TCA_HS_CD 키 + 수출입 구분)·`TCA_CSTM_CFRM_EVD`(연결 키 + 원천 파일·시트·행 번호, 응답 8항목 원문)와 일반 인덱스 9개·코멘트를 만든다. 물리 PK·FK·CHECK 는 사용자 결정으로 두지 않는다(논리 키는 파일 주석). 153 은 출처 행·이용 조건 1번·공통코드 그룹 4개(`IMEX`·`CFRM_LAW`·`CFRM_AGNC`·`CFRM_SRC_KIND`)·원천 파일 코드(`JSONL`·`OPEN_API`)를 넣는다(COMMIT 없음). 154 는 1차 구조(옛 표 2개·시퀀스 2개)를 지우며 `load_customs_confirm.py --drop-old --execute` 로만 돌린다(1차 표인지 칸으로 확인). 적재는 `tools/data_pipeline/load_customs_confirm.py --execute`, 검증은 151, 되돌리기는 152(별도 승인). 절차는 [수입 요건 수집·적재 안내](../../../src/trade_compliance_assistant/docs/04_실행가이드/수입요건_수집_PC_실행.md).

@@ -51,7 +51,7 @@ def decide(state: TradeState) -> SupervisorUpdate:
     plan: SearchPlan = state["plan"]                                                                       # Planner가 만든 검색·관세 조회·후보 선택 플래그를 이후 분기에서 재사용
 
     if plan["search"] and state.get("evidence") is None:                                                   # 검색이 필요할 때 먼저 실행하고 빈 목록은 검색 완료 결과로 인식
-        return send("retrieval_agent", "결정 사례·해석 규정 근거가 필요함")                                              # None은 아직 미실행이므로 사례·규정 검색 Agent를 배정
+        return send("retrieval_agent", "관세청 분류 고시·해석 규정 근거가 필요함")                                              # None은 아직 미실행이므로 사례·규정 검색 Agent를 배정
 
     if plan["graph"] and state.get("graph") is None:                                                       # Oracle 검색이 끝났거나 계획에 없고 요청한 관계 탐색이 아직 실행되지 않은 경우
         return send("graph_agent", f"관계 탐색이 필요함: {', '.join(plan['graph'])}")                              # 계획에 담긴 탐색 ID를 배정 사유로 기록하고 Graph Agent 실행

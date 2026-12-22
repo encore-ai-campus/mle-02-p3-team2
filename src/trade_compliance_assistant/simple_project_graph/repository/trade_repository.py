@@ -426,6 +426,34 @@ class TradeRepository:
         return self.select("select_hs_headings", {"artifact_ids": policy.allowed(HS_CODE, SQL_PATH, RAG_PATH),                                              # 정책 허용 품명 파일
                                                   "as_of_date": as_of or today_text()})
 
+    # ==============================================================
+    # HS 6자리 아래 한국 10자리 세번과 품명 (HS_CODE 정책이 허용한 원천, 기준일 판본 하나)
+    # 반환 {HS 6자리: [{"code": 10자리, "name": 품명}]}. 그래프에 없는 6자리는 빈 목록
+    # ==============================================================
+    def national_codes(self, policy: DataUsagePolicy, hs6_codes: list[str], as_of: str | None = None) -> dict[str, list[dict]]:
+        codes: list[str] = list(dict.fromkeys(code for code in hs6_codes if len(code) == 6))                                                                # 6자리만, 순서 유지·중복 제거
+        found: dict[str, list[dict]] = {code: [] for code in codes}                                                                                         # 6자리마다 빈 목록으로 시작
+        if not codes:                                                                                                                                       # 조회할 번호가 없으면
+            return found                                                                                                                                    # Neo4j 를 부르지 않고 반환
+        for row in self.select("select_national_codes", {"artifact_ids": policy.allowed(HS_CODE, SQL_PATH, RAG_PATH), "hs6_codes": codes,                   # 정책 허용 품명 파일·6자리 목록
+                                                         "as_of_date": as_of or today_text()}):
+            found.setdefault(row["hs6"], []).append({"code": row["hs_code"], "name": row["name_ko"] or ""})                                                 # 6자리별로 {10자리, 품명} 누적
+        return found                                                                                                                                        # {hs6: [{code, name}]}
+
+    # ==============================================================
+    # 호(4자리) 아래 한국 HSK 6자리와 품명·5자리 묶음 이름 (HS_CODE 정책이 허용한 원천, 기준일 판본 하나)
+    # 반환 {호 4자리: [{"code": 6자리, "name": 품명, "group": 5자리 묶음 이름 또는 ""}]}
+    # ==============================================================
+    def heading_sixes(self, policy: DataUsagePolicy, headings: list[str], as_of: str | None = None) -> dict[str, list[dict]]:
+        codes: list[str] = list(dict.fromkeys(code for code in headings if len(code) == 4))                                                                 # 4자리만, 순서 유지·중복 제거
+        found: dict[str, list[dict]] = {code: [] for code in codes}                                                                                         # 호마다 빈 목록으로 시작
+        if not codes:                                                                                                                                       # 조회할 호가 없으면
+            return found                                                                                                                                    # Neo4j 를 부르지 않고 반환
+        for row in self.select("select_heading_sixes", {"artifact_ids": policy.allowed(HS_CODE, SQL_PATH, RAG_PATH), "headings": codes,                     # 정책 허용 품명 파일·호 목록
+                                                        "as_of_date": as_of or today_text()}):
+            found.setdefault(row["heading"], []).append({"code": row["hs6"], "name": row["name_ko"] or "", "group": row["group_name_ko"] or ""})            # 호별로 {6자리, 품명, 묶음 이름} 누적
+        return found                                                                                                                                        # {호: [{code, name, group}]}
+
     def fused_chunks(self, policy: DataUsagePolicy, vector: list[float], keyword_ids: dict[str, list[str]], search_count: int,
                      limit: int) -> dict[str, list[dict]]:
         """종류별 통합 검색 결과 {문서 종류: [{chunk_id, vector_rank, keyword_rank, similarity, rrf_score, final_rank}]}.
@@ -548,6 +576,14 @@ class TradeRepository:
 
     # ==============================================================
     # 관세율: 세번 노드의 JSON 속성을 정확 조회하고 유효기간·적용 조건은 여기서 판정
+    # 세관장 확인 대상(수입 요건)을 HS 6자리 앞자리로 읽는다. imex 는 수집 때 넘긴 수출입 구분 코드(기본 2)
+    # 반환 {HS 6자리: {"checked": 조회한 10자리 번호 수, "items": 요건 행 목록}}. 노드가 없으면 checked 0
+    # ==============================================================
+    def customs_confirm(self, hs6_codes: list[str], imex: str = "2") -> dict[str, dict]:
+        rows = self.select("select_customs_confirm", {"hs6_codes": list(dict.fromkeys(hs6_codes)), "imex": imex})
+        return {row["hs6"]: {"checked": row["checked"], "items": [item for item in row["items"] if item.get("hs_cd")]} for row in rows}
+
+    # ==============================================================
     # 반환 {(관세 영역, HS 6자리): 세율 행 목록}. 구성 요소는 각 행의 components 에 모은다.
     # as_of(YYYYMMDD)는 유효기간을 평가할 날짜이며 없으면 조회 당일이다. 원천 자료 기준일과 다른 의미다.
     # ==============================================================

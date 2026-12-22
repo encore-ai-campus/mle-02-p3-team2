@@ -50,7 +50,7 @@ def decide(state: TradeState) -> SupervisorUpdate:
     plan: SearchPlan = state["plan"]                                                                       # Planner가 만든 검색·관세 조회·후보 선택 플래그를 이후 분기에서 재사용
 
     if plan["search"] and state.get("evidence") is None:                                                   # 검색 완료 후 evidence가 빈 목록이어도 여기서는 다시 실행하지 않음
-        return send("retrieval_agent", "결정 사례·해석 규정 근거가 필요함")                                              # None은 아직 미실행이므로 사례·규정 검색 Agent를 배정
+        return send("retrieval_agent", "관세청 분류 고시·해석 규정 근거가 필요함")                                              # None은 아직 미실행이므로 사례·규정 검색 Agent를 배정
 
     if plan.get("rule_navigation") and state.get("rule_path") is None:                                     # 근거 검색 뒤, 후보 번호를 만들기 전에 규정 단계를 한 번 실행
         return send("rule_agent", "규정 단계(류 → 주 → 호)로 후보와 갈림 질문을 만듦")                                       # 사례가 없어도 관세율표 규정으로 후보를 좁힌다
