@@ -1,6 +1,6 @@
 # simple 데이터 조회 설계 (Oracle 기본형 RAG)
 
-`simple` 패키지의 데이터 조회를 **한눈에** 보는 문서다. 호출 구조, 실행 순서 전체 표, 초기화와 캐시, 조회 흐름 그림, 사용하는 테이블·그래프 모형을 담았다. 쿼리마다 언제·목적·입력 값·원문은 [simple 데이터 조회 상세설계](simple_데이터_조회_상세설계.md)에 있다.
+`simple` 패키지의 데이터 조회를 **한눈에** 보는 문서예요. 호출 구조, 실행 순서 전체 표, 초기화와 캐시, 조회 흐름 그림, 사용하는 테이블·그래프 모형을 담았어요. 쿼리마다 언제·목적·입력 값·원문은 [simple 데이터 조회 상세설계](simple_데이터_조회_상세설계.md)에 있어요.
 
 문서 목차: [쿼리 상세 (상세설계)](simple_데이터_조회_상세설계.md) · [종합 안내](../데이터_조회_상세설계.md) · [simple LangGraph 요약 흐름도](simple_LangGraph_요약흐름도.md) · [LangGraph 상세 흐름도](simple_LangGraph_상세흐름도.md) · [실제 값 실행 쿼리 파일](실행쿼리/) · [README](../../README.md) · [Oracle RAG 설계](../Oracle_RAG_설계.md) · [Multi-Agent 설계](../Multi-Agent_설계.md) · [Oracle 테이블 정의서](../../03_데이터베이스/Oracle_테이블_정의서.md) · [평가 검증결과](../../05_평가/평가_검증결과.md)
 
@@ -47,7 +47,7 @@ flowchart TD
 
 ### 1.2 실행 순서 전체 표
 
-[소스] 기준의 호출 순서다. **구분**은 초기화(프로세스에서 한 번 또는 캐시가 무효일 때), 화면(Streamlit 화면을 그릴 때), 요청별(질문마다 항상), 조건부(질문 내용에 따라)로 나눴다.
+[소스] 기준의 호출 순서예요. **구분**은 초기화(프로세스에서 한 번 또는 캐시가 무효일 때), 화면(Streamlit 화면을 그릴 때), 요청별(질문마다 항상), 조건부(질문 내용에 따라)로 나눴어요.
 
 | 순서 | 구분 | 쿼리 | 실행 조건 | 상세 |
 | --- | --- | --- | --- | --- |
@@ -70,10 +70,10 @@ flowchart TD
 | R-9 | 조건부 | `select_tariff_artifacts` → `select_rates` | `plan.tariff`이고 수입국·HS 대상이 있으며 제한되지 않은 영역이 있을 때 | [3.7](simple_데이터_조회_상세설계.md#37-select_tariff_artifacts-관세-영역별-관세율-원천-파일), [3.12](simple_데이터_조회_상세설계.md#312-select_rates-관세율) |
 | R-10 | 요청별 | `select_usage_policy` | 질문마다 (처리 중 정책이 바뀌었는지 서명 비교) | [3.4](simple_데이터_조회_상세설계.md#34-select_usage_policy-원천-파일별-사용-판정) |
 
-- **요청당 `select_usage_policy`는 3회**(R-1, R-2, R-10)다 [소스]. 같은 요청을 실행한 `simple`의 기록은 없다(**미확인**). [로그 12-17]은 당시 `simple_project`의 Controller라 2회였다.
-- 규정 단계 `rule_agent`(2026-12-21 `e900485`, 환경변수 `TRADE_RULE_NAVIGATION=0`이면 끔)는 **새 SQL이 없다.** 호 이름은 I-6 `select_hs_headings`로 읽어 둔 품명 행에서, 부·류의 주 원문은 I-5 `select_chunks`로 읽어 둔 규정 청크에서 가져온다. 그래서 위 표의 순서·횟수는 규정 단계를 켜도 같다. 후보 풀이 바뀌는 점은 [상세설계 5.4](simple_데이터_조회_상세설계.md#54-hs-후보-풀과-관세율-대상)에 있다.
-- `answer_agent`·`code_check`는 DB를 조회하지 않는다. 출처 표시(`repository.source()`)와 영역 이름(`repository.territories`)은 I-2·I-3 캐시를 쓴다.
-- 계획에 따라 거치는 Agent가 다르다. 관세율만 묻는 HS 번호 질문은 R-5~R-8이 없고, 분류만 묻는 질문은 R-4·R-9가 없다.
+- **요청당 `select_usage_policy`는 3회**(R-1, R-2, R-10)다 [소스]. 같은 요청을 실행한 `simple`의 기록은 없어요(**미확인**). [로그 12-17]은 당시 `simple_project`의 Controller라 2회였어요.
+- 규정 단계 `rule_agent`(2026-12-21 `e900485`, 환경변수 `TRADE_RULE_NAVIGATION=0`이면 끔)는 **새 SQL이 없어요.** 호 이름은 I-6 `select_hs_headings`로 읽어 둔 품명 행에서, 부·류의 주 원문은 I-5 `select_chunks`로 읽어 둔 규정 청크에서 가져와요. 그래서 위 표의 순서·횟수는 규정 단계를 켜도 같아요. 후보 풀이 바뀌는 점은 [상세설계 5.4](simple_데이터_조회_상세설계.md#54-hs-후보-풀과-관세율-대상)에 있어요.
+- `answer_agent`·`code_check`는 DB를 조회하지 않아요. 출처 표시(`repository.source()`)와 영역 이름(`repository.territories`)은 I-2·I-3 캐시를 써요.
+- 계획에 따라 거치는 Agent가 달라요. 관세율만 묻는 HS 번호 질문은 R-5~R-8이 없고, 분류만 묻는 질문은 R-4·R-9가 없어요.
 
 ### 1.3 초기화와 캐시
 
@@ -83,12 +83,12 @@ flowchart TD
 | Oracle 세션 | `TradeRepository._session` | `select_schema_check`(확인용) | `close()` 전까지 |
 | 관세 영역 이름 | `TradeRepository.territories` `@cached_property` | `select_territories` | 프로세스 수명(무효화 없음) |
 | 출처 표시 정보 | `TradeRepository.sources` `@cached_property` | `select_sources` | 프로세스 수명(무효화 없음) |
-| 검색 코퍼스(청크·품명·BM25 색인 2개) | 모듈 변수 `CORPUS["oracle"]` | `select_chunks`, `select_hs_headings` | 키 (정책 서명, 조회 당일)가 바뀌면 다시 만든다 |
+| 검색 코퍼스(청크·품명·BM25 색인 2개) | 모듈 변수 `CORPUS["oracle"]` | `select_chunks`, `select_hs_headings` | 키 (정책 서명, 조회 당일)가 바뀌면 다시 만들어요 |
 | 이용 정책 | `TradeSearchService._policy` | `select_usage_policy` | 요청 하나(서비스 객체 수명) |
 | 관세율 조회 결과 | `TradeSearchService._last_rates` | `select_tariff_artifacts` + `select_rates` | 요청 하나. 정책 서명·영역·HS·기준일이 같을 때만 재사용 |
 
-- 화면 앱은 시작할 때 `warm_up()`이 백그라운드 스레드에서 `shared_resources()`를 실행해 I-1~I-6을 미리 한다. CLI는 첫 질문의 `shared_resources()`에서 한다.
-- `shared_resources()`는 `RESOURCE_LOCK` 안에서 실행되고 질문마다 호출된다. 캐시가 있으면 I-2·I-3·I-5·I-6은 다시 실행되지 않지만, 코퍼스 키를 확인하려고 임시 서비스가 정책을 읽어 R-1이 생긴다.
+- 화면 앱은 시작할 때 `warm_up()`이 백그라운드 스레드에서 `shared_resources()`를 실행해 I-1~I-6을 미리 해요. CLI는 첫 질문의 `shared_resources()`에서 해요.
+- `shared_resources()`는 `RESOURCE_LOCK` 안에서 실행되고 질문마다 호출돼요. 캐시가 있으면 I-2·I-3·I-5·I-6은 다시 실행되지 않지만, 코퍼스 키를 확인하려고 임시 서비스가 정책을 읽어 R-1이 생겨요.
 
 ### 1.4 조회 흐름 그림
 
@@ -131,7 +131,7 @@ flowchart LR
 
 #### 그림 색상 범례
 
-그림의 색상 의미는 프로젝트 문서 공통이다([README 범례](../../README.md#핵심-구성도)): 보라 Controller·화면 / 노랑 Supervisor·Planner / 파랑 업무 Agent / 초록 검색 기술·Repository / 빨강 Guardrails·Verification / 남색 데이터베이스(테이블) / 회색 외부 서비스·도구. 점선은 조건부·선택이다.
+그림의 색상 의미는 프로젝트 문서 공통이에요([README 범례](../../README.md#핵심-구성도)): 보라 Controller·화면 / 노랑 Supervisor·Planner / 파랑 업무 Agent / 초록 검색 기술·Repository / 빨강 Guardrails·Verification / 남색 데이터베이스(테이블) / 회색 외부 서비스·도구. 점선은 조건부·선택이에요.
 
 ## 2. 패키지 개요와 사용 테이블
 
@@ -140,18 +140,18 @@ flowchart LR
 | 조회 패턴 | Oracle **분리 SQL** 기반 RAG(기준 모델) |
 | 진입점 | 화면 [`view/streamlit_app.py`](../../../simple/view/streamlit_app.py), CLI [`main.py`](../../../simple/main.py) → `answer_trade_question()` → `TradeController.run` |
 | Agent 순서 | `supervisor` ⇄ `planner` → `retrieval_agent` → `rule_agent` → `data_agent` → `answer_agent` → `code_check` (질문에 따라 일부만 실행, 각 Agent는 요청당 많아야 1회. `rule_agent`는 HS 번호 없는 분류·관세 질문에서만) |
-| DB 세션 | `TradeRepository` 하나를 프로세스가 공유한다(`create_resources()`의 `lru_cache`). Common `OracleDbSession`, `read_only=True`, `ADMIN` 거부, 접속 계정 확인 |
-| 키워드 검색(BM25) | **Python 메모리**(`Corpus`, Kiwi + `BM25Okapi`). SQL은 색인 재료(`select_chunks`, `select_hs_headings`)만 읽는다 |
+| DB 세션 | `TradeRepository` 하나를 프로세스가 공유해요(`create_resources()`의 `lru_cache`). Common `OracleDbSession`, `read_only=True`, `ADMIN` 거부, 접속 계정 확인 |
+| 키워드 검색(BM25) | **Python 메모리**(`Corpus`, Kiwi + `BM25Okapi`). SQL은 색인 재료(`select_chunks`, `select_hs_headings`)만 읽어요 |
 | 벡터 검색 | **Oracle SQL** `VECTOR_DISTANCE(..., COSINE)` (`select_chunks_by_vector`, 문서 종류마다 1회) |
 | 순위 결합(RRF) | **Python 메모리**(`rrf_fusion`) |
 | 결정 원문·품목 | SQL 2회(`select_decisions`, `select_decision_items`) |
 | 관세율 | SQL `select_rates`(JOIN, 날짜·협정 조건은 `WHERE`) |
 | 결정 사이 관계 탐색 | **없음** |
-| LLM 역할 | 질문 분석, 규정 단계(류 고르기, 주·호·갈림 질문), HS 후보 선택(후보 풀 안에서만), 답변 작성, 이어서 답할 때 입력창 말 나누기(입력이 있을 때만). **LLM은 SQL을 만들지 않고** 고정 문장에 값만 바인드한다 |
+| LLM 역할 | 질문 분석, 규정 단계(류 고르기, 주·호·갈림 질문), HS 후보 선택(후보 풀 안에서만), 답변 작성, 이어서 답할 때 입력창 말 나누기(입력이 있을 때만). **LLM은 SQL을 만들지 않고** 고정 문장에 값만 바인드해요 |
 
 ### 2.1 사용 테이블과 역할
 
-조회 SQL 12개가 읽는 업무 테이블 17개와 데이터 사전 1개(`ALL_TABLES`)다. 업무 테이블은 모두 스키마 `TRADE_COMPLIANCE_ASSISTANT` 소유이며 앱은 읽기 전용으로 접근한다. PK는 현행 스키마 기준이다.
+조회 SQL 12개가 읽는 업무 테이블 17개와 데이터 사전 1개(`ALL_TABLES`)예요. 업무 테이블은 모두 스키마 `TRADE_COMPLIANCE_ASSISTANT` 소유이며 앱은 읽기 전용으로 접근해요. PK는 현행 스키마 기준이에요.
 
 | 테이블 | 한글 역할 | PK | 이 조회에서 쓰는 주요 컬럼 |
 |---|---|---|---|
@@ -173,9 +173,9 @@ flowchart LR
 | `TCA_TARIFF_COMPONENT` | 세율의 구성 요소(종가·종량 등) | `TARIFF_ENTRY_ID, COMPONENT_NO` | `COMPONENT_KIND`, `RATE_PERCENT`, `UNIT_AMT`, `CURRENCY_CD`, `QTY_UNIT` |
 | `TCA_CMN_CD` | 공통코드 이름(세율 구분·용도 부호) | `CMN_CD_GRP_ID, CMN_CD` | 그룹 `TARIFF_RATE_KIND`, `KR_USAGE_RATE`의 `CMN_CD_NM` |
 
-- `TCA_DATA_USAGE`는 [현행 스키마](../../03_데이터베이스/Oracle_현행_스키마.md)의 업무 테이블 31개 표에 없다. DDL(`139_proposed_data_usage_ddl.sql`)로 만든 사용 정책 이력 테이블이며 [로그 12-17]에서 32행을 읽었다.
-- 규모(2026-12-15 현행 스키마 기록): `TCA_DOC_SEM_CHUNK` 887행, `TCA_CLSF_DCSN` 685행, `TCA_TARIFF_ENTRY` 674,545행. 이후 외국 관세율 정리로 `TCA_TARIFF_ENTRY`는 [실측 12-19]에 425,049행이었다(종합 안내 5절).
-- 물리 FK는 **0개**이며 아래 그림의 컬럼 일치로 잇는 논리 관계다([논리관계 정의서](../../03_데이터베이스/Oracle_논리관계_정의서.md)).
+- `TCA_DATA_USAGE`는 [현행 스키마](../../03_데이터베이스/Oracle_현행_스키마.md)의 업무 테이블 31개 표에 없어요. DDL(`139_proposed_data_usage_ddl.sql`)로 만든 사용 정책 이력 테이블이며 [로그 12-17]에서 32행을 읽었어요.
+- 규모(2026-12-15 현행 스키마 기록): `TCA_DOC_SEM_CHUNK` 887행, `TCA_CLSF_DCSN` 685행, `TCA_TARIFF_ENTRY` 674,545행. 이후 외국 관세율 정리로 `TCA_TARIFF_ENTRY`는 [실측 12-19]에 425,049행이었어요(종합 안내 5절).
+- 물리 FK는 **0개**이며 아래 그림의 컬럼 일치로 잇는 논리 관계예요([논리관계 정의서](../../03_데이터베이스/Oracle_논리관계_정의서.md)).
 
 ### 2.2 테이블 연결 조건
 
@@ -201,8 +201,8 @@ flowchart LR
     classDef db fill:#cbd5f3,stroke:#3f51a8,color:#121a45
 ```
 
-- `TCA_DOC_LOC`은 같은 SQL에서 세 번 쓰인다. 청크의 **첫 위치**(`FIRST_LOC_NO`), **끝 위치**(`LAST_LOC_NO`), 청크가 속한 **최상위 단위**(`LOC_KIND`가 `SECTION`·`ARTICLE`이고 `PARENT_LOC_NO`가 없으며 청크 `START_OFFSET`을 포함하는 위치)다. 최상위 위치가 결정 연번 단위이면 `TCA_CLSF_DCSN_EVD`(`EVD_ROLE = 'DECISION_TEXT'`)로 결정 ID를 얻는다(점선).
-- 허용 원천 필터는 `TCA_DOC_LOC.SOURCE_ARTIFACT_ID IN (...)` 한 곳이다(5.1절).
+- `TCA_DOC_LOC`은 같은 SQL에서 세 번 쓰여요. 청크의 **첫 위치**(`FIRST_LOC_NO`), **끝 위치**(`LAST_LOC_NO`), 청크가 속한 **최상위 단위**(`LOC_KIND`가 `SECTION`·`ARTICLE`이고 `PARENT_LOC_NO`가 없으며 청크 `START_OFFSET`을 포함하는 위치)예요. 최상위 위치가 결정 연번 단위이면 `TCA_CLSF_DCSN_EVD`(`EVD_ROLE = 'DECISION_TEXT'`)로 결정 ID를 얻어요(점선).
+- 허용 원천 필터는 `TCA_DOC_LOC.SOURCE_ARTIFACT_ID IN (...)` 한 곳이에요(5.1절).
 
 **관세율 조회(`select_rates`)**
 
@@ -226,8 +226,8 @@ flowchart LR
     classDef db fill:#cbd5f3,stroke:#3f51a8,color:#121a45
 ```
 
-- 실선은 필수 JOIN, 점선은 `LEFT JOIN` 또는 `EXISTS`(없어도 세율 행은 나온다)이다.
-- 품명 조회(`select_hs_headings`)는 `TCA_HS_CD_EVD`(허용 원천) → `TCA_HS_EDITION`(`SCHEME_CD = 'KOREAN_HSK'`, 기준일을 포함하는 판본 하나, 없으면 가장 최근 판본) → `TCA_HS_CD`(6자리)로 이어지고, 같은 테이블의 앞 4자리 코드(`SUBSTR(C.HS_CD, 1, 4)`)를 **상위 호 품명**으로 `LEFT JOIN`한다.
+- 실선은 필수 JOIN, 점선은 `LEFT JOIN` 또는 `EXISTS`(없어도 세율 행은 나와요)예요.
+- 품명 조회(`select_hs_headings`)는 `TCA_HS_CD_EVD`(허용 원천) → `TCA_HS_EDITION`(`SCHEME_CD = 'KOREAN_HSK'`, 기준일을 포함하는 판본 하나, 없으면 가장 최근 판본) → `TCA_HS_CD`(6자리)로 이어지고, 같은 테이블의 앞 4자리 코드(`SUBSTR(C.HS_CD, 1, 4)`)를 **상위 호 품명**으로 `LEFT JOIN`해요.
 
 ---
 

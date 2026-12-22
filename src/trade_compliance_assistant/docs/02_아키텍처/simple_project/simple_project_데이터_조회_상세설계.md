@@ -1,12 +1,12 @@
 # simple_project 데이터 조회 상세설계 (Oracle 통합 SQL 실전형)
 
-`simple_project` 패키지가 질문 하나를 처리할 때 **어떤 SQL을, 어떤 순서로, 어떤 조건과 값으로 실행하는지**를 최종 소스 기준으로 설명한다. 이 패키지는 Oracle 23ai 위에서 검색·근거 결정·정책 조회를 묶음 SQL로 처리하는 **실전형**이다. 질문 하나에서 데이터를 많이 읽는 큰 쿼리는 묶음 A `select_plan_bundle`(정책 + 관세율 원천), 묶음 B `select_search_bundle`(검색 + 근거 결정 고르기 + 결정 원문), 관세율 `select_rates` 세 개이고, 요청 끝에 정책 확인 `select_usage_policy`가 한 번 더 돈다. 질문 유형에 따라 필요 없는 쿼리는 건너뛴다(1.2절). 네 패키지의 간략한 비교는 [데이터 조회 상세설계 종합 안내](../데이터_조회_상세설계.md)에 있다.
+`simple_project` 패키지가 질문 하나를 처리할 때 **어떤 SQL을, 어떤 순서로, 어떤 조건과 값으로 실행하는지**를 최종 소스 기준으로 설명해요. 이 패키지는 Oracle 23ai 위에서 검색·근거 결정·정책 조회를 묶음 SQL로 처리하는 **실전형**이에요. 질문 하나에서 데이터를 많이 읽는 큰 쿼리는 묶음 A `select_plan_bundle`(정책 + 관세율 원천), 묶음 B `select_search_bundle`(검색 + 근거 결정 고르기 + 결정 원문), 관세율 `select_rates` 세 개이고, 요청 끝에 정책 확인 `select_usage_policy`가 한 번 더 돌아요. 질문 유형에 따라 필요 없는 쿼리는 건너뛰어요(1.2절). 네 패키지의 간략한 비교는 [데이터 조회 상세설계 종합 안내](../데이터_조회_상세설계.md)에 있어요.
 
 문서 목차: [한눈에 보기 (데이터 조회 설계)](simple_project_데이터_조회_설계.md) · [종합 안내](../데이터_조회_상세설계.md) · [simple_project LangGraph 요약 흐름도](simple_project_LangGraph_요약흐름도.md) · [LangGraph 상세 흐름도](simple_project_LangGraph_상세흐름도.md) · [실제 값 실행 쿼리 파일](실행쿼리/) · [실행 결과 파일](실행결과/) · [README](../../README.md) · [Oracle RAG 설계](../Oracle_RAG_설계.md) · [Multi-Agent 설계](../Multi-Agent_설계.md) · [Guardrails·Verification 설계](../Guardrails_Verification_설계.md) · [Oracle 테이블 정의서](../../03_데이터베이스/Oracle_테이블_정의서.md) · [통합 쿼리 전후 비교](../../05_평가/검색_성능_비교/통합쿼리_전후_비교.md)
 
-> **최적화 이력.** 1차(2026-12-19, `c8d054b`)에서 벡터 검색·RRF·상위 후보 선정을 SQL 한 문장(`select_fused_chunks`)으로, 결정 원문과 번호 항목을 한 문장(`select_decisions`)으로 합쳤다. 2차(2026-12-20, `12f5fe6`)에서 요청 시작의 정책·관세율 원천을 묶음 A로, 검색·근거 결정 고르기·결정 원문을 묶음 B로 합쳤다. 두 단계의 실측은 따로 쟀으며 합산하지 않는다(1.7절).
+> **최적화 이력.** 1차(2026-12-19, `c8d054b`)에서 벡터 검색·RRF·상위 후보 선정을 SQL 한 문장(`select_fused_chunks`)으로, 결정 원문과 번호 항목을 한 문장(`select_decisions`)으로 합쳤어요. 2차(2026-12-20, `12f5fe6`)에서 요청 시작의 정책·관세율 원천을 묶음 A로, 검색·근거 결정 고르기·결정 원문을 묶음 B로 합쳤어요. 두 단계의 실측은 따로 쟀으며 합산하지 않아요(1.7절).
 
-> 쿼리마다 **실행 순서 → 실행 시점·조건 → 호출 클래스·메서드 → 조회 목적 → 입력 파라미터 → 파라미터 SQL 원문 → 복사 실행용 쿼리 → 반환 구조 → 실제 실행 결과 → 다음 단계로 넘기는 값** 순서로 적었다. 파라미터 SQL 원문은 `simple_project/repository/trade_repository.sql`의 해당 문장을 주석까지 그대로 옮겼다. 복사 실행용 쿼리는 [실행쿼리](실행쿼리/)의 파일이며, 값을 줄인 문장은 복사 실행용이라고 부르지 않는다.
+> 쿼리마다 **실행 순서 → 실행 시점·조건 → 호출 클래스·메서드 → 조회 목적 → 입력 파라미터 → 파라미터 SQL 원문 → 복사 실행용 쿼리 → 반환 구조 → 실제 실행 결과 → 다음 단계로 넘기는 값** 순서로 적었어요. 파라미터 SQL 원문은 `simple_project/repository/trade_repository.sql`의 해당 문장을 주석까지 그대로 옮겼어요. 복사 실행용 쿼리는 [실행쿼리](실행쿼리/)의 파일이며, 값을 줄인 문장은 복사 실행용이라고 부르지 않아요.
 
 ## 목차
 
@@ -20,24 +20,24 @@
 - [8. 근거 표기와 검증](#8-근거-표기와-검증)
 - [9. 관련 문서](#9-관련-문서)
 
-> 1절 한눈에 보기와 2절 패키지 개요는 [simple_project 데이터 조회 설계](simple_project_데이터_조회_설계.md)로 옮겼다(2026-12-20). 이 문서는 3절 쿼리 상세부터다.
+> 1절 한눈에 보기와 2절 패키지 개요는 [simple_project 데이터 조회 설계](simple_project_데이터_조회_설계.md)로 옮겼어요(2026-12-20). 이 문서는 3절 쿼리 상세부터예요.
 
 ## 3. 쿼리 상세
 
-쿼리를 실행 시점별로 나눠 실제 실행 순서대로 적었다. 실행 순서 번호 I-·R-는 [1.4절](simple_project_데이터_조회_설계.md#14-실행-순서-전체-표)·[1.5절](simple_project_데이터_조회_설계.md#15-초기화-쿼리와-캐시) 표와 같다.
+쿼리를 실행 시점별로 나눠 실제 실행 순서대로 적었어요. 실행 순서 번호 I-·R-는 [1.4절](simple_project_데이터_조회_설계.md#14-실행-순서-전체-표)·[1.5절](simple_project_데이터_조회_설계.md#15-초기화-쿼리와-캐시) 표와 같아요.
 
 ### 3.1 초기화 쿼리
 
-프로세스에서 한 번 실행하고 캐시에 둔다(1.5절, 1.1절의 단계 1). 화면 앱 시작 때 코퍼스를 만들 정책은 `select_plan_bundle`을 빈 영역(`[]`)으로 읽어 얻는다(I-4, 3.2.1절).
+프로세스에서 한 번 실행하고 캐시에 둬요(1.5절, 1.1절의 단계 1). 화면 앱 시작 때 코퍼스를 만들 정책은 `select_plan_bundle`을 빈 영역(`[]`)으로 읽어 얻어요(I-4, 3.2.1절).
 
 #### 3.1.1 `select_schema_check`: 업무 테이블 접근 확인
 
 | 항목 | 내용 |
 |---|---|
 | 실행 순서 | I-1 (초기화, 모든 조회보다 먼저) |
-| 실행 시점·조건 | 세션을 처음 만들 때 한 번. 결과가 2 미만이면 세션을 닫고 `PermissionError`를 낸다. 세션은 인스턴스에 보관되어 이후 조회는 이 확인을 다시 하지 않는다(캐시: 세션 객체) |
+| 실행 시점·조건 | 세션을 처음 만들 때 한 번. 결과가 2 미만이면 세션을 닫고 `PermissionError`를 내요. 세션은 인스턴스에 보관되어 이후 조회는 이 확인을 다시 하지 않아요(캐시: 세션 객체) |
 | 호출 클래스·메서드 | `TradeRepository.select()` → `TradeRepository.session` (프로퍼티, 세션이 없을 때) → `OracleDbSession.select_one("trade_repository.select_schema_check")` |
-| 조회 목적 | 접속 계정이 업무 스키마의 필수 테이블(`TCA_DOC_SEM_CHUNK`, `TCA_TARIFF_ENTRY`)을 볼 수 있는지 확인한다. 권한이 없는 계정으로 이후 조회를 하지 않게 막는다 |
+| 조회 목적 | 접속 계정이 업무 스키마의 필수 테이블(`TCA_DOC_SEM_CHUNK`, `TCA_TARIFF_ENTRY`)을 볼 수 있는지 확인해요. 권한이 없는 계정으로 이후 조회를 하지 않게 막아요 |
 
 **입력 파라미터.** 없음.
 
@@ -58,7 +58,7 @@ WHERE  OWNER = 'TRADE_COMPLIANCE_ASSISTANT'                                     
   AND  TABLE_NAME IN ('TCA_DOC_SEM_CHUNK', 'TCA_TARIFF_ENTRY')                  -- 의미 청크 테이블, 관세율 한 줄 테이블
 ```
 
-처리 순서: 데이터 사전 `ALL_TABLES`에서 소유자와 테이블 이름이 일치하는 행 수를 센다.
+처리 순서: 데이터 사전 `ALL_TABLES`에서 소유자와 테이블 이름이 일치하는 행 수를 세요.
 
 **복사 실행용 쿼리.** [01_init_select_schema_check.sql](실행쿼리/01_init_select_schema_check.sql).
 
@@ -68,18 +68,18 @@ WHERE  OWNER = 'TRADE_COMPLIANCE_ASSISTANT'                                     
 
 **실제 실행 결과.** [로그 12-17] 1행 반환(값은 로그에 없음, 이후 조회가 진행되었으므로 2로 판단).
 
-**다음 단계로 넘기는 값.** 값은 전달하지 않는다. 확인을 통과한 세션(`TradeRepository._session`)이 이후 모든 조회에 쓰인다.
+**다음 단계로 넘기는 값.** 값은 전달하지 않아요. 확인을 통과한 세션(`TradeRepository._session`)이 이후 모든 조회에 쓰여요.
 
 #### 3.1.2 `select_territories`: 관세 영역 이름
 
 | 항목 | 내용 |
 |---|---|
 | 실행 순서 | I-2 (초기화) |
-| 실행 시점·조건 | 처음 접근할 때 한 번(화면은 `warm_up`, CLI는 첫 질문의 질문 분석). 이후는 캐시. R-10의 정책 서명·조회 당일이 이전과 다르면 캐시를 지워 다음 접근에서 다시 조회한다 |
+| 실행 시점·조건 | 처음 접근할 때 한 번(화면은 `warm_up`, CLI는 첫 질문의 질문 분석). 이후는 캐시. R-10의 정책 서명·조회 당일이 이전과 다르면 캐시를 지워 다음 접근에서 다시 조회해요 |
 | 호출 클래스·메서드 | 화면: `warm_up()` → `shared_resources()` → `TradeRepository.territories` (`@cached_property`) → `select("select_territories")`. CLI: `planner` → `TradePlannerService.plan` → `QuestionAnalysisService(client, repository.territories)` → 같은 프로퍼티 |
-| 조회 목적 | 수입국이 될 수 있는 관세 영역 코드와 이름을 읽는다. 질문 분석이 국가 이름을 영역 코드로 바꾸고, 관세율 근거 문서·안내 문구가 영역 이름을 표시한다 |
+| 조회 목적 | 수입국이 될 수 있는 관세 영역 코드와 이름을 읽어요. 질문 분석이 국가 이름을 영역 코드로 바꾸고, 관세율 근거 문서·안내 문구가 영역 이름을 표시해요 |
 
-**입력 파라미터.** 없음. 업무 데이터 값을 내지 않는 기준 정보라 이용 정책으로 거르지 않는다([소스] SQL 파일 머리 주석).
+**입력 파라미터.** 없음. 업무 데이터 값을 내지 않는 기준 정보라 이용 정책으로 거르지 않아요([소스] SQL 파일 머리 주석).
 
 **파라미터 SQL 원문**
 
@@ -98,7 +98,7 @@ WHERE  TERRITORY_KIND_CD <> 'GLOBAL'                                            
 ORDER BY TERRITORY_CD                                                           -- 영역 코드 순
 ```
 
-처리 순서: `GLOBAL` 종류를 뺀 관세 영역을 영역 코드 순으로 읽는다.
+처리 순서: `GLOBAL` 종류를 뺀 관세 영역을 영역 코드 순으로 읽어요.
 
 **복사 실행용 쿼리.** [02_init_select_territories.sql](실행쿼리/02_init_select_territories.sql).
 
@@ -110,18 +110,18 @@ ORDER BY TERRITORY_CD                                                           
 
 **실제 실행 결과.** [로그 12-17] **12행**.
 
-**다음 단계로 넘기는 값.** `{영역 코드: 국문 이름(없으면 영문)}` 사전. `QuestionAnalysisService`(질문 속 국가 → 영역 코드), `restrictions()`(정책 제한 안내 문구), `tariff_document()`(근거 문서 제목)가 쓴다.
+**다음 단계로 넘기는 값.** `{영역 코드: 국문 이름(없으면 영문)}` 사전. `QuestionAnalysisService`(질문 속 국가 → 영역 코드), `restrictions()`(정책 제한 안내 문구), `tariff_document()`(근거 문서 제목)가 써요.
 
 #### 3.1.3 `select_sources`: 출처 표시 정보
 
 | 항목 | 내용 |
 |---|---|
 | 실행 순서 | I-3 (초기화) |
-| 실행 시점·조건 | 처음 접근할 때 한 번. 이후는 캐시. R-10이 캐시를 지우면 다시 조회한다 |
+| 실행 시점·조건 | 처음 접근할 때 한 번. 이후는 캐시. R-10이 캐시를 지우면 다시 조회해요 |
 | 호출 클래스·메서드 | 화면: `warm_up()` → `TradeRepository.sources` (`@cached_property`) → `select("select_sources")`. CLI: 첫 근거 문서를 만들 때 `repository.source(key, url)` → 같은 프로퍼티 |
-| 조회 목적 | 근거 문서마다 붙일 출처 제목·제공 기관·URL·화면 안내 문구를 읽는다 |
+| 조회 목적 | 근거 문서마다 붙일 출처 제목·제공 기관·URL·화면 안내 문구를 읽어요 |
 
-**입력 파라미터.** 없음(기준 정보라 이용 정책으로 거르지 않는다).
+**입력 파라미터.** 없음(기준 정보라 이용 정책으로 거르지 않아요).
 
 **파라미터 SQL 원문**
 
@@ -147,7 +147,7 @@ JOIN   TRADE_COMPLIANCE_ASSISTANT.TCA_SOURCE_TERMS T                            
 WHERE  T.RAG_ALLOWED = 1 OR T.SQL_ALLOWED = 1                                   -- RAG 또는 SQL 사용이 허용된 출처만
 ```
 
-처리 순서: (1) 출처마다 최신 순번의 이용 조건을 `JOIN`한다. (2) RAG 또는 SQL 사용이 허용된 출처만 남긴다.
+처리 순서: (1) 출처마다 최신 순번의 이용 조건을 `JOIN`해요. (2) RAG 또는 SQL 사용이 허용된 출처만 남겨요.
 
 **복사 실행용 쿼리.** [03_init_select_sources.sql](실행쿼리/03_init_select_sources.sql).
 
@@ -162,16 +162,16 @@ WHERE  T.RAG_ALLOWED = 1 OR T.SQL_ALLOWED = 1                                   
 
 **실제 실행 결과.** [로그 12-17](묶음 전) **11행**(결정 조회 뒤 첫 근거 문서를 만들 때 호출됨).
 
-**다음 단계로 넘기는 값.** `{출처 키: {title, provider, url, notice}}` 사전. `repository.source(key, url)`이 관세청 분류 고시(`CASE:`)·해석 규정(`RULE:`)·관세율(`TARIFF:`) 근거 문서의 `source` 항목을 만든다.
+**다음 단계로 넘기는 값.** `{출처 키: {title, provider, url, notice}}` 사전. `repository.source(key, url)`이 관세청 분류 고시(`CASE:`)·해석 규정(`RULE:`)·관세율(`TARIFF:`) 근거 문서의 `source` 항목을 만들어요.
 
 #### 3.1.4 `select_chunks`: BM25 색인용 청크 전체 읽기
 
 | 항목 | 내용 |
 |---|---|
 | 실행 순서 | I-5 (초기화) |
-| 실행 시점·조건 | 코퍼스 캐시 `CORPUS["oracle"]`이 없거나 키(정책 서명, 조회 당일)가 다를 때만. 보통 프로세스 시작(화면 `warm_up`) 또는 첫 질문의 첫 검색에서 한 번이고, 날짜가 바뀌거나 정책이 바뀌면 다시 실행된다. 이후 요청은 캐시를 쓴다 |
+| 실행 시점·조건 | 코퍼스 캐시 `CORPUS["oracle"]`이 없거나 키(정책 서명, 조회 당일)가 다를 때만. 보통 프로세스 시작(화면 `warm_up`) 또는 첫 질문의 첫 검색에서 한 번이고, 날짜가 바뀌거나 정책이 바뀌면 다시 실행돼요. 이후 요청은 캐시를 써요 |
 | 호출 클래스·메서드 | 화면 `warm_up()` 또는 요청 중 첫 접근(`search_fused`, `hs_candidates` 등) → `TradeSearchService.corpus` → `TradeRepository.load_chunks(policy)` → `select("select_chunks")` |
-| 조회 목적 | 정책이 허용한 관세청 분류 고시·해석 규정 청크를 **전부** 읽어 Python이 BM25 색인을 만들게 한다. 순위를 매기지 않고 색인 재료만 준다. 청크가 속한 최상위 단위(연번·통칙·주)와 그 결정 ID를 함께 읽는다 |
+| 조회 목적 | 정책이 허용한 관세청 분류 고시·해석 규정 청크를 **전부** 읽어 Python이 BM25 색인을 만들게 해요. 순위를 매기지 않고 색인 재료만 줘요. 청크가 속한 최상위 단위(연번·통칙·주)와 그 결정 ID를 함께 읽어요 |
 
 **입력 파라미터**
 
@@ -233,7 +233,7 @@ WHERE  (D.DOC_KIND = 'CLASSIFICATION_DECISION'                                  
 ORDER BY C.DOC_ID, C.SEM_CHUNK_NO                                               -- 문서 ID, 청크 번호 순
 ```
 
-처리 순서: (1) 청크에 문서·출처·첫 위치·끝 위치를 `JOIN`한다. (2) 청크 시작 위치를 포함하는 최상위 단위(`U`)를 `LEFT JOIN`한다(없어도 청크는 나온다). (3) 그 단위가 결정 연번이면 `TCA_CLSF_DCSN_EVD`로 결정 ID를 얻는다. (4) 문서 종류별로 허용된 원천 파일의 청크만 남기고 문서·청크 번호 순으로 정렬한다. 순위·유사도 계산은 없다.
+처리 순서: (1) 청크에 문서·출처·첫 위치·끝 위치를 `JOIN`해요. (2) 청크 시작 위치를 포함하는 최상위 단위(`U`)를 `LEFT JOIN`해요(없어도 청크는 나와요). (3) 그 단위가 결정 연번이면 `TCA_CLSF_DCSN_EVD`로 결정 ID를 얻어요. (4) 문서 종류별로 허용된 원천 파일의 청크만 남기고 문서·청크 번호 순으로 정렬해요. 순위·유사도 계산은 없어요.
 
 **복사 실행용 쿼리.** [04_init_select_chunks.sql](실행쿼리/04_init_select_chunks.sql).
 
@@ -252,18 +252,18 @@ ORDER BY C.DOC_ID, C.SEM_CHUNK_NO                                               
 | `CLASSIFICATION_DECISION_ID` | 결정 ID(결정 청크에서만 값이 있음) |
 | `SOURCE_ARTIFACT_ID` | 원천 파일 ID |
 
-**실제 실행 결과.** [로그 12-17](같은 문장) 첫 요청에서 **887행**. 같은 프로세스의 두 번째 이후 요청에서는 다시 호출되지 않았다. [실측 12-19] 약 0.9~1.2초. 행 내용은 로그에 없다.
+**실제 실행 결과.** [로그 12-17](같은 문장) 첫 요청에서 **887행**. 같은 프로세스의 두 번째 이후 요청에서는 다시 호출되지 않았어요. [실측 12-19] 약 0.9~1.2초. 행 내용은 로그에 없어요.
 
-**다음 단계로 넘기는 값.** `Corpus(chunks, headings)`가 `unit_locator + chunk_body`를 Kiwi로 토큰화해 BM25 색인을 만들고 `by_id`(청크 ID → 행) 사전을 보관한다. 키워드 순위 계산(`keyword_ids` → 묶음 B·`select_fused_chunks`의 `:CASE_KEYWORD_JSON`·`:RULE_KEYWORD_JSON`), 검색 결과의 청크 행 복원(`chunk_hits`), 해석 규정 근거 찾기(`find_rule`)가 이 데이터를 쓴다.
+**다음 단계로 넘기는 값.** `Corpus(chunks, headings)`가 `unit_locator + chunk_body`를 Kiwi로 토큰화해 BM25 색인을 만들고 `by_id`(청크 ID → 행) 사전을 보관해요. 키워드 순위 계산(`keyword_ids` → 묶음 B·`select_fused_chunks`의 `:CASE_KEYWORD_JSON`·`:RULE_KEYWORD_JSON`), 검색 결과의 청크 행 복원(`chunk_hits`), 해석 규정 근거 찾기(`find_rule`)가 이 데이터를 써요.
 
 #### 3.1.5 `select_hs_headings`: HS6 품명과 상위 호 품명
 
 | 항목 | 내용 |
 |---|---|
 | 실행 순서 | I-6 (초기화, I-5 바로 뒤) |
-| 실행 시점·조건 | I-5와 같은 코퍼스 캐시를 만들 때만. 기준일은 **조회 당일**이다(코퍼스를 만드는 시점의 `today_text()`, 질문의 기준일이 아님) |
+| 실행 시점·조건 | I-5와 같은 코퍼스 캐시를 만들 때만. 기준일은 **조회 당일**이에요(코퍼스를 만드는 시점의 `today_text()`, 질문의 기준일이 아님) |
 | 호출 클래스·메서드 | `TradeSearchService.corpus` → `TradeRepository.load_hs_headings(policy)` → `select("select_hs_headings")` |
-| 조회 목적 | 기준일에 유효한 한국 HSK 판본 **하나**를 골라, 허용 원천에 근거가 있는 6자리 소호의 품명과 4자리 상위 호 품명을 모두 읽는다. 품명 BM25의 색인 재료다 |
+| 조회 목적 | 기준일에 유효한 한국 HSK 판본 **하나**를 골라, 허용 원천에 근거가 있는 6자리 소호의 품명과 4자리 상위 호 품명을 모두 읽어요. 품명 BM25의 색인 재료예요 |
 
 **입력 파라미터**
 
@@ -340,7 +340,7 @@ WHERE  LENGTH(C.HS_CD) = 6                                                      
 ORDER BY C.HS_CD                                                                -- 코드 순
 ```
 
-처리 순서: (1) `USABLE`: 허용 원천 파일에 근거가 있는 코드 집합. (2) `EDITION`: `KOREAN_HSK` 판본 중 (1)에 걸리는 것을 기준일 포함 우선·최신 순으로 정렬해 **하나**만 고른다. (3) 그 판본의 6자리 코드(`C`)와 앞 4자리 상위 호(`H`)를 이어 반환한다.
+처리 순서: (1) `USABLE`: 허용 원천 파일에 근거가 있는 코드 집합. (2) `EDITION`: `KOREAN_HSK` 판본 중 (1)에 걸리는 것을 기준일 포함 우선·최신 순으로 정렬해 **하나**만 골라요. (3) 그 판본의 6자리 코드(`C`)와 앞 4자리 상위 호(`H`)를 이어 반환해요.
 
 **복사 실행용 쿼리.** [05_init_select_hs_headings.sql](실행쿼리/05_init_select_hs_headings.sql).
 
@@ -354,22 +354,22 @@ ORDER BY C.HS_CD                                                                
 | `EDITION_LABEL` | 사용한 판본 표기 |
 | `EDITION_END_DATE` | 판본 유효 종료일(요청 기준일이 이 날짜 뒤이면 판본 안내 문구를 붙임) |
 
-**실제 실행 결과.** [로그 12-17](같은 문장) **5,613행**. [실측 12-19] 약 2.2~2.7초. 결정 품목 번호와 품명 번호를 이어 줄 때 **판본을 하나만 쓴다**(신규·기존 판본을 섞지 않는다).
+**실제 실행 결과.** [로그 12-17](같은 문장) **5,613행**. [실측 12-19] 약 2.2~2.7초. 결정 품목 번호와 품명 번호를 이어 줄 때 **판본을 하나만 써요**(신규·기존 판본을 섞지 않아요).
 
-**다음 단계로 넘기는 값.** `Corpus`가 `heading_name_ko + name_ko + name_en`으로 품명 BM25 색인과 `heading_by_code`(코드 → 행)를 만든다. `data_agent`의 `hs_candidates`(구성품 이름으로 BM25 상위 8개 품명 → HS 후보 풀), 규정 단계 `rule_agent`의 호 이름 목록(4자리 호 이름)과 고른 호 아래 6자리 후보 풀, `retrieval_agent`의 `code_names`(결정 HS6의 품명 표시), `edition_notices`(판본 기간 안내)가 쓴다.
+**다음 단계로 넘기는 값.** `Corpus`가 `heading_name_ko + name_ko + name_en`으로 품명 BM25 색인과 `heading_by_code`(코드 → 행)를 만들어요. `data_agent`의 `hs_candidates`(구성품 이름으로 BM25 상위 8개 품명 → HS 후보 풀), 규정 단계 `rule_agent`의 호 이름 목록(4자리 호 이름)과 고른 호 아래 6자리 후보 풀, `retrieval_agent`의 `code_names`(결정 HS6의 품명 표시), `edition_notices`(판본 기간 안내)가 써요.
 
 ### 3.2 주 경로 쿼리 (실행 순서대로)
 
-일반 질문에서 실제로 도는 쿼리다. 묶음 A는 모든 질문에서, 묶음 B는 검색이 필요할 때, `select_rates`는 관세율이 필요할 때, `select_usage_policy`는 모든 질문의 끝에서 실행된다(1.2절).
+일반 질문에서 실제로 도는 쿼리예요. 묶음 A는 모든 질문에서, 묶음 B는 검색이 필요할 때, `select_rates`는 관세율이 필요할 때, `select_usage_policy`는 모든 질문의 끝에서 실행돼요(1.2절).
 
 #### 3.2.1 `select_plan_bundle`: 정책 판정 행과 관세율 원천 (묶음 A)
 
 | 항목 | 내용 |
 |---|---|
-| 실행 순서 | R-1(요청마다 1회, 요청의 첫 DB 조회). 화면 앱 시작 때 `warm_up()`이 코퍼스를 만들려고 빈 영역으로 한 번 읽는다(I-4) |
-| 실행 시점·조건 | 요청마다 항상. `TradePlannerService.plan`이 분석 결과로 `self.search.prepare(수입국 목록)`을 부를 때(관세 주제가 아니면 빈 목록). 직접 관세율 질문의 `direct_analysis`는 품명 확인을 위해 `prepare(["KOR"])`를 먼저 부른다. 정책이 이미 주입된 요청이면 이 쿼리를 건너뛴다 |
+| 실행 순서 | R-1(요청마다 1회, 요청의 첫 DB 조회). 화면 앱 시작 때 `warm_up()`이 코퍼스를 만들려고 빈 영역으로 한 번 읽어요(I-4) |
+| 실행 시점·조건 | 요청마다 항상. `TradePlannerService.plan`이 분석 결과로 `self.search.prepare(수입국 목록)`을 부를 때(관세 주제가 아니면 빈 목록). 직접 관세율 질문의 `direct_analysis`는 품명 확인을 위해 `prepare(["KOR"])`를 먼저 불러요. 정책이 이미 주입된 요청이면 이 쿼리를 건너뛰어요 |
 | 호출 클래스·메서드 | `TradePlannerService.plan` → `TradeSearchService.prepare` → `TradeRepository.plan_bundle(territories)` → `select("select_plan_bundle")` |
-| 조회 목적 | 3.2.4의 사용 판정 행과 3.3.4의 관세율 원천 파일을 **한 번의 왕복**으로 읽는다. 판정은 SQL로 옮기지 않고 Python `DataUsagePolicy`가 한다 |
+| 조회 목적 | 3.2.4의 사용 판정 행과 3.3.4의 관세율 원천 파일을 **한 번의 왕복**으로 읽어요. 판정은 SQL로 옮기지 않고 Python `DataUsagePolicy`가 해요 |
 
 **입력 파라미터**
 
@@ -419,9 +419,9 @@ WHERE T.TERRITORY_CD IN (SELECT X.CODE FROM JSON_TABLE(:TERRITORIES_JSON, '$[*]'
                 AND E.IMPORT_CUSTOMS_TERRITORY_ID = T.TERRITORY_ID AND E.SOURCE_ARTIFACT_ID = A.SOURCE_ARTIFACT_ID)
 ```
 
-처리 순서: (1) 사용 판정 이력에 원천 파일·출처 이용 조건을 붙여 `USAGE` 행으로 읽는다(3.2.4와 같은 `FROM`·`JOIN`). (2) 요청 관세 영역에 관세율이 적재된 원천 파일을 `TARIFF_ARTIFACT` 행으로 읽는다(3.3.4와 같은 `FROM`·`WHERE`). (3) 두 결과를 `UNION ALL`로 합치고 `ROW_TYPE` 열로 구분한다. 한쪽 행에 없는 열은 `NULL`이다.
+처리 순서: (1) 사용 판정 이력에 원천 파일·출처 이용 조건을 붙여 `USAGE` 행으로 읽어요(3.2.4와 같은 `FROM`·`JOIN`). (2) 요청 관세 영역에 관세율이 적재된 원천 파일을 `TARIFF_ARTIFACT` 행으로 읽어요(3.3.4와 같은 `FROM`·`WHERE`). (3) 두 결과를 `UNION ALL`로 합치고 `ROW_TYPE` 열로 구분해요. 한쪽 행에 없는 열은 `NULL`이에요.
 
-**복사 실행용 쿼리.** [06_plan_select_plan_bundle.sql](실행쿼리/06_plan_select_plan_bundle.sql). `TERRITORIES_JSON = '["KOR"]'`(분류 + 관세율 질문에서 한국 수입을 물은 경우)를 넣은 문장이며, 2026-12-20 사용자가 읽기 전용으로 실행해 아래 결과를 얻은 문장과 같다(파일 끝의 `;`만 다르다).
+**복사 실행용 쿼리.** [06_plan_select_plan_bundle.sql](실행쿼리/06_plan_select_plan_bundle.sql). `TERRITORIES_JSON = '["KOR"]'`(분류 + 관세율 질문에서 한국 수입을 물은 경우)를 넣은 문장이며, 2026-12-20 사용자가 읽기 전용으로 실행해 아래 결과를 얻은 문장과 같아요(파일 끝의 `;`만 달라요).
 
 <details><summary>복사 실행용 쿼리 펼치기</summary>
 
@@ -465,7 +465,7 @@ WHERE T.TERRITORY_CD IN (SELECT X.CODE FROM JSON_TABLE('["KOR"]', '$[*]' COLUMNS
 
 </details>
 
-**반환 구조.** 한 결과 집합에 두 종류 행이 섞여 나온다. `ROW_TYPE`으로 나누며, 한쪽 행에 없는 열은 `NULL`이다.
+**반환 구조.** 한 결과 집합에 두 종류 행이 섞여 나와요. `ROW_TYPE`으로 나누며, 한쪽 행에 없는 열은 `NULL`이에요.
 
 | 컬럼 | 한글 설명 | `USAGE` 행 | `TARIFF_ARTIFACT` 행 |
 |---|---|:---:|:---:|
@@ -480,9 +480,9 @@ WHERE T.TERRITORY_CD IN (SELECT X.CODE FROM JSON_TABLE('["KOR"]', '$[*]' COLUMNS
 | `SQL_ALLOWED`, `RAG_ALLOWED`, `EMBEDDING_ALLOWED` | 출처 최신 이용 조건의 SQL·RAG·임베딩 허용 여부 | 값 | `NULL` |
 | `TERRITORY_CODE` | 관세 영역 코드 | `NULL` | 값 |
 
-Python 분리 방식: `TradeRepository.plan_bundle`이 `row_type`을 보고 `USAGE` 행은 `USAGE_COLUMNS`(= `select_usage_policy`의 컬럼)만 남겨 `DataUsagePolicy`를 만들고, `TARIFF_ARTIFACT` 행은 `{영역: [원천 파일 ID]}`에 모은다. 요청 영역은 원천이 없어도 빈 목록으로 키를 둔다. 반환은 `(정책 객체, 영역별 원천)`이다.
+Python 분리 방식: `TradeRepository.plan_bundle`이 `row_type`을 보고 `USAGE` 행은 `USAGE_COLUMNS`(= `select_usage_policy`의 컬럼)만 남겨 `DataUsagePolicy`를 만들고, `TARIFF_ARTIFACT` 행은 `{영역: [원천 파일 ID]}`에 모아요. 요청 영역은 원천이 없어도 빈 목록으로 키를 둬요. 반환은 `(정책 객체, 영역별 원천)`이에요.
 
-**실제 실행 결과.** **[실행 12-20]** 2026-12-20 사용자가 위 복사 실행용 쿼리를 읽기 전용으로 실행해 내보낸 결과다. **15행**(`USAGE` 14행 + `TARIFF_ARTIFACT` 1행). 결과 표의 둘째 머리글은 한글 컬럼명이며 [Oracle 테이블 정의서](../../03_데이터베이스/Oracle_테이블_정의서.md)를 따랐고, †는 정의서에 없는 컬럼(쿼리 계산값, 정의서에 없는 `TCA_DATA_USAGE`)이라 쿼리 의미로 붙인 이름이다.
+**실제 실행 결과.** **[실행 12-20]** 2026-12-20 사용자가 위 복사 실행용 쿼리를 읽기 전용으로 실행해 내보낸 결과예요. **15행**(`USAGE` 14행 + `TARIFF_ARTIFACT` 1행). 결과 표의 둘째 머리글은 한글 컬럼명이며 [Oracle 테이블 정의서](../../03_데이터베이스/Oracle_테이블_정의서.md)를 따랐고, †는 정의서에 없는 컬럼(쿼리 계산값, 정의서에 없는 `TCA_DATA_USAGE`)이라 쿼리 의미로 붙인 이름이에요.
 
 <div style="overflow:auto; max-height:420px; border:1px solid #d0d7de;">
 <table style="border-collapse:collapse; font-size:12px; white-space:nowrap;">
@@ -507,21 +507,21 @@ Python 분리 방식: `TradeRepository.plan_bundle`이 `row_type`을 보고 `USA
 </table>
 </div>
 
-[전체 15행 CSV](실행결과/1_정책과_관세율원천.csv) (GitHub에서 열면 스크롤되는 표로 보인다)
+[전체 15행 CSV](실행결과/1_정책과_관세율원천.csv) (GitHub에서 열면 스크롤되는 표로 보여요)
 
-- `USAGE` 14행은 원천 파일·데이터 종류별 사용 판정이다. Python 정책 객체가 이 행으로 허용 원천을 정한다. 한국 관세율 원천 20261211_000005는 `CONDITIONAL`(배포 키 2026)이라 기준일 연도가 맞을 때 허용된다.
-- `TARIFF_ARTIFACT` 1행은 한국(`KOR`)에 관세율이 적재된 원천 파일이다. 묶음 전에는 이 값을 `select_tariff_artifacts`로 계획 단계와 세율 조회 직전에 두 번 읽었다.
+- `USAGE` 14행은 원천 파일·데이터 종류별 사용 판정이에요. Python 정책 객체가 이 행으로 허용 원천을 정해요. 한국 관세율 원천 20261211_000005는 `CONDITIONAL`(배포 키 2026)이라 기준일 연도가 맞을 때 허용돼요.
+- `TARIFF_ARTIFACT` 1행은 한국(`KOR`)에 관세율이 적재된 원천 파일이에요. 묶음 전에는 이 값을 `select_tariff_artifacts`로 계획 단계와 세율 조회 직전에 두 번 읽었어요.
 
-**다음 단계로 넘기는 값.** `TradeSearchService.prepare`가 `(정책, 원천)`을 `_policy`·`_plan_artifacts`에 둔다. 정책은 이 요청의 모든 검색·조회 바인드(`policy.allowed(...)`)와 코퍼스 키(`policy.signature`)를 만든다([5.1절](#51-이용-정책-필터와-실제-바인드-값)). 영역별 원천은 `restrictions`(영역 제한 판정)와 `read_rates` → `rates_for`의 `artifacts` 인자가 `artifacts_for`로 꺼내 쓰며, 여기에 없는 영역만 3.3.4 `select_tariff_artifacts`로 보충한다. `plan_bundle`은 `refresh_reference`로 정책 서명·날짜가 바뀌었으면 영역·출처 캐시를 지운다.
+**다음 단계로 넘기는 값.** `TradeSearchService.prepare`가 `(정책, 원천)`을 `_policy`·`_plan_artifacts`에 둬요. 정책은 이 요청의 모든 검색·조회 바인드(`policy.allowed(...)`)와 코퍼스 키(`policy.signature`)를 만들어요([5.1절](#51-이용-정책-필터와-실제-바인드-값)). 영역별 원천은 `restrictions`(영역 제한 판정)와 `read_rates` → `rates_for`의 `artifacts` 인자가 `artifacts_for`로 꺼내 쓰며, 여기에 없는 영역만 3.3.4 `select_tariff_artifacts`로 보충해요. `plan_bundle`은 `refresh_reference`로 정책 서명·날짜가 바뀌었으면 영역·출처 캐시를 지워요.
 
 #### 3.2.2 `select_search_bundle`: 검색·근거 결정 고르기·결정 원문 (묶음 B)
 
 | 항목 | 내용 |
 |---|---|
 | 실행 순서 | R-4(조건부, 검색어 1개 + 비교 대상 없음 + 넓힌 재검색 아님) |
-| 실행 시점·조건 | `plan.search`가 참이고 `find_evidence`가 검색어 1개·비교 대상 없음·`wider=False`로 판단할 때. 질문 임베딩과 Kiwi+BM25 순위를 먼저 만든 뒤 이 SQL을 1회 실행한다. 비교 질문·검색어 여럿·근거 부족 재검색은 이 쿼리 대신 3.3.1~3.3.3을 지금처럼 따로 부른다. 캐시 없음 |
+| 실행 시점·조건 | `plan.search`가 참이고 `find_evidence`가 검색어 1개·비교 대상 없음·`wider=False`로 판단할 때. 질문 임베딩과 Kiwi+BM25 순위를 먼저 만든 뒤 이 SQL을 1회 실행해요. 비교 질문·검색어 여럿·근거 부족 재검색은 이 쿼리 대신 3.3.1~3.3.3을 지금처럼 따로 불러요. 캐시 없음 |
 | 호출 클래스·메서드 | `retrieval_agent` → `TradeSearchService.find_evidence` → `search_bundle(analysis, query, vector, top)` → `TradeRepository.search_bundle` → `select("select_search_bundle")` |
-| 조회 목적 | 3.3.1의 통합 검색(벡터 + RRF + 상위 후보), Python `case_documents`가 하던 **근거 결정 고르기**(질문 연번의 결정 → 상위 사례 청크의 결정 순, 중복 제거 후 앞 `MAX_CASES = 5`건), 3.3.3의 결정 원문·번호 항목 조회를 한 번에 한다 |
+| 조회 목적 | 3.3.1의 통합 검색(벡터 + RRF + 상위 후보), Python `case_documents`가 하던 **근거 결정 고르기**(질문 연번의 결정 → 상위 사례 청크의 결정 순, 중복 제거 후 앞 `MAX_CASES = 5`건), 3.3.3의 결정 원문·번호 항목 조회를 한 번에 해요 |
 
 **입력 파라미터**
 
@@ -659,9 +659,9 @@ WHERE L.SOURCE_ARTIFACT_ID IN (SELECT Z.ID FROM JSON_TABLE(:ARTIFACT_IDS_JSON, '
 ORDER BY 1, 2, 8, 9
 ```
 
-처리 순서: 3.3.1과 같은 `KEYWORD_SEARCH`·`VECTOR_SEARCH`·`RRF_RANKING`·`TOP_CANDIDATES`로 `CHUNK` 행을 만든다. 이어서 `PICKED`가 질문 연번의 결정(1그룹)과 상위 사례 청크의 결정(2그룹)을 모아 중복을 지우고 `CASE_PICK`이 앞 `MAX_CASES`건에 `PICK_ORDER`를 붙이며, 마지막에 그 결정의 원문·번호 항목 `DECISION` 행을 읽는다. 순위·고른 순서가 결과 열에 남아 중간 결과를 추적할 수 있다.
+처리 순서: 3.3.1과 같은 `KEYWORD_SEARCH`·`VECTOR_SEARCH`·`RRF_RANKING`·`TOP_CANDIDATES`로 `CHUNK` 행을 만들어요. 이어서 `PICKED`가 질문 연번의 결정(1그룹)과 상위 사례 청크의 결정(2그룹)을 모아 중복을 지우고 `CASE_PICK`이 앞 `MAX_CASES`건에 `PICK_ORDER`를 붙이며, 마지막에 그 결정의 원문·번호 항목 `DECISION` 행을 읽어요. 순위·고른 순서가 결과 열에 남아 중간 결과를 추적할 수 있어요.
 
-**복사 실행용 쿼리.** [07_retrieval_select_search_bundle.sql](실행쿼리/07_retrieval_select_search_bundle.sql). 질문 벡터는 1,536개 실수라 문장에 넣지 않고 **저장 청크 `20261211_000001:1`의 임베딩을 서브쿼리로 읽어** 대신 쓴다. 키워드 순위는 `["20261211_000001:1", "20261211_000001:3"]`(사례)·`[]`(규정) 예시 값, 허용 원천은 사례 `["20261211_000017"]`·규정 `["20261211_000018"]`, `ENTRIES_JSON = '[563]'`, `SEARCH_COUNT = 20`, `RRF_C = 60`, `FUSED_COUNT = 12`, `MAX_CASES = 5`다. 2026-12-20 사용자가 읽기 전용으로 실행한 문장과 같다(파일 끝의 `;`만 다르다).
+**복사 실행용 쿼리.** [07_retrieval_select_search_bundle.sql](실행쿼리/07_retrieval_select_search_bundle.sql). 질문 벡터는 1,536개 실수라 문장에 넣지 않고 **저장 청크 `20261211_000001:1`의 임베딩을 서브쿼리로 읽어** 대신 써요. 키워드 순위는 `["20261211_000001:1", "20261211_000001:3"]`(사례)·`[]`(규정) 예시 값, 허용 원천은 사례 `["20261211_000017"]`·규정 `["20261211_000018"]`, `ENTRIES_JSON = '[563]'`, `SEARCH_COUNT = 20`, `RRF_C = 60`, `FUSED_COUNT = 12`, `MAX_CASES = 5`다. 2026-12-20 사용자가 읽기 전용으로 실행한 문장과 같아요(파일 끝의 `;`만 달라요).
 
 <details><summary>복사 실행용 쿼리 펼치기</summary>
 
@@ -791,24 +791,24 @@ ORDER BY 1, 2, 8, 9
 
 </details>
 
-**반환 구조.** 한 결과 집합(28개 컬럼)에 두 종류 행이 섞여 나온다.
+**반환 구조.** 한 결과 집합(28개 컬럼)에 두 종류 행이 섞여 나와요.
 
 | 행 종류 | 값이 있는 컬럼 (한글 설명) | 행 수 |
 |---|---|---|
 | `CHUNK` | `DOCUMENT_KIND` 문서 종류(`CLASSIFICATION_DECISION` 관세청 분류 고시·`CLASSIFICATION_RULE` 해석 규정), `CHUNK_ID` 청크 ID(`문서ID:청크번호`), `VECTOR_RANK` 벡터 순위(상위 20 밖이면 `NULL`), `KEYWORD_RANK` 키워드 순위(없으면 `NULL`), `SIMILARITY` `1 - 코사인 거리`, `RRF_SCORE` RRF 점수, `FINAL_RANK` 종류별 최종 순위 | 종류별 최대 `FUSED_COUNT`(12)행 |
 | `DECISION` | `PICK_ORDER` 고른 순서, 그리고 3.3.3 `select_decisions`와 같은 결정 컬럼: `CLASSIFICATION_DECISION_ID` 결정 ID, `NOTICE_ENTRY_NO` 고시 연번, `ITEM_NAME` 품목명, `DECISION_REF_NO` 결정 고시 번호, `PUBLISHED_ON` 공표일, `MEETING_LABEL` 회의 표기, `AGENCY_NAME` 기관명, `DECISION_STATUS_CODE` 결정 상태, `STATUS_CHANGED_ON` 상태 변경일, `SUCCESSOR_ENTRY_RAW` 후속 연번 원문, `HEADING_RESULT_CODE` 호 결과 코드, `REVIEW_STATE` 검토 상태, `GOODS_DESCRIPTION` 물품 설명, `DECISION_REASON` 결정 이유, `SOURCE_LOCATOR` 원문 위치 표기, `LOCATION_BODY` 결정 원문(최대 32,000자), `SOURCE_KEY` 출처 키, `CANONICAL_URL` 원문 URL, `ITEMS_JSON` 번호 항목 배열(CLOB JSON, 키 `CODE_ROLE_CODE`·`HS_CODE_RAW`·`HS6_CODE`·`CURRENT_MATCH_CODE`) | 최대 `MAX_CASES`(5)행 |
 
-근거 결정을 고르는 규칙(`CASE_PICK`): 질문에 적힌 연번의 결정을 1그룹, 상위 사례 청크가 속한 결정을 순위대로 2그룹으로 놓고, 같은 결정은 앞의 것 하나만 남긴 뒤 앞에서 `MAX_CASES`건에 `PICK_ORDER`를 붙인다. 묶음 전 Python `case_documents`가 하던 것과 같은 순서다.
+근거 결정을 고르는 규칙(`CASE_PICK`): 질문에 적힌 연번의 결정을 1그룹, 상위 사례 청크가 속한 결정을 순위대로 2그룹으로 놓고, 같은 결정은 앞의 것 하나만 남긴 뒤 앞에서 `MAX_CASES`건에 `PICK_ORDER`를 붙여요. 묶음 전 Python `case_documents`가 하던 것과 같은 순서예요.
 
-Python 분리 방식: `TradeRepository.search_bundle`이 `row_type = 'CHUNK'` 행은 `fused_rows`로 `{종류: [순위 행]}`을 만들고, `'DECISION'` 행은 `pick_order` 순으로 정렬해 돌려준다.
+Python 분리 방식: `TradeRepository.search_bundle`이 `row_type = 'CHUNK'` 행은 `fused_rows`로 `{종류: [순위 행]}`을 만들고, `'DECISION'` 행은 `pick_order` 순으로 정렬해 돌려줘요.
 
-**실제 실행 결과.** **[실행 12-20]** 2026-12-20 사용자가 위 복사 실행용 쿼리를 읽기 전용으로 실행한 결과다. **29행**(`CHUNK` 24행 = 관세청 분류 고시 12 + 해석 규정 12, `DECISION` 5행). 종류별 12행, 결정 5건으로 기대와 같았고 연번 563의 결정이 `PICK_ORDER` 1이었다.
+**실제 실행 결과.** **[실행 12-20]** 2026-12-20 사용자가 위 복사 실행용 쿼리를 읽기 전용으로 실행한 결과예요. **29행**(`CHUNK` 24행 = 관세청 분류 고시 12 + 해석 규정 12, `DECISION` 5행). 종류별 12행, 결정 5건으로 기대와 같았고 연번 563의 결정이 `PICK_ORDER` 1이었어요.
 
 > [!IMPORTANT]
-> **아래 두 표는 원래 하나의 결과다.** 묶음 B는 `UNION ALL`로 **한 번에 29행(컬럼 28개)** 을 돌려준다.
-> `CHUNK` 행(24행)은 검색 순위 컬럼 8개에만 값이 있고, `DECISION` 행(5행)은 결정 컬럼에만 값이 있다. 나머지 컬럼은 비어 있다.
-> 문서에서는 보기 쉽게 **`ROW_TYPE`별로 표를 나누고 빈 컬럼을 뺐다.** 실제 결과 모양 그대로는 [전체 29행 CSV](실행결과/2_검색과_근거결정_전체.csv)에 있다.
-> Python도 같은 방식으로 `ROW_TYPE`을 보고 두 묶음으로 나눠 쓴다. 긴 값은 눌러서 펼친다.
+> **아래 두 표는 원래 하나의 결과예요.** 묶음 B는 `UNION ALL`로 **한 번에 29행(컬럼 28개)** 을 돌려줘요.
+> `CHUNK` 행(24행)은 검색 순위 컬럼 8개에만 값이 있고, `DECISION` 행(5행)은 결정 컬럼에만 값이 있어요. 나머지 컬럼은 비어 있어요.
+> 문서에서는 보기 쉽게 **`ROW_TYPE`별로 표를 나누고 빈 컬럼을 뺐어요.** 실제 결과 모양 그대로는 [전체 29행 CSV](실행결과/2_검색과_근거결정_전체.csv)에 있어요.
+> Python도 같은 방식으로 `ROW_TYPE`을 보고 두 묶음으로 나눠 써요. 긴 값은 눌러서 펼쳐요.
 
 **`CHUNK` 행 (24행)**
 
@@ -856,7 +856,7 @@ Python 분리 방식: `TradeRepository.search_bundle`이 `row_type = 'CHUNK'` �
 
 </details>
 
-[전체 24행 CSV](실행결과/2a_CHUNK행.csv) (GitHub에서 열면 스크롤되는 표로 보인다)
+[전체 24행 CSV](실행결과/2a_CHUNK행.csv) (GitHub에서 열면 스크롤되는 표로 보여요)
 
 **`DECISION` 행 (5행)**
 
@@ -864,31 +864,31 @@ Python 분리 방식: `TradeRepository.search_bundle`이 `row_type = 'CHUNK'` �
 <table style="border-collapse:collapse; font-size:12px; white-space:nowrap;">
 <thead><tr><th style="position:sticky; top:0; background:#f6f8fa;">#</th><th style="position:sticky; top:0; background:#f6f8fa;">ROW_TYPE</th><th style="position:sticky; top:0; background:#f6f8fa;">PICK_ORDER</th><th style="position:sticky; top:0; background:#f6f8fa;">CLASSIFICATION_DECISION_ID</th><th style="position:sticky; top:0; background:#f6f8fa;">NOTICE_ENTRY_NO</th><th style="position:sticky; top:0; background:#f6f8fa;">ITEM_NAME</th><th style="position:sticky; top:0; background:#f6f8fa;">DECISION_REF_NO</th><th style="position:sticky; top:0; background:#f6f8fa;">PUBLISHED_ON</th><th style="position:sticky; top:0; background:#f6f8fa;">MEETING_LABEL</th><th style="position:sticky; top:0; background:#f6f8fa;">AGENCY_NAME</th><th style="position:sticky; top:0; background:#f6f8fa;">DECISION_STATUS_CODE</th><th style="position:sticky; top:0; background:#f6f8fa;">STATUS_CHANGED_ON</th><th style="position:sticky; top:0; background:#f6f8fa;">SUCCESSOR_ENTRY_RAW</th><th style="position:sticky; top:0; background:#f6f8fa;">HEADING_RESULT_CODE</th><th style="position:sticky; top:0; background:#f6f8fa;">REVIEW_STATE</th><th style="position:sticky; top:0; background:#f6f8fa;">GOODS_DESCRIPTION</th><th style="position:sticky; top:0; background:#f6f8fa;">DECISION_REASON</th><th style="position:sticky; top:0; background:#f6f8fa;">SOURCE_LOCATOR</th><th style="position:sticky; top:0; background:#f6f8fa;">LOCATION_BODY</th><th style="position:sticky; top:0; background:#f6f8fa;">SOURCE_KEY</th><th style="position:sticky; top:0; background:#f6f8fa;">CANONICAL_URL</th><th style="position:sticky; top:0; background:#f6f8fa;">ITEMS_JSON</th></tr><tr><th style="position:sticky; top:24px; background:#f6f8fa; font-weight:normal;"></th><th style="position:sticky; top:24px; background:#f6f8fa; font-weight:normal;">행 종류†</th><th style="position:sticky; top:24px; background:#f6f8fa; font-weight:normal;">고른 순서†</th><th style="position:sticky; top:24px; background:#f6f8fa; font-weight:normal;">품목분류 결정 ID</th><th style="position:sticky; top:24px; background:#f6f8fa; font-weight:normal;">고시 별표 연번</th><th style="position:sticky; top:24px; background:#f6f8fa; font-weight:normal;">물품명</th><th style="position:sticky; top:24px; background:#f6f8fa; font-weight:normal;">고시·결정 번호</th><th style="position:sticky; top:24px; background:#f6f8fa; font-weight:normal;">고시일</th><th style="position:sticky; top:24px; background:#f6f8fa; font-weight:normal;">위원회 회차 표기</th><th style="position:sticky; top:24px; background:#f6f8fa; font-weight:normal;">결정 기관명</th><th style="position:sticky; top:24px; background:#f6f8fa; font-weight:normal;">결정 상태 코드</th><th style="position:sticky; top:24px; background:#f6f8fa; font-weight:normal;">삭제·재변경 일자</th><th style="position:sticky; top:24px; background:#f6f8fa; font-weight:normal;">재변경 대상 연번 원문</th><th style="position:sticky; top:24px; background:#f6f8fa; font-weight:normal;">단일·복수 세번 코드</th><th style="position:sticky; top:24px; background:#f6f8fa; font-weight:normal;">검토 상태 코드</th><th style="position:sticky; top:24px; background:#f6f8fa; font-weight:normal;">물품 설명 원문</th><th style="position:sticky; top:24px; background:#f6f8fa; font-weight:normal;">결정 사유 원문</th><th style="position:sticky; top:24px; background:#f6f8fa; font-weight:normal;">파일 위치 또는 원천 경로</th><th style="position:sticky; top:24px; background:#f6f8fa; font-weight:normal;">결정 원문(문서 전문에서 잘라 냄)†</th><th style="position:sticky; top:24px; background:#f6f8fa; font-weight:normal;">제공 채널 키</th><th style="position:sticky; top:24px; background:#f6f8fa; font-weight:normal;">정식 원문 확인 주소</th><th style="position:sticky; top:24px; background:#f6f8fa; font-weight:normal;">번호 항목 목록(JSON)†</th></tr></thead>
 <tbody>
-<tr valign="top"><td>1</td><td>DECISION</td><td>1</td><td>20261211_000563</td><td>563</td><td>스마트폰용 Window Glass 2건</td><td>제2024-17호</td><td>20240411</td><td>2024년제1회품목분류위원회</td><td>관세청</td><td>ACTIVE</td><td></td><td></td><td>UNVERIFIED</td><td>AUTO_EXTRACTED</td><td><details><summary>스마트폰의전면부에부착되는윈도우글라스로, 투명…</summary><div style="white-space:normal; min-width:420px;">스마트폰의전면부에부착되는윈도우글라스로, 투명한강화유리원판을제품 형상에 맞게 절단, 홀가공한 후 화면이 표시되는 영역은 지문방지 (Anti-Fingerprint) 코팅하고, 테두리는비전도성차폐잉크(Black Matrix)로인쇄 한물품(전기전도성잉크로는인쇄되지않음) ※ 상세물품설명은종전공문각각참조</div></details></td><td><details><summary>안전유리로보아제7007.19-1000호에분류…</summary><div style="white-space:normal; min-width:420px;">안전유리로보아제7007.19-1000호에분류(WCO 제72차HS위원회승인된HS분류의견서 (’23.9월) 및제2024년제1회품목분류위원회결정사항)</div></details></td><td>연번 563 (651쪽)</td><td><details><summary>563. 스마트폰용Window Glass 2…</summary><div style="white-space:normal; min-width:420px;">563. 스마트폰용Window Glass 2건에대한품목분류변경고시 제2024-17호 (2024.04.11.) 관세법제87조에따라품목분류를변경한물품에대하여다음과같이고시합니다. ㅇ 품명및종전공문 번호 품 명 종전공문 1 Window Glasss ;A40300-10036A ; A40300-10036A ; 65.53mm X 127.96mm X 0.6mm ; 중국 품목분류3과-2093 (2014.9.26.) 2 WINDOW GLASS ; V120 ; 118.09-59.59-0.7MM ; CN 품목분류3과-1711 (2015.6.25.) ㅇ 물품설명 - 스마트폰의전면부에부착되는윈도우글라스로, 투명한강화유리원판을제품 형상에 맞게 절단, 홀가공한 후 화면이 표시되는 영역은 지문방지 (Anti-Fingerprint) 코팅하고, 테두리는비전도성차폐잉크(Black Matrix)로인쇄 한물품(전기전도성잉크로는인쇄되지않음) ※ 상세물품설명은종전공문각각참조 ㅇ 변경전HS 품목번호: 제8517.70-1029호 ㅇ 변경후HS 품목번호: 제7007.19-1000호 ㅇ 변경사유 - 안전유리로보아제7007.19-1000호에분류(WCO 제72차HS위원회승인된HS분류의견서 (’23.9월) 및제2024년제1회품목분류위원회결정사항) (적용일) 본고시는변경내용을통지받은날과고시또는공표일중빠른날 (변경일)부터변경된품목분류를적용하되, 변경일부터30일이지나기전에우 리나라에수출하기위하여선적된물품에대하여변경전의품목분류를적 용하는것이수입신고인에게유리한경우에는변경전의품목분류를적용할 수있다.</div></details></td><td>SRC_CLASS_NOTICE</td><td><details><summary>https://www.law.go.kr/LS…</summary><div style="white-space:normal; min-width:420px;">https://www.law.go.kr/LSW/flDownload.do?flSeq=169130593</div></details></td><td>oracle.sql.CLOB@24558e3e</td></tr>
-<tr valign="top"><td>2</td><td>DECISION</td><td>2</td><td>20261211_000001</td><td>1</td><td>Air Leak Tester</td><td>제2002-07호</td><td>20020226</td><td>2002년제1회품목분류실무위원회</td><td>관세청</td><td>ACTIVE</td><td></td><td></td><td>UNVERIFIED</td><td>NEEDS_REVIEW</td><td><details><summary>변경사유 9026.20-900 0 9026.…</summary><div style="white-space:normal; min-width:420px;">변경사유 9026.20-900 0 9026.80-900 0 평가분류47281- 523(2000.6.24) 9031.80-907 0 9031.80-907 0 Air Leak Tester ATEQF Series (F, FP, F2P, F2PP, F500, F510, F520, F530~F580) ATEQG Series (G, GP, G500, G510, G520, G53 0～G580) 시험압, 차압 감지센서를구 비한물품으로 차압센서의동 작원리를 이 용, 시험시료 와비교시료에 채워진압력을 이용하여안정 화되었을때의 압력을비교하 는 기기로 시 험결과는누설 여부에 따라 합격, 불합격 으로표시 2002년제1회품목 분류실무위원회결 정(ATEQ F Series와ATEQ G Series는누설여부 에따른양․불량 판정을할수있는 기기로이는기체 의유량및압력측 정용기기가아닌 본기기의원리를 이용한 흠․균열장 치이므로 HSK 9031. 80-9070호에 분류함 (시행일) 본고시는2002년3월4일부터시행하되, 관세법제87조제3항에따라변경 일로부터30일이경과하기전에우리나라에수출하기위하여선적된물품에대하여</div></details></td><td></td><td>연번 1 (27쪽)</td><td><details><summary>1. Air Leak Tester ATEQF…</summary><div style="white-space:normal; min-width:420px;">1. Air Leak Tester ATEQF Series 및ATEQG Series품목분류 변경고시 기존고시번호제2002-7 호 ( 2 0 0 2 . 2 . 2 6 ) 관세법제87조제1항및제2항의규정에의거품목분류를변경한물품에대하여 다음과같이고시합니다. 변경전 HS품목번호 변경후 HS품목번호 품 명 물품설명 변경사유 9026.20-900 0 9026.80-900 0 평가분류47281- 523(2000.6.24) 9031.80-907 0 9031.80-907 0 Air Leak Tester ATEQF Series (F, FP, F2P, F2PP, F500, F510, F520, F530~F580) ATEQG Series (G, GP, G500, G510, G520, G53 0～G580) 시험압, 차압 감지센서를구 비한물품으로 차압센서의동 작원리를 이 용, 시험시료 와비교시료에 채워진압력을 이용하여안정 화되었을때의 압력을비교하 는 기기로 시 험결과는누설 여부에 따라 합격, 불합격 으로표시 2002년제1회품목 분류실무위원회결 정(ATEQ F Series와ATEQ G Series는누설여부 에따른양․불량 판정을할수있는 기기로이는기체 의유량및압력측 정용기기가아닌 본기기의원리를 이용한 흠․균열장 치이므로 HSK 9031. 80-9070호에 분류함 (시행일) 본고시는2002년3월4일부터시행하되, 관세법제87조제3항에따라변경 일로부터30일이경과하기전에우리나라에수출하기위하여선적된물품에대하여 변경전의품목분류를적용하는것이수입신고인에게유리한때에는변경전의품목 분류를적용할수있다.</div></details></td><td>SRC_CLASS_NOTICE</td><td><details><summary>https://www.law.go.kr/LS…</summary><div style="white-space:normal; min-width:420px;">https://www.law.go.kr/LSW/flDownload.do?flSeq=169130593</div></details></td><td></td></tr>
-<tr valign="top"><td>3</td><td>DECISION</td><td>3</td><td>20261211_000003</td><td>3</td><td>Gas Panel</td><td>제2002-12호</td><td>20020318</td><td>2001년제1회품목분류실무위원회</td><td>관세청</td><td>ACTIVE</td><td></td><td></td><td>UNVERIFIED</td><td>NEEDS_REVIEW</td><td><details><summary>변경사유 9032.81-209 1 (2001…</summary><div style="white-space:normal; min-width:420px;">변경사유 9032.81-209 1 (2001년제1 회품목분류 실무위원회) 9032.89-909 0 Gas Panels ; IGS Gas System with air operate valve 14, manul valve 13, needle valve 4, mass f l o w controller 4, filter 1, presure transdure 1, hea ting line 밸브등으로 조합된 판넬 형태의 물품 으로 반도체 제조 장비중 A L D 장비의 막성장 공정 상에서 특정 의 반응가스 의 적정량을 장비 전체의 중앙제어에 의해 공급할 수있도록제 작된장비 2002년제2회품 목분류실무위원 회결정(제9032.81 소호및제9032.89소 호의분류와관련, 유량센서에의해질 량유량에비례한온 도변화를 포착하여 전기신호로 변환하 고, 변환된유량신호 는 비교제어회로에 서설정출력신호의 차로밸브를구동시 키는방식의기기로 액압식또는공기식 이아니므로HSK 9032.89-9090호에분 류함) (시행일) 본고시는2002년3월25일부터시행하되, 관세법제87조제3항에따라변경 일로부터30일이경과하기전에우리나라에수출하기위하여선적된물품에대하여</div></details></td><td></td><td>연번 3 (29쪽)</td><td><details><summary>3. Gas Panels ; IGS Gas …</summary><div style="white-space:normal; min-width:420px;">3. Gas Panels ; IGS Gas System 품목분류변경고시 기존고시번호제2002-12 호 ( 2 0 0 2 . 3 . 1 8 ) 관세법제87조제1항및제2항의규정에의거품목분류를변경한물품에대하여 다음과같이고시합니다. 변경전 HS품목번호 변경후 HS품목번호 품 명 물품설명 변경사유 9032.81-209 1 (2001년제1 회품목분류 실무위원회) 9032.89-909 0 Gas Panels ; IGS Gas System with air operate valve 14, manul valve 13, needle valve 4, mass f l o w controller 4, filter 1, presure transdure 1, hea ting line 밸브등으로 조합된 판넬 형태의 물품 으로 반도체 제조 장비중 A L D 장비의 막성장 공정 상에서 특정 의 반응가스 의 적정량을 장비 전체의 중앙제어에 의해 공급할 수있도록제 작된장비 2002년제2회품 목분류실무위원 회결정(제9032.81 소호및제9032.89소 호의분류와관련, 유량센서에의해질 량유량에비례한온 도변화를 포착하여 전기신호로 변환하 고, 변환된유량신호 는 비교제어회로에 서설정출력신호의 차로밸브를구동시 키는방식의기기로 액압식또는공기식 이아니므로HSK 9032.89-9090호에분 류함) (시행일) 본고시는2002년3월25일부터시행하되, 관세법제87조제3항에따라변경 일로부터30일이경과하기전에우리나라에수출하기위하여선적된물품에대하여 변경전의품목분류를적용하는것이수입신고인에게유리한때에는변경전의품목 분류를적용할수있다.</div></details></td><td>SRC_CLASS_NOTICE</td><td><details><summary>https://www.law.go.kr/LS…</summary><div style="white-space:normal; min-width:420px;">https://www.law.go.kr/LSW/flDownload.do?flSeq=169130593</div></details></td><td></td></tr>
-<tr valign="top"><td>4</td><td>DECISION</td><td>4</td><td>20261211_000006</td><td>6</td><td>Network Analyzer</td><td>제2002-25호</td><td>20020823</td><td>2002년제6회품목분류실무위원회</td><td>관세청</td><td>ACTIVE</td><td></td><td></td><td>UNVERIFIED</td><td>NEEDS_REVIEW</td><td><details><summary>변 경 사 유 9030.40-9000 1. …</summary><div style="white-space:normal; min-width:420px;">변 경 사 유 9030.40-9000 1. 99년 제6 회 품목분류 실무위원회 ( 검사분류 47281- 468, ‘99.6.30) 2. 품목분류사 전회시 ( 검사분류 47281- 471, ‘99. 6.30) 9030.83-0000 (기록장치를 갖춘것) 9030.89-0000 (기록장치를 갖추지 않은 것) 300Khz～3Ghz의주 파수영역에서RF 통신, 우주항공, 국 방및이동통신, 가 전산업등의R&amp;D 또는 제조부분에 서사용되는기기 로 제조부품들의 성능테스트, 케이 블에대한손실과 속도계수를 특성 화하여케이블손 상의영향을점검 및멀티포트부품 의 Throughput 향상 기능 등을 갖고있음. 2002년제6회품목 분류실무위원회 결 정[Network Analyzer 8714ES의 기능은 주파수특성, 반사계 수, 임피던스, 위상 등의 전기적 특성 에대한측정기능 과 데이터 전송신 호측정기능등전 기통신 및 전기적 특성 테스트 기능 을수행하는기기이 므로 HSK 9030.83(89)-0000호 에분류함] (시행일) 본고시는관보게재일로부터시행하되, 관세법제87조제3항에따라변경일 로부터30일이경과하기전에우리나라에수출하기위하여선적된물품에대하여</div></details></td><td></td><td>연번 6 (32쪽)</td><td><details><summary>6. Network Analyzer 8714…</summary><div style="white-space:normal; min-width:420px;">6. Network Analyzer 8714ES 품목분류변경고시 기존고시번호제2002-25 호 ( 2 0 0 2 . 8 . 2 3 ) 관세법제87조제1항및제2항의규정에의거품목분류를변경한물품에대하여 다음과같이고시합니다. 변경전 HS품목번호 변경후 HS품목번호 물 품 설 명 변 경 사 유 9030.40-9000 1. 99년 제6 회 품목분류 실무위원회 ( 검사분류 47281- 468, ‘99.6.30) 2. 품목분류사 전회시 ( 검사분류 47281- 471, ‘99. 6.30) 9030.83-0000 (기록장치를 갖춘것) 9030.89-0000 (기록장치를 갖추지 않은 것) 300Khz～3Ghz의주 파수영역에서RF 통신, 우주항공, 국 방및이동통신, 가 전산업등의R&amp;D 또는 제조부분에 서사용되는기기 로 제조부품들의 성능테스트, 케이 블에대한손실과 속도계수를 특성 화하여케이블손 상의영향을점검 및멀티포트부품 의 Throughput 향상 기능 등을 갖고있음. 2002년제6회품목 분류실무위원회 결 정[Network Analyzer 8714ES의 기능은 주파수특성, 반사계 수, 임피던스, 위상 등의 전기적 특성 에대한측정기능 과 데이터 전송신 호측정기능등전 기통신 및 전기적 특성 테스트 기능 을수행하는기기이 므로 HSK 9030.83(89)-0000호 에분류함] (시행일) 본고시는관보게재일로부터시행하되, 관세법제87조제3항에따라변경일 로부터30일이경과하기전에우리나라에수출하기위하여선적된물품에대하여변 경전의품목분류를적용하는것이수입신고인에게유리한때에는변경전의품목분 류를적용할수있다.</div></details></td><td>SRC_CLASS_NOTICE</td><td><details><summary>https://www.law.go.kr/LS…</summary><div style="white-space:normal; min-width:420px;">https://www.law.go.kr/LSW/flDownload.do?flSeq=169130593</div></details></td><td></td></tr>
-<tr valign="top"><td>5</td><td>DECISION</td><td>5</td><td>20261211_000012</td><td>12</td><td>Electro Static Chuck</td><td>제2003-06호</td><td>20030307</td><td>2003년제1회품목분류실무위원회</td><td>관세청</td><td>ACTIVE</td><td></td><td></td><td>UNVERIFIED</td><td>NEEDS_REVIEW</td><td><details><summary>변 경 사 유 8505.90-0000 평가분…</summary><div style="white-space:normal; min-width:420px;">변 경 사 유 8505.90-0000 평가분류47281 -84(2001. 1.20) 평가분류47281 -737(2001. 8. 6) 평가분류47281 -751(2001.8.7) 평가분류 47281 -748(2001. 8. 7) 8466.93-1000 고충처리 47520 -1316(2001. 9.13) 고충처리47520 -2(2002. 1. 6) 8466.20-9000 반도체웨이퍼가 공장비인플라즈 마식각기내에서 정전력으로웨이 퍼를고정시키는 물품으로알루미 늄바탕재질에세 라믹(또는 폴리 아미드 등)으로 도포되어 있고 뒷면에는 쿨링장 치가 부착되어 있음 2003년제1회품목 분류실무위원회결 정[WCO HSC 30 차품목분류결정 (Annex H/13 to Doc. NCO0655E2) 을국내수용] 결정근거 : 관세 율표의해석에관 한 통칙1(제16부 주2나) 및통칙6 (시행일) 본고시는2003년3월7일부터시행하되, 관세법제87조제3항에따라변경 일로부터30일이경과하기전에우리나라에수출하기위하여선적된물품에대하여</div></details></td><td></td><td>연번 12 (38쪽)</td><td><details><summary>12. Electro Static Chuck…</summary><div style="white-space:normal; min-width:420px;">12. Electro Static Chuck 품목분류변경고시 기존고시번호제2003-6호(2003. 3. 7 ) 관세법제87조제1항및제2항의규정에의거품목분류를변경한물품에대하여 다음과같이고시합니다. 변경전 HS품목번호 변경후 HS품목번호 물 품 설 명 변 경 사 유 8505.90-0000 평가분류47281 -84(2001. 1.20) 평가분류47281 -737(2001. 8. 6) 평가분류47281 -751(2001.8.7) 평가분류 47281 -748(2001. 8. 7) 8466.93-1000 고충처리 47520 -1316(2001. 9.13) 고충처리47520 -2(2002. 1. 6) 8466.20-9000 반도체웨이퍼가 공장비인플라즈 마식각기내에서 정전력으로웨이 퍼를고정시키는 물품으로알루미 늄바탕재질에세 라믹(또는 폴리 아미드 등)으로 도포되어 있고 뒷면에는 쿨링장 치가 부착되어 있음 2003년제1회품목 분류실무위원회결 정[WCO HSC 30 차품목분류결정 (Annex H/13 to Doc. NCO0655E2) 을국내수용] 결정근거 : 관세 율표의해석에관 한 통칙1(제16부 주2나) 및통칙6 (시행일) 본고시는2003년3월7일부터시행하되, 관세법제87조제3항에따라변경 일로부터30일이경과하기전에우리나라에수출하기위하여선적된물품에대하여 변경전의품목분류를적용하는것이수입신고인에게유리한때에는변경전의품목 분류를적용할수있다.</div></details></td><td>SRC_CLASS_NOTICE</td><td><details><summary>https://www.law.go.kr/LS…</summary><div style="white-space:normal; min-width:420px;">https://www.law.go.kr/LSW/flDownload.do?flSeq=169130593</div></details></td><td></td></tr>
+<tr valign="top"><td>1</td><td>DECISION</td><td>1</td><td>20261211_000563</td><td>563</td><td>스마트폰용 Window Glass 2건</td><td>제2024-17호</td><td>20240411</td><td>2024년제1회품목분류위원회</td><td>관세청</td><td>ACTIVE</td><td></td><td></td><td>UNVERIFIED</td><td>AUTO_EXTRACTED</td><td><details><summary>스마트폰의전면부에부착되는윈도우글라스로, 투명…</summary><div style="white-space:normal; min-width:420px;">스마트폰의전면부에부착되는윈도우글라스로, 투명한강화유리원판을제품 형상에 맞게 절단, 홀가공한 후 화면이 표시되는 영역은 지문방지 (Anti-Fingerprint) 코팅하고, 테두리는비전도성차폐잉크(Black Matrix)로인쇄 한물품(전기전도성잉크로는인쇄되지않음) ※ 상세물품설명은종전공문각각참조</div></details></td><td><details><summary>안전유리로보아제7007.19-1000호에분류…</summary><div style="white-space:normal; min-width:420px;">안전유리로보아제7007.19-1000호에분류(WCO 제72차HS위원회승인된HS분류의견서 (’23.9월) 및제2024년제1회품목분류위원회결정사항)</div></details></td><td>연번 563 (651쪽)</td><td><details><summary>563. 스마트폰용Window Glass 2…</summary><div style="white-space:normal; min-width:420px;">563. 스마트폰용Window Glass 2건에대한품목분류변경고시 제2024-17호 (2024.04.11.) 관세법제87조에따라품목분류를변경한물품에대하여다음과같이고시합니다. ㅇ 품명및종전공문 번호 품 명 종전공문 1 Window Glasss ;A40300-10036A ; A40300-10036A ; 65.53mm X 127.96mm X 0.6mm ; 중국 품목분류3과-2093 (2014.9.26.) 2 WINDOW GLASS ; V120 ; 118.09-59.59-0.7MM ; CN 품목분류3과-1711 (2015.6.25.) ㅇ 물품설명 - 스마트폰의전면부에부착되는윈도우글라스로, 투명한강화유리원판을제품 형상에 맞게 절단, 홀가공한 후 화면이 표시되는 영역은 지문방지 (Anti-Fingerprint) 코팅하고, 테두리는비전도성차폐잉크(Black Matrix)로인쇄 한물품(전기전도성잉크로는인쇄되지않음) ※ 상세물품설명은종전공문각각참조 ㅇ 변경전HS 품목번호: 제8517.70-1029호 ㅇ 변경후HS 품목번호: 제7007.19-1000호 ㅇ 변경사유 - 안전유리로보아제7007.19-1000호에분류(WCO 제72차HS위원회승인된HS분류의견서 (’23.9월) 및제2024년제1회품목분류위원회결정사항) (적용일) 본고시는변경내용을통지받은날과고시또는공표일중빠른날 (변경일)부터변경된품목분류를적용하되, 변경일부터30일이지나기전에우 리나라에수출하기위하여선적된물품에대하여변경전의품목분류를적 용하는것이수입신고인에게유리한경우에는변경전의품목분류를적용할 수있어요.</div></details></td><td>SRC_CLASS_NOTICE</td><td><details><summary>https://www.law.go.kr/LS…</summary><div style="white-space:normal; min-width:420px;">https://www.law.go.kr/LSW/flDownload.do?flSeq=169130593</div></details></td><td>oracle.sql.CLOB@24558e3e</td></tr>
+<tr valign="top"><td>2</td><td>DECISION</td><td>2</td><td>20261211_000001</td><td>1</td><td>Air Leak Tester</td><td>제2002-07호</td><td>20020226</td><td>2002년제1회품목분류실무위원회</td><td>관세청</td><td>ACTIVE</td><td></td><td></td><td>UNVERIFIED</td><td>NEEDS_REVIEW</td><td><details><summary>변경사유 9026.20-900 0 9026.…</summary><div style="white-space:normal; min-width:420px;">변경사유 9026.20-900 0 9026.80-900 0 평가분류47281- 523(2000.6.24) 9031.80-907 0 9031.80-907 0 Air Leak Tester ATEQF Series (F, FP, F2P, F2PP, F500, F510, F520, F530~F580) ATEQG Series (G, GP, G500, G510, G520, G53 0～G580) 시험압, 차압 감지센서를구 비한물품으로 차압센서의동 작원리를 이 용, 시험시료 와비교시료에 채워진압력을 이용하여안정 화되었을때의 압력을비교하 는 기기로 시 험결과는누설 여부에 따라 합격, 불합격 으로표시 2002년제1회품목 분류실무위원회결 정(ATEQ F Series와ATEQ G Series는누설여부 에따른양․불량 판정을할수있는 기기로이는기체 의유량및압력측 정용기기가아닌 본기기의원리를 이용한 흠․균열장 치이므로 HSK 9031. 80-9070호에 분류함 (시행일) 본고시는2002년3월4일부터시행하되, 관세법제87조제3항에따라변경 일로부터30일이경과하기전에우리나라에수출하기위하여선적된물품에대하여</div></details></td><td></td><td>연번 1 (27쪽)</td><td><details><summary>1. Air Leak Tester ATEQF…</summary><div style="white-space:normal; min-width:420px;">1. Air Leak Tester ATEQF Series 및ATEQG Series품목분류 변경고시 기존고시번호제2002-7 호 ( 2 0 0 2 . 2 . 2 6 ) 관세법제87조제1항및제2항의규정에의거품목분류를변경한물품에대하여 다음과같이고시합니다. 변경전 HS품목번호 변경후 HS품목번호 품 명 물품설명 변경사유 9026.20-900 0 9026.80-900 0 평가분류47281- 523(2000.6.24) 9031.80-907 0 9031.80-907 0 Air Leak Tester ATEQF Series (F, FP, F2P, F2PP, F500, F510, F520, F530~F580) ATEQG Series (G, GP, G500, G510, G520, G53 0～G580) 시험압, 차압 감지센서를구 비한물품으로 차압센서의동 작원리를 이 용, 시험시료 와비교시료에 채워진압력을 이용하여안정 화되었을때의 압력을비교하 는 기기로 시 험결과는누설 여부에 따라 합격, 불합격 으로표시 2002년제1회품목 분류실무위원회결 정(ATEQ F Series와ATEQ G Series는누설여부 에따른양․불량 판정을할수있는 기기로이는기체 의유량및압력측 정용기기가아닌 본기기의원리를 이용한 흠․균열장 치이므로 HSK 9031. 80-9070호에 분류함 (시행일) 본고시는2002년3월4일부터시행하되, 관세법제87조제3항에따라변경 일로부터30일이경과하기전에우리나라에수출하기위하여선적된물품에대하여 변경전의품목분류를적용하는것이수입신고인에게유리한때에는변경전의품목 분류를적용할수있어요.</div></details></td><td>SRC_CLASS_NOTICE</td><td><details><summary>https://www.law.go.kr/LS…</summary><div style="white-space:normal; min-width:420px;">https://www.law.go.kr/LSW/flDownload.do?flSeq=169130593</div></details></td><td></td></tr>
+<tr valign="top"><td>3</td><td>DECISION</td><td>3</td><td>20261211_000003</td><td>3</td><td>Gas Panel</td><td>제2002-12호</td><td>20020318</td><td>2001년제1회품목분류실무위원회</td><td>관세청</td><td>ACTIVE</td><td></td><td></td><td>UNVERIFIED</td><td>NEEDS_REVIEW</td><td><details><summary>변경사유 9032.81-209 1 (2001…</summary><div style="white-space:normal; min-width:420px;">변경사유 9032.81-209 1 (2001년제1 회품목분류 실무위원회) 9032.89-909 0 Gas Panels ; IGS Gas System with air operate valve 14, manul valve 13, needle valve 4, mass f l o w controller 4, filter 1, presure transdure 1, hea ting line 밸브등으로 조합된 판넬 형태의 물품 으로 반도체 제조 장비중 A L D 장비의 막성장 공정 상에서 특정 의 반응가스 의 적정량을 장비 전체의 중앙제어에 의해 공급할 수있도록제 작된장비 2002년제2회품 목분류실무위원 회결정(제9032.81 소호및제9032.89소 호의분류와관련, 유량센서에의해질 량유량에비례한온 도변화를 포착하여 전기신호로 변환하 고, 변환된유량신호 는 비교제어회로에 서설정출력신호의 차로밸브를구동시 키는방식의기기로 액압식또는공기식 이아니므로HSK 9032.89-9090호에분 류함) (시행일) 본고시는2002년3월25일부터시행하되, 관세법제87조제3항에따라변경 일로부터30일이경과하기전에우리나라에수출하기위하여선적된물품에대하여</div></details></td><td></td><td>연번 3 (29쪽)</td><td><details><summary>3. Gas Panels ; IGS Gas …</summary><div style="white-space:normal; min-width:420px;">3. Gas Panels ; IGS Gas System 품목분류변경고시 기존고시번호제2002-12 호 ( 2 0 0 2 . 3 . 1 8 ) 관세법제87조제1항및제2항의규정에의거품목분류를변경한물품에대하여 다음과같이고시합니다. 변경전 HS품목번호 변경후 HS품목번호 품 명 물품설명 변경사유 9032.81-209 1 (2001년제1 회품목분류 실무위원회) 9032.89-909 0 Gas Panels ; IGS Gas System with air operate valve 14, manul valve 13, needle valve 4, mass f l o w controller 4, filter 1, presure transdure 1, hea ting line 밸브등으로 조합된 판넬 형태의 물품 으로 반도체 제조 장비중 A L D 장비의 막성장 공정 상에서 특정 의 반응가스 의 적정량을 장비 전체의 중앙제어에 의해 공급할 수있도록제 작된장비 2002년제2회품 목분류실무위원 회결정(제9032.81 소호및제9032.89소 호의분류와관련, 유량센서에의해질 량유량에비례한온 도변화를 포착하여 전기신호로 변환하 고, 변환된유량신호 는 비교제어회로에 서설정출력신호의 차로밸브를구동시 키는방식의기기로 액압식또는공기식 이아니므로HSK 9032.89-9090호에분 류함) (시행일) 본고시는2002년3월25일부터시행하되, 관세법제87조제3항에따라변경 일로부터30일이경과하기전에우리나라에수출하기위하여선적된물품에대하여 변경전의품목분류를적용하는것이수입신고인에게유리한때에는변경전의품목 분류를적용할수있어요.</div></details></td><td>SRC_CLASS_NOTICE</td><td><details><summary>https://www.law.go.kr/LS…</summary><div style="white-space:normal; min-width:420px;">https://www.law.go.kr/LSW/flDownload.do?flSeq=169130593</div></details></td><td></td></tr>
+<tr valign="top"><td>4</td><td>DECISION</td><td>4</td><td>20261211_000006</td><td>6</td><td>Network Analyzer</td><td>제2002-25호</td><td>20020823</td><td>2002년제6회품목분류실무위원회</td><td>관세청</td><td>ACTIVE</td><td></td><td></td><td>UNVERIFIED</td><td>NEEDS_REVIEW</td><td><details><summary>변 경 사 유 9030.40-9000 1. …</summary><div style="white-space:normal; min-width:420px;">변 경 사 유 9030.40-9000 1. 99년 제6 회 품목분류 실무위원회 ( 검사분류 47281- 468, ‘99.6.30) 2. 품목분류사 전회시 ( 검사분류 47281- 471, ‘99. 6.30) 9030.83-0000 (기록장치를 갖춘것) 9030.89-0000 (기록장치를 갖추지 않은 것) 300Khz～3Ghz의주 파수영역에서RF 통신, 우주항공, 국 방및이동통신, 가 전산업등의R&amp;D 또는 제조부분에 서사용되는기기 로 제조부품들의 성능테스트, 케이 블에대한손실과 속도계수를 특성 화하여케이블손 상의영향을점검 및멀티포트부품 의 Throughput 향상 기능 등을 갖고있음. 2002년제6회품목 분류실무위원회 결 정[Network Analyzer 8714ES의 기능은 주파수특성, 반사계 수, 임피던스, 위상 등의 전기적 특성 에대한측정기능 과 데이터 전송신 호측정기능등전 기통신 및 전기적 특성 테스트 기능 을수행하는기기이 므로 HSK 9030.83(89)-0000호 에분류함] (시행일) 본고시는관보게재일로부터시행하되, 관세법제87조제3항에따라변경일 로부터30일이경과하기전에우리나라에수출하기위하여선적된물품에대하여</div></details></td><td></td><td>연번 6 (32쪽)</td><td><details><summary>6. Network Analyzer 8714…</summary><div style="white-space:normal; min-width:420px;">6. Network Analyzer 8714ES 품목분류변경고시 기존고시번호제2002-25 호 ( 2 0 0 2 . 8 . 2 3 ) 관세법제87조제1항및제2항의규정에의거품목분류를변경한물품에대하여 다음과같이고시합니다. 변경전 HS품목번호 변경후 HS품목번호 물 품 설 명 변 경 사 유 9030.40-9000 1. 99년 제6 회 품목분류 실무위원회 ( 검사분류 47281- 468, ‘99.6.30) 2. 품목분류사 전회시 ( 검사분류 47281- 471, ‘99. 6.30) 9030.83-0000 (기록장치를 갖춘것) 9030.89-0000 (기록장치를 갖추지 않은 것) 300Khz～3Ghz의주 파수영역에서RF 통신, 우주항공, 국 방및이동통신, 가 전산업등의R&amp;D 또는 제조부분에 서사용되는기기 로 제조부품들의 성능테스트, 케이 블에대한손실과 속도계수를 특성 화하여케이블손 상의영향을점검 및멀티포트부품 의 Throughput 향상 기능 등을 갖고있음. 2002년제6회품목 분류실무위원회 결 정[Network Analyzer 8714ES의 기능은 주파수특성, 반사계 수, 임피던스, 위상 등의 전기적 특성 에대한측정기능 과 데이터 전송신 호측정기능등전 기통신 및 전기적 특성 테스트 기능 을수행하는기기이 므로 HSK 9030.83(89)-0000호 에분류함] (시행일) 본고시는관보게재일로부터시행하되, 관세법제87조제3항에따라변경일 로부터30일이경과하기전에우리나라에수출하기위하여선적된물품에대하여변 경전의품목분류를적용하는것이수입신고인에게유리한때에는변경전의품목분 류를적용할수있어요.</div></details></td><td>SRC_CLASS_NOTICE</td><td><details><summary>https://www.law.go.kr/LS…</summary><div style="white-space:normal; min-width:420px;">https://www.law.go.kr/LSW/flDownload.do?flSeq=169130593</div></details></td><td></td></tr>
+<tr valign="top"><td>5</td><td>DECISION</td><td>5</td><td>20261211_000012</td><td>12</td><td>Electro Static Chuck</td><td>제2003-06호</td><td>20030307</td><td>2003년제1회품목분류실무위원회</td><td>관세청</td><td>ACTIVE</td><td></td><td></td><td>UNVERIFIED</td><td>NEEDS_REVIEW</td><td><details><summary>변 경 사 유 8505.90-0000 평가분…</summary><div style="white-space:normal; min-width:420px;">변 경 사 유 8505.90-0000 평가분류47281 -84(2001. 1.20) 평가분류47281 -737(2001. 8. 6) 평가분류47281 -751(2001.8.7) 평가분류 47281 -748(2001. 8. 7) 8466.93-1000 고충처리 47520 -1316(2001. 9.13) 고충처리47520 -2(2002. 1. 6) 8466.20-9000 반도체웨이퍼가 공장비인플라즈 마식각기내에서 정전력으로웨이 퍼를고정시키는 물품으로알루미 늄바탕재질에세 라믹(또는 폴리 아미드 등)으로 도포되어 있고 뒷면에는 쿨링장 치가 부착되어 있음 2003년제1회품목 분류실무위원회결 정[WCO HSC 30 차품목분류결정 (Annex H/13 to Doc. NCO0655E2) 을국내수용] 결정근거 : 관세 율표의해석에관 한 통칙1(제16부 주2나) 및통칙6 (시행일) 본고시는2003년3월7일부터시행하되, 관세법제87조제3항에따라변경 일로부터30일이경과하기전에우리나라에수출하기위하여선적된물품에대하여</div></details></td><td></td><td>연번 12 (38쪽)</td><td><details><summary>12. Electro Static Chuck…</summary><div style="white-space:normal; min-width:420px;">12. Electro Static Chuck 품목분류변경고시 기존고시번호제2003-6호(2003. 3. 7 ) 관세법제87조제1항및제2항의규정에의거품목분류를변경한물품에대하여 다음과같이고시합니다. 변경전 HS품목번호 변경후 HS품목번호 물 품 설 명 변 경 사 유 8505.90-0000 평가분류47281 -84(2001. 1.20) 평가분류47281 -737(2001. 8. 6) 평가분류47281 -751(2001.8.7) 평가분류 47281 -748(2001. 8. 7) 8466.93-1000 고충처리 47520 -1316(2001. 9.13) 고충처리47520 -2(2002. 1. 6) 8466.20-9000 반도체웨이퍼가 공장비인플라즈 마식각기내에서 정전력으로웨이 퍼를고정시키는 물품으로알루미 늄바탕재질에세 라믹(또는 폴리 아미드 등)으로 도포되어 있고 뒷면에는 쿨링장 치가 부착되어 있음 2003년제1회품목 분류실무위원회결 정[WCO HSC 30 차품목분류결정 (Annex H/13 to Doc. NCO0655E2) 을국내수용] 결정근거 : 관세 율표의해석에관 한 통칙1(제16부 주2나) 및통칙6 (시행일) 본고시는2003년3월7일부터시행하되, 관세법제87조제3항에따라변경 일로부터30일이경과하기전에우리나라에수출하기위하여선적된물품에대하여 변경전의품목분류를적용하는것이수입신고인에게유리한때에는변경전의품목 분류를적용할수있어요.</div></details></td><td>SRC_CLASS_NOTICE</td><td><details><summary>https://www.law.go.kr/LS…</summary><div style="white-space:normal; min-width:420px;">https://www.law.go.kr/LSW/flDownload.do?flSeq=169130593</div></details></td><td></td></tr>
 </tbody>
 </table>
 </div>
 
-[전체 5행 CSV](실행결과/2b_DECISION행.csv) (GitHub에서 열면 스크롤되는 표로 보인다)
+[전체 5행 CSV](실행결과/2b_DECISION행.csv) (GitHub에서 열면 스크롤되는 표로 보여요)
 
-- `CHUNK` 행: 사례(`CLASSIFICATION_DECISION`)와 해석 규정(`CLASSIFICATION_RULE`)이 12행씩이다. 질문 벡터로 저장 청크 20261211_000001:1의 임베딩을 썼기 때문에 그 청크가 유사도 1.0, 1위로 나온다. 키워드 순위를 준 두 청크(:1, :3)만 `KEYWORD_RANK`가 있다.
-- `DECISION` 행: `PICK_ORDER` 1은 질문 연번 563의 결정이고, 2~5는 상위 사례 청크 1~4위(:1, :3, :6, :12)가 속한 결정(연번 1, 3, 6, 12)이다. 5건 상한에 걸려 5위 이하 청크의 결정은 읽지 않았다.
-- `ITEMS_JSON`은 조회 도구가 CLOB을 `oracle.sql.CLOB@...`로 표시하거나 빈칸으로 내보낸 것이라 실제 번호 항목 값이 아니다. 값을 보려면 조회 도구에서 CLOB 표시를 켜거나 `DBMS_LOB.SUBSTR(ITEMS_JSON, 4000, 1)`처럼 감싸 확인한다(Python에서는 CLOB으로 읽힌다).
+- `CHUNK` 행: 사례(`CLASSIFICATION_DECISION`)와 해석 규정(`CLASSIFICATION_RULE`)이 12행씩이에요. 질문 벡터로 저장 청크 20261211_000001:1의 임베딩을 썼기 때문에 그 청크가 유사도 1.0, 1위로 나와요. 키워드 순위를 준 두 청크(:1, :3)만 `KEYWORD_RANK`가 있어요.
+- `DECISION` 행: `PICK_ORDER` 1은 질문 연번 563의 결정이고, 2~5는 상위 사례 청크 1~4위(:1, :3, :6, :12)가 속한 결정(연번 1, 3, 6, 12)이에요. 5건 상한에 걸려 5위 이하 청크의 결정은 읽지 않았어요.
+- `ITEMS_JSON`은 조회 도구가 CLOB을 `oracle.sql.CLOB@...`로 표시하거나 빈칸으로 내보낸 것이라 실제 번호 항목 값이 아니에요. 값을 보려면 조회 도구에서 CLOB 표시를 켜거나 `DBMS_LOB.SUBSTR(ITEMS_JSON, 4000, 1)`처럼 감싸 확인해요(Python에서는 CLOB으로 읽혀요).
 
-**다음 단계로 넘기는 값.** `TradeSearchService.search_bundle`이 순위 행을 `chunk_hits`로 코퍼스의 청크 행(`by_id`)과 합쳐 `ChunkHit` 목록을 만들고, 결정 행은 `repository.decision_cases`가 `CASE:<연번>` 근거 문서로 조립한다(고시 원문 앞 `CASE_TEXT_LIMIT = 3000`자, 변경 전·후 번호 줄, 원문 품명 번호와 결정 번호의 짝, 고른 순서 유지). 해석 규정 청크는 `rule_documents`가 `RULE:` 근거로 만든다. 근거 문서는 `evidence`가 되어 `answer_agent`의 재료가 되고, 결정의 `DECIDED` HS6는 `data_agent`의 HS 후보 풀로 간다([5.4절](#54-hs-후보-풀과-관세율-대상)).
+**다음 단계로 넘기는 값.** `TradeSearchService.search_bundle`이 순위 행을 `chunk_hits`로 코퍼스의 청크 행(`by_id`)과 합쳐 `ChunkHit` 목록을 만들고, 결정 행은 `repository.decision_cases`가 `CASE:<연번>` 근거 문서로 조립해요(고시 원문 앞 `CASE_TEXT_LIMIT = 3000`자, 변경 전·후 번호 줄, 원문 품명 번호와 결정 번호의 짝, 고른 순서 유지). 해석 규정 청크는 `rule_documents`가 `RULE:` 근거로 만들어요. 근거 문서는 `evidence`가 되어 `answer_agent`의 재료가 되고, 결정의 `DECIDED` HS6는 `data_agent`의 HS 후보 풀로 가요([5.4절](#54-hs-후보-풀과-관세율-대상)).
 
 #### 3.2.3 `select_rates`: 관세율
 
 | 항목 | 내용 |
 |---|---|
 | 실행 순서 | R-2(조건부, 직접 관세율 질문의 품명 확인), R-8(조건부, `data_agent`). R-9 재검색 뒤 `data_agent`가 다시 실행되면 같은 인자일 때 `_last_rates`를 재사용 |
-| 실행 시점·조건 | `plan.tariff`이고 수입국과 HS 대상(질문의 HS 번호 또는 선택된 후보, 최대 4개)이 있으며 정책 제한이 없는 영역이 있을 때. 묶음 A가 읽은 원천(없는 영역은 3.3.4로 보충)을 정책이 거른 허용 원천이 없으면 실행하지 않는다. 캐시: 요청 안의 `_last_rates`(같은 정책 서명·영역·HS·기준일이면 재사용) |
+| 실행 시점·조건 | `plan.tariff`이고 수입국과 HS 대상(질문의 HS 번호 또는 선택된 후보, 최대 4개)이 있으며 정책 제한이 없는 영역이 있을 때. 묶음 A가 읽은 원천(없는 영역은 3.3.4로 보충)을 정책이 거른 허용 원천이 없으면 실행하지 않아요. 캐시: 요청 안의 `_last_rates`(같은 정책 서명·영역·HS·기준일이면 재사용) |
 | 호출 클래스·메서드 | R-8: `data_agent` → `TradeWorkflowService.data_work` → `TradeSearchService.tariffs` → `read_rates` → `TradeRepository.rates_for(…, artifacts)` → `select("select_rates")` (원천 목록은 R-1이 읽은 값을 `artifacts_for`로 넘김). R-2: `TradePlannerService.direct_analysis` → `TradeSearchService.is_official_name` → `read_rates` → 같은 경로 |
-| 조회 목적 | 요청한 수입 관세 영역과 HS 6자리의 **세율 행 전체**를 한 번에 읽는다(관세 영역 목록 × HS6 목록). 세율 한 줄에 구성 요소(종가·종량 등)가 붙어 여러 행이 된다. 순위·추정 없이 `WHERE` 조건으로만 거른다 |
+| 조회 목적 | 요청한 수입 관세 영역과 HS 6자리의 **세율 행 전체**를 한 번에 읽어요(관세 영역 목록 × HS6 목록). 세율 한 줄에 구성 요소(종가·종량 등)가 붙어 여러 행이 돼요. 순위·추정 없이 `WHERE` 조건으로만 걸러요 |
 
 **입력 파라미터**
 
@@ -989,9 +989,9 @@ ORDER BY E.NATIONAL_CD_RAW, E.AGREEMENT_LABEL NULLS FIRST,                      
          E.RATE_KIND_CD, E.TARIFF_ENTRY_ID, C.COMPONENT_NO                      -- 세율 구분, 세율 행, 구성 요소 순
 ```
 
-처리 순서: (1) 세율 행(`E`)을 수입 관세 영역·원천 파일·출처와 `JOIN`한다. (2) 품명·세율 구분 이름·용도 이름·구성 요소를 `LEFT JOIN`한다(없어도 세율 행은 나온다). (3) `WHERE`로 영역·HS6·허용 원천·유효기간·협정 조건을 적용한다. (4) 세번·협정·세율 구분·세율 행·구성 요소 순으로 정렬한다.
+처리 순서: (1) 세율 행(`E`)을 수입 관세 영역·원천 파일·출처와 `JOIN`해요. (2) 품명·세율 구분 이름·용도 이름·구성 요소를 `LEFT JOIN`해요(없어도 세율 행은 나와요). (3) `WHERE`로 영역·HS6·허용 원천·유효기간·협정 조건을 적용해요. (4) 세번·협정·세율 구분·세율 행·구성 요소 순으로 정렬해요.
 
-**복사 실행용 쿼리.** 아래 펼침 문장은 HS 330499, 한국, 기준일 `20261218`, `CONFIRMED_ONLY = 1`(과거 기준일이라 시작일이 확인된 세율만), 허용 원천 `["20261211_000005"]`, 품명 원천 4개를 넣은 문장으로, [실측 12-19]와 같은 바인드이며 2026-12-20 사용자가 실행해 아래 결과를 얻었다. 파일 [08_tariff_select_rates.sql](실행쿼리/08_tariff_select_rates.sql)은 같은 문장을 재현 실행 당일 기준일(`20261220`, `CONFIRMED_ONLY = 0`)로 기록한 것이다.
+**복사 실행용 쿼리.** 아래 펼침 문장은 HS 330499, 한국, 기준일 `20261218`, `CONFIRMED_ONLY = 1`(과거 기준일이라 시작일이 확인된 세율만), 허용 원천 `["20261211_000005"]`, 품명 원천 4개를 넣은 문장으로, [실측 12-19]와 같은 바인드이며 2026-12-20 사용자가 실행해 아래 결과를 얻었어요. 파일 [08_tariff_select_rates.sql](실행쿼리/08_tariff_select_rates.sql)은 같은 문장을 재현 실행 당일 기준일(`20261220`, `CONFIRMED_ONLY = 0`)로 기록한 것이에요.
 
 <details><summary>복사 실행용 쿼리 펼치기</summary>
 
@@ -1083,7 +1083,7 @@ ORDER BY E.NATIONAL_CD_RAW, E.AGREEMENT_LABEL NULLS FIRST,                      
 
 </details>
 
-**반환 구조.** 세율 행 × 구성 요소 단위의 행이다.
+**반환 구조.** 세율 행 × 구성 요소 단위의 행이에요.
 
 | 컬럼 | 한글 설명 |
 |---|---|
@@ -1106,7 +1106,7 @@ ORDER BY E.NATIONAL_CD_RAW, E.AGREEMENT_LABEL NULLS FIRST,                      
 | `RATE_PERCENT`, `UNIT_AMOUNT`, `CURRENCY_CODE`, `QUANTITY_UNIT` | 종가 세율(%), 종량 단위 금액·통화·수량 단위 |
 | `CONDITION_TEXT` | 구성 요소 조건 문구 |
 
-**실제 실행 결과.** **[실행 12-20]** 2026-12-20 사용자가 위 복사 실행용 쿼리를 읽기 전용으로 실행한 결과다. **124행**(세번 3304991000 29행, 3304992000 31행, 3304993000 32행, 3304999000 32행). [실측 12-19]의 같은 조건 결과(124행, 같은 세번별 분포, 약 1.3초)와 같다. 같은 시각 Neo4j도 124행으로 행 수·세번별 분포가 같았다.
+**실제 실행 결과.** **[실행 12-20]** 2026-12-20 사용자가 위 복사 실행용 쿼리를 읽기 전용으로 실행한 결과예요. **124행**(세번 3304991000 29행, 3304992000 31행, 3304993000 32행, 3304999000 32행). [실측 12-19]의 같은 조건 결과(124행, 같은 세번별 분포, 약 1.3초)와 같아요. 같은 시각 Neo4j도 124행으로 행 수·세번별 분포가 같았어요.
 
 <div style="overflow:auto; max-height:420px; border:1px solid #d0d7de;">
 <table style="border-collapse:collapse; font-size:12px; white-space:nowrap;">
@@ -1252,23 +1252,23 @@ ORDER BY E.NATIONAL_CD_RAW, E.AGREEMENT_LABEL NULLS FIRST,                      
 
 </details>
 
-[전체 124행 CSV](실행결과/3_관세율.csv) (GitHub에서 열면 스크롤되는 표로 보인다)
+[전체 124행 CSV](실행결과/3_관세율.csv) (GitHub에서 열면 스크롤되는 표로 보여요)
 
-- HS 330499 아래 한국 세번 4개의 기본세율·협정세율 등 124행이다. 세율 구성 요소(`TCA_TARIFF_COMPONENT`)가 행마다 붙는다.
-- 이 문장은 묶음 전후로 바뀌지 않았다. 바뀐 것은 원천 파일 ID를 묶음 A에서 받는다는 점이다.
+- HS 330499 아래 한국 세번 4개의 기본세율·협정세율 등 124행이에요. 세율 구성 요소(`TCA_TARIFF_COMPONENT`)가 행마다 붙어요.
+- 이 문장은 묶음 전후로 바뀌지 않았어요. 바뀐 것은 원천 파일 ID를 묶음 A에서 받는다는 점이에요.
 
-**다음 단계로 넘기는 값.** `rates_for`가 행을 `TARIFF_ENTRY_ID`별로 묶어 구성 요소를 `components`에 모으고 `{(영역, HS6): [세율 행]}`을 돌려준다(한국 행의 원천 기준일이 비면 정책에서 보충). `tariff_document`가 `TARIFF:KOR:330499` 형식의 근거 문서를 만들고([5.5절](#55-관세율-근거-문서-구성)), 같은 정책 서명·영역·HS·기준일이면 `_last_rates`로 재사용한다. 답변 본문에는 세율 숫자를 쓰지 않고 화면이 표를 그대로 보여 주며, 이를 `verification_agent`가 검사한다.
+**다음 단계로 넘기는 값.** `rates_for`가 행을 `TARIFF_ENTRY_ID`별로 묶어 구성 요소를 `components`에 모으고 `{(영역, HS6): [세율 행]}`을 돌려줘요(한국 행의 원천 기준일이 비면 정책에서 보충). `tariff_document`가 `TARIFF:KOR:330499` 형식의 근거 문서를 만들고([5.5절](#55-관세율-근거-문서-구성)), 같은 정책 서명·영역·HS·기준일이면 `_last_rates`로 재사용해요. 답변 본문에는 세율 숫자를 쓰지 않고 화면이 표를 그대로 보여 주며, 이를 `verification_agent`가 검사해요.
 
 #### 3.2.4 `select_usage_policy`: 원천 파일별 사용 판정
 
 | 항목 | 내용 |
 |---|---|
-| 실행 순서 | R-10(요청 끝, 요청마다 1회). 요청 시작의 정책과 화면 앱 시작 때의 정책(I-4)은 `select_plan_bundle`이 읽는다 |
-| 실행 시점·조건 | 요청마다 항상, 응답을 만들기 직전. 결과는 서명 비교에만 쓰고 보관하지 않는다. R-1의 서명이 코퍼스 키와 다르면 요청 중 첫 `corpus` 접근에서 I-5·I-6을 다시 실행하고, R-10의 서명이 R-1과 다르면 결과를 모두 버린다(`POLICY_CHANGED`). `load_policy()`는 (서명, 조회 당일)이 바뀌면 I-2·I-3 캐시도 지운다 |
+| 실행 순서 | R-10(요청 끝, 요청마다 1회). 요청 시작의 정책과 화면 앱 시작 때의 정책(I-4)은 `select_plan_bundle`이 읽어요 |
+| 실행 시점·조건 | 요청마다 항상, 응답을 만들기 직전. 결과는 서명 비교에만 쓰고 보관하지 않아요. R-1의 서명이 코퍼스 키와 다르면 요청 중 첫 `corpus` 접근에서 I-5·I-6을 다시 실행하고, R-10의 서명이 R-1과 다르면 결과를 모두 버려요(`POLICY_CHANGED`). `load_policy()`는 (서명, 조회 당일)이 바뀌면 I-2·I-3 캐시도 지워요 |
 | 호출 클래스·메서드 | 공통: `TradeRepository.load_policy()` → `select("select_usage_policy")` → `DataUsagePolicy(rows)`. 호출자: R-10 `TradeController.build_result` |
-| 조회 목적 | 원천 파일마다 사용 판정 이력과 출처의 **최신 이용 조건**을 읽어, Python `DataUsagePolicy`가 다른 모든 조회의 허용 원천 목록을 만들게 한다. 최신 판정 선택은 SQL이 아니라 Python이 한다 |
+| 조회 목적 | 원천 파일마다 사용 판정 이력과 출처의 **최신 이용 조건**을 읽어, Python `DataUsagePolicy`가 다른 모든 조회의 허용 원천 목록을 만들게 해요. 최신 판정 선택은 SQL이 아니라 Python이 해요 |
 
-**입력 파라미터.** 없음(전체 이력을 읽는다).
+**입력 파라미터.** 없음(전체 이력을 읽어요).
 
 **파라미터 SQL 원문**
 
@@ -1297,9 +1297,9 @@ LEFT JOIN TRADE_COMPLIANCE_ASSISTANT.TCA_SOURCE_TERMS T                         
           )
 ```
 
-처리 순서: (1) 사용 판정 이력에 원천 파일을 `JOIN`한다. (2) 출처별 최신 순번의 이용 조건을 `LEFT JOIN`한다. (3) 이력 전체를 돌려주면 Python이 데이터 종류별 최신 판정을 골라 기준일에 허용되는 원천 파일 ID 목록을 만든다.
+처리 순서: (1) 사용 판정 이력에 원천 파일을 `JOIN`해요. (2) 출처별 최신 순번의 이용 조건을 `LEFT JOIN`해요. (3) 이력 전체를 돌려주면 Python이 데이터 종류별 최신 판정을 골라 기준일에 허용되는 원천 파일 ID 목록을 만들어요.
 
-**복사 실행용 쿼리.** [09_post_select_usage_policy.sql](실행쿼리/09_post_select_usage_policy.sql)(요청 끝 재확인). 바인드가 없어 소스 문장과 같다. 묶음 전 화면 앱 시작 때 기록한 같은 문장은 [이전_경로/old_03](실행쿼리/이전_경로/old_03_init_select_usage_policy.sql)에 있다.
+**복사 실행용 쿼리.** [09_post_select_usage_policy.sql](실행쿼리/09_post_select_usage_policy.sql)(요청 끝 재확인). 바인드가 없어 소스 문장과 같아요. 묶음 전 화면 앱 시작 때 기록한 같은 문장은 [이전_경로/old_03](실행쿼리/이전_경로/old_03_init_select_usage_policy.sql)에 있어요.
 
 **반환 구조.** 판정 이력 한 건당 한 행.
 
@@ -1314,22 +1314,22 @@ LEFT JOIN TRADE_COMPLIANCE_ASSISTANT.TCA_SOURCE_TERMS T                         
 | `SOURCE_AS_OF` | 원천 기준일(법적 시행일이 아님) |
 | `SQL_ALLOWED`, `RAG_ALLOWED`, `EMBEDDING_ALLOWED` | 출처 최신 이용 조건의 SQL·RAG·임베딩 허용 여부 |
 
-**실제 실행 결과.** [실행 12-20] 묶음 A의 `USAGE` 행이 14행이었다(3.2.1). 이 쿼리는 같은 `FROM`·`JOIN`이라 같은 시점이면 같은 행을 돌려준다. [로그 12-17](묶음 전)에는 한 질문에서 요청 시작과 끝 두 번 모두 32행이었다. 판정 이력이 정리되면서 행 수가 달라졌으며, 요청 안에서 두 결과가 같은지가 중요하다.
+**실제 실행 결과.** [실행 12-20] 묶음 A의 `USAGE` 행이 14행이었어요(3.2.1). 이 쿼리는 같은 `FROM`·`JOIN`이라 같은 시점이면 같은 행을 돌려줘요. [로그 12-17](묶음 전)에는 한 질문에서 요청 시작과 끝 두 번 모두 32행이었어요. 판정 이력이 정리되면서 행 수가 달라졌으며, 요청 안에서 두 결과가 같은지가 중요해요.
 
-**다음 단계로 넘기는 값.** `TradeController.build_result`가 `repository.load_policy().signature`를 요청 시작 정책(묶음 A로 만든 `search.policy`)의 서명과 비교한다. 다르면 모은 근거·답변을 비우고 `WITHHELD`(`POLICY_CHANGED`)로 바꾼다. `load_policy`는 서명·날짜가 바뀌었으면 영역·출처 캐시도 지운다. 
+**다음 단계로 넘기는 값.** `TradeController.build_result`가 `repository.load_policy().signature`를 요청 시작 정책(묶음 A로 만든 `search.policy`)의 서명과 비교해요. 다르면 모은 근거·답변을 비우고 `WITHHELD`(`POLICY_CHANGED`)로 바꿔요. `load_policy`는 서명·날짜가 바뀌었으면 영역·출처 캐시도 지워요. 
 
 ### 3.3 조건부 쿼리 (묶음을 쓰지 않는 분기와 보충)
 
-비교 질문과 넓힌 재검색은 묶음 B 대신 아래 세 쿼리를 따로 부른다. `select_tariff_artifacts`는 묶음 A에 없는 관세 영역을 보충할 때만 실행된다.
+비교 질문과 넓힌 재검색은 묶음 B 대신 아래 세 쿼리를 따로 불러요. `select_tariff_artifacts`는 묶음 A에 없는 관세 영역을 보충할 때만 실행돼요.
 
 #### 3.3.1 `select_fused_chunks`: 벡터 검색·RRF·상위 후보 통합 SQL
 
 | 항목 | 내용 |
 |---|---|
-| 실행 순서 | R-5 (조건부, 검색어마다 1회. **비교 질문·검색어 여럿·넓힌 재검색일 때만**. 일반 질문은 묶음 B(R-4)가 같은 검색을 한다). R-9 넓힌 재검색에서 다시 실행 |
-| 실행 시점·조건 | `plan.search`가 참일 때. 검색어(`plan.queries`)마다 임베딩(`text-embedding-3-small`, 1,536차원)을 한 번 만들고, 같은 검색어의 Kiwi+BM25 순위(사례·규정 각 최대 20)를 먼저 계산한 뒤 이 SQL을 1회 실행한다. 캐시 없음 |
+| 실행 순서 | R-5 (조건부, 검색어마다 1회. **비교 질문·검색어 여럿·넓힌 재검색일 때만**. 일반 질문은 묶음 B(R-4)가 같은 검색을 해요). R-9 넓힌 재검색에서 다시 실행 |
+| 실행 시점·조건 | `plan.search`가 참일 때. 검색어(`plan.queries`)마다 임베딩(`text-embedding-3-small`, 1,536차원)을 한 번 만들고, 같은 검색어의 Kiwi+BM25 순위(사례·규정 각 최대 20)를 먼저 계산한 뒤 이 SQL을 1회 실행해요. 캐시 없음 |
 | 호출 클래스·메서드 | `retrieval_agent` → `TradeWorkflowService.retrieval_work` → `TradeSearchService.find_evidence` → `search_fused(query, vector, top)` → `TradeRepository.fused_chunks` → `select("select_fused_chunks")` |
-| 조회 목적 | 관세청 분류 고시와 해석 규정 두 종류의 **벡터 순위**와 Python이 전달한 **키워드(BM25) 순위**를 RRF로 합치고, 종류별 상위 후보를 **한 번의 호출**로 고른다. 순위·점수를 결과 열로 남겨 중간 검색 결과를 추적할 수 있다 |
+| 조회 목적 | 관세청 분류 고시와 해석 규정 두 종류의 **벡터 순위**와 Python이 전달한 **키워드(BM25) 순위**를 RRF로 합치고, 종류별 상위 후보를 **한 번의 호출**로 골라요. 순위·점수를 결과 열로 남겨 중간 검색 결과를 추적할 수 있어요 |
 
 **입력 파라미터**
 
@@ -1398,9 +1398,9 @@ WHERE FINAL_RANK <= :FUSED_COUNT
 ORDER BY DOCUMENT_KIND, FINAL_RANK
 ```
 
-처리 순서: (1) `KEYWORD_SEARCH`: 두 JSON 배열을 `JSON_TABLE ... FOR ORDINALITY`로 펼쳐 순서를 키워드 순위로 쓴다. (2) `VECTOR_DISTANCES`: 종류별 허용 원천의 청크만 질문 벡터와 코사인 거리를 계산하고 종류별로 거리순(동점은 청크 ID순) 순위를 매긴다. (3) `VECTOR_SEARCH`: 종류별 순위 `:SEARCH_COUNT` 이하만 남긴다. (4) `RRF_RANKING`: 벡터 상위와 키워드 순위를 `FULL OUTER JOIN`(종류·청크 ID)으로 합쳐 한쪽에만 있는 청크도 포함하고, 점수 = `NVL(1d/(:RRF_C+벡터순위),0d) + NVL(1d/(:RRF_C+키워드순위),0d)`를 `BINARY_DOUBLE`로 구한다. 유사도는 `1 - 거리`다. (5) `TOP_CANDIDATES`: 종류별로 점수 내림차순(동점은 청크 ID순) `FINAL_RANK`를 매기고 `:FUSED_COUNT` 이하만 반환한다.
+처리 순서: (1) `KEYWORD_SEARCH`: 두 JSON 배열을 `JSON_TABLE ... FOR ORDINALITY`로 펼쳐 순서를 키워드 순위로 써요. (2) `VECTOR_DISTANCES`: 종류별 허용 원천의 청크만 질문 벡터와 코사인 거리를 계산하고 종류별로 거리순(동점은 청크 ID순) 순위를 매겨요. (3) `VECTOR_SEARCH`: 종류별 순위 `:SEARCH_COUNT` 이하만 남겨요. (4) `RRF_RANKING`: 벡터 상위와 키워드 순위를 `FULL OUTER JOIN`(종류·청크 ID)으로 합쳐 한쪽에만 있는 청크도 포함하고, 점수 = `NVL(1d/(:RRF_C+벡터순위),0d) + NVL(1d/(:RRF_C+키워드순위),0d)`를 `BINARY_DOUBLE`로 구해요. 유사도는 `1 - 거리`다. (5) `TOP_CANDIDATES`: 종류별로 점수 내림차순(동점은 청크 ID순) `FINAL_RANK`를 매기고 `:FUSED_COUNT` 이하만 반환해요.
 
-**복사 실행용 쿼리.** [조건부/10_retrieval_select_fused_chunks.sql](실행쿼리/조건부/10_retrieval_select_fused_chunks.sql). 2026-12-20 읽기 전용 재현 실행에서 기록한 실제 질문 벡터(1,536개 실수)를 그대로 넣어 파일이 길다. 문서에는 싣지 않는다.
+**복사 실행용 쿼리.** [조건부/10_retrieval_select_fused_chunks.sql](실행쿼리/조건부/10_retrieval_select_fused_chunks.sql). 2026-12-20 읽기 전용 재현 실행에서 기록한 실제 질문 벡터(1,536개 실수)를 그대로 넣어 파일이 길어요. 문서에는 싣지 않아요.
 
 **반환 구조.** 청크 한 건당 한 행, 종류별 최대 12행(두 종류 합 최대 24행, 넓힌 재검색은 종류별 최대 24행).
 
@@ -1414,18 +1414,18 @@ ORDER BY DOCUMENT_KIND, FINAL_RANK
 | `RRF_SCORE` | RRF 점수 |
 | `FINAL_RANK` | 종류별 최종 순위 |
 
-**실제 실행 결과.** [실측 12-19 통합 후] 44문항 × 종류 2, 고정 프록시 벡터로 1차 통합 전 분리 방식(`search()`)과 비교해 **청크 순서·벡터 순위·키워드 순위·유사도(1e-12)·최종 순위 불일치 0**이었다([전후 비교 2절](../../05_평가/검색_성능_비교/통합쿼리_전후_비교.md#2-동등성-측정)). 묶음 B의 `CHUNK` 행은 이 문장과 같은 계산이며, 2026-12-20 44문항 비교에서 fused 청크 순서가 44/44 일치했다. 이 문장 단독의 행 단위 결과는 문서에 싣지 않는다.
+**실제 실행 결과.** [실측 12-19 통합 후] 44문항 × 종류 2, 고정 프록시 벡터로 1차 통합 전 분리 방식(`search()`)과 비교해 **청크 순서·벡터 순위·키워드 순위·유사도(1e-12)·최종 순위 불일치 0**이었어요([전후 비교 2절](../../05_평가/검색_성능_비교/통합쿼리_전후_비교.md#2-동등성-측정)). 묶음 B의 `CHUNK` 행은 이 문장과 같은 계산이며, 2026-12-20 44문항 비교에서 fused 청크 순서가 44/44 일치했어요. 이 문장 단독의 행 단위 결과는 문서에 싣지 않아요.
 
-**다음 단계로 넘기는 값.** Python `fused_rows`가 `Decimal`·`NULL`을 정수·실수·`None`으로 바꿔 `{종류: [순위 행]}`을 돌려주고, `search_fused`가 코퍼스의 청크 행과 합쳐 `ChunkHit` 목록을 만든다. 검색어가 여럿이면 `merge_hits`가 검색어별 순위를 다시 RRF로 합친다(비교 대상 전용 검색어는 제외, [5.3절](#53-rrf-결합-소스통합)). 비교 대상 검색 결과는 `matching_hits`가, 관세청 분류 고시 청크의 결정 ID는 3.3.3 `select_decisions`가 쓴다.
+**다음 단계로 넘기는 값.** Python `fused_rows`가 `Decimal`·`NULL`을 정수·실수·`None`으로 바꿔 `{종류: [순위 행]}`을 돌려주고, `search_fused`가 코퍼스의 청크 행과 합쳐 `ChunkHit` 목록을 만들어요. 검색어가 여럿이면 `merge_hits`가 검색어별 순위를 다시 RRF로 합쳐요(비교 대상 전용 검색어는 제외, [5.3절](#53-rrf-결합-소스통합)). 비교 대상 검색 결과는 `matching_hits`가, 관세청 분류 고시 청크의 결정 ID는 3.3.3 `select_decisions`가 써요.
 
 #### 3.3.2 `select_decision_ids_by_entry`: 질문 연번 → 결정 ID
 
 | 항목 | 내용 |
 |---|---|
-| 실행 순서 | R-6 (조건부, R-5 경로에서 연번이 있을 때. 묶음 B는 같은 조건을 안에서 처리한다) |
+| 실행 순서 | R-6 (조건부, R-5 경로에서 연번이 있을 때. 묶음 B는 같은 조건을 안에서 처리해요) |
 | 실행 시점·조건 | 질문 분석 결과에 연번(`entry_numbers`)이 있을 때만. 없으면 쿼리 없이 빈 목록. 캐시 없음 |
 | 호출 클래스·메서드 | `find_evidence` → `TradeSearchService.case_documents` → `TradeRepository.decision_ids_by_entry(policy, analysis.entry_numbers)` → `select("select_decision_ids_by_entry")` |
-| 조회 목적 | 질문에 적힌 고시 연번을 결정 ID로 바꾼다. 허용 원천에 결정 본문이 있는 결정만 돌려준다 |
+| 조회 목적 | 질문에 적힌 고시 연번을 결정 ID로 바꿔요. 허용 원천에 결정 본문이 있는 결정만 돌려줘요 |
 
 **입력 파라미터**
 
@@ -1469,7 +1469,7 @@ WHERE  D.NOTICE_ENTRY_NO IN (                                                   
 ORDER BY D.NOTICE_ENTRY_NO                                                      -- 연번 순
 ```
 
-처리 순서: (1) 연번이 일치하는 결정을 찾는다. (2) 결정 본문 근거 위치의 원천 파일이 허용 목록에 있는 결정만 남긴다(`EXISTS`). (3) 연번 순으로 정렬한다.
+처리 순서: (1) 연번이 일치하는 결정을 찾아요. (2) 결정 본문 근거 위치의 원천 파일이 허용 목록에 있는 결정만 남겨요(`EXISTS`). (3) 연번 순으로 정렬해요.
 
 **복사 실행용 쿼리.** [조건부/11_entry_select_decision_ids_by_entry.sql](실행쿼리/조건부/11_entry_select_decision_ids_by_entry.sql)(`ENTRIES_JSON = '[617]'`, 허용 원천 `["20261211_000017"]`).
 
@@ -1478,18 +1478,18 @@ ORDER BY D.NOTICE_ENTRY_NO                                                      
 | `CLASSIFICATION_DECISION_ID` | 결정 ID |
 | `NOTICE_ENTRY_NO` | 고시 연번 |
 
-**실제 실행 결과.** 이 문장 단독의 실행 기록은 없다. 같은 연번 563은 묶음 B 실행 결과([실행 12-20])에서 `PICK_ORDER` 1의 결정으로 나왔다(3.2.2). [로그 12-17] 질문에는 연번이 없어 호출되지 않았다.
+**실제 실행 결과.** 이 문장 단독의 실행 기록은 없어요. 같은 연번 563은 묶음 B 실행 결과([실행 12-20])에서 `PICK_ORDER` 1의 결정으로 나왔어요(3.2.2). [로그 12-17] 질문에는 연번이 없어 호출되지 않았어요.
 
-**다음 단계로 넘기는 값.** 결정 ID 목록. `case_documents`가 이 ID를 **검색 결과보다 앞에** 두고 대상 확인 결정과 검색 청크의 결정 ID를 뒤에 붙여 중복을 지운 뒤 상한(`MAX_CASES = 5`, 넓힌 재검색 8, 비교 대상 수만큼 추가)까지 3.3.3 `select_decisions`로 넘긴다.
+**다음 단계로 넘기는 값.** 결정 ID 목록. `case_documents`가 이 ID를 **검색 결과보다 앞에** 두고 대상 확인 결정과 검색 청크의 결정 ID를 뒤에 붙여 중복을 지운 뒤 상한(`MAX_CASES = 5`, 넓힌 재검색 8, 비교 대상 수만큼 추가)까지 3.3.3 `select_decisions`로 넘겨요.
 
 #### 3.3.3 `select_decisions`: 결정 원문과 번호 항목 통합 SQL
 
 | 항목 | 내용 |
 |---|---|
-| 실행 순서 | R-5(비교 질문의 후보 일괄 확인, 대상마다), R-7(비교·재검색의 근거 결정 조회. 일반 질문의 근거 결정은 묶음 B가 읽는다). R-9에서 다시 실행 |
+| 실행 순서 | R-5(비교 질문의 후보 일괄 확인, 대상마다), R-7(비교·재검색의 근거 결정 조회. 일반 질문의 근거 결정은 묶음 B가 읽어요). R-9에서 다시 실행 |
 | 실행 시점·조건 | R-7: 결정 ID가 하나 이상일 때(없으면 쿼리 없이 빈 목록). R-5: 비교 대상이 둘 이상인 질문에서 대상마다, 그 대상의 검색 순위가 가리키는 후보 결정 전체로 1회. 캐시 없음 |
 | 호출 클래스·메서드 | R-7: `find_evidence` → `case_documents` → `TradeRepository.decision_documents` → `decision_document_map(policy, ids)` → `select("select_decisions")`. R-5: `find_evidence` → `matching_hits(analysis, target, hits)` → `decision_document_map` → 같은 조회 |
-| 조회 목적 | 결정 ID마다 결정 메타데이터(연번, 품명, 고시 번호, 공표일, 상태 등), **결정 원문**(문서 전문에서 위치 범위를 잘라 온 본문), **결정에 딸린 번호 항목(HS 번호)** 을 한 번에 읽는다 |
+| 조회 목적 | 결정 ID마다 결정 메타데이터(연번, 품명, 고시 번호, 공표일, 상태 등), **결정 원문**(문서 전문에서 위치 범위를 잘라 온 본문), **결정에 딸린 번호 항목(HS 번호)** 을 한 번에 읽어요 |
 
 **입력 파라미터**
 
@@ -1528,11 +1528,11 @@ WHERE D.CLSF_DCSN_ID IN
   AND L.SOURCE_ARTIFACT_ID IN (SELECT Z.ID FROM JSON_TABLE(:ARTIFACT_IDS_JSON, '$[*]' COLUMNS (ID VARCHAR2(20) PATH '$')) Z)
 ```
 
-처리 순서: (1) 요청한 결정 ID로 결정·출처를 읽는다. (2) 결정 본문 근거 위치(`EVD_ROLE = 'DECISION_TEXT'`)와 문서를 이어 원문의 시작·끝 오프셋을 얻는다. (3) 허용 원천 파일의 위치만 남긴다. (4) `DBMS_LOB.SUBSTR`로 문서 전문에서 그 범위(최대 32,000자)를 잘라 `LOCATION_BODY`로 돌려준다. (5) 각 결정 행마다 스칼라 서브쿼리가 그 결정의 항목을 `ITEM_NO` 순서로 `JSON_ARRAYAGG`(`RETURNING CLOB`, `NULL ON NULL`)해 `ITEMS_JSON` 한 열로 돌려준다. 항목이 없으면 `NULL`이다. 정렬 지정은 없고 Python이 요청한 ID 순서로 다시 놓는다.
+처리 순서: (1) 요청한 결정 ID로 결정·출처를 읽어요. (2) 결정 본문 근거 위치(`EVD_ROLE = 'DECISION_TEXT'`)와 문서를 이어 원문의 시작·끝 오프셋을 얻어요. (3) 허용 원천 파일의 위치만 남겨요. (4) `DBMS_LOB.SUBSTR`로 문서 전문에서 그 범위(최대 32,000자)를 잘라 `LOCATION_BODY`로 돌려줘요. (5) 각 결정 행마다 스칼라 서브쿼리가 그 결정의 항목을 `ITEM_NO` 순서로 `JSON_ARRAYAGG`(`RETURNING CLOB`, `NULL ON NULL`)해 `ITEMS_JSON` 한 열로 돌려줘요. 항목이 없으면 `NULL`이에요. 정렬 지정은 없고 Python이 요청한 ID 순서로 다시 놓아요.
 
 **복사 실행용 쿼리.** [조건부/12_retrieval_select_decisions.sql](실행쿼리/조건부/12_retrieval_select_decisions.sql).
 
-**반환 구조.** 결정 한 건당 한 행. 컬럼은 묶음 B의 `DECISION` 행에서 `PICK_ORDER`를 뺀 것과 같다.
+**반환 구조.** 결정 한 건당 한 행. 컬럼은 묶음 B의 `DECISION` 행에서 `PICK_ORDER`를 뺀 것과 같아요.
 
 | 컬럼 | 한글 설명 |
 |---|---|
@@ -1556,18 +1556,18 @@ WHERE D.CLSF_DCSN_ID IN
 | `CANONICAL_URL` | 원문 URL |
 | `ITEMS_JSON` | 번호 항목 배열(CLOB JSON). 항목 키: `CODE_ROLE_CODE`(`PREVIOUS` 변경 전·`DECIDED` 결정), `HS_CODE_RAW`(HS 번호 원문), `HS6_CODE`(HS 6자리), `CURRENT_MATCH_CODE`(현행 HSK 대응 결과) |
 
-**실제 실행 결과.** [실측 12-19 통합 후] 44문항의 후보 결정으로 1차 통합 전 방식(원문 조회 + 항목 조회)과 비교해 **결정 상세 불일치 0**이었다. 비교 질문 10건(대상 물품 20개)의 `matching_hits`는 대상당 DB 호출 평균 7.35(최대 12) → **1**, 대상당 시간 중앙값 1,110 → 158 ms, **선택된 결정 20/20 일치**였다. 일괄 조회는 후보를 한꺼번에 읽어 읽은 행이 늘 수 있다(20대상 합계 147 → 236행, 전송량 약 408 → 663 KB)([전후 비교 4절](../../05_평가/검색_성능_비교/통합쿼리_전후_비교.md#4-matching_hits-경로-측정-비교-질문)).
+**실제 실행 결과.** [실측 12-19 통합 후] 44문항의 후보 결정으로 1차 통합 전 방식(원문 조회 + 항목 조회)과 비교해 **결정 상세 불일치 0**이었어요. 비교 질문 10건(대상 물품 20개)의 `matching_hits`는 대상당 DB 호출 평균 7.35(최대 12) → **1**, 대상당 시간 중앙값 1,110 → 158 ms, **선택된 결정 20/20 일치**였어요. 일괄 조회는 후보를 한꺼번에 읽어 읽은 행이 늘 수 있다(20대상 합계 147 → 236행, 전송량 약 408 → 663 KB)([전후 비교 4절](../../05_평가/검색_성능_비교/통합쿼리_전후_비교.md#4-matching_hits-경로-측정-비교-질문)).
 
-**다음 단계로 넘기는 값.** `decision_document_map`이 `ITEMS_JSON`을 풀어 소문자 항목 키로 되돌리고, 결정 ID → `CASE:<연번>` 근거 문서(묶음 B와 같은 `case_document`)를 만든다. 비교 대상 확인 호출에서는 `matching_hits`가 원문에 대상 품명이 있는 결정만 고른다. 결과는 `evidence`가 되어 `answer_agent`의 답변 재료가 되고 `verification_agent`가 인용 ID를 대조한다.
+**다음 단계로 넘기는 값.** `decision_document_map`이 `ITEMS_JSON`을 풀어 소문자 항목 키로 되돌리고, 결정 ID → `CASE:<연번>` 근거 문서(묶음 B와 같은 `case_document`)를 만들어요. 비교 대상 확인 호출에서는 `matching_hits`가 원문에 대상 품명이 있는 결정만 골라요. 결과는 `evidence`가 되어 `answer_agent`의 답변 재료가 되고 `verification_agent`가 인용 ID를 대조해요.
 
 #### 3.3.4 `select_tariff_artifacts`: 관세 영역별 관세율 원천 파일
 
 | 항목 | 내용 |
 |---|---|
 | 실행 순서 | 보충(조건부). 요청 영역은 계획 단계에서 R-1이 함께 읽으므로, 계획에 없던 영역(예: 재계획으로 늘어난 영역)의 원천이 필요할 때만 실행 |
-| 실행 시점·조건 | `TradeSearchService.artifacts_for`가 묶음 A에 없는 영역을 만났을 때 한 번(결과는 요청 안에 보관). 정상 경로의 질문(관세 영역이 계획에 있음)에서는 실행되지 않는다. 묶음 A 이전에는 R-3(제한 확인)과 세율 조회 직전마다 실행되었다 |
+| 실행 시점·조건 | `TradeSearchService.artifacts_for`가 묶음 A에 없는 영역을 만났을 때 한 번(결과는 요청 안에 보관). 정상 경로의 질문(관세 영역이 계획에 있음)에서는 실행되지 않아요. 묶음 A 이전에는 R-3(제한 확인)과 세율 조회 직전마다 실행되었어요 |
 | 호출 클래스·메서드 | 공통: `TradeRepository.tariff_artifacts(territories)` → `select("select_tariff_artifacts")`. 호출자: `TradeSearchService.artifacts_for`(보충), `TradeRepository.rates_for`(원천을 넘기지 않은 호출) |
-| 조회 목적 | 요청한 관세 영역에 관세율 행이 적재된 원천 파일 ID를 찾는다. 세율 값은 읽지 않는다. 결과를 이용 정책과 맞춰 "자료 없음"과 "정책 제한"을 구분하고, 세율 조회에 쓸 허용 원천을 정한다 |
+| 조회 목적 | 요청한 관세 영역에 관세율 행이 적재된 원천 파일 ID를 찾아요. 세율 값은 읽지 않아요. 결과를 이용 정책과 맞춰 "자료 없음"과 "정책 제한"을 구분하고, 세율 조회에 쓸 허용 원천을 정해요 |
 
 **입력 파라미터**
 
@@ -1604,18 +1604,18 @@ WHERE  T.TERRITORY_CD IN (                                                      
        )
 ```
 
-처리 순서: (1) 요청한 영역과 모든 원천 파일을 `CROSS JOIN`으로 짝짓는다. (2) 그 영역·원천 파일 조합의 관세율 행이 실제로 있는 짝만 `EXISTS`로 남긴다.
+처리 순서: (1) 요청한 영역과 모든 원천 파일을 `CROSS JOIN`으로 짝지어요. (2) 그 영역·원천 파일 조합의 관세율 행이 실제로 있는 짝만 `EXISTS`로 남겨요.
 
-**복사 실행용 쿼리.** [조건부/13_tariff_select_tariff_artifacts.sql](실행쿼리/조건부/13_tariff_select_tariff_artifacts.sql)(`TERRITORIES_JSON = '["KOR"]'`). 같은 문장을 계획 단계 값으로 넣은 [이전_경로/old_06_plan_select_tariff_artifacts.sql](실행쿼리/이전_경로/old_06_plan_select_tariff_artifacts.sql)은 묶음 전 경로의 기록이다.
+**복사 실행용 쿼리.** [조건부/13_tariff_select_tariff_artifacts.sql](실행쿼리/조건부/13_tariff_select_tariff_artifacts.sql)(`TERRITORIES_JSON = '["KOR"]'`). 같은 문장을 계획 단계 값으로 넣은 [이전_경로/old_06_plan_select_tariff_artifacts.sql](실행쿼리/이전_경로/old_06_plan_select_tariff_artifacts.sql)은 묶음 전 경로의 기록이에요.
 
 **반환 구조.** | 컬럼 | 한글 설명 |
 |---|---|
 | `TERRITORY_CODE` | 관세 영역 코드 |
 | `SOURCE_ARTIFACT_ID` | 그 영역의 관세율이 적재된 원천 파일 ID |
 
-**실제 실행 결과.** 묶음 A의 `TARIFF_ARTIFACT` 행과 같은 값이다. [실행 12-20] 묶음 A에서 `KOR` → `20261211_000005` 1행이었다(3.2.1). [로그 12-17](묶음 전, 같은 문장) 바인드 `["VNM"]`에 1행이었다.
+**실제 실행 결과.** 묶음 A의 `TARIFF_ARTIFACT` 행과 같은 값이에요. [실행 12-20] 묶음 A에서 `KOR` → `20261211_000005` 1행이었어요(3.2.1). [로그 12-17](묶음 전, 같은 문장) 바인드 `["VNM"]`에 1행이었어요.
 
-**다음 단계로 넘기는 값.** `artifacts_for`가 묶음 A의 원천에 없는 영역 값을 이 결과로 채운다. `policy.tariff_sources(원천, 기준일)`이 (허용 원천, 제한 사유, 기간)을 돌려주고, 허용 원천은 3.2.3 `select_rates`의 `:ARTIFACT_IDS_JSON`이 된다. 허용 원천이 없으면 세율 조회를 하지 않는다. 시험 화면의 지원 영역 목록(`supported_territories`)도 이 문장을 쓴다.
+**다음 단계로 넘기는 값.** `artifacts_for`가 묶음 A의 원천에 없는 영역 값을 이 결과로 채워요. `policy.tariff_sources(원천, 기준일)`이 (허용 원천, 제한 사유, 기간)을 돌려주고, 허용 원천은 3.2.3 `select_rates`의 `:ARTIFACT_IDS_JSON`이 돼요. 허용 원천이 없으면 세율 조회를 하지 않아요. 시험 화면의 지원 영역 목록(`supported_territories`)도 이 문장을 써요.
 
 ### 3.4 실행 경로에 없는 비교용 문장
 
@@ -1624,13 +1624,13 @@ SQL 파일에는 분리 방식 문장 두 개가 남아 있으나 **질문 처�
 | 문장 | 남아 있는 이유 | 호출하는 코드 |
 |---|---|---|
 | `select_chunks_by_vector` | 1차 통합 전후 동등성 비교용. 종류별 코사인 거리 상위 N개 | `TradeSearchService.search()` → `search_chunks_by_vector` (질문 처리 경로의 `find_evidence`는 `search_fused`만 호출) |
-| `select_decision_items` | 1차 통합 전 번호 항목 조회 | 저장소의 조회 메서드가 이 문장을 호출하지 않는다(`decision_document_map`은 `ITEMS_JSON`을 쓴다) |
+| `select_decision_items` | 1차 통합 전 번호 항목 조회 | 저장소의 조회 메서드가 이 문장을 호출하지 않아요(`decision_document_map`은 `ITEMS_JSON`을 써요) |
 
-두 문장의 전체 SQL·바인드·반환 컬럼은 같은 문장을 실제로 실행하는 기본형 [simple 상세설계 3.8절](../simple/simple_데이터_조회_상세설계.md#38-select_chunks_by_vector-코사인-벡터-검색)·[3.11절](../simple/simple_데이터_조회_상세설계.md#311-select_decision_items-결정-품목hs-번호)에 있다.
+두 문장의 전체 SQL·바인드·반환 컬럼은 같은 문장을 실제로 실행하는 기본형 [simple 상세설계 3.8절](../simple/simple_데이터_조회_상세설계.md#38-select_chunks_by_vector-코사인-벡터-검색)·[3.11절](../simple/simple_데이터_조회_상세설계.md#311-select_decision_items-결정-품목hs-번호)에 있어요.
 
 ### 3.5 화면 보조 조회 (2026-12-22 추가)
 
-> **2026-12-22 추가.** 답변이 끝난 뒤 컨트롤러가 화면에 보일 값을 따로 읽는 조회다. LangGraph 노드 밖에서 돌고, 실패해도 답변은 그대로 둔다(빈 값 → 화면은 6자리 표기 유지·6자리 질문 없음·수입 요건 `확인 필요`). 네 패키지가 같은 화면을 쓰게 되면서 네 패키지에 모두 들어갔다. 이 환경에서는 실제 DB 실행 기록이 없고 시험은 가짜 저장소로만 했다.
+> **2026-12-22 추가.** 답변이 끝난 뒤 컨트롤러가 화면에 보일 값을 따로 읽는 조회예요. LangGraph 노드 밖에서 돌고, 실패해도 답변은 그대로 둬요(빈 값 → 화면은 6자리 표기 유지·6자리 질문 없음·수입 요건 `확인 필요`). 네 패키지가 같은 화면을 쓰게 되면서 네 패키지에 모두 들어갔어요. 이 환경에서는 실제 DB 실행 기록이 없고 시험은 가짜 저장소로만 했어요.
 
 #### 3.5.1 `select_national_codes`: HS 6자리 아래 한국 10자리 세번
 
@@ -1639,7 +1639,7 @@ SQL 파일에는 분리 방식 문장 두 개가 남아 있으나 **질문 처�
 | 실행 순서 | 응답 조립 끝 (화면 보조, LangGraph 실행 뒤) |
 | 실행 시점·조건 | 결과 조립 때 후보 HS6 또는 답변·질문 칸에 이름이 나온 6자리가 있을 때만. 차단·업무 범위 밖이면 건너뜀. 캐시 없음 |
 | 호출 클래스·메서드 | `TradeController.build_result` → `national_codes` → `TradeRepository.national_codes` → `select("select_national_codes")` |
-| 조회 목적 | 후보 6자리 아래 한국 HSK 10자리 세번과 품명을 읽는다. 화면의 `8482.10-□□□□ · 세번 N개` 표기, 6자리가 하나로 정해졌을 때의 10자리 보기 질문, 세율 칸의 `번호: 세율` 에 쓴다 |
+| 조회 목적 | 후보 6자리 아래 한국 HSK 10자리 세번과 품명을 읽어요. 화면의 `8482.10-□□□□ · 세번 N개` 표기, 6자리가 하나로 정해졌을 때의 10자리 보기 질문, 세율 칸의 `번호: 세율` 에 써요 |
 
 **입력 파라미터**
 
@@ -1688,9 +1688,9 @@ ORDER BY C.HS_CD
 | `HS_CODE` | 10자리 세번 |
 | `NAME_KO` | 한국어 품명 |
 
-**실제 실행 결과.** 이 환경에서 실행한 기록은 없다(시험은 가짜 저장소).
+**실제 실행 결과.** 이 환경에서 실행한 기록은 없어요(시험은 가짜 저장소).
 
-**다음 단계로 넘기는 값.** `{6자리: [{code, name}]}`. 표에 없는 6자리는 빈 목록이고, 화면은 6자리 표기를 그대로 둔다. 조회가 실패하면 빈 dict 로 두고 답변은 막지 않는다.
+**다음 단계로 넘기는 값.** `{6자리: [{code, name}]}`. 표에 없는 6자리는 빈 목록이고, 화면은 6자리 표기를 그대로 둬요. 조회가 실패하면 빈 dict 로 두고 답변은 막지 않아요.
 
 #### 3.5.2 `select_heading_sixes`: 호(4자리) 아래 6자리와 5자리 묶음 이름
 
@@ -1699,7 +1699,7 @@ ORDER BY C.HS_CD
 | 실행 순서 | 응답 조립 끝 (화면 보조, LangGraph 실행 뒤) |
 | 실행 시점·조건 | 결과 조립 때 후보 HS6 가 있을 때만(호 = 앞 4자리). 차단·업무 범위 밖이면 건너뜀. 캐시 없음 |
 | 호출 클래스·메서드 | `TradeController.build_result` → `heading_sixes` → `TradeRepository.heading_sixes` → `select("select_heading_sixes")` |
-| 조회 목적 | 후보 호 아래 한국 HSK 6자리 소호, 품명, 바로 위 5자리 묶음 이름을 읽는다. 화면의 6자리 질문 보기(`기타`만으로는 어느 묶음인지 몰라 묶음 이름을 함께 보인다)에 쓴다 |
+| 조회 목적 | 후보 호 아래 한국 HSK 6자리 소호, 품명, 바로 위 5자리 묶음 이름을 읽어요. 화면의 6자리 질문 보기(`기타`만으로는 어느 묶음인지 몰라 묶음 이름을 함께 보여요)에 써요 |
 
 **입력 파라미터**
 
@@ -1753,9 +1753,9 @@ ORDER BY C.HS_CD
 | `NAME_KO` | 한국어 품명 |
 | `GROUP_NAME_KO` | 바로 위 5자리 묶음 이름(바로 위가 호면 비움) |
 
-**실제 실행 결과.** 이 환경에서 실행한 기록은 없다(시험은 가짜 저장소).
+**실제 실행 결과.** 이 환경에서 실행한 기록은 없어요(시험은 가짜 저장소).
 
-**다음 단계로 넘기는 값.** `{호: [{code, name, group}]}`. 규정 단계의 6자리 질문(`six_picks`)이 이 목록을 보기로 쓴다. 조회가 실패하면 빈 dict 로 두고 6자리 질문을 띄우지 않는다.
+**다음 단계로 넘기는 값.** `{호: [{code, name, group}]}`. 규정 단계의 6자리 질문(`six_picks`)이 이 목록을 보기로 써요. 조회가 실패하면 빈 dict 로 두고 6자리 질문을 띄우지 않아요.
 
 #### 3.5.3 `select_customs_confirm_checks`: 수입 요건 조회 기록 수
 
@@ -1764,7 +1764,7 @@ ORDER BY C.HS_CD
 | 실행 순서 | 응답 조립 끝 (화면 보조, LangGraph 실행 뒤) |
 | 실행 시점·조건 | 결과 조립 때 후보 HS6 가 있을 때만. 차단·업무 범위 밖이면 건너뜀. 캐시 없음 |
 | 호출 클래스·메서드 | `TradeController.build_result` → `customs_requirements` → `TradeRepository.customs_confirm` → `select("select_customs_confirm_checks")` |
-| 조회 목적 | HS 6자리마다 수입 요건(세관장 확인 대상)을 정상 조회한 10자리 번호 수와, 같은 판본 품목 코드 표의 10자리 번호 수를 센다. 일부만 조회됐으면 화면은 `확인 필요(10자리 N개 중 M개)` 로 보인다 |
+| 조회 목적 | HS 6자리마다 수입 요건(세관장 확인 대상)을 정상 조회한 10자리 번호 수와, 같은 판본 품목 코드 표의 10자리 번호 수를 세요. 일부만 조회됐으면 화면은 `확인 필요(10자리 N개 중 M개)` 로 보여요 |
 
 **입력 파라미터**
 
@@ -1803,7 +1803,7 @@ GROUP BY C.TERRITORY_KIND_CD, C.TERRITORY_ID, C.HS_EDITION_ID, C.HS6_CD
 | `CHECKED` | 정상 조회한 10자리 번호 수(요건 0건 번호 포함) |
 | `TOTAL` | 같은 판본 품목 코드 표의 10자리 번호 수 |
 
-**실제 실행 결과.** 이 환경에서 실행한 기록은 없다(시험은 가짜 저장소).
+**실제 실행 결과.** 이 환경에서 실행한 기록은 없어요(시험은 가짜 저장소).
 
 **다음 단계로 넘기는 값.** `{6자리: {checked, total, items}}` 의 `checked`·`total`. 테이블이 아직 없거나 조회가 실패하면 `None` 이고 화면은 `확인 필요`.
 
@@ -1814,7 +1814,7 @@ GROUP BY C.TERRITORY_KIND_CD, C.TERRITORY_ID, C.HS_EDITION_ID, C.HS6_CD
 | 실행 순서 | 응답 조립 끝 (화면 보조, LangGraph 실행 뒤) |
 | 실행 시점·조건 | `select_customs_confirm_checks` 바로 뒤에 같은 입력으로 |
 | 호출 클래스·메서드 | `TradeController.build_result` → `customs_requirements` → `TradeRepository.customs_confirm` → `select("select_customs_confirm_items")` |
-| 조회 목적 | 10자리 번호와 요건 기준의 연결(`TCA_CSTM_CFRM_LINK`)에서 확인 법령·요건 승인 기관(공통코드 이름)·확인 서류·적용 시작일을 읽는다. 같은 번호·법령·기관이 시작일만 다르면 가장 늦은 줄만 쓴다 |
+| 조회 목적 | 10자리 번호와 요건 기준의 연결(`TCA_CSTM_CFRM_LINK`)에서 확인 법령·요건 승인 기관(공통코드 이름)·확인 서류·적용 시작일을 읽어요. 같은 번호·법령·기관이 시작일만 다르면 가장 늦은 줄만 써요 |
 
 **입력 파라미터**
 
@@ -1862,13 +1862,13 @@ ORDER BY HS_CD, LAW_NM, AGENCY_NM
 | `DOC_NM` | 확인 서류 |
 | `START_DATE` | 연결의 적용 시작일 |
 
-**실제 실행 결과.** 이 환경에서 실행한 기록은 없다(시험은 가짜 저장소).
+**실제 실행 결과.** 이 환경에서 실행한 기록은 없어요(시험은 가짜 저장소).
 
-**다음 단계로 넘기는 값.** `{6자리: {..., items: [{hs_cd, law_cd, law_nm, agency_cd, agency_nm, doc_nm, start_date}]}}`. 화면의 수입 요건 줄과 자세히 보기가 쓴다.
+**다음 단계로 넘기는 값.** `{6자리: {..., items: [{hs_cd, law_cd, law_nm, agency_cd, agency_nm, doc_nm, start_date}]}}`. 화면의 수입 요건 줄과 자세히 보기가 써요.
 
 ## 4. 실제 값을 넣은 실행 쿼리
 
-바인드 자리에 실제 값을 넣은 쿼리 파일이다. 그대로 복사해 읽기 전용 세션에서 실행할 수 있다. 파일 이름 앞 번호는 1.1절의 실행 순서이고, 실행 경로에 따라 폴더를 나눴다. 질문 벡터가 들어가는 문장은 실제 벡터를 넣은 것(조건부 10번)과 저장 청크 임베딩을 서브쿼리로 읽는 것(주 경로 07번)이 있으며, 어느 쪽인지 파일 머리 주석과 3장의 **복사 실행용 쿼리** 항목에 적었다.
+바인드 자리에 실제 값을 넣은 쿼리 파일이에요. 그대로 복사해 읽기 전용 세션에서 실행할 수 있어요. 파일 이름 앞 번호는 1.1절의 실행 순서이고, 실행 경로에 따라 폴더를 나눴어요. 질문 벡터가 들어가는 문장은 실제 벡터를 넣은 것(조건부 10번)과 저장 청크 임베딩을 서브쿼리로 읽는 것(주 경로 07번)이 있으며, 어느 쪽인지 파일 머리 주석과 3장의 **복사 실행용 쿼리** 항목에 적었어요.
 
 | 구분 | 번호 | 쿼리 | 파일 | 상세 |
 |---|---|---|---|---|
@@ -1887,24 +1887,24 @@ ORDER BY HS_CD, LAW_NM, AGENCY_NM
 | 조건부 | 13 | `select_tariff_artifacts` (보충) | [조건부/13_tariff_select_tariff_artifacts.sql](실행쿼리/조건부/13_tariff_select_tariff_artifacts.sql) | [3.3.4](#334-select_tariff_artifacts-관세-영역별-관세율-원천-파일) |
 | 비교용 | 21·22 | `select_chunks_by_vector` (사례·규정) | [비교용/21](실행쿼리/비교용/21_appendix_select_chunks_by_vector.sql) · [비교용/22](실행쿼리/비교용/22_appendix_select_chunks_by_vector.sql) | [3.4](#34-실행-경로에-없는-비교용-문장) |
 | 비교용 | 23 | `select_decision_items` | [비교용/23_appendix_select_decision_items.sql](실행쿼리/비교용/23_appendix_select_decision_items.sql) | [3.4](#34-실행-경로에-없는-비교용-문장) |
-| 이전 경로 | old_03 | `select_usage_policy` (묶음 전 화면 앱 시작 때) | [이전_경로/old_03_init_select_usage_policy.sql](실행쿼리/이전_경로/old_03_init_select_usage_policy.sql) | 지금은 묶음 A가 대신한다 |
-| 이전 경로 | old_06 | `select_tariff_artifacts` (묶음 전 계획 단계, `["VNM"]`) | [이전_경로/old_06_plan_select_tariff_artifacts.sql](실행쿼리/이전_경로/old_06_plan_select_tariff_artifacts.sql) | 지금은 묶음 A가 대신한다 |
+| 이전 경로 | old_03 | `select_usage_policy` (묶음 전 화면 앱 시작 때) | [이전_경로/old_03_init_select_usage_policy.sql](실행쿼리/이전_경로/old_03_init_select_usage_policy.sql) | 지금은 묶음 A가 대신해요 |
+| 이전 경로 | old_06 | `select_tariff_artifacts` (묶음 전 계획 단계, `["VNM"]`) | [이전_경로/old_06_plan_select_tariff_artifacts.sql](실행쿼리/이전_경로/old_06_plan_select_tariff_artifacts.sql) | 지금은 묶음 A가 대신해요 |
 
-- 01~05, 08, 09와 조건부·비교용·이전 경로 파일은 2026-12-20 읽기 전용 재현 실행에서 바인드 값을 기록한 것이다. 문장은 지금 소스와 같다(이전 경로 파일은 문장은 같고 호출 시점만 바뀌었다).
-- 06·07은 2026-12-20 사용자가 직접 실행한 문장이고, 결과는 [실행결과](실행결과/)의 CSV에 있다(3.2.1·3.2.2절). 사용자가 관세율 결과를 낸 문장은 08과 기준일만 다르며 3.2.3절에 펼쳐 두었다.
+- 01~05, 08, 09와 조건부·비교용·이전 경로 파일은 2026-12-20 읽기 전용 재현 실행에서 바인드 값을 기록한 것이에요. 문장은 지금 소스와 같아요(이전 경로 파일은 문장은 같고 호출 시점만 바뀌었어요).
+- 06·07은 2026-12-20 사용자가 직접 실행한 문장이고, 결과는 [실행결과](실행결과/)의 CSV에 있어요(3.2.1·3.2.2절). 사용자가 관세율 결과를 낸 문장은 08과 기준일만 다르며 3.2.3절에 펼쳐 두었어요.
 - 결과 CSV: [1_정책과_관세율원천.csv](실행결과/1_정책과_관세율원천.csv)(묶음 A 15행), [2_검색과_근거결정_전체.csv](실행결과/2_검색과_근거결정_전체.csv)(묶음 B 29행, `UNION ALL` 결과 모양 그대로), [2a_CHUNK행.csv](실행결과/2a_CHUNK행.csv)·[2b_DECISION행.csv](실행결과/2b_DECISION행.csv)(같은 결과를 행 종류별로 나눈 것), [3_관세율.csv](실행결과/3_관세율.csv)(관세율 124행).
 
 ## 5. Python 처리와 데이터 전달
 
 ### 5.1 이용 정책 필터와 실제 바인드 값
 
-정책은 묶음 A가 읽은 `USAGE` 행으로 만든다. 모든 검색·조회 SQL은 `DataUsagePolicy`가 허용한 **원천 파일 ID 목록**을 JSON 배열 문자열로 받아 `JSON_TABLE`로 펼쳐 `SOURCE_ARTIFACT_ID IN (...)`으로 거른다. 기준 정보(`select_territories`, `select_sources`, `select_tariff_artifacts`와 묶음 A의 원천 행)는 업무 데이터 값을 내지 않아 거르지 않는다.
+정책은 묶음 A가 읽은 `USAGE` 행으로 만들어요. 모든 검색·조회 SQL은 `DataUsagePolicy`가 허용한 **원천 파일 ID 목록**을 JSON 배열 문자열로 받아 `JSON_TABLE`로 펼쳐 `SOURCE_ARTIFACT_ID IN (...)`으로 걸러요. 기준 정보(`select_territories`, `select_sources`, `select_tariff_artifacts`와 묶음 A의 원천 행)는 업무 데이터 값을 내지 않아 거르지 않아요.
 
 | 바인드 | 문장 | 값 |
 |---|---|---|
 | `QUERY_VECTOR` | `select_search_bundle`, `select_fused_chunks` | 검색어 임베딩 1,536개 실수. [로그 12-17](1차 통합 전 `select_chunks_by_vector`)의 앞부분 예 `[0.00725555419921875, -0.00846099853515625, -0.05401611328125, ...]` |
 | `CASE_ARTIFACT_IDS_JSON`, `RULE_ARTIFACT_IDS_JSON` | 〃 | 관세청 분류 고시 `["20261211_000017"]`, 해석 규정 `["20261211_000018"]` ([로그 12-17]의 종류별 `ARTIFACT_IDS_JSON` 값) |
-| `CASE_KEYWORD_JSON`, `RULE_KEYWORD_JSON` | 〃 | Python BM25 순위(청크 ID 목록). 질문별 값은 기록하지 않았다(묶음 B 실행 예시 값은 3.2.2절) |
+| `CASE_KEYWORD_JSON`, `RULE_KEYWORD_JSON` | 〃 | Python BM25 순위(청크 ID 목록). 질문별 값은 기록하지 않았어요(묶음 B 실행 예시 값은 3.2.2절) |
 | `SEARCH_COUNT`, `RRF_C`, `FUSED_COUNT` | 〃 | `20`, `60`, `12`(넓힌 재검색 `24`) [소스] |
 | `ENTRIES_JSON`, `MAX_CASES` | `select_search_bundle` | 질문의 고시 연번 배열(없으면 `[]`), `5` [소스] |
 | `IDS_JSON` | `select_decisions` | [로그 12-17](1차 통합 전) `["20261211_000376", "20261211_000024", "20261211_000178", "20261211_000187", "20261211_000409"]` |
@@ -1914,34 +1914,34 @@ ORDER BY HS_CD, LAW_NM, AGENCY_NM
 | `AS_OF_DATE`, `CONFIRMED_ONLY` | 〃 | `'20261217'`, `0` |
 | `NAME_IDS_JSON` | 〃 | HS 품명 원천 ID 목록. [실측 12-19] `["20261211_000001","20261211_000002","20261211_000008","20261211_000011"]` |
 
-`select_rates`의 [로그 12-17] 값은 같은 날 21:53의 별도 실행이며 질문 머리글이 로그에 없다. 반환 행은 193행과 124행이었다.
+`select_rates`의 [로그 12-17] 값은 같은 날 21:53의 별도 실행이며 질문 머리글이 로그에 없어요. 반환 행은 193행과 124행이었어요.
 
 ### 5.2 키워드 BM25 [소스]
 
 | 항목 | 내용 |
 |---|---|
-| 실행 위치 | **Python 메모리**(`Corpus`, [소스](../../../simple_project/service/trade_search_service.py)). Oracle은 색인 입력만 주고, Python이 만든 순위를 통합 SQL이 받는다 |
-| 대상 1: 청크 | `select_chunks`가 읽은 청크 887행. 문서 한 건은 `unit_locator`(예: 연번·통칙 위치) + `chunk_body`를 이어 붙인 문자열이다. 관세청 분류 고시와 해석 규정을 `document_kind`로 나눠 검색한다 |
-| 대상 2: 품명 | `select_hs_headings`가 읽은 HS6 5,613행. 한 건은 `heading_name_ko`(상위 호 품명) + `name_ko` + `name_en`이다 |
-| 형태소 | Kiwi. 명사(`N*`)·동사(`V*`)와 외래어·숫자·한자·어근(`SL`,`SN`,`SH`,`XR`) 토큰의 표면형만 남기고, 질문에서는 일반어 불용어(관세, 세율, 수입, 품목, 번호 등)를 뺀다 |
-| 점수 | `rank_bm25`의 `BM25Okapi`. 매개변수를 지정하지 않아 라이브러리 기본값(k1 1.5, b 0.75, epsilon 0.25)이다. 점수가 0 이하이면 결과에서 뺀다 |
+| 실행 위치 | **Python 메모리**(`Corpus`, [소스](../../../simple_project/service/trade_search_service.py)). Oracle은 색인 입력만 주고, Python이 만든 순위를 통합 SQL이 받아요 |
+| 대상 1: 청크 | `select_chunks`가 읽은 청크 887행. 문서 한 건은 `unit_locator`(예: 연번·통칙 위치) + `chunk_body`를 이어 붙인 문자열이에요. 관세청 분류 고시와 해석 규정을 `document_kind`로 나눠 검색해요 |
+| 대상 2: 품명 | `select_hs_headings`가 읽은 HS6 5,613행. 한 건은 `heading_name_ko`(상위 호 품명) + `name_ko` + `name_en`이에요 |
+| 형태소 | Kiwi. 명사(`N*`)·동사(`V*`)와 외래어·숫자·한자·어근(`SL`,`SN`,`SH`,`XR`) 토큰의 표면형만 남기고, 질문에서는 일반어 불용어(관세, 세율, 수입, 품목, 번호 등)를 빼요 |
+| 점수 | `rank_bm25`의 `BM25Okapi`. 매개변수를 지정하지 않아 라이브러리 기본값(k1 1.5, b 0.75, epsilon 0.25)이에요. 점수가 0 이하이면 결과에서 빼요 |
 | 결과 | 청크: 문서 종류별 상위 `SEARCH_TOP_K = 20`의 청크 ID 목록 → 묶음 B(`select_search_bundle`)·`select_fused_chunks`의 JSON 바인드. 품명: 구성품당 상위 `HS_NAME_TOP_K = 8`의 HS6 |
 
-원리 요약: 질문 단어가 청크에 **자주 나오면서 전체 청크에서는 드문 단어**일수록 점수가 높다. 연번 번호나 "립스틱" 같은 정확한 단어를 놓치지 않는다. 뜻이 같아도 단어가 다르면 찾지 못한다(그래서 벡터 검색을 함께 쓴다).
+원리 요약: 질문 단어가 청크에 **자주 나오면서 전체 청크에서는 드문 단어**일수록 점수가 높아요. 연번 번호나 "립스틱" 같은 정확한 단어를 놓치지 않아요. 뜻이 같아도 단어가 다르면 찾지 못하아요(그래서 벡터 검색을 함께 써요).
 
 ### 5.3 RRF 결합 [소스·통합]
 
-`simple_project`에서 RRF는 **두 곳**에서 계산한다.
+`simple_project`에서 RRF는 **두 곳**에서 계산해요.
 
 | 위치 | 계산 | 대상 |
 |---|---|---|
-| **Oracle SQL** 묶음 B·`select_fused_chunks`의 `RRF_RANKING` | 한 검색어의 벡터 순위와 BM25 순위를 `1/(RRF_C + 순위)`로 더한다(`RRF_C = 60`, `BINARY_DOUBLE`) | 검색어마다, 종류별 |
-| **Python** `merge_hits` | 검색어가 둘 이상일 때 검색어별 최종 순위 목록을 다시 RRF로 합쳐 상위 `FUSED_TOP_K`(넓힌 재검색 24)를 고른다 | 관세청 분류 고시(비교 대상 전용 검색어 제외), 해석 규정(모든 검색어) |
+| **Oracle SQL** 묶음 B·`select_fused_chunks`의 `RRF_RANKING` | 한 검색어의 벡터 순위와 BM25 순위를 `1/(RRF_C + 순위)`로 더해요(`RRF_C = 60`, `BINARY_DOUBLE`) | 검색어마다, 종류별 |
+| **Python** `merge_hits` | 검색어가 둘 이상일 때 검색어별 최종 순위 목록을 다시 RRF로 합쳐 상위 `FUSED_TOP_K`(넓힌 재검색 24)를 골라요 | 관세청 분류 고시(비교 대상 전용 검색어 제외), 해석 규정(모든 검색어) |
 
-- 비교 대상 전용 검색어는 짧아 벡터 순위가 흔들리므로 합친 순위에 섞지 않고, `matching_hits`가 원문에 대상 품명이 있는 결정만 따로 고른다(3.3.3절).
-- 관세청 분류 고시는 최대 `MAX_CASES = 5`(넓힌 재검색 8) + 비교 대상 수, 해석 규정은 `MAX_RULES = 3`(규정 우선 질문이나 넓힌 재검색은 5)까지 근거로 쓴다. 해석 규정은 질문·결정 원문이 인용한 통칙·주를 코퍼스에서 먼저 찾고(`find_rule`, DB 조회 없음) 검색 결과를 뒤에 붙인다.
+- 비교 대상 전용 검색어는 짧아 벡터 순위가 흔들리므로 합친 순위에 섞지 않고, `matching_hits`가 원문에 대상 품명이 있는 결정만 따로 골라요(3.3.3절).
+- 관세청 분류 고시는 최대 `MAX_CASES = 5`(넓힌 재검색 8) + 비교 대상 수, 해석 규정은 `MAX_RULES = 3`(규정 우선 질문이나 넓힌 재검색은 5)까지 근거로 써요. 해석 규정은 질문·결정 원문이 인용한 통칙·주를 코퍼스에서 먼저 찾고(`find_rule`, DB 조회 없음) 검색 결과를 뒤에 붙여요.
 
-**[계산] RRF 산술 예.** [기록 12-11]의 블루투스 이어폰 질문에서 청크별 (벡터 순위, 키워드 순위)는 연번 592 (1, 1), 연번 480 (2, 14), 연번 406 (3, 4), 연번 405 (4, 11)이었다. 묶음 B와 `select_fused_chunks`의 `RRF_RANKING`은 같은 식으로 계산한다.
+**[계산] RRF 산술 예.** [기록 12-11]의 블루투스 이어폰 질문에서 청크별 (벡터 순위, 키워드 순위)는 연번 592 (1, 1), 연번 480 (2, 14), 연번 406 (3, 4), 연번 405 (4, 11)이었어요. 묶음 B와 `select_fused_chunks`의 `RRF_RANKING`은 같은 식으로 계산해요.
 
 | 연번 | 벡터 순위 | 키워드 순위 | RRF 점수 = 1/(60+벡터) + 1/(60+키워드) |
 |---:|---:|---:|---:|
@@ -1950,21 +1950,21 @@ ORDER BY HS_CD, LAW_NM, AGENCY_NM
 | 405 | 4 | 11 | 0.015625 + 0.014085 = 0.029710 |
 | 480 | 2 | 14 | 0.016129 + 0.013514 = 0.029643 |
 
-순수 RRF 순서는 592 → 406 → 405 → 480이다. 당시 기록의 최종 순위(592, 480, 406, 405)와 다른 것은 12-11 실행이 LLM 재순위화를 쓰던 시기라서다. 재순위화는 같은 날 `e312b98`에서 제거되었고 현재 코드는 RRF 순서를 그대로 쓴다.
+순수 RRF 순서는 592 → 406 → 405 → 480이에요. 당시 기록의 최종 순위(592, 480, 406, 405)와 다른 것은 12-11 실행이 LLM 재순위화를 쓰던 시기라서예요. 재순위화는 같은 날 `e312b98`에서 제거되었고 현재 코드는 RRF 순서를 그대로 써요.
 
 ### 5.4 HS 후보 풀과 관세율 대상
 
-질문에 HS·HSK 번호가 있으면 검색 없이 그 번호로 관세율을 바로 조회한다. 번호가 없으면 아래 후보 풀에서 HS6를 얻는다.
+질문에 HS·HSK 번호가 있으면 검색 없이 그 번호로 관세율을 바로 조회해요. 번호가 없으면 아래 후보 풀에서 HS6를 얻어요.
 
 | 경우 | 데이터 | 실행 위치 |
 |---|---|---|
-| 질문에 적힌 6자리 이상 번호 | 앞 6자리를 `:HS6_JSON`에 바인드. 10자리(HSK)이면 **SQL은 6자리로 읽고**, Python `tariff_document`가 `NATIONAL_CD_RAW`가 입력 번호로 시작하는 세번만 남긴다. 일치하는 세번이 없으면 6자리 전체를 보인다 | SQL + Python |
-| 번호가 없고 물품만 있는 질문 | 후보 풀 = ① 근거 관세청 분류 고시의 `DECIDED` HS6(묶음 B 또는 `select_decisions`의 `ITEMS_JSON`) + ② 구성품 이름 BM25 상위 8개 품명(`select_hs_headings`의 6자리). 후보에 현행 HS 품명이 있어야 한다 | SQL 결과 + Python BM25 |
-| 후보에서 최종 선택 | LLM이 **후보 풀 안에서만** 최대 8개를 고른다. 풀 밖 번호는 버린다(자유 생성 아님). 관세율 조회는 HS6 최대 4개(`MAX_HS_CODES`) | LLM(선택만) |
+| 질문에 적힌 6자리 이상 번호 | 앞 6자리를 `:HS6_JSON`에 바인드. 10자리(HSK)이면 **SQL은 6자리로 읽고**, Python `tariff_document`가 `NATIONAL_CD_RAW`가 입력 번호로 시작하는 세번만 남겨요. 일치하는 세번이 없으면 6자리 전체를 보여요 | SQL + Python |
+| 번호가 없고 물품만 있는 질문 | 후보 풀 = ① 근거 관세청 분류 고시의 `DECIDED` HS6(묶음 B 또는 `select_decisions`의 `ITEMS_JSON`) + ② 구성품 이름 BM25 상위 8개 품명(`select_hs_headings`의 6자리). 후보에 현행 HS 품명이 있어야 해요 | SQL 결과 + Python BM25 |
+| 후보에서 최종 선택 | LLM이 **후보 풀 안에서만** 최대 8개를 골라요. 풀 밖 번호는 버려요(자유 생성 아님). 관세율 조회는 HS6 최대 4개(`MAX_HS_CODES`) | LLM(선택만) |
 
 ### 5.5 관세율 근거 문서 구성
 
-세율 수치는 `select_rates`가 가져온 행에서만 나온다. Python `tariff_document`는 같은 세번(`NATIONAL_CD_RAW`)끼리 묶어 `TARIFF:KOR:330499` 형식의 근거 문서를 만들고, 세번 최대 6개(`MAX_TARIFF_LINES`), 세번당 세율 행 최대 14개(`MAX_RATE_ROWS`)를 표시한다. 기본·MFN 세율과 `A`·`C`를 앞에 둔다. 구성 요소(숫자)가 없는 행은 0%로 보지 않고 "숫자 해석 없음"으로 표시하며, 시작일이 없는 세율은 `START_UNKNOWN`으로 구분한다.
+세율 수치는 `select_rates`가 가져온 행에서만 나와요. Python `tariff_document`는 같은 세번(`NATIONAL_CD_RAW`)끼리 묶어 `TARIFF:KOR:330499` 형식의 근거 문서를 만들고, 세번 최대 6개(`MAX_TARIFF_LINES`), 세번당 세율 행 최대 14개(`MAX_RATE_ROWS`)를 표시해요. 기본·MFN 세율과 `A`·`C`를 앞에 둬요. 구성 요소(숫자)가 없는 행은 0%로 보지 않고 "숫자 해석 없음"으로 표시하며, 시작일이 없는 세율은 `START_UNKNOWN`으로 구분해요.
 
 ### 5.6 묶음 B의 단계와 데이터 전달 [소스]
 
@@ -1997,37 +1997,37 @@ flowchart LR
     classDef ext fill:#e4e6ea,stroke:#7b8391,color:#1f2430
 ```
 
-- 순위·점수가 **결과 열에 남으므로** 중간 검색 결과를 추적할 수 있다([프로젝트 개발 가이드 6.2절](../../01_프로젝트/프로젝트_개발_가이드.md)). 한쪽 검색에만 있는 청크도 그쪽 점수로 결과에 들어오며, 없는 순위는 `NULL`이다.
-- 1차 통합(12-19)에서는 검색(`select_fused_chunks`)과 결정 원문(`select_decisions`)이 두 문장이었고, 2차 묶음(12-20)에서 근거 결정 고르기(`CASE_PICK`)까지 한 문장으로 합쳤다. 비교 질문·넓힌 재검색은 지금도 두 문장을 따로 쓴다.
-- BM25(Python `rank_bm25`)는 DB의 Oracle Text 점수와 같은 값이 아니다. 키워드를 DB로 옮기지 않았으므로 기존 BM25 순위가 그대로 쓰인다.
-- 1차 통합 설계 단계의 예시와 분석은 [통합 쿼리 최적화 사전분석](../통합_쿼리_최적화_사전분석.md)(지난 기록), 구현 결과와 수치는 [통합 쿼리 전후 비교](../../05_평가/검색_성능_비교/통합쿼리_전후_비교.md)에 있다.
+- 순위·점수가 **결과 열에 남으므로** 중간 검색 결과를 추적할 수 있어요([프로젝트 개발 가이드 6.2절](../../01_프로젝트/프로젝트_개발_가이드.md)). 한쪽 검색에만 있는 청크도 그쪽 점수로 결과에 들어오며, 없는 순위는 `NULL`이에요.
+- 1차 통합(12-19)에서는 검색(`select_fused_chunks`)과 결정 원문(`select_decisions`)이 두 문장이었고, 2차 묶음(12-20)에서 근거 결정 고르기(`CASE_PICK`)까지 한 문장으로 합쳤어요. 비교 질문·넓힌 재검색은 지금도 두 문장을 따로 써요.
+- BM25(Python `rank_bm25`)는 DB의 Oracle Text 점수와 같은 값이 아니에요. 키워드를 DB로 옮기지 않았으므로 기존 BM25 순위가 그대로 쓰여요.
+- 1차 통합 설계 단계의 예시와 분석은 [통합 쿼리 최적화 사전분석](../통합_쿼리_최적화_사전분석.md)(지난 기록), 구현 결과와 수치는 [통합 쿼리 전후 비교](../../05_평가/검색_성능_비교/통합쿼리_전후_비교.md)에 있어요.
 
 ## 6. 대표 질문으로 보는 조회 흐름
 
-질문 하나가 어떤 쿼리를 거쳐 답변 근거가 되는지 대표 질문 3개로 보인다. 쿼리별 실제 결과는 3장의 **실제 실행 결과** 항목에 있다.
+질문 하나가 어떤 쿼리를 거쳐 답변 근거가 되는지 대표 질문 3개로 보여요. 쿼리별 실제 결과는 3장의 **실제 실행 결과** 항목에 있어요.
 
 ### 6.1 대표 질문 1: 정형 관세율 (HS 330499, 한국 수입)
 
 | 항목 | 내용 |
 |---|---|
 | 사용자 질문 | "2026년 12월 18일 기준으로 HS 330499 화장품을 한국으로 수입할 때 관세율은 얼마인가요?" (E1-K-T01) |
-| 조회 목적 | 한국 수입, HS6 330499에 속한 국가 세번별 세율(기본·WTO·협정)을 **정확 조회**한다. 사례·규정 검색은 필요 없다(실행 Agent: planner, data_agent, answer_agent, verification_agent) |
-| 실행 쿼리 | R-1 `select_plan_bundle`(`["KOR"]`), R-8 `select_rates`, R-10 `select_usage_policy` [소스 기준 순서, 3회]. 질문이 "HS 번호 + 품명" 형식이면 R-1을 `prepare(["KOR"])`로 먼저 읽고 R-2에서 같은 조회를 하며 R-8은 `_last_rates`를 재사용한다 |
+| 조회 목적 | 한국 수입, HS6 330499에 속한 국가 세번별 세율(기본·WTO·협정)을 **정확 조회**해요. 사례·규정 검색은 필요 없어요(실행 Agent: planner, data_agent, answer_agent, verification_agent) |
+| 실행 쿼리 | R-1 `select_plan_bundle`(`["KOR"]`), R-8 `select_rates`, R-10 `select_usage_policy` [소스 기준 순서, 3회]. 질문이 "HS 번호 + 품명" 형식이면 R-1을 `prepare(["KOR"])`로 먼저 읽고 R-2에서 같은 조회를 하며 R-8은 `_last_rates`를 재사용해요 |
 | 조건·바인드 | 관세 영역 `["KOR"]`, HS6 `["330499"]`, 평가 기준일 `20261218`(질문의 날짜), 허용 원천은 정책 판정 결과(한국 관세율 원천 `["20261211_000005"]`) |
 
-**답변 근거로 쓰이는 방식:** 읽은 세율 행이 근거 문서 `TARIFF:KOR:330499`가 되어 답변이 이 ID를 인용하고, 화면은 표를 그대로 보여 준다. 답변 본문에는 세율 숫자를 쓰지 않으며 이를 `verification_agent`가 검사한다.
+**답변 근거로 쓰이는 방식:** 읽은 세율 행이 근거 문서 `TARIFF:KOR:330499`가 되어 답변이 이 ID를 인용하고, 화면은 표를 그대로 보여 줘요. 답변 본문에는 세율 숫자를 쓰지 않으며 이를 `verification_agent`가 검사해요.
 
 ### 6.2 대표 질문 2: 관계 질문 (연번 563과 같은 번호로 결정된 다른 사례)
 
 | 항목 | 내용 |
 |---|---|
 | 사용자 질문 | "연번 563 스마트폰 앞면 강화유리 결정과 같은 번호로 결정된 다른 관세청 분류 고시가 있나요?" (E1-G-02) |
-| 조회 목적 | 연번 563이 결정된 HS6와 **같은 HS6로 결정된 다른 사례**를 찾는다(관계 탐색) |
-| `simple_project`의 처리 | 묶음 B(`ENTRIES_JSON = [563]`)가 **연번 563 자신**을 `PICK_ORDER` 1로 읽는다([실행 12-20], 3.2.2절). 같은 HS6의 다른 결정은 벡터·BM25 검색에 우연히 올라온 청크일 때만 근거가 되며 보장이 없다. 관계를 따라가는 SQL이 없다 |
+| 조회 목적 | 연번 563이 결정된 HS6와 **같은 HS6로 결정된 다른 사례**를 찾아요(관계 탐색) |
+| `simple_project`의 처리 | 묶음 B(`ENTRIES_JSON = [563]`)가 **연번 563 자신**을 `PICK_ORDER` 1로 읽어요([실행 12-20], 3.2.2절). 같은 HS6의 다른 결정은 벡터·BM25 검색에 우연히 올라온 청크일 때만 근거가 되며 보장이 없어요. 관계를 따라가는 SQL이 없어요 |
 
-**참고 SQL (현재 구현 아님, [실측 12-19]로 실행·검증).** `TCA_CLSF_DCSN_ITEM`의 인덱스(`HS6_CD, CD_ROLE_CD, CLSF_DCSN_ID`)를 쓴다.
+**참고 SQL (현재 구현 아님, [실측 12-19]로 실행·검증).** `TCA_CLSF_DCSN_ITEM`의 인덱스(`HS6_CD, CD_ROLE_CD, CLSF_DCSN_ID`)를 써요.
 
-- 조회 목적: 연번 563이 결정된 HS6와 같은 HS6로 결정된 다른 결정을 JOIN 한 번으로 찾는다.
+- 조회 목적: 연번 563이 결정된 HS6와 같은 HS6로 결정된 다른 결정을 JOIN 한 번으로 찾아요.
 - 사용 테이블: `TCA_CLSF_DCSN_ITEM`(결정 품목, 자기 조인 `A`·`B`), `TCA_CLSF_DCSN`(결정, 시작 결정 `C`와 도착 결정 `D`).
 - 입력 바인드: `:ENTRY`(시작 고시 연번, 실측에서 563).
 
@@ -2057,29 +2057,29 @@ WHERE  A.CLSF_DCSN_ID IN (                                                      
 ORDER BY D.PUBLISHED_ON DESC, D.NOTICE_ENTRY_NO                                 -- 최신 공표일, 연번 순
 ```
 
-- 처리 순서: (1) 연번으로 시작 결정의 `DECIDED` 품목을 찾는다. (2) 같은 `HS6_CD`를 가진 다른 결정의 `DECIDED` 품목을 이어 붙인다. (3) 도착 결정의 연번·공표일을 읽어 최신순으로 정렬한다.
-- 반환: 도착 결정 한 건당 한 행(결정 ID, 연번, 공표일). 현재 어떤 Agent도 쓰지 않는다.
+- 처리 순서: (1) 연번으로 시작 결정의 `DECIDED` 품목을 찾아요. (2) 같은 `HS6_CD`를 가진 다른 결정의 `DECIDED` 품목을 이어 붙여요. (3) 도착 결정의 연번·공표일을 읽어 최신순으로 정렬해요.
+- 반환: 도착 결정 한 건당 한 행(결정 ID, 연번, 공표일). 현재 어떤 Agent도 쓰지 않아요.
 
 ### 6.3 대표 질문 3: 사례 검색과 분류 (마이크 달린 블루투스 이어폰)
 
 | 항목 | 내용 |
 |---|---|
 | 사용자 질문 | "마이크 달린 블루투스 이어폰을 미국과 인도에 수출할 때 관세율을 비교해 주세요." [기록 12-11] |
-| 조회 목적 | 같은 물품의 **분류 근거 사례**(관세청 분류 고시·해석 규정)를 검색한다 |
-| 실행 쿼리 | 당시(12-11)는 분리 조회였다. 현재 `simple_project`는 검색어 1개이면 3.2.2 `select_search_bundle`(관세청 분류 고시·해석 규정, `SEARCH_COUNT = 20`, `FUSED_COUNT = 12`, 근거 결정 고르기와 결정 원문 포함)을, 비교 질문이면 3.3.1 `select_fused_chunks`와 3.3.2·3.3.3 결정 조회를 쓴다. BM25는 Python |
+| 조회 목적 | 같은 물품의 **분류 근거 사례**(관세청 분류 고시·해석 규정)를 검색해요 |
+| 실행 쿼리 | 당시(12-11)는 분리 조회였어요. 현재 `simple_project`는 검색어 1개이면 3.2.2 `select_search_bundle`(관세청 분류 고시·해석 규정, `SEARCH_COUNT = 20`, `FUSED_COUNT = 12`, 근거 결정 고르기와 결정 원문 포함)을, 비교 질문이면 3.3.1 `select_fused_chunks`와 3.3.2·3.3.3 결정 조회를 써요. BM25는 Python |
 | 조회 대상 | `TCA_DOC_SEM_CHUNK`(+ `TCA_DOC`, `TCA_DOC_LOC`, `TCA_CLSF_DCSN_EVD`, `TCA_CLSF_DCSN`, `TCA_CLSF_DCSN_ITEM`) |
 
-**답변 근거로 쓰이는 방식:** 관세청 분류 고시의 `DECIDED` HS6(연번 592의 8518.30 계열)와 품명 BM25 결과가 HS 후보 풀이 되고(기록 당시. 규정 단계가 켜져 있으면 품명 BM25 대신 `rule_agent`가 고른 호 아래 6자리가 들어가고 `data_agent`는 그 후보를 다시 고르지 않는다), LLM이 풀 안에서만 고른다. 근거 ID(`CASE:592` 등)를 답변이 인용하며 인용 ID가 근거에 있는지는 `verification_agent`가 검사한다. 분류는 후보이며 확정 분류가 아니라는 안내가 함께 나온다.
+**답변 근거로 쓰이는 방식:** 관세청 분류 고시의 `DECIDED` HS6(연번 592의 8518.30 계열)와 품명 BM25 결과가 HS 후보 풀이 되고(기록 당시. 규정 단계가 켜져 있으면 품명 BM25 대신 `rule_agent`가 고른 호 아래 6자리가 들어가고 `data_agent`는 그 후보를 다시 고르지 않아요), LLM이 풀 안에서만 골라요. 근거 ID(`CASE:592` 등)를 답변이 인용하며 인용 ID가 근거에 있는지는 `verification_agent`가 검사해요. 분류는 후보이며 확정 분류가 아니라는 안내가 함께 나와요.
 
 ## 7. 현재 구현의 한계
 
-- **결정 사이의 관계를 따라가는 SQL이 없다.** "같은 번호로 결정된 다른 사례", "같은 종전공문을 인용한 결정" 같은 질문은 검색 순위에 우연히 들어온 사례로만 답한다(6.2절). 자기 조인 SQL은 가능하나(6.2절 실측) **구현하지 않았다.** 관계 탐색은 `simple_project_graph`의 묶음 D가 맡는다.
-- 키워드 검색의 DB 이관(Oracle Text)은 시험했으나 품질이 기준에 못 미쳐(청크 상위 20 적중 24/37 대 Kiwi+BM25 34/37) **Kiwi+BM25(Python) 유지**로 결정했다([전문 검색 시험 결과](../../05_평가/검색_성능_비교/전문검색_시험_결과.md)). HS 품명 BM25도 Python에 둔다.
-- 묶음 B는 검색어 1개·비교 대상 없음·넓힌 재검색 아님일 때만 쓴다. 비교 질문과 넓힌 재검색은 검색어별 순위를 Python이 다시 합치거나 비교 대상 품명을 대조해야 해서 3.3절의 쿼리를 따로 부른다(1.2절).
-- `matching_hits` 일괄 조회는 후보를 항상 한꺼번에 읽어 읽은 행이 늘 수 있다(3.3.3절).
-- 정책 판정(조건부 적용 연도 선택 등)은 Python `DataUsagePolicy`에 있어 SQL로 옮기지 않았다. 두 곳에 규칙을 두면 어긋날 수 있기 때문이다.
-- 한국 외 관세율은 지원하지 않는다. BM25는 형태소 분석 결과에 의존한다.
-- 같은 쿼리를 다시 바꿀 때의 문서 갱신 절차는 [종합 안내 4절](../데이터_조회_상세설계.md#4-실전형-두-패키지의-갱신-절차)에 있다.
+- **결정 사이의 관계를 따라가는 SQL이 없어요.** "같은 번호로 결정된 다른 사례", "같은 종전공문을 인용한 결정" 같은 질문은 검색 순위에 우연히 들어온 사례로만 답해요(6.2절). 자기 조인 SQL은 가능하나(6.2절 실측) **구현하지 않았어요.** 관계 탐색은 `simple_project_graph`의 묶음 D가 맡아요.
+- 키워드 검색의 DB 이관(Oracle Text)은 시험했으나 품질이 기준에 못 미쳐(청크 상위 20 적중 24/37 대 Kiwi+BM25 34/37) **Kiwi+BM25(Python) 유지**로 결정했어요([전문 검색 시험 결과](../../05_평가/검색_성능_비교/전문검색_시험_결과.md)). HS 품명 BM25도 Python에 둬요.
+- 묶음 B는 검색어 1개·비교 대상 없음·넓힌 재검색 아님일 때만 써요. 비교 질문과 넓힌 재검색은 검색어별 순위를 Python이 다시 합치거나 비교 대상 품명을 대조해야 해서 3.3절의 쿼리를 따로 불러요(1.2절).
+- `matching_hits` 일괄 조회는 후보를 항상 한꺼번에 읽어 읽은 행이 늘 수 있어요(3.3.3절).
+- 정책 판정(조건부 적용 연도 선택 등)은 Python `DataUsagePolicy`에 있어 SQL로 옮기지 않았어요. 두 곳에 규칙을 두면 어긋날 수 있기 때문이에요.
+- 한국 외 관세율은 지원하지 않아요. BM25는 형태소 분석 결과에 의존해요.
+- 같은 쿼리를 다시 바꿀 때의 문서 갱신 절차는 [종합 안내 4절](../데이터_조회_상세설계.md#4-실전형-두-패키지의-갱신-절차)에 있어요.
 
 ## 8. 근거 표기와 검증
 
@@ -2088,11 +2088,11 @@ ORDER BY D.PUBLISHED_ON DESC, D.NOTICE_ENTRY_NO                                 
 | 표기 | 뜻 |
 |---|---|
 | **[소스]** | 현재 `.sql`·`.py` 소스에서 확인 |
-| **[소스·통합]** | 2026-12-19 1차 통합 구현(`c8d054b`)의 소스. 통합 쿼리 원문은 주석까지 글자 그대로 옮겼다 |
-| **[실행 12-20]** | 2026-12-20 사용자가 Oracle에서 읽기 전용으로 직접 실행하고 내보낸 결과(묶음 A·B와 관세율). 결과 CSV는 [실행결과](실행결과/)에 있다 |
-| **[로그 12-17]** | 2026-12-17 Oracle 실제 실행 로그 `sql.log`. **1차 통합 전** `simple_project`(분리 SQL)의 실행 기록이다. 바인드 값과 반환 행 수만 있고 행 내용은 없다. Git에서 제외된 내부 기록이다 |
-| **[기록 12-11]** | 2026-12-11 Oracle 최종 질문 실행 검증. 당시 스키마·코드 기준이라 결과 값(검색 순위, 세율)만 인용한다 |
-| **[실측 12-19]** | 2026-12-19에 읽기 전용(`SET TRANSACTION READ ONLY`)으로 직접 실행한 결과(1차 통합 전 기준값). 시간은 한 번 실행한 왕복 시간이다 |
+| **[소스·통합]** | 2026-12-19 1차 통합 구현(`c8d054b`)의 소스. 통합 쿼리 원문은 주석까지 글자 그대로 옮겼어요 |
+| **[실행 12-20]** | 2026-12-20 사용자가 Oracle에서 읽기 전용으로 직접 실행하고 내보낸 결과(묶음 A·B와 관세율). 결과 CSV는 [실행결과](실행결과/)에 있어요 |
+| **[로그 12-17]** | 2026-12-17 Oracle 실제 실행 로그 `sql.log`. **1차 통합 전** `simple_project`(분리 SQL)의 실행 기록이에요. 바인드 값과 반환 행 수만 있고 행 내용은 없어요. Git에서 제외된 내부 기록이에요 |
+| **[기록 12-11]** | 2026-12-11 Oracle 최종 질문 실행 검증. 당시 스키마·코드 기준이라 결과 값(검색 순위, 세율)만 인용해요 |
+| **[실측 12-19]** | 2026-12-19에 읽기 전용(`SET TRANSACTION READ ONLY`)으로 직접 실행한 결과(1차 통합 전 기준값). 시간은 한 번 실행한 왕복 시간이에요 |
 | **[실측 12-19 통합 후]** | 1차 통합 뒤 44문항 전후 비교 결과([통합 쿼리 전후 비교](../../05_평가/검색_성능_비교/통합쿼리_전후_비교.md) 2~4절) |
 | **[계산]** | 기록된 순위·값으로 이 문서가 산술한 결과 |
 | **예시** | 실행 기록이 아닌 설명용 값 |
@@ -2109,7 +2109,7 @@ ORDER BY D.PUBLISHED_ON DESC, D.NOTICE_ENTRY_NO                                 
 | 실제 질문 임베딩·LLM을 포함한 종단 간 지연 | **미측정** |
 | 비교 질문·넓힌 재검색 분기의 묶음 후 성능 | 44문항 집계에 포함하지 않음(동작은 기존 통합 테스트에서 확인) |
 | 실제 DB 통합 테스트 전체 요약 | 확보하지 못함. Oracle 사전 점검은 계정 권한(`CREATE ANY VIEW`, `DELETE ANY TABLE` 없음) 때문에 일부만 실행 |
-| Oracle 벡터 SQL 실행 계획 | 확인하지 않음. 이 계정은 `V$SESSION` 조회 권한이 없어 `DBMS_XPLAN.DISPLAY_CURSOR`가 거부되었다([통합 쿼리 최적화 사전분석](../통합_쿼리_최적화_사전분석.md), 지난 기록) |
+| Oracle 벡터 SQL 실행 계획 | 확인하지 않음. 이 계정은 `V$SESSION` 조회 권한이 없어 `DBMS_XPLAN.DISPLAY_CURSOR`가 거부되었어요([통합 쿼리 최적화 사전분석](../통합_쿼리_최적화_사전분석.md), 지난 기록) |
 
 ## 9. 관련 문서
 

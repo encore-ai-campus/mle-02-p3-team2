@@ -1,6 +1,6 @@
 # Oracle 업무 일자 표준 적용 결과
 
-대상: TRADE_COMPLIANCE_ASSISTANT, 접속 ACADEMY_USER. 업무 일자 30개를 VARCHAR2(8 BYTE)로 전환했다. 기간 이름 21개와 공포·사건 일자 이름 2개를 바꿨다. TIMESTAMP WITH TIME ZONE 58개는 변경 대상에서 제외했다.
+대상: TRADE_COMPLIANCE_ASSISTANT, 접속 ACADEMY_USER. 업무 일자 30개를 VARCHAR2(8 BYTE)로 전환했어요. 기간 이름 21개와 공포·사건 일자 이름 2개를 바꿨어요. TIMESTAMP WITH TIME ZONE 58개는 변경 대상에서 제외했어요.
 
 |테이블|기존 DATE 컬럼|현행 VARCHAR2(8 BYTE) 컬럼|기존 비NULL 건수|
 |---|---|---|---:|
@@ -35,9 +35,9 @@
 |TCA_TRADE_MEASURE_EVD|EFFECTIVE_TO_EXCL|END_DATE|0|
 |TCA_TRADE_MEASURE_EVD|SOURCE_UPDATED_ON|SOURCE_UPDATED_ON|0|
 
-기존 확정 종료 경계는 미포함 방식인 경우 하루를 차감했다. TCA_DOC의 기존 기간 값은 모두 NULL이었다. TCA_TARIFF_ENTRY의 시작·종료가 모두 미확인인 294,329행의 NULL은 그대로 유지했다. END_DATE 기본값은 11개 기간 테이블 모두 99991231이다. 기존 시작 NULL은 그대로 유지했다. SOURCE_AS_OF는 원천 기준일, SOURCE_UPDATED_ON은 원천 조치 갱신일이며 실제 시각 컬럼 SOURCE_UPDATED_AT은 유지했다.
+기존 확정 종료 경계는 미포함 방식인 경우 하루를 차감했어요. TCA_DOC의 기존 기간 값은 모두 NULL이었어요. TCA_TARIFF_ENTRY의 시작·종료가 모두 미확인인 294,329행의 NULL은 그대로 유지했어요. END_DATE 기본값은 11개 기간 테이블 모두 99991231이에요. 기존 시작 NULL은 그대로 유지했어요. SOURCE_AS_OF는 원천 기준일, SOURCE_UPDATED_ON은 원천 조치 갱신일이며 실제 시각 컬럼 SOURCE_UPDATED_AT은 유지했어요.
 
-업무 테이블 26개 전부의 행 건수가 전환 전후 동일했다. 신규 일자의 형식·달력·기간 역전 검사 결과는 0건이다. 임베딩 887개의 벡터 바이트 SHA-256이 일치했다. 논리 관계 50개의 고아 참조는 0건이다. 문서 계열과 원천·관세 영역·품목·세율 유형·원산지 기준 관세 그룹의 기간 교차는 각각 0건이다.
+업무 테이블 26개 전부의 행 건수가 전환 전후 동일했어요. 신규 일자의 형식·달력·기간 역전 검사 결과는 0건이에요. 임베딩 887개의 벡터 바이트 SHA-256이 일치했어요. 논리 관계 50개의 고아 참조는 0건이에요. 문서 계열과 원천·관세 영역·품목·세율 유형·원산지 기준 관세 그룹의 기간 교차는 각각 0건이에요.
 
 Oracle 현재 유효일 조회:
 
@@ -76,4 +76,4 @@ WHERE TO_CHAR(SYSTIMESTAMP AT TIME ZONE 'Asia/Seoul', 'YYYYMMDD')
 |TCA_TRADE_MEASURE_EVD|0|
 |TCA_TRADE_MEASURE_TARGET|0|
 
-기존 보존용 임시 컬럼 정리 완료. PK 26개, UNIQUE 14개, NOT NULL 262개, 인덱스 67개 VALID. 물리 FK 및 업무 CHECK 0개. Oracle 근사 벡터 검색이 결과를 반환했다.
+기존 보존용 임시 컬럼 정리 완료. PK 26개, UNIQUE 14개, NOT NULL 262개, 인덱스 67개 VALID. 물리 FK 및 업무 CHECK 0개. Oracle 근사 벡터 검색이 결과를 반환했어요.

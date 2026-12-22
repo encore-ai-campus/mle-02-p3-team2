@@ -1,6 +1,6 @@
 # Oracle 문서 위치 카탈로그 경량화 결과
 
-ACADEMY_USER로 TRADE_COMPLIANCE_ASSISTANT에 적용했다. TCA_DOC_LOC은 원문 위치 카탈로그다. PK (DOC_ID, LOC_NO)와 기존 위치 2,469건은 유지했다. 컬럼은 19개에서 16개로 변경했다. PAGE_NO NUMBER(10,0)을 추가하고 LOC_BODY, FILE_PAGE_NO, PRINTED_PAGE_LABEL, OCR_USED를 제거했다.
+ACADEMY_USER로 TRADE_COMPLIANCE_ASSISTANT에 적용했어요. TCA_DOC_LOC은 원문 위치 카탈로그예요. PK (DOC_ID, LOC_NO)와 기존 위치 2,469건은 유지했어요. 컬럼은 19개에서 16개로 변경했어요. PAGE_NO NUMBER(10,0)을 추가하고 LOC_BODY, FILE_PAGE_NO, PRINTED_PAGE_LABEL, OCR_USED를 제거했어요.
 
 | 검증 | 결과 |
 |---|---|
@@ -16,4 +16,4 @@ ACADEMY_USER로 TRADE_COMPLIANCE_ASSISTANT에 적용했다. TCA_DOC_LOC은 원�
 | 물리 제약 | PK 29, UNIQUE 15, NOT NULL 290. 물리 FK·업무 CHECK 0 |
 | 컬럼 코멘트 | 16개 존재 |
 
-PAGE는 문서·원천 파일·기존 파일 페이지 번호로 대응시켰다. 모든 원본 컬럼을 보존한 상태에서 본문·해시·메타데이터·논리 관계를 비교한 뒤 중복을 제거했다. 원문 변경 시 관련 위치와 인용 범위를 검증하는 정책은 RAG·GraphRAG 설계서에 기록했다. 실행 이력은 94번 SQL이다.
+PAGE는 문서·원천 파일·기존 파일 페이지 번호로 대응시켰어요. 모든 원본 컬럼을 보존한 상태에서 본문·해시·메타데이터·논리 관계를 비교한 뒤 중복을 제거했어요. 원문 변경 시 관련 위치와 인용 범위를 검증하는 정책은 RAG·GraphRAG 설계서에 기록했어요. 실행 이력은 94번 SQL이에요.

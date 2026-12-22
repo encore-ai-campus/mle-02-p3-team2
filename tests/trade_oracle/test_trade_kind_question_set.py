@@ -248,7 +248,7 @@ def test_auto_answer_button_makes_followup(package, monkeypatch):
 
 
 # ==============================================================
-# (simple_project, 2026-12-22 사용자 요청) 질문 칸 예시는 단계별 골든셋 초안 20건: 종류 3묶음(일반·Multi-hop·근거부족),
+# (네 패키지, 2026-12-22 사용자 요청) 질문 칸 예시는 단계별 골든셋 v2 90건: 종류 3묶음(일반·Multi-hop·근거부족),
 # 예시를 고르면 질문 칸에 채워지고 평가용 기대 답이 접힌 칸에 보인다. 기존 예시 질문은 보이지 않는다
 # ==============================================================
 @pytest.mark.parametrize("package", GOLDEN_PACKAGES)
@@ -257,17 +257,17 @@ def test_examples_come_from_golden_draft(package):
 
     golden = import_module(f"{ROOT}.{package}.view.golden_example_view")
     groups = golden.golden_groups()
-    assert list(groups) == ["일반 (8문항)", "Multi-hop (8문항)", "근거부족 (4문항)"] and sum(map(len, groups.values())) == 20
-    assert golden.GOLDEN_PATH.read_text(encoding="utf-8-sig").startswith("# 출처: 영국 HMRC Advance Tariff Rulings")  # 출처 줄이 파일에 남아 있음
+    assert list(groups) == ["일반 (36문항)", "Multi-hop (36문항)", "근거부족 (18문항)"] and sum(map(len, groups.values())) == 90
+    assert golden.GOLDEN_PATH.read_text(encoding="utf-8-sig").startswith("# Contains public sector information licensed under the Open Government Licence v3.0")  # 출처 줄이 파일에 남아 있음
     app = AppTest.from_function(form_app, args=(package,), default_timeout=60).run()
     assert not app.exception
     kind_box = next(box for box in app.selectbox if box.label in ("질문 종류", "질문 유형"))
     assert kind_box.options[:len(groups)] == list(groups)                                                      # simple·simple_graph 는 뒤에 발표용 대표 질문 묶음
     assert any(caption.value == golden.GOLDEN_SOURCE for caption in app.caption)                               # 예시 질문 출처 한 줄
-    kind_box.select("Multi-hop (8문항)").run()
+    kind_box.select("Multi-hop (36문항)").run()
     example_box = next(box for box in app.selectbox if box.label.startswith("예시 질문"))
     assert "립스틱은 어떤 HS 코드로 분류하나요?" not in example_box.options                                   # 기존 예시는 없음
-    question = groups["Multi-hop (8문항)"][6]                                                                  # M07 망고 처트니
+    question = groups["Multi-hop (36문항)"][6]                                                                  # M07 망고 처트니
     example_box.select(question).run()
     assert not app.exception and app.text_area[0].value == question
     hints = [item for item in app.expander if item.label == "평가용 기대 답 보기"]

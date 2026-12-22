@@ -3,40 +3,40 @@
 > **지금은 실행할 수 없는 기록입니다.** 여기서 설명하는 `TC_` 테이블 모델은 제거됐습니다. 현재 구현은 [Oracle Simple RAG 가이드](../../04_실행가이드/Oracle_RAG_가이드.md)를 보세요.
 > `simple_graph`, `simple_project`, `simple_project_graph` 패키지는 아직 이 모델을 전제로 하므로 현재 DB 에서는 동작하지 않습니다.
 
-PostgreSQL 판(`src/trade_compliance_assistant_postgresql/`)과 같은 기능의 Oracle 구현이다: `src/trade_compliance_assistant/`.
-패키지 구성·클래스·실행 흐름·검색 방식은 [구조와 실행 가이드](../../../../trade_compliance_assistant_postgresql/docs/TRADE_GUIDE.md)와 같고, 이 문서는 다른 점만 설명한다.
-두 구현은 서로 import 하지 않는다.
+PostgreSQL 판(`src/trade_compliance_assistant_postgresql/`)과 같은 기능의 Oracle 구현이에요: `src/trade_compliance_assistant/`.
+패키지 구성·클래스·실행 흐름·검색 방식은 [구조와 실행 가이드](../../../../trade_compliance_assistant_postgresql/docs/TRADE_GUIDE.md)와 같고, 이 문서는 다른 점만 설명해요.
+두 구현은 서로 import 하지 않아요.
 
-> **현재 상태 (2026-12-10):** 스키마 생성, 데이터 이관(755,933행), 벡터 저장(729건), 실제 LLM 을 쓰는 통합 검증까지 마쳤다.
+> **현재 상태 (2026-12-10):** 스키마 생성, 데이터 이관(755,933행), 벡터 저장(729건), 실제 LLM 을 쓰는 통합 검증까지 마쳤어요.
 
 ## 1. PostgreSQL 판과 다른 점
 
 | 항목 | PostgreSQL 판 | Oracle 판 |
 |---|---|---|
 | 접속 | `TRADE_DB_URL` / `DB_URL` | `ORACLE_*` (Wallet), Common `OracleDbSession` 읽기 전용, ADMIN 계정 거부 |
-| 스키마·테이블 | `trade_compliance_assistant.hs_code` | `TRADE_COMPLIANCE_ASSISTANT.TC_HS_CODE` (컬럼 이름은 같다) |
+| 스키마·테이블 | `trade_compliance_assistant.hs_code` | `TRADE_COMPLIANCE_ASSISTANT.TC_HS_CODE` (컬럼 이름은 같아요) |
 | 긴 문자열 | `text` | `VARCHAR2(4000 CHAR)` |
 | 계산 컬럼 | generated column | 가상 컬럼 |
 | 업무 ID | 함수 `fn_get_biz_id` | 컬럼 DEFAULT 식 (같은 형식 `YYYYMMDD_000001`) |
 | 벡터 검색 | 로컬 파일 색인 + numpy | `VECTOR(1536, FLOAT32)` 컬럼 + `VECTOR_DISTANCE` (벡터 인덱스 없이 정확 검색, 대상 729건) |
 | 배열 파라미터 | 배열 바인드 | JSON 문자열 바인드 + `JSON_TABLE` |
-| 그래프 | `load_graph` 로 적재 | **같은 그래프를 함께 읽는다.** Oracle 판에는 적재 기능이 없고 대조(`verify_graph`)만 있다 |
+| 그래프 | `load_graph` 로 적재 | **같은 그래프를 함께 읽어요.** Oracle 판에는 적재 기능이 없고 대조(`verify_graph`)만 있어요 |
 | Trace 이름 | `trade-postgresql-*` | `trade-oracle-*` |
 
-Oracle 드라이버가 돌려주는 값(대문자 컬럼 이름, 소수 float, 시각 없는 DATE)은 `TradeRepository` 가 PostgreSQL 판과 같은 형으로 바꾼다.
-그 위의 Service 코드는 두 구현이 같다.
+Oracle 드라이버가 돌려주는 값(대문자 컬럼 이름, 소수 float, 시각 없는 DATE)은 `TradeRepository` 가 PostgreSQL 판과 같은 형으로 바꿔요.
+그 위의 Service 코드는 두 구현이 같아요.
 
 ## 2. DB 설계
 
 - DDL: [`database/oracle/trade_compliance_assistant/`](../../../../../../database/oracle/trade_compliance_assistant/)
   - `01_create_schema_admin.sql`: ADMIN 이 한 번 실행. 접속할 수 없는 소유자 스키마를 만들고 `ACADEMY_USER` 에 이 스키마 한정 권한을 준다 (DROP·DELETE 권한 없음).
-  - `02_create_tables.sql`: 16개 테이블, 시퀀스 4개, 인덱스, 한글 코멘트. 원본의 PK·UNIQUE·CHECK 를 옮겼고 물리 FK 는 원본처럼 없다.
-- 논리 모델은 PostgreSQL 과 같다. 추가한 것은 사례·원산지기준·규제 테이블의 `EMBEDDING`, `SEARCH_TEXT_HASH`, `EMBEDDING_UPDATED_AT` 뿐이다.
+  - `02_create_tables.sql`: 16개 테이블, 시퀀스 4개, 인덱스, 한글 코멘트. 원본의 PK·UNIQUE·CHECK 를 옮겼고 물리 FK 는 원본처럼 없어요.
+- 논리 모델은 PostgreSQL 과 같아요. 추가한 것은 사례·원산지기준·규제 테이블의 `EMBEDDING`, `SEARCH_TEXT_HASH`, `EMBEDDING_UPDATED_AT` 뿐이에요.
 
 ## 3. 설치와 이관 순서
 
-`.env` 에 `ORACLE_*`, `OPENAI_API_KEY`, `NEO4J_*` 를 넣는다. 이관과 대조에는 원본 PostgreSQL 접속 설정도 필요하다.
-각 명령은 `--execute` 없이 실행하면 계획만 출력한다.
+`.env` 에 `ORACLE_*`, `OPENAI_API_KEY`, `NEO4J_*` 를 넣어요. 이관과 대조에는 원본 PostgreSQL 접속 설정도 필요해요.
+각 명령은 `--execute` 없이 실행하면 계획만 출력해요.
 
 ```bash
 # 1) ADMIN: database/oracle/trade_compliance_assistant/01_create_schema_admin.sql 실행
@@ -89,15 +89,15 @@ TRADE_ORACLE_INTEGRATION=1 uv run pytest tests/trade_oracle -q                  
 | 벡터 검색 순위 | 20 (저장된 벡터를 질의로 사용) |
 | 정확 조회와 그래프 경로 (직접·Multi-hop) | 품목 8개 |
 
-검색 대상 문서를 처음 읽는 시간은 Oracle 약 10초, PostgreSQL 약 8초였다.
+검색 대상 문서를 처음 읽는 시간은 Oracle 약 10초, PostgreSQL 약 8초였어요.
 
 자동 테스트: `TRADE_ORACLE_INTEGRATION=1 TRADE_NEO4J_INTEGRATION=1 TRADE_DB_INTEGRATION=1 uv run pytest -q` → 147 passed, 2 skipped (Steam 전용 실DB 비교).
 
 ## 6. 실제 LLM 통합 검증 (2026-12-10)
 
-Oracle 판만 실행했다. 모든 실행에서 PostgreSQL 접속 URL 을 접속할 수 없는 값으로 덮어써, 근거가 Oracle 에서만 나온 것을 확인했다.
+Oracle 판만 실행했어요. 모든 실행에서 PostgreSQL 접속 URL 을 접속할 수 없는 값으로 덮어써, 근거가 Oracle 에서만 나온 것을 확인했어요.
 LLM 쪽 로직(질문 분석, 답변, 검증, Guardrails, 고급 RAG, 워크플로, Supervisor, 그래프 Cypher)은 PostgreSQL 판과 같은 소스이고,
-다른 것은 Repository·SQL·검색·설정이다.
+다른 것은 Repository·SQL·검색·설정이에요.
 
 | 기능 | 실행 방법과 질문 | 결과 |
 |---|---|---|
@@ -120,16 +120,16 @@ OpenAI 호출 74회(임베딩·재시도·평가 포함, 실패 응답 0).
 | `gpt-6-luna` | 64 | 117,820 | 6,540 | $0.0151 |
 | `text-embedding-3-small` | 10 | 847 | 0 | $0.00002 |
 
-단가는 gpt-6-luna 입력 $0.10·출력 $0.50, 임베딩 $0.02 (100만 토큰당, 2026-11-27 확인 값)이며 청구 금액이 아니라 추정이다.
+단가는 gpt-6-luna 입력 $0.10·출력 $0.50, 임베딩 $0.02 (100만 토큰당, 2026-11-27 확인 값)이며 청구 금액이 아니라 추정이에요.
 
 ### 확인된 특성
 
-- Langfuse 의 토큰·비용에는 Guardrails 내부 LLM 호출이 포함되지 않는다 (Guardrail 단계는 시간만 기록). PostgreSQL 판과 같은 소스다.
-- 질문이 세율을 묻지 않으면 관세율을 조회하지 않는다. 이때 답변이 "협정 세율은 자료에 없다"고 표현할 수 있는데, DB 에 없다는 뜻이 아니라 이번 근거에 없다는 뜻이다.
+- Langfuse 의 토큰·비용에는 Guardrails 내부 LLM 호출이 포함되지 않는다 (Guardrail 단계는 시간만 기록). PostgreSQL 판과 같은 소스예요.
+- 질문이 세율을 묻지 않으면 관세율을 조회하지 않아요. 이때 답변이 "협정 세율은 자료에 없다"고 표현할 수 있는데, DB 에 없다는 뜻이 아니라 이번 근거에 없다는 뜻이에요.
 
 ### 실행으로 확인하지 않은 것
 
-- 검증 실패 후 재검색·재생성, Corrective RAG 의 재검색: 이번 실행에서는 첫 시도에 통과해 일어나지 않았다.
+- 검증 실패 후 재검색·재생성, Corrective RAG 의 재검색: 이번 실행에서는 첫 시도에 통과해 일어나지 않았어요.
 - 검색 자료 검사와 답변 검사의 차단 (입력 차단만 확인).
 - Query Rewriting·Decomposition·HyDE 뒤의 답변 생성 (검색까지 확인).
 - `simple`, `simple_graph`, `simple_project` 화면에서의 질문 실행 (화면 열기만 확인).

@@ -1,20 +1,20 @@
 # Oracle A-2 live schema
 
-> 2026-12-15 업무 유효기간 컬럼 26개를 `VALID_START_DATE`·`VALID_END_DATE` 로 바꿨고, 공통코드 두 테이블의 `VALID_START_DATE` 는 NOT NULL 이다. [변경 결과](../06_작업이력/DB표준화/Oracle_유효시간_컬럼표준_결과.md)
+> 2026-12-15 업무 유효기간 컬럼 26개를 `VALID_START_DATE`·`VALID_END_DATE` 로 바꿨고, 공통코드 두 테이블의 `VALID_START_DATE` 는 NOT NULL 이에요. [변경 결과](../06_작업이력/DB표준화/Oracle_유효시간_컬럼표준_결과.md)
 
-> 2026-12-15 `TCA_CMN_CD_GRP`·`TCA_CMN_CD` 에 `SORT_NO`·`VALID_START_DATE`·`VALID_END_DATE` 를 추가했다. 업무 테이블 31개, 컬럼 475개, 논리 관계 57개는 위반 0건이다. **2026-12-15 `TCA_TARIFF_ENTRY.RATE_KIND_RAW` 를 제거해 현행 업무 컬럼은 474개다** ([결과](../06_작업이력/구조개선/Oracle_RAW컬럼_정리결과.md)). 아래 컬럼 표에서는 해당 행을 뺐고, 그 밖의 표는 작성 당시 기록이다. 그 밖의 표는 A-2 전환 기록을 유지한다. [변경 결과](../06_작업이력/구조개선/Oracle_공통코드_정렬순번_유효기간_결과.md)
+> 2026-12-15 `TCA_CMN_CD_GRP`·`TCA_CMN_CD` 에 `SORT_NO`·`VALID_START_DATE`·`VALID_END_DATE` 를 추가했어요. 업무 테이블 31개, 컬럼 475개, 논리 관계 57개는 위반 0건이에요. **2026-12-15 `TCA_TARIFF_ENTRY.RATE_KIND_RAW` 를 제거해 현행 업무 컬럼은 474개다** ([결과](../06_작업이력/구조개선/Oracle_RAW컬럼_정리결과.md)). 아래 컬럼 표에서는 해당 행을 뺐고, 그 밖의 표는 작성 당시 기록이에요. 그 밖의 표는 A-2 전환 기록을 유지해요. [변경 결과](../06_작업이력/구조개선/Oracle_공통코드_정렬순번_유효기간_결과.md)
 
-> 2026-12-15 공통코드 그룹 31개, 상세 312건을 등록했고 업무 테이블 전체는 1,727,890행이다. 논리 관계는 기존 57개와 공통코드 참조 31개를 합쳐 88개이며 모두 고아 0건이다. 구조는 바뀌지 않았다. [공통코드 등록 결과](../06_작업이력/데이터적재/Oracle_공통코드_등록결과.md)
+> 2026-12-15 공통코드 그룹 31개, 상세 312건을 등록했고 업무 테이블 전체는 1,727,890행이에요. 논리 관계는 기존 57개와 공통코드 참조 31개를 합쳐 88개이며 모두 고아 0건이에요. 구조는 바뀌지 않았어요. [공통코드 등록 결과](../06_작업이력/데이터적재/Oracle_공통코드_등록결과.md)
 
-> Columns 표는 컬럼 순서 전환 후 Oracle COLUMN_ID 순서다. [31개 테이블 전후 비교](../06_작업이력/DB_백업_검증/20261214_Oracle_컬럼순서_계획.md) · [복구와 검증](../06_작업이력/DB_백업_검증/20261214_Oracle_컬럼순서_표준화_결과.md)
+> Columns 표는 컬럼 순서 전환 후 Oracle COLUMN_ID 순서예요. [31개 테이블 전후 비교](../06_작업이력/DB_백업_검증/20261214_Oracle_컬럼순서_계획.md) · [복구와 검증](../06_작업이력/DB_백업_검증/20261214_Oracle_컬럼순서_표준화_결과.md)
 
 ## 적재 및 애플리케이션 검증 규칙
 
-- 영역은 유형과 ID의 전체 조합으로 조회한다. 기존 유형과 ID를 수정해 다른 영역으로 재사용하지 않는다.
-- 국제 공통 판본에는 GLOBAL을 사용한다. 국가 소속, 결정 관할, 수입, 원산지, 규제 부과 및 대상 영역은 COUNTRY 또는 CUSTOMS_UNION만 허용한다.
-- 선택적 복합 참조는 전체 NULL 또는 완전한 부모 키만 허용한다. 관세율의 수입 영역과 품목코드 영역을 각각 검증한다.
-- 상위 HS 코드는 같은 영역 유형·영역 ID·판본 ID 안에서 조회한다. 코드의 선행 0을 보존한다.
-- 판본 업무 UNIQUE와 공통코드 그룹 소속을 확인한다. 적재 후 전체 논리 참조의 고아·부분 NULL·금지 유형을 검사한다.
+- 영역은 유형과 ID의 전체 조합으로 조회해요. 기존 유형과 ID를 수정해 다른 영역으로 재사용하지 않아요.
+- 국제 공통 판본에는 GLOBAL을 사용해요. 국가 소속, 결정 관할, 수입, 원산지, 규제 부과 및 대상 영역은 COUNTRY 또는 CUSTOMS_UNION만 허용해요.
+- 선택적 복합 참조는 전체 NULL 또는 완전한 부모 키만 허용해요. 관세율의 수입 영역과 품목코드 영역을 각각 검증해요.
+- 상위 HS 코드는 같은 영역 유형·영역 ID·판본 ID 안에서 조회해요. 코드의 선행 0을 보존해요.
+- 판본 업무 UNIQUE와 공통코드 그룹 소속을 확인해요. 적재 후 전체 논리 참조의 고아·부분 NULL·금지 유형을 검사해요.
 
 | Table | Before | After | Previous PK | Current PK |
 |---|---:|---:|---|---|
@@ -177,7 +177,7 @@ erDiagram
 
 ### 공통코드 참조 관계 (2026-12-15)
 
-위 L01~L56·COMMON_CODE 57개와 별개로, 코드 컬럼이 `TCA_CMN_CD` PK `(CMN_CD_GRP_ID, CMN_CD)` 를 고정 그룹으로 논리 참조하는 관계 31개다. 목록과 검사 결과는 [공통코드 등록 결과](../06_작업이력/데이터적재/Oracle_공통코드_등록결과.md)와 [논리 관계 정의서](Oracle_논리관계_정의서.md)에 있다. 물리 FK 는 만들지 않았다.
+위 L01~L56·COMMON_CODE 57개와 별개로, 코드 컬럼이 `TCA_CMN_CD` PK `(CMN_CD_GRP_ID, CMN_CD)` 를 고정 그룹으로 논리 참조하는 관계 31개예요. 목록과 검사 결과는 [공통코드 등록 결과](../06_작업이력/데이터적재/Oracle_공통코드_등록결과.md)와 [논리 관계 정의서](Oracle_논리관계_정의서.md)에 있어요. 물리 FK 는 만들지 않았어요.
 
 ## Constraints and indexes
 
@@ -717,7 +717,7 @@ erDiagram
 | TCA_TARIFF_ENTRY | ORIGIN_CUSTOMS_TERRITORY_ID | VARCHAR2(20 CHAR) | Y | 확인된 단일 원산지 관세 영역 식별 값 |
 | TCA_TARIFF_ENTRY | SOURCE_ARTIFACT_ID | VARCHAR2(20 CHAR) | N | 원천 파일 ID |
 | TCA_TARIFF_ENTRY | NATIONAL_CD_RAW | VARCHAR2(80 CHAR) | N | 원천 관세 세번 표기 |
-| TCA_TARIFF_ENTRY | RATE_KIND_CD | VARCHAR2(40 CHAR) | Y | 원천 세율 구분 값. 공통코드 그룹 TARIFF_RATE_KIND 를 논리 참조하며 미등록 값은 적재하지 않고 공통코드를 먼저 검토한다 |
+| TCA_TARIFF_ENTRY | RATE_KIND_CD | VARCHAR2(40 CHAR) | Y | 원천 세율 구분 값. 공통코드 그룹 TARIFF_RATE_KIND 를 논리 참조하며 미등록 값은 적재하지 않고 공통코드를 먼저 검토해요 |
 | TCA_TARIFF_ENTRY | RATE_FORM_CD | VARCHAR2(20 CHAR) | N | 세율 표현 형식 |
 | TCA_TARIFF_ENTRY | AGREEMENT_LABEL | VARCHAR2(500 CHAR) | Y | 원천 협정 표기 |
 | TCA_TARIFF_ENTRY | USAGE_CD | VARCHAR2(80 CHAR) | Y | 검증된 용도세율 부호 |
@@ -808,11 +808,11 @@ erDiagram
 | HS_SCHEME | KOREAN_HSK | 한국 관세통계통합품목분류표 | 20 | 20261211 | 99991231 |
 | HS_SCHEME | TERRITORY_TARIFF | 관세 영역별 관세율표 | 30 | 20261211 | 99991231 |
 
-**2026-12-15 현재 공통코드는 그룹 31개·상세 312건이다.** 위 표의 6건은 A-2 전환 직후의 기존 행이며 나머지 306건은 [공통코드 등록 결과](../06_작업이력/데이터적재/Oracle_공통코드_등록결과.md)에 있다.
+**2026-12-15 현재 공통코드는 그룹 31개·상세 312건이에요.** 위 표의 6건은 A-2 전환 직후의 기존 행이며 나머지 306건은 [공통코드 등록 결과](../06_작업이력/데이터적재/Oracle_공통코드_등록결과.md)에 있어요.
 
-그룹 정렬 순번은 `TERRITORY_KIND` 10, `HS_SCHEME` 20이며 두 그룹의 `VALID_START_DATE`는 `20261211`, `VALID_END_DATE`는 `99991231`이다.
+그룹 정렬 순번은 `TERRITORY_KIND` 10, `HS_SCHEME` 20이며 두 그룹의 `VALID_START_DATE`는 `20261211`, `VALID_END_DATE`는 `99991231`이에요.
 
-공통코드의 `VALID_START_DATE`는 NOT NULL이며 기본값이 없다. 기존 8행의 값은 업무 데이터의 사용 기록에 근거해 정한 시스템 관리 시작일이며 실제 최초 사용일이 확정된 것은 아니다. 일반 업무 테이블의 NULL 정책은 바뀌지 않았다.
+공통코드의 `VALID_START_DATE`는 NOT NULL이며 기본값이 없어요. 기존 8행의 값은 업무 데이터의 사용 기록에 근거해 정한 시스템 관리 시작일이며 실제 최초 사용일이 확정된 것은 아니에요. 일반 업무 테이블의 NULL 정책은 바뀌지 않았어요.
 
 ## 시퀀스·채번 함수 (2026-12-15 PK·채번 표준화 반영)
 
@@ -822,7 +822,7 @@ erDiagram
 |---|---|---|
 | `TRADE_COMPLIANCE_ASSISTANT.FN_GET_BIZ_ID(P_TABLE_NAME)` | VALID, AUTHID DEFINER | `SEQ_<테이블명>` 의 NEXTVAL 로 `YYYYMMDD_NNNNNN`(Asia/Seoul)을 반환. 입력 검증(`^TCA_[A-Z0-9_]+$`, DBMS_ASSERT), 테이블·시퀀스 존재 확인. 오류 -20801 형식, -20802 테이블 없음, -20803 시퀀스 없음, -20804 범위 초과 |
 
-호출 예: `TRADE_COMPLIANCE_ASSISTANT.FN_GET_BIZ_ID('TCA_TARIFF_ENTRY')`. PK 컬럼에 채번 DEFAULT 는 없다 (9개 컬럼은 DEFAULT NULL, NOT NULL 유지). 자동 채번 트리거는 없다.
+호출 예: `TRADE_COMPLIANCE_ASSISTANT.FN_GET_BIZ_ID('TCA_TARIFF_ENTRY')`. PK 컬럼에 채번 DEFAULT 는 없다 (9개 컬럼은 DEFAULT NULL, NOT NULL 유지). 자동 채번 트리거는 없어요.
 
 ### 업무 시퀀스 (정상 사용 9개)
 
@@ -838,9 +838,9 @@ erDiagram
 | SEQ_TCA_TERRITORY | TCA_TERRITORY | 14 (이전 SEQ_TCA_CUSTOMS_TERRITORY 의 값에서 이어서 생성) |
 | SEQ_TCA_TRADE_MEASURE | TCA_TRADE_MEASURE | 791 |
 
-설정은 모두 `START WITH 1`(신규 환경) `INCREMENT BY 1 MINVALUE 1 MAXVALUE 999999 CYCLE NOCACHE NOORDER` 이다.
+설정은 모두 `START WITH 1`(신규 환경) `INCREMENT BY 1 MINVALUE 1 MAXVALUE 999999 CYCLE NOCACHE NOORDER` 이에요.
 
-### 운영 DB 보존 객체 (신규 환경 DDL 에 넣지 않는다, 삭제하지 않는다)
+### 운영 DB 보존 객체 (신규 환경 DDL 에 넣지 않는다, 삭제하지 않아요)
 
 | 객체 | 사유 |
 |---|---|
