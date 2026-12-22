@@ -7,12 +7,12 @@
   {
    "kind": "SINGLE_SHOT",
    "label": "단답형 (한 번에 맞히기)",
-   "description": "관세청 분류 고시의 물품 설명을 질문에 담아 한 번에 정답 HS 6자리를 맞히는지 본다.",
+   "description": "관세청 품목분류 고시의 물품 설명을 질문에 담아 한 번에 정답 HS 6자리를 맞히는지 본다.",
    "items": [
     {
      "id": "KQ-SINGLE-001",
      "question": "돼지고기를 소금(약 5%)으로 염장해 얇게 썬 뒤 냉동해서 소매 포장한 햄은 어떤 HS 번호로 분류하나요?",
-     "answer_line": "정답: HS 0210.19 · 관세청 분류 고시 연번 91",
+     "answer_line": "정답: HS 0210.19 · 관세청 품목분류 고시 연번 91",
      "theme": "",
      "countries": [],
      "auto_answers": []
@@ -20,7 +20,7 @@
     {
      "id": "KQ-SINGLE-002",
      "question": "껍질을 벗긴 토디팜 과육을 설탕 시럽에 담가 캔에 소매 포장한 제품은 어떤 HS 번호인가요?",
-     "answer_line": "정답: HS 2008.19 · 관세청 분류 고시 연번 300",
+     "answer_line": "정답: HS 2008.19 · 관세청 품목분류 고시 연번 300",
      "theme": "",
      "countries": [],
      "auto_answers": []
@@ -28,7 +28,7 @@
     {
      "id": "KQ-SINGLE-003",
      "question": "기둥 3개가 달린 받침과 크기·색이 다른 원판 7개로 된 나무 교구(하노이 타워)는 어떤 HS 번호로 분류하나요?",
-     "answer_line": "정답: HS 9503.00 · 관세청 분류 고시 연번 303",
+     "answer_line": "정답: HS 9503.00 · 관세청 품목분류 고시 연번 303",
      "theme": "",
      "countries": [],
      "auto_answers": []
@@ -36,7 +36,7 @@
     {
      "id": "KQ-SINGLE-004",
      "question": "측판·지판·천판·뒷판과 나사못·연결 피팅이 조립하지 않은 상태로 들어오는 나무 가구 몸통은 어떤 HS 번호인가요?",
-     "answer_line": "정답: HS 9403.60 · 관세청 분류 고시 연번 317",
+     "answer_line": "정답: HS 9403.60 · 관세청 품목분류 고시 연번 317",
      "theme": "",
      "countries": [],
      "auto_answers": []
@@ -44,7 +44,7 @@
     {
      "id": "KQ-SINGLE-005",
      "question": "피부 노폐물을 씻어 내는 액상 바디클렌저(클렌징 로션)는 화장품으로 분류하나요? HS 번호를 알려 주세요.",
-     "answer_line": "정답: HS 3401.30 · 관세청 분류 고시 연번 323",
+     "answer_line": "정답: HS 3401.30 · 관세청 품목분류 고시 연번 323",
      "theme": "",
      "countries": [],
      "auto_answers": []
@@ -52,7 +52,7 @@
     {
      "id": "KQ-SINGLE-006",
      "question": "대왕오징어의 머리·내장·다리를 떼어 내고 몸통만 일정한 크기로 자른 냉동 오징어 필레는 어떤 HS 번호인가요?",
-     "answer_line": "정답: HS 0307.43 · 관세청 분류 고시 연번 352",
+     "answer_line": "정답: HS 0307.43 · 관세청 품목분류 고시 연번 352",
      "theme": "",
      "countries": [],
      "auto_answers": []
@@ -60,7 +60,7 @@
     {
      "id": "KQ-SINGLE-007",
      "question": "겉면이 플라스틱이나 섬유로 된, 문서를 넣어 오래 들고 다니는 휴대용 서류가방은 어떤 HS 번호로 분류하나요?",
-     "answer_line": "정답: HS 4202.12 · 관세청 분류 고시 연번 378",
+     "answer_line": "정답: HS 4202.12 · 관세청 품목분류 고시 연번 378",
      "theme": "",
      "countries": [],
      "auto_answers": []
@@ -68,7 +68,7 @@
     {
      "id": "KQ-SINGLE-008",
      "question": "차량 컵홀더에 끼워 쓰도록 만든 뚜껑 달린 플라스틱 소형 재떨이는 어떤 HS 번호인가요?",
-     "answer_line": "정답: HS 3926.90 · 관세청 분류 고시 연번 445",
+     "answer_line": "정답: HS 3926.90 · 관세청 품목분류 고시 연번 445",
      "theme": "",
      "countries": [],
      "auto_answers": []
@@ -76,7 +76,7 @@
     {
      "id": "KQ-SINGLE-009",
      "question": "집에서 그릇을 닦을 때 쓰는 폴리우레탄 스펀지 수세미는 어떤 HS 번호로 분류하나요?",
-     "answer_line": "정답: HS 3924.90 · 관세청 분류 고시 연번 574",
+     "answer_line": "정답: HS 3924.90 · 관세청 품목분류 고시 연번 574",
      "theme": "",
      "countries": [],
      "auto_answers": []
@@ -84,7 +84,7 @@
     {
      "id": "KQ-SINGLE-010",
      "question": "윗부분에 조이는 끈이 들어간 면직물 주머니로, 가방이나 액세서리를 보관할 때 씌우는 더스트백은 어떤 HS 번호인가요?",
-     "answer_line": "정답: HS 6307.90 · 관세청 분류 고시 연번 365",
+     "answer_line": "정답: HS 6307.90 · 관세청 품목분류 고시 연번 365",
      "theme": "",
      "countries": [],
      "auto_answers": []
@@ -92,7 +92,7 @@
     {
      "id": "KQ-SINGLE-011",
      "question": "갑피와 바깥 바닥을 한 번에 주조해 만든 플라스틱 아동용 실내화로, 발뒤꿈치까지 덮는 모양이면 어떤 HS 번호로 분류하나요?",
-     "answer_line": "정답: HS 6402.99 · 관세청 분류 고시 연번 469",
+     "answer_line": "정답: HS 6402.99 · 관세청 품목분류 고시 연번 469",
      "theme": "",
      "countries": [],
      "auto_answers": []
@@ -100,7 +100,7 @@
     {
      "id": "KQ-SINGLE-012",
      "question": "주방 하부장 안에 설치해 문을 열면 양념통과 조리도구를 꺼낼 수 있게 만든 철강제 선반(바스켓)은 어떤 HS 번호인가요?",
-     "answer_line": "정답: HS 9403.99 · 관세청 분류 고시 연번 551",
+     "answer_line": "정답: HS 9403.99 · 관세청 품목분류 고시 연번 551",
      "theme": "",
      "countries": [],
      "auto_answers": []
@@ -108,7 +108,7 @@
     {
      "id": "KQ-SINGLE-013",
      "question": "실린더 안에서 피스톤을 조립한 뒤 로드와 피스톤이 풀리지 않게 고정해 주는 로킹 너트는 어떤 HS 번호로 분류하나요?",
-     "answer_line": "정답: HS 7318.16 · 관세청 분류 고시 연번 89",
+     "answer_line": "정답: HS 7318.16 · 관세청 품목분류 고시 연번 89",
      "theme": "",
      "countries": [],
      "auto_answers": []
@@ -116,7 +116,7 @@
     {
      "id": "KQ-SINGLE-014",
      "question": "차량 연료탱크 안에 달려서 연료펌프로 들어가는 이물질을 걸러 주는 필터는 어떤 HS 번호인가요?",
-     "answer_line": "정답: HS 8421.23 · 관세청 분류 고시 연번 302",
+     "answer_line": "정답: HS 8421.23 · 관세청 품목분류 고시 연번 302",
      "theme": "",
      "countries": [],
      "auto_answers": []
@@ -124,7 +124,7 @@
     {
      "id": "KQ-SINGLE-015",
      "question": "퀴즈를 풀거나 간단한 게임을 할 수 있는 휴대용 게임기 장난감은 어떤 HS 번호로 분류하나요?",
-     "answer_line": "정답: HS 9504.50 · 관세청 분류 고시 연번 304",
+     "answer_line": "정답: HS 9504.50 · 관세청 품목분류 고시 연번 304",
      "theme": "",
      "countries": [],
      "auto_answers": []
@@ -139,7 +139,7 @@
     {
      "id": "KQ-CONV-001",
      "question": "후드 달린 남성용 긴 가디건은 어떤 HS 번호인가요?",
-     "answer_line": "정답: HS 6114.20 · 관세청 분류 고시 연번 67",
+     "answer_line": "정답: HS 6114.20 · 관세청 품목분류 고시 연번 67",
      "theme": "",
      "countries": [],
      "auto_answers": [
@@ -166,7 +166,7 @@
     {
      "id": "KQ-CONV-002",
      "question": "아기 그네는 어떤 HS 번호로 분류하나요?",
-     "answer_line": "정답: HS 9401.71 · 관세청 분류 고시 연번 56",
+     "answer_line": "정답: HS 9401.71 · 관세청 품목분류 고시 연번 56",
      "theme": "",
      "countries": [],
      "auto_answers": [
@@ -193,7 +193,7 @@
     {
      "id": "KQ-CONV-003",
      "question": "단백질 보충용 파우더는 어떤 HS 번호인가요?",
-     "answer_line": "정답: HS 2106.10 · 관세청 분류 고시 연번 566",
+     "answer_line": "정답: HS 2106.10 · 관세청 품목분류 고시 연번 566",
      "theme": "",
      "countries": [],
      "auto_answers": [
@@ -214,7 +214,7 @@
     {
      "id": "KQ-CONV-004",
      "question": "편물 원단으로 만든 겉옷은 어떤 HS 번호로 분류하나요?",
-     "answer_line": "정답: HS 6113.00 · 관세청 분류 고시 연번 638",
+     "answer_line": "정답: HS 6113.00 · 관세청 품목분류 고시 연번 638",
      "theme": "",
      "countries": [],
      "auto_answers": [
@@ -235,7 +235,7 @@
     {
      "id": "KQ-CONV-005",
      "question": "스마트워치는 어떤 HS 번호인가요?",
-     "answer_line": "정답: HS 8517.62 · 관세청 분류 고시 연번 207",
+     "answer_line": "정답: HS 8517.62 · 관세청 품목분류 고시 연번 207",
      "theme": "",
      "countries": [],
      "auto_answers": [
@@ -262,7 +262,7 @@
     {
      "id": "KQ-CONV-006",
      "question": "화장할 때 쓰는 퍼프 기기는 어떤 HS 번호로 분류하나요?",
-     "answer_line": "정답: HS 8509.80 · 관세청 분류 고시 연번 432",
+     "answer_line": "정답: HS 8509.80 · 관세청 품목분류 고시 연번 432",
      "theme": "",
      "countries": [],
      "auto_answers": [
@@ -283,7 +283,7 @@
     {
      "id": "KQ-CONV-007",
      "question": "깍둑썰기한 치즈는 어떤 HS 번호인가요?",
-     "answer_line": "정답: HS 0406.10 · 관세청 분류 고시 연번 181",
+     "answer_line": "정답: HS 0406.10 · 관세청 품목분류 고시 연번 181",
      "theme": "",
      "countries": [],
      "auto_answers": [
@@ -304,7 +304,7 @@
     {
      "id": "KQ-CONV-008",
      "question": "멸치로 만든 소스는 어떤 HS 번호로 분류하나요?",
-     "answer_line": "정답: HS 2103.90 · 관세청 분류 고시 연번 462",
+     "answer_line": "정답: HS 2103.90 · 관세청 품목분류 고시 연번 462",
      "theme": "",
      "countries": [],
      "auto_answers": [
@@ -325,7 +325,7 @@
     {
      "id": "KQ-CONV-009",
      "question": "누빔 매트리스 커버는 어떤 HS 번호인가요?",
-     "answer_line": "정답: HS 6302.32 · 관세청 분류 고시 연번 492",
+     "answer_line": "정답: HS 6302.32 · 관세청 품목분류 고시 연번 492",
      "theme": "",
      "countries": [],
      "auto_answers": [
@@ -346,7 +346,7 @@
     {
      "id": "KQ-CONV-010",
      "question": "스피커가 달린 의자는 어떤 HS 번호로 분류하나요?",
-     "answer_line": "정답: HS 9401.61 · 관세청 분류 고시 연번 147",
+     "answer_line": "정답: HS 9401.61 · 관세청 품목분류 고시 연번 147",
      "theme": "",
      "countries": [],
      "auto_answers": [
@@ -373,7 +373,7 @@
     {
      "id": "KQ-CONV-011",
      "question": "여성용 자켓은 어떤 HS 번호인가요?",
-     "answer_line": "정답: HS 6102.30 · 관세청 분류 고시 연번 619",
+     "answer_line": "정답: HS 6102.30 · 관세청 품목분류 고시 연번 619",
      "theme": "",
      "countries": [],
      "auto_answers": [
@@ -394,7 +394,7 @@
     {
      "id": "KQ-CONV-012",
      "question": "신생아용 천 제품은 어떤 HS 번호로 분류하나요?",
-     "answer_line": "정답: HS 6111.20 · 관세청 분류 고시 연번 600",
+     "answer_line": "정답: HS 6111.20 · 관세청 품목분류 고시 연번 600",
      "theme": "",
      "countries": [],
      "auto_answers": [
@@ -417,12 +417,12 @@
   {
    "kind": "NO_CASE_HEADING",
    "label": "사례 없는 호",
-   "description": "관세청 분류 고시가 하나도 없는 호(4자리)의 물품을 물어 규정 단계(류→주→호)만의 실력을 본다. 정답은 호 단위.",
+   "description": "관세청 품목분류 고시가 하나도 없는 호(4자리)의 물품을 물어 규정 단계(류→주→호)만의 실력을 본다. 정답은 호 단위.",
    "items": [
     {
      "id": "KQ-NOCASE-001",
      "question": "양봉장에서 채밀해 병에 담은 천연 꿀은 어떤 HS 번호인가요? 설탕은 넣지 않았어요.",
-     "answer_line": "정답: HS 0409.00 · 관세청 분류 고시 없음 (호 용어로 판단)",
+     "answer_line": "정답: HS 0409.00 · 관세청 품목분류 고시 없음 (호 용어로 판단)",
      "theme": "",
      "countries": [],
      "auto_answers": []
@@ -430,7 +430,7 @@
     {
      "id": "KQ-NOCASE-002",
      "question": "불소가 들어간 치약은 어떤 HS 번호로 분류하나요?",
-     "answer_line": "정답: HS 3306.10 · 관세청 분류 고시 없음 (호 용어로 판단)",
+     "answer_line": "정답: HS 3306.10 · 관세청 품목분류 고시 없음 (호 용어로 판단)",
      "theme": "",
      "countries": [],
      "auto_answers": []
@@ -438,7 +438,7 @@
     {
      "id": "KQ-NOCASE-003",
      "question": "향을 넣은 파라핀 양초는 어떤 HS 번호인가요?",
-     "answer_line": "정답: HS 3406.00 · 관세청 분류 고시 없음 (호 용어로 판단)",
+     "answer_line": "정답: HS 3406.00 · 관세청 품목분류 고시 없음 (호 용어로 판단)",
      "theme": "",
      "countries": [],
      "auto_answers": []
@@ -446,7 +446,7 @@
     {
      "id": "KQ-NOCASE-004",
      "question": "어린이가 모양을 만들며 노는 말랑한 조형용 점토(소매용 통에 든 것)는 어떤 HS 번호로 분류하나요?",
-     "answer_line": "정답: HS 3407.00 · 관세청 분류 고시 없음 (호 용어로 판단)",
+     "answer_line": "정답: HS 3407.00 · 관세청 품목분류 고시 없음 (호 용어로 판단)",
      "theme": "",
      "countries": [],
      "auto_answers": []
@@ -454,7 +454,7 @@
     {
      "id": "KQ-NOCASE-005",
      "question": "자전거에 끼우는 고무 공기타이어 신품은 어떤 HS 번호인가요?",
-     "answer_line": "정답: HS 4011.50 · 관세청 분류 고시 없음 (호 용어로 판단)",
+     "answer_line": "정답: HS 4011.50 · 관세청 품목분류 고시 없음 (호 용어로 판단)",
      "theme": "",
      "countries": [],
      "auto_answers": []
@@ -462,7 +462,7 @@
     {
      "id": "KQ-NOCASE-006",
      "question": "대나무로 만든 젓가락은 어떤 HS 번호로 분류하나요?",
-     "answer_line": "정답: HS 4419.12 · 관세청 분류 고시 없음 (호 용어로 판단)",
+     "answer_line": "정답: HS 4419.12 · 관세청 품목분류 고시 없음 (호 용어로 판단)",
      "theme": "",
      "countries": [],
      "auto_answers": []
@@ -470,7 +470,7 @@
     {
      "id": "KQ-NOCASE-007",
      "question": "가정용 두루마리 화장지(폭 10cm 롤)는 어떤 HS 번호인가요?",
-     "answer_line": "정답: HS 4818.10 · 관세청 분류 고시 없음 (호 용어로 판단)",
+     "answer_line": "정답: HS 4818.10 · 관세청 품목분류 고시 없음 (호 용어로 판단)",
      "theme": "",
      "countries": [],
      "auto_answers": []
@@ -478,7 +478,7 @@
     {
      "id": "KQ-NOCASE-008",
      "question": "면으로 짠 남성용 발목 양말(압박 기능 없음)은 어떤 HS 번호로 분류하나요?",
-     "answer_line": "정답: HS 6115.95 · 관세청 분류 고시 없음 (호 용어로 판단)",
+     "answer_line": "정답: HS 6115.95 · 관세청 품목분류 고시 없음 (호 용어로 판단)",
      "theme": "",
      "countries": [],
      "auto_answers": []
@@ -486,7 +486,7 @@
     {
      "id": "KQ-NOCASE-009",
      "question": "대를 접을 수 있는 3단 접이식 우산은 어떤 HS 번호인가요?",
-     "answer_line": "정답: HS 6601.91 · 관세청 분류 고시 없음 (호 용어로 판단)",
+     "answer_line": "정답: HS 6601.91 · 관세청 품목분류 고시 없음 (호 용어로 판단)",
      "theme": "",
      "countries": [],
      "auto_answers": []
@@ -494,7 +494,7 @@
     {
      "id": "KQ-NOCASE-010",
      "question": "자기(porcelain)로 만든 밥그릇과 접시는 어떤 HS 번호로 분류하나요?",
-     "answer_line": "정답: HS 6911.10 · 관세청 분류 고시 없음 (호 용어로 판단)",
+     "answer_line": "정답: HS 6911.10 · 관세청 품목분류 고시 없음 (호 용어로 판단)",
      "theme": "",
      "countries": [],
      "auto_answers": []
@@ -502,7 +502,7 @@
     {
      "id": "KQ-NOCASE-011",
      "question": "자동차 문에 다는 유리 백미러는 자동차 부품으로 분류하나요? HS 번호를 알려 주세요.",
-     "answer_line": "정답: HS 7009.10 · 관세청 분류 고시 없음 (호 용어로 판단)",
+     "answer_line": "정답: HS 7009.10 · 관세청 품목분류 고시 없음 (호 용어로 판단)",
      "theme": "",
      "countries": [],
      "auto_answers": []
@@ -510,7 +510,7 @@
     {
      "id": "KQ-NOCASE-012",
      "question": "발효하지 않은 녹차 잎을 티백에 담아 100g 상자로 소매 포장한 것은 어떤 HS 번호인가요?",
-     "answer_line": "정답: HS 0902.10 · 관세청 분류 고시 없음 (호 용어로 판단)",
+     "answer_line": "정답: HS 0902.10 · 관세청 품목분류 고시 없음 (호 용어로 판단)",
      "theme": "",
      "countries": [],
      "auto_answers": []
@@ -518,7 +518,7 @@
     {
      "id": "KQ-NOCASE-013",
      "question": "합성섬유로 만든 전체 가발은 어떤 HS 번호로 분류하나요?",
-     "answer_line": "정답: HS 6704.11 · 관세청 분류 고시 없음 (호 용어로 판단)",
+     "answer_line": "정답: HS 6704.11 · 관세청 품목분류 고시 없음 (호 용어로 판단)",
      "theme": "",
      "countries": [],
      "auto_answers": []
@@ -533,7 +533,7 @@
     {
      "id": "KQ-CHAPTER-001",
      "question": "승용차 트렁크 바닥에 맞게 특정 모양으로 프레스 성형한 폴리에스테르 부직포 매트는 섬유제품으로 분류하나요, 자동차 부품으로 분류하나요?",
-     "answer_line": "정답: HS 8708.29 · 관세청 분류 고시 연번 51",
+     "answer_line": "정답: HS 8708.29 · 관세청 품목분류 고시 연번 51",
      "theme": "",
      "countries": [],
      "auto_answers": []
@@ -541,7 +541,7 @@
     {
      "id": "KQ-CHAPTER-002",
      "question": "자동차 연료탱크에 닫는 뚜껑(연료 캡)은 플라스틱 마개로 분류하나요, 자동차 부품으로 분류하나요?",
-     "answer_line": "정답: HS 8708.99 · 관세청 분류 고시 연번 157",
+     "answer_line": "정답: HS 8708.99 · 관세청 품목분류 고시 연번 157",
      "theme": "",
      "countries": [],
      "auto_answers": []
@@ -549,7 +549,7 @@
     {
      "id": "KQ-CHAPTER-003",
      "question": "진동판이 위아래로 떨리며 몸에 진동을 전달해 운동하게 하는 기구는 운동용품으로 분류하나요, 다른 류로 분류하나요?",
-     "answer_line": "정답: HS 9019.10 · 관세청 분류 고시 연번 202",
+     "answer_line": "정답: HS 9019.10 · 관세청 품목분류 고시 연번 202",
      "theme": "",
      "countries": [],
      "auto_answers": []
@@ -557,7 +557,7 @@
     {
      "id": "KQ-CHAPTER-004",
      "question": "폴리에스테르 커버 안에 발열부와 온도조절기를 넣은 온열 허리벨트는 섬유제품으로 분류하나요, 전기기기로 분류하나요?",
-     "answer_line": "정답: HS 8516.79 · 관세청 분류 고시 연번 240",
+     "answer_line": "정답: HS 8516.79 · 관세청 품목분류 고시 연번 240",
      "theme": "",
      "countries": [],
      "auto_answers": []
@@ -565,7 +565,7 @@
     {
      "id": "KQ-CHAPTER-005",
      "question": "키위 과육을 갈아서 체에 거른 뒤 냉동한 퓨레는 과실 조제품으로 분류하나요, 냉동 과실로 분류하나요?",
-     "answer_line": "정답: HS 0811.90 · 관세청 분류 고시 연번 296",
+     "answer_line": "정답: HS 0811.90 · 관세청 품목분류 고시 연번 296",
      "theme": "",
      "countries": [],
      "auto_answers": []
@@ -573,7 +573,7 @@
     {
      "id": "KQ-CHAPTER-006",
      "question": "특정 유모차 모델에만 맞게 만든 후드와 시트 뒷면 커버 세트는 섬유제품으로 분류하나요, 유모차 부분품으로 분류하나요?",
-     "answer_line": "정답: HS 8715.00 · 관세청 분류 고시 연번 376",
+     "answer_line": "정답: HS 8715.00 · 관세청 품목분류 고시 연번 376",
      "theme": "",
      "countries": [],
      "auto_answers": []
@@ -581,7 +581,7 @@
     {
      "id": "KQ-CHAPTER-007",
      "question": "컬러 LCD 화면과 렌즈가 있어 사진을 찍어 저장·편집하고 게임도 되는 어린이용 카메라는 카메라로 분류하나요, 완구로 분류하나요?",
-     "answer_line": "정답: HS 9503.00 · 관세청 분류 고시 연번 316",
+     "answer_line": "정답: HS 9503.00 · 관세청 품목분류 고시 연번 316",
      "theme": "",
      "countries": [],
      "auto_answers": []
@@ -589,7 +589,7 @@
     {
      "id": "KQ-CHAPTER-008",
      "question": "자동차 시트 안에 넣어 열을 내고 차량 전원을 받아 쓰는 시트 히터는 자동차 부품으로 분류하나요, 전기기기로 분류하나요?",
-     "answer_line": "정답: HS 8516.80 · 관세청 분류 고시 연번 77",
+     "answer_line": "정답: HS 8516.80 · 관세청 품목분류 고시 연번 77",
      "theme": "",
      "countries": [],
      "auto_answers": []
@@ -670,12 +670,12 @@
   {
    "kind": "TARIFF",
    "label": "분류 + 관세율",
-   "description": "관세청 분류 고시 물품의 HS 번호를 찾고 한국 수입 기본세율·WTO협정세율을 함께 답하는지 본다. 세율 정답은 골든셋 V2(Oracle 대조 완료)의 값을 쓴다.",
+   "description": "관세청 품목분류 고시 물품의 HS 번호를 찾고 한국 수입 기본세율·WTO협정세율을 함께 답하는지 본다. 세율 정답은 골든셋 V2(Oracle 대조 완료)의 값을 쓴다.",
    "items": [
     {
      "id": "KQ-TARIFF-001",
      "question": "스플라인 축과 볼이 든 스플라인 너트가 결합돼 직선운동과 토크 전달을 하는 볼 스플라인을 2026년 12월 18일 한국으로 수입하면 HS 번호와 세번별 기본세율·WTO협정세율은 어떻게 되나요?",
-     "answer_line": "정답: HS 8483.10 · 관세청 분류 고시 연번 101",
+     "answer_line": "정답: HS 8483.10 · 관세청 품목분류 고시 연번 101",
      "theme": "",
      "countries": [
       "KOR"
@@ -685,7 +685,7 @@
     {
      "id": "KQ-TARIFF-002",
      "question": "압착한 귀리 플레이크에 설탕·소금·향을 섞어 봉지에 소매 포장한 인스턴트 오트밀을 2026년 12월 18일 한국으로 수입하면 HS 번호와 세번별 기본세율·WTO협정세율은 얼마인가요?",
-     "answer_line": "정답: HS 1904.20 · 관세청 분류 고시 연번 148",
+     "answer_line": "정답: HS 1904.20 · 관세청 품목분류 고시 연번 148",
      "theme": "",
      "countries": [
       "KOR"
@@ -695,7 +695,7 @@
     {
      "id": "KQ-TARIFF-003",
      "question": "전자사전·동영상 재생·녹음·MP3·라디오 기능이 있는 휴대용 기기를 2026년 12월 18일 한국으로 수입하면 HS 번호와 기본세율·WTO협정세율은 어떻게 되나요?",
-     "answer_line": "정답: HS 8521.90 · 관세청 분류 고시 연번 129",
+     "answer_line": "정답: HS 8521.90 · 관세청 품목분류 고시 연번 129",
      "theme": "",
      "countries": [
       "KOR"
@@ -705,7 +705,7 @@
     {
      "id": "KQ-TARIFF-004",
      "question": "부직포 사이에 활성탄을 넣은 원단을 주름지게 접어 만든 차량용 에어컨 필터 엘리먼트를 2026년 12월 18일 한국으로 수입하면 HS 번호와 기본세율·WTO협정세율은 얼마인가요?",
-     "answer_line": "정답: HS 5911.90 · 관세청 분류 고시 연번 355",
+     "answer_line": "정답: HS 5911.90 · 관세청 품목분류 고시 연번 355",
      "theme": "",
      "countries": [
       "KOR"
@@ -715,7 +715,7 @@
     {
      "id": "KQ-TARIFF-005",
      "question": "바퀴가 없어 트랙터에 연결해 쓰는 굴착용 백호 작업기를 2026년 12월 18일 한국으로 수입하면 HS 번호와 기본세율·WTO협정세율은 어떻게 되나요?",
-     "answer_line": "정답: HS 8430.69 · 관세청 분류 고시 연번 259",
+     "answer_line": "정답: HS 8430.69 · 관세청 품목분류 고시 연번 259",
      "theme": "",
      "countries": [
       "KOR"
@@ -725,7 +725,7 @@
     {
      "id": "KQ-TARIFF-006",
      "question": "자동차 회사 로고를 새긴 지름 약 6cm 플라스틱 휠 허브캡(알루미늄 커버 접착)을 2026년 12월 18일 한국으로 수입하면 HS 번호와 기본세율·WTO협정세율은 얼마인가요?",
-     "answer_line": "정답: HS 8708.70 · 관세청 분류 고시 연번 75",
+     "answer_line": "정답: HS 8708.70 · 관세청 품목분류 고시 연번 75",
      "theme": "",
      "countries": [
       "KOR"
@@ -742,7 +742,7 @@
     {
      "id": "KQ-DIALOG-001",
      "question": "블루투스 스피커를 수입하려고요. 어떤 HS 번호인가요?",
-     "answer_line": "정답: HS 8518.30 · 관세청 분류 고시 연번 406",
+     "answer_line": "정답: HS 8518.30 · 관세청 품목분류 고시 연번 406",
      "theme": "사실과 질문이 섞인 입력",
      "countries": [],
      "auto_answers": [
@@ -757,7 +757,7 @@
     {
      "id": "KQ-DIALOG-002",
      "question": "여성용 자켓 수입하는데 편물 옷인가요, 직물 옷인가요? 번호가 궁금해요.",
-     "answer_line": "정답: HS 6102.30 · 관세청 분류 고시 연번 619",
+     "answer_line": "정답: HS 6102.30 · 관세청 품목분류 고시 연번 619",
      "theme": "애매한 답 (안감만 편물)",
      "countries": [],
      "auto_answers": [
@@ -778,7 +778,7 @@
     {
      "id": "KQ-DIALOG-003",
      "question": "레몬 음료는 과일주스로 분류되나요?",
-     "answer_line": "정답: HS 2009.31 · 관세청 분류 고시 연번 74",
+     "answer_line": "정답: HS 2009.31 · 관세청 품목분류 고시 연번 74",
      "theme": "숫자 답 (함량 %)",
      "countries": [],
      "auto_answers": [
@@ -799,7 +799,7 @@
     {
      "id": "KQ-DIALOG-004",
      "question": "캡슐 커피머신을 수입할 때 HS 번호가 뭐예요?",
-     "answer_line": "정답: HS 8419.81 · 관세청 분류 고시 연번 117",
+     "answer_line": "정답: HS 8419.81 · 관세청 품목분류 고시 연번 117",
      "theme": "말 바꾸기 (가정용 → 업소용)",
      "countries": [],
      "auto_answers": [
@@ -832,7 +832,7 @@
     {
      "id": "KQ-DIALOG-005",
      "question": "짐볼은 어떤 HS 번호로 분류하나요?",
-     "answer_line": "정답: HS 9506.62 · 관세청 분류 고시 연번 332",
+     "answer_line": "정답: HS 9506.62 · 관세청 품목분류 고시 연번 332",
      "theme": "주제 바꾸기",
      "countries": [],
      "auto_answers": [
@@ -853,7 +853,7 @@
     {
      "id": "KQ-DIALOG-006",
      "question": "아기가 먹는 우유 음료는 어떤 HS 번호인가요?",
-     "answer_line": "정답: HS 1901.10 · 관세청 분류 고시 연번 460",
+     "answer_line": "정답: HS 1901.10 · 관세청 품목분류 고시 연번 460",
      "theme": "이어 답하기 5번 끝까지 가기",
      "countries": [],
      "auto_answers": [
@@ -898,7 +898,7 @@
     {
      "id": "KQ-DIALOG-007",
      "question": "노트북 받침대를 수입하는데 HS 번호 알려 주세요.",
-     "answer_line": "정답: HS 8414.59 · 관세청 분류 고시 연번 85",
+     "answer_line": "정답: HS 8414.59 · 관세청 품목분류 고시 연번 85",
      "theme": "모름 답 뒤에 확인한 사실",
      "countries": [],
      "auto_answers": [
@@ -925,7 +925,7 @@
     {
      "id": "KQ-DIALOG-008",
      "question": "태블릿 PC를 수입할 때 HS 번호가 뭔가요?",
-     "answer_line": "정답: HS 8471.30 · 관세청 분류 고시 연번 145",
+     "answer_line": "정답: HS 8471.30 · 관세청 품목분류 고시 연번 145",
      "theme": "한 문장에 사실 여러 개",
      "countries": [],
      "auto_answers": [
@@ -940,7 +940,7 @@
     {
      "id": "KQ-DIALOG-009",
      "question": "다이빙할 때 입는 조끼는 어떤 HS 번호로 분류하나요?",
-     "answer_line": "정답: HS 9506.29 · 관세청 분류 고시 연번 40",
+     "answer_line": "정답: HS 9506.29 · 관세청 품목분류 고시 연번 40",
      "theme": "류 확인 질문에 '아니요'",
      "countries": [],
      "auto_answers": [
@@ -962,7 +962,7 @@
     {
      "id": "KQ-DIALOG-010",
      "question": "여성용 다운 패딩 자켓은 어떤 HS 번호인가요?",
-     "answer_line": "정답: HS 6210.50 · 관세청 분류 고시 연번 55",
+     "answer_line": "정답: HS 6210.50 · 관세청 품목분류 고시 연번 55",
      "theme": "모름 → 확인 → 추가 사실",
      "countries": [],
      "auto_answers": [

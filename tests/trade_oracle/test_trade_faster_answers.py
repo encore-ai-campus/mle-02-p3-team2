@@ -179,7 +179,7 @@ def test_step_results_come_from_real_state():
     assert result("planner", {"plan": {"search": True, "rule_navigation": True, "data": True}}, {}) == (
         "계획: 고시·규정 검색 → 규정 탐색 → HS 후보·세율 조회", "gray")
     evidence = [{"id": "CASE:101", "kind": "case"}, {"id": "CASE:57", "kind": "case"}, {"id": "RULE:3", "kind": "rule"}]
-    assert result("retrieval_agent", {"evidence": evidence}, {}) == ("관세청 분류 고시 2건 (연번 101 외) · 해석 규정 1건", "gray")
+    assert result("retrieval_agent", {"evidence": evidence}, {}) == ("관세청 품목분류 고시 2건 (연번 101 외) · 해석 규정 1건", "gray")
     path = {"chapters": [{}, {}], "headings": [{"heading": "8482"}, {"heading": "8483"}], "questions": [{}], "fallback": ""}
     assert result("rule_agent", {"rule_path": path}, {}) == ("류 2개 → 호 2개 (8482 · 8483) · 갈림 질문 1개", "gray")
     assert result("data_agent", {"hs_candidates": [{"hs6": "848210"}, {"hs6": "848310"}], "tariffs": [{}, {}]}, {}) == (
@@ -228,8 +228,8 @@ def test_step_board_notes_and_result_line():
     board = view.StepBoard(box)
     board("입력 가드레일 (Guardrails)")
     board.note("통과", "green")
-    board("관세청 분류 고시·해석 규정 검색")
-    board.note("관세청 분류 고시 1건 (연번 101) · 해석 규정 [2]건")
+    board("관세청 품목분류 고시·해석 규정 검색")
+    board.note("관세청 품목분류 고시 1건 (연번 101) · 해석 규정 [2]건")
     board.finish()
     text = box.text[-1]
     assert "✓ 입력 가드레일 (Guardrails) · " in text and "↳ :green[통과]" in text and "해석 규정 \\[2\\]건" in text

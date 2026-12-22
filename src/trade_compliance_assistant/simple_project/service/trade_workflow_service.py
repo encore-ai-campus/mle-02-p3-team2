@@ -57,7 +57,7 @@ REUSE_PLAN_KEYS = ("search", "rule_first", "wider", "targets", "concept")       
 STEP_LABELS = {"said": "입력 말 나누기: 사실·질문·모름 (LLM)",                                                                        # 입력창에 쓴 말을 나누는 모델 호출
                "input_guard": "입력 가드레일 (Guardrails) · 질문 분석 함께 시작",                                                       # 입력 안전 검사 (질문 분석은 다른 스레드에서 미리 시작)
                "planner": "질문 분석·검색 계획 (Planner · LLM)",                                                                  # 질문 분석과 검색 계획
-               "retrieval_agent": "관세청 분류 고시·해석 규정 검색 (Retrieval · 키워드+벡터)",                                              # 관세청 분류 고시·해석 규정 검색
+               "retrieval_agent": "관세청 품목분류 고시·해석 규정 검색 (Retrieval · 키워드+벡터)",                                            # 관세청 품목분류 고시·해석 규정 검색
                "rule_agent": "규정 탐색: 류 → 부·류의 주 → 호 (Rule Agent · LLM)",                                                  # 규정 단계로 후보 호와 갈림 질문
                "data_agent": "HS 후보 선정·관세율 조회 (Data Agent · Oracle)",                                                     # HS 후보와 관세율 SQL 조회
                "answer_agent": "답변 작성 + 근거 자료 가드레일 (Answer Agent)",                                                       # 답변 작성과 근거 문서 지시문 검사
@@ -91,10 +91,10 @@ def step_result(node: str, update: dict, before: dict) -> tuple[str, str] | None
         return f"{head}: {' → '.join(work) or '검색 없음'}", "gray"                                                           # "계획: A → B"
     if node == "retrieval_agent":                                                                                         # 고시·규정 검색 노드
         evidence: list = update.get("evidence") or []                                                                     # 검색된 근거 문서
-        cases: list[str] = [doc["id"].removeprefix("CASE:") for doc in evidence if doc.get("kind") == "case"]             # 관세청 분류 고시 연번 목록 (CASE:연번에서 앞부분 뺌)
+        cases: list[str] = [doc["id"].removeprefix("CASE:") for doc in evidence if doc.get("kind") == "case"]             # 관세청 품목분류 고시 연번 목록 (CASE:연번에서 앞부분 뺌)
         rules: int = sum(1 for doc in evidence if doc.get("kind") == "rule")                                              # 해석 규정 문서 수
         first: str = f" (연번 {cases[0]}{' 외' if len(cases) > 1 else ''})" if cases else ""                                 # 첫 연번과 "외"
-        return f"관세청 분류 고시 {len(cases)}건{first} · 해석 규정 {rules}건", "gray"                                                 # 고시 N건 · 규정 N건
+        return f"관세청 품목분류 고시 {len(cases)}건{first} · 해석 규정 {rules}건", "gray"                                               # 고시 N건 · 규정 N건
     if node == "rule_agent":                                                                                              # 규정 탐색 노드
         path: dict = update.get("rule_path") or {}                                                                        # 류 → 주 → 호 경로
         headings: list[str] = [row["heading"] for row in path.get("headings") or []]                                      # 고른 호 4자리 목록
