@@ -1,6 +1,8 @@
 # 관세·FTA 품목분류 Oracle 논리 ERD 및 물리 구조
 
-> **현행 ERD (2026-12-15 최종)**: [ERD/2026-12-15_현행_논리_ERD.png](ERD/2026-12-15_현행_논리_ERD.png). `ERD/` 의 다른 PNG 와 아래 전환 전 그림은 이력이며, 현행 구조는 [테이블 정의서](Oracle_테이블_정의서.md)·[실제 스키마](Oracle_현행_스키마.md)가 기준이에요.
+> **현행 ERD**: 아래 그림이 현행 Oracle 구조예요(수입요건 `TCA_CSTM_CFRM` 계열 4개 포함). `ERD/` 의 다른 PNG(예전 그림 `2026-12-15_현행_논리_ERD.png` 포함)와 아래 전환 전 그림은 이력이며, 현행 구조는 [테이블 정의서](Oracle_테이블_정의서.md)·[실제 스키마](Oracle_현행_스키마.md)가 기준이에요.
+
+![관세·FTA 품목분류 Oracle 현행 ERD](ERD/2026-12-15_관세·FTA%20품목분류.png)
 
 > Oracle의 업무 테이블 22개에서 PK 승계 순서와 실제 COLUMN_ID를 일치시켰어요. 관계는 유지했어요. [물리 컬럼 비교](../06_작업이력/DB_백업_검증/20261214_Oracle_컬럼순서_계획.md)
 
@@ -165,4 +167,4 @@ PK 31개, UNIQUE 15개, NOT NULL 304개와 인덱스 76개가 있어요. 업무�
 
 `TCA_REL_TERRITORY_COUNTRY`의 PK는 `(TERRITORY_KIND_CD, TERRITORY_ID, COUNTRY_CD, REL_SEQ)`다. `VALID_START_DATE`는 미확인을 NULL로 저장하고 `CONFIRM_DATE`는 공식 확인일을 기록해요.
 
-> 2026-12-15: PK 채번은 컬럼 DEFAULT 가 아니라 `FN_GET_BIZ_ID('<TABLE>')` 명시 호출이에요. 업무 시퀀스 9개와 함수는 `Oracle_현행_스키마.md` 에 있어요. 현행 ERD 이미지: ![현행 논리 ERD](ERD/2026-12-15_현행_논리_ERD.png) (실제 카탈로그 기준 31개 테이블·49쌍 테이블 간 관계, 이전 PNG 는 `ERD/` 에 이력으로 남김).
+> 2026-12-15: PK 채번은 컬럼 DEFAULT 가 아니라 `FN_GET_BIZ_ID('<TABLE>')` 명시 호출이에요. 업무 시퀀스 9개와 함수는 `Oracle_현행_스키마.md` 에 있어요. 현행 ERD 이미지는 문서 맨 위 그림이에요(이전 PNG 는 `ERD/` 에 이력으로 남김).
