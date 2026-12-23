@@ -158,6 +158,8 @@ main 에는 PR 병합으로 반영해요(12/16 PR #1부터). 실제 값이 든 `
 - 골든셋: src/trade_compliance_assistant/docs/05_평가/골든셋/GOLDEN_DATASET_V2.jsonl
 - 종류별 질문 세트: src/trade_compliance_assistant/docs/05_평가/종류별_질문세트/KIND_QUESTION_SET.json
 - 평가 결과: src/trade_compliance_assistant/docs/05_평가/평가_검증결과.md
+- RAGAS 결과: src/trade_compliance_assistant/evaluation/results/RAGAS_실행기록.md
+- 가드레일 점검 세트: src/trade_compliance_assistant/docs/05_평가/가드레일_점검_세트.md
 - 검색 성능 비교: src/trade_compliance_assistant/docs/05_평가/검색_성능_비교/통합쿼리_전후_비교.md
 - Guardrails: src/trade_compliance_assistant/docs/02_아키텍처/Guardrails_Verification_설계.md
 - Supervisor·Multi-Agent: src/trade_compliance_assistant/docs/02_아키텍처/Multi-Agent_설계.md
