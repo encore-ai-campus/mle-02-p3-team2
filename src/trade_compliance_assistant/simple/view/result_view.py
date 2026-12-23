@@ -18,6 +18,7 @@ import pandas as pd                                                             
 import streamlit as st                                                                                                      # 위젯·세션 상태·결과 표시 API
 
 from ..service.trade_answer_service import readable_answer                                                                  # 근거 ID를 읽을 수 있는 표시용 인용으로 변환
+from ..service.data_usage_service import KOREA_ONLY_NOTICE, foreign_rate_notice
 from ..repository.trade_repository import date_text                                                                         # Oracle 기준일 문자열을 날짜 표시 형식으로 변환
 from ..model.evidence_model import EvidenceDocument                                                                         # 근거 문서 자료형
 from ..model.search_model import HsCandidate                                                                                # 구성품별 HS 후보 자료형
@@ -1030,7 +1031,6 @@ RATE_NOT_ASKED = "이번 질문에서는 세율을 조회하지 않았어요. �
 NO_CODE_RATE = "이 번호의 세율 자료 없음"                                                              # 조회했지만 고른 번호의 행이 없음
 RATE_FAILED = "세율을 조회하지 못했어요."                                                                    # 물었는데 조회를 건너뛴 안내의 첫 문장
 RATE_NO_COUNTRY = f"{RATE_FAILED} 수입국이 적혀 있지 않아요. '한국으로 수입해요'라고 알려 주면 조회해요."
-RATE_EXPORT_NO_COUNTRY = "세율을 조회하지 않았어요. 이 서비스는 한국 수입 세율만 다뤄요. 수출 물품은 HS 6자리까지만 참고해 주세요."
 HELD_NOTE = ("번호는 좁혀졌지만 답변 검증이 끝나지 않아(근거 등급 확인 필요) 정해진 번호로 보이지 않았어요. "
              "위 후보는 참고만 하고, 다시 질문하거나 품목분류 사전심사로 확인해 주세요.")                                                                  # 검증이 막힌 결과의 마무리 칸 대신
 
@@ -1075,6 +1075,17 @@ def final_code(result: ScreenResult, ignore_hold: bool = False) -> tuple[HsCandi
 
 
 # ==============================================================
+# 결과에서 세율을 다루지 않는 나라 이름을 찾음 (사용 제한·누락 안내 문장과 관세율 문서). 없으면 빈 목록
+# ==============================================================
+def foreign_names(result: ScreenResult) -> list[str]:
+    lines: list[str] = [*(result.get("gaps") or []), *(item.get("message") or "" for item in result.get("restrictions") or [])]
+    found: list[str] = [name for line in lines if (hit := re.match(r"(.+?) 세율은 다루지 않아요", line)) for name in hit[1].split(", ")]
+    found += [doc["territory_name"] for doc in result.get("documents") or []
+              if doc.get("kind") == "tariff" and not doc["id"].startswith("TARIFF:KOR:")]                                   # 예전 결과의 다른 나라 관세율 문서
+    return list(dict.fromkeys(found))
+
+
+# ==============================================================
 # 마무리 카드의 세율 칸에 넣을 한국 세율이 없을 때의 글.
 # 세율을 묻지 않은 질문이면 그렇게 알리고, 물었으면 조회하지 못한 이유를 알려요.
 # ==============================================================
@@ -1085,11 +1096,11 @@ def missing_rate_text(result: ScreenResult) -> str:
     gaps: str = " ".join(result.get("gaps") or [])
     importers: list[str] = analysis.get("importers") or []
     if unsupported := analysis.get("unsupported_countries"):                                                # 지원하지 않는 수입국
-        return f"{RATE_FAILED} {', '.join(unsupported)}의 관세율은 이 서비스에서 조회할 수 없어요."
+        return foreign_rate_notice(list(dict.fromkeys([*unsupported, *foreign_names(result)])))
     if "수입국이 지정되지 않아" in gaps:                                                                         # 도착 나라를 알 수 없음
-        return RATE_EXPORT_NO_COUNTRY if "수출" in (result.get("question") or "") else RATE_NO_COUNTRY
+        return KOREA_ONLY_NOTICE if "수출" in (result.get("question") or "") else RATE_NO_COUNTRY
     if importers and "KOR" not in importers:                                                                # 한국 수입이 아닌 질문 (수출·다른 나라)
-        return RATE_EXPORT_NO_COUNTRY
+        return foreign_rate_notice(foreign_names(result))
     if any(item.get("territory") in importers for item in result.get("restrictions") or []):                # 자료 사용 제한
         return f"{RATE_FAILED} 수입국의 관세율 자료에 사용 제한이 있어요. 사용 제한 안내를 확인해 주세요."
     if "HS 코드를 특정하지 못해" in gaps:                                                                         # 조회할 번호가 없음
