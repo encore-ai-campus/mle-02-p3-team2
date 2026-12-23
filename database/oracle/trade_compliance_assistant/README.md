@@ -1,4 +1,4 @@
-# 관세·FTA 품목분류 Oracle SQL
+# 한국 수입 품목분류·관세율 Oracle SQL
 
 **팀이 함께 쓰는 Oracle DB 에는 이미 구조와 데이터가 있다. 아래 DDL·등록 SQL 을 다시 실행하지 않는다.**
 
