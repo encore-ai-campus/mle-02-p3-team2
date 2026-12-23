@@ -23,7 +23,7 @@ from .trade_graph_search_service import TradeGraphSearchService, relations_of   
 from .trade_planner_service import TradePlannerService                                                                  # 질문 분석과 조회 계획 수립
 from .trade_evidence_grade_service import ADVANCE_RULING, GRADE_LABELS, GRADE_NOTES, answer_badge, branch_points, grade_candidates  # 근거 등급·갈림 지점·사전심사 안내
 from .trade_rule_navigation_service import RuleNavigator, question_with_facts, tidy_choices, with_said                  # 규정 단계(류 → 주 → 호)와 사용자 답 붙이기
-from .trade_search_service import TradeSearchService, pick_sixes                                                        # 정책을 적용한 문서 검색과 관세율 조회
+from .trade_search_service import TradeSearchService, drop_contradicted, pick_sixes                                                        # 정책을 적용한 문서 검색과 관세율 조회
 from ..model.agent_state_model import (AgentConditions, AgentLogEntry, AgentNode, AgentWork, DataRestriction, ProgressCallback,
                                         SearchPlan, SupervisorUpdate, TradeState)                                       # Agent 공유 자료형. TradeState 는 Supervisor 와 순환하지 않도록 model 에 둔다
 from ..model.evidence_model import CaseDocument, EvidenceDocument, TariffDocument                                       # 근거 문서 자료형
@@ -257,6 +257,7 @@ class TradeWorkflowService:
         judgment = judge(analysis)                                                                                      # 확정 상태(등급 판정에 씀)
         rows = pick_sixes(self.search.hs_candidates(state["question"], analysis, cases, path),
                           (state.get("choices") or {}).get("six_picks") or {}, corpus.heading_by_code)                  # 규정 호 아래 번호 + 사례 번호 → 후보 (6자리 질문에서 고른 번호 반영)
+        rows = drop_contradicted(rows, state.get("choices"), path)                                                     # 고른 답과 어긋나는 후보는 뺌
         candidates: list[HsCandidate] = grade_candidates(rows, cases, judgment)                                         # 후보 → 등급
         notes: list[RuleDocument] = self.note_documents(evidence, path, navigator)                                      # 답변 근거로 덧붙일 류의 주 원문
         return ({"rule_path": path, "hs_candidates": candidates, "evidence": [*evidence, *notes],
@@ -315,7 +316,8 @@ class TradeWorkflowService:
             candidates = self.search.hs_candidates(state["question"], analysis, cases)                                  # 사례 결정 번호와 품명 검색 결과에서 후보를 고름
         self.progress("국가별 관세율 확인 중")                                                                                   # 검색 계획과 무관하게 요청한 관세율 조회 단계 표시
         restricted: dict[str, DataRestriction] = {item["territory"]: item for item in state["restrictions"]}            # 관세 영역 코드를 키로 묶어 해당 영역의 정책 사유를 찾게 함
-        tariffs, gaps = self.search.tariffs(analysis, candidates, state["reference"]["evaluated_date"], restricted)     # 정책 허용 영역과 기준일로 SQL 근거 및 누락 안내 취득
+        tariffs, gaps = self.search.tariffs(analysis, candidates, state["reference"]["evaluated_date"], restricted,
+                                             (state.get("choices") or {}).get("national_picks"))     # 정책 허용 영역과 기준일로 SQL 근거 및 누락 안내 취득
         gaps = [*(state.get("gaps") or []), *gaps]                                                                      # 앞 Agent 가 남긴 "확인하지 못한 것" 유지
         return ({"hs_candidates": candidates, "tariffs": tariffs, "gaps": gaps},                                        # 후보·관세율·누락을 State로 전달하고 별도 추적 조건을 반환
                 {"importers": analysis.importers, "hs_codes": analysis.hs_codes,
