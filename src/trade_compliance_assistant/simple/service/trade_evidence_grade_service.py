@@ -11,7 +11,7 @@
 from typing import Literal                                                                 # 등급 값
 
 from ..model.evidence_model import CaseDocument                                            # 검색된 결정사례
-from ..model.rule_model import RulePath                                                    # 규정 단계 결과
+from ..model.rule_model import RulePath, either_or                                                    # 규정 단계 결과
 from ..model.search_model import HsCandidate                                               # HS 후보
 from .trade_classification_service import ClassificationJudgment                           # 확정 상태
 
@@ -77,7 +77,8 @@ def answer_badge(candidates: list[HsCandidate], judgment: ClassificationJudgment
 # 갈림 지점 문장: 갈림 질문, 같은 구성품 후보끼리 호(4자리)·소호(6자리)가 다른 곳
 # ==============================================================
 def branch_points(candidates: list[HsCandidate], path: RulePath | None) -> list[str]:
-    points: list[str] = [f"{row['question']} (예: {row['yes_fact']} / 아니요: {row['no_fact']})"
+    points: list[str] = [f"{row['question']} ({row['yes_fact']} / {row['no_fact']})" if either_or(row["question"])
+                         else f"{row['question']} (예: {row['yes_fact']} / 아니요: {row['no_fact']})"
                          for row in (path or {}).get("questions") or []]                   # 사실에 따른 갈림
     by_component: dict[str, list[str]] = {}                                                # {구성품: 후보 6자리}
 

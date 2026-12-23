@@ -1,5 +1,6 @@
 """규정 단계 자료형: 류 → 부·류의 주 → 호 경로, 갈림 질문, 사용자가 화면에서 고른 답."""
 
+import re
 from typing import Literal, NotRequired, TypedDict                 # TypedDict 선언과 고정 문자열, 없어도 되는 키
 
 
@@ -16,6 +17,34 @@ class UnknownFact(TypedDict):
     no_fact: str                                                   # 그 질문의 "아니요" 사실. 류 질문이면 빈 문자열
     headings: list[str]                                            # 그 질문이 가르던 호 4자리
     axes: list[str]                                                # 사실 축(재질·용도 등). 류 질문이면 빈 목록
+
+
+# ==============================================================
+# "A인가요, B인가요?"처럼 둘 중 하나를 묻는 질문인지. 이런 질문에 예/아니요 보기를 붙이면 뜻이 통하지 않아
+# 화면은 보기 대신 두 사실 문장(yes_fact·no_fact)을 보여 줌
+# ==============================================================
+ENDING = "(?:가요|나요|까요|예요|에요|니까)"
+EITHER_OR = re.compile(rf"아니면|중\s*(?:어느|어떤|무엇)|{ENDING}\s*[,，]?\s+[^?？]*{ENDING}\s*[?？]")
+
+
+def either_or(question: str) -> bool:
+    return bool(EITHER_OR.search(question or ""))
+
+
+# ==============================================================
+# 본품과 함께 담겨 오는 부속품은 따로 분류하지 않고 본품과 같이 분류함 (통칙 5, 2026-12-23 화면 시험)
+# 부속품만 있거나 따로 판다고 적혀 있으면 그대로 둠. 이름이 부속품으로 끝나는 것만 봄
+# ==============================================================
+ACCESSORY = re.compile(r"(?:(?:보관|수납|운반|휴대|전용)\S{0,3}\s*(?:가방|케이스|주머니|파우치|백)"
+                       r"|수리\s*용?\s*(?:패치|키트)|설명서|안내서|보증서|(?:포장|판지)\s*(?:상자|박스|재))\s*$")
+SOLD_SEPARATELY = re.compile(r"(?:따로|별도로?|각각|낱개로)\s*(?:판매|팔|구매)")
+
+
+def drop_accessories(items: list, question: str, name=str) -> list:
+    if SOLD_SEPARATELY.search(question or ""):
+        return items
+    main: list = [item for item in items if not ACCESSORY.search(re.sub(r"\([^)]*\)", "", name(item) or "").strip())]
+    return main or items
 
 
 # ==============================================================
@@ -38,6 +67,7 @@ class ChoiceAnswers(TypedDict, total=False):
     fact_headings: dict[str, str]                                  # {사실 문장: 그 답이 가리킨 호 4자리}. 다음 차례 후보에서 이 호를 빼지 않는다
     fact_against: dict[str, str]                                   # {사실 문장: 반대 답이 가리킨 호 4자리}. 두 답이 서로 다른 류로 갈 때만 (그 류는 다시 묻지 않음)
     six_picks: dict[str, str]                                      # {호 4자리: 사용자가 고른 6자리}. 잘 모르겠다고 했으면 빈 문자열 (다시 묻지 않음)
+    national_picks: dict[str, str]                                  # {6자리: 사용자가 고른 10자리}. 답변에 넘길 관세율 글에 씀
     split_asked: list[str]                                         # 호 질문에서 이미 물은 호 4자리 (같은 호들을 다시 묻지 않음)
     turn_changes: list[str]                                        # 이번 답이 앞 답과 달라 앞 답을 지운 안내 문장 (화면에 보임)
 

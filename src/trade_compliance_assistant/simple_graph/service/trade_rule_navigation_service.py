@@ -22,7 +22,7 @@ from pydantic import BaseModel, Field                                           
 
 from ..config import RULE_HEADING_LIMIT, RULE_MAX_CHAPTERS, RULE_MAX_FACTS, RULE_MAX_QUESTIONS, RULE_NOTE_LIMIT            # 규정 단계 상한
 from ..model.hs_chapter_model import CHAPTER_NAMES, RESERVED_CHAPTERS, normalize_chapter, section_of                       # 류 이름·부 소속 고정표
-from ..model.rule_model import ChoiceAnswers, RuleChapter, RuleHeading, RulePath, SplitQuestion, UnknownFact               # 규정 단계 자료형
+from ..model.rule_model import drop_accessories, ChoiceAnswers, RuleChapter, RuleHeading, RulePath, SplitQuestion, UnknownFact               # 규정 단계 자료형
 from ..model.search_model import ChunkRow, HsHeadingRow                                                                    # 검색 대상의 청크·품명 행
 from .question_analysis_service import QuestionAnalysis, ask_structured                                                    # 질문 분석 결과와 구조화 모델 호출
 
@@ -44,9 +44,11 @@ STEP_PROMPT = """관세율표의 부·류의 주와 호 이름만 보고 물품�
    주가 다른 류로 분류하라고 하면 그 류 번호를 moved_to 에 적습니다. 주 원문에 제외 근거가 없으면 excluded 는 false 입니다.
    제외하지 않더라도 판단에 실제로 쓴 주 문장이 있으면 note_quote 에 원문 그대로 1~3문장만 옮깁니다. 없으면 비웁니다.
 2) headings: 제외되지 않은 류의 [호 목록]에서 물품에 맞는 호를 구성품마다 1~2개, 모두 합쳐 4개 이하로 고릅니다.
+   본품과 함께 담겨 오는 보관 가방·케이스·수리 패치·설명서·포장재 같은 부속품은 따로 나누지 마세요(통칙 제5호). 따로 파는 물품이 섞인 세트는 나눕니다.
    quote 에는 호 이름에서 물품과 맞는 말을 그대로 옮기고, reason 에는 고른 이유를 쉬운 한 문장으로 씁니다.
 3) questions: 고른 호가 둘 이상이면, 어느 호인지 가르는 사실을 사용자에게 예/아니요로 묻는 질문을 만듭니다(최대 3개).
    질문은 재질·용도·기능·가공 상태·포장 형태처럼 사용자가 알 수 있는 사실만 묻고 번호나 법 해석을 묻지 마세요.
+   질문 하나에는 예/아니요로 답할 수 있게 한 가지만 묻습니다. 둘 중 하나를 묻게 되면 yes_fact 에는 앞의 것을, no_fact 에는 뒤의 것을 적으세요.
    yes_fact·no_fact 는 그 답을 사실로 적은 짧은 문장이고, yes_heading·no_heading 은 그 답일 때 가까운 호 4자리입니다.
    [사용자가 답한 사실]로 이미 정해진 것은 말을 바꿔서라도 다시 묻지 마세요.
    [사용자가 모른다고 한 것]은 말을 바꿔서라도 다시 묻지 말고, 사용자가 답할 수 있을 다른 사실만 물으세요. 없으면 questions 를 비웁니다.
@@ -212,6 +214,11 @@ def tidy_choices(choices: ChoiceAnswers | None) -> ChoiceAnswers:
                              if re.fullmatch(r"\d{4}", heading or "") and (code == "" or re.fullmatch(heading + r"\d{2}", code or ""))}
     if sixes:                                                                                                              # 6자리 질문에서 고른 값 (모름은 빈 문자열)
         tidy["six_picks"] = sixes                                                                                          # 고른 6자리 묶음
+
+    nationals: dict[str, str] = {hs6: code for hs6, code in (choices.get("national_picks") or {}).items()           # 화면에서 고른 10자리
+                                 if re.fullmatch(r"\d{6}", hs6 or "") and re.fullmatch(hs6 + r"\d{4}", code or "")}
+    if nationals:
+        tidy["national_picks"] = nationals
 
     asked: list[str] = [code for code in choices.get("split_asked") or [] if re.fullmatch(r"\d{4}", code or "")]        # 호 질문에서 이미 물은 호
     if asked:
@@ -527,6 +534,7 @@ class RuleNavigator:
             kept = [row for row in chapters if row["status"] != "excluded"]                                                # 제외된 류는 빼고 다시 물음
             step = self.ask_step(asked, analysis, kept, facts, leads, unknown) or step                                     # 실패하면 첫 결과 유지
         headings = self.pick_headings(chapters, step, leads)                                                               # 목록 확인을 통과한 호(답이 가리킨 호는 꼭 남김)
+        headings = drop_accessories(headings, question, lambda row: row["component"])                       # 부속품을 위한 호는 뺌
         settled: list[str] = settled_after(sorted(kept_chapters | ruled_out), chapters, unknown)                           # 답이 가른 류, 모름이 있으면 모든 류(류 확인을 다시 묻지 않게)
         return {"chapters": chapters, "headings": headings, "questions": self.pick_questions(step, headings, facts, settled, unknown),
                 "settled_chapters": settled, "lead_headings": [code for code in leads if code in {row["heading"] for row in headings}],
