@@ -1934,7 +1934,7 @@ def test_ten_digit_question_lists_every_code_and_fills_the_blank():
     result = oatmeal_result()
     assert view.single_six(result) == "190420"
     options = view.national_options(result, "190420")
-    assert list(options) == ["1904201000", "1904209000", view.NATIONAL_UNKNOWN]                                # "기타"는 고시가 정한 번호여도 맨 뒤 (2026-12-23 사용자 요청)
+    assert list(options) == ["1904209000", "1904201000", view.NATIONAL_UNKNOWN]                                # 고시가 정한 번호는 '기타'여도 맨 앞 (2026-12-23 사용자 결정)
     assert options["1904209000"] == "기타 (다른 번호의 조건에 해당하지 않는 것) → 1904.20-9000 쪽 · 기본세율 5.4% [관세청 품목분류 고시]"
     assert options["1904201000"] == "볶지 않은 곡물 플레이크를 주로 한 것 → 1904.20-1000 쪽 · 기본세율 45% [관세율표]"
     assert view.national_label(options["1904209000"]).endswith("→ :blue[**1904.20-9000**] 쪽 · 기본세율 5.4% :green[**\\[관세청 품목분류 고시\\]**]")
