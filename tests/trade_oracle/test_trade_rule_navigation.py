@@ -2170,7 +2170,7 @@ def test_m04_final_card_uses_only_codes_in_the_hsk_table_and_says_when_rates_wer
     missing = result | {"national_codes": {"870829": []}}                                                      # 표에서 못 찾은 6자리
     assert view.final_lines(missing) == [] and view.six_label(missing, "870829") == "8708.29"                 # 10자리를 지어내지 않고 6자리 표기
     queried = result | {"documents": [{"id": "TARIFF:KOR:999999", "kind": "tariff", "rates": []}]}
-    assert view.final_lines(queried)[2] == "세율: 확인 필요 (관세율 조회 결과 없음)"                                     # 조회했는데 이 번호가 없으면 확인 필요
+    assert view.final_lines(queried)[2] == "세율: 이 번호의 세율 자료 없음"                                     # 조회했는데 이 번호가 없으면 확인 필요
 
 
 @pytest.mark.parametrize("package", SCREENS)

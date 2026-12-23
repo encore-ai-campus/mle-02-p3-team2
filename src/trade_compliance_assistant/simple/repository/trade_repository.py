@@ -590,10 +590,16 @@ class TradeRepository:
             "source_artifact_ids": sorted({rate["source_artifact_id"] for rate in rates}),                                                # 중복 없는 원천 ID를 정렬해 근거 추적 정보로 보존
             "source_as_of": as_of, "start_unknown_count": sum(rate["validity_status"] == START_UNKNOWN for rate in rates),                # 원천 기준일과 시작일 미확인 행 수 기록
             "rates": rate_lines,
+            "hidden_rates": [],
         }
 
-        for rate in shown:                                                                                                                # 표시하기로 한 세율 행을 순서대로 변환
-            rate_lines.append({"territory": territory, "hs6": hs6, "national_code": rate["national_code_raw"],                            # 국가 세번·세율 종류·원문·해석·유효기간·원천 위치를 한 행으로 구성
+        rest: list[TariffRateRow] = ([rate for _, items in list(by_code.items())[MAX_TARIFF_LINES:] for rate in sorted(items, key=rate_priority)]
+                                     if territory == "KOR" else [])  # 한국은 화면에서 어느 10자리를 골라도 세율을 찾게 제한 밖 행도 담음
+
+        for target, source_rows in ((rate_lines, shown), (document["hidden_rates"], rest)):
+
+            for rate in source_rows:
+                target.append({"territory": territory, "hs6": hs6, "national_code": rate["national_code_raw"],                            # 국가 세번·세율 종류·원문·해석·유효기간·원천 위치를 한 행으로 구성
                                "national_name": one_line(rate["name_ko"] or rate["name_en"]),
                                "rate_kind": rate["agreement_label"] or rate["rate_kind_code"],
                                "raw": one_line(rate["rate_expression"]), "value": rate_value(rate),
