@@ -1,4 +1,4 @@
-# 무역규제 Oracle 전체 테이블 정의서
+# 관세·FTA 품목분류 Oracle 전체 테이블 정의서
 
 > 2026-12-15 업무 유효기간 컬럼 26개를 `VALID_START_DATE`·`VALID_END_DATE` 로 바꿨고, 공통코드 두 테이블의 `VALID_START_DATE` 는 NOT NULL 이에요. [변경 결과](../06_작업이력/DB표준화/Oracle_유효시간_컬럼표준_결과.md)
 
