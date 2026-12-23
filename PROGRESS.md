@@ -53,7 +53,7 @@
 **M6 Guardrails**
 
 - [x] M6 NeMo Guardrails 입력·출력 검사 (실전판 2개 패키지) | 12/16
-- [x] M6 정상·무관·위험 질문 Guardrails 비교 기록 (11문항 실행, 근거: [가드레일 점검 세트](src/trade_compliance_assistant/docs/05_평가/가드레일_점검_세트.md#실제-결과)) | 12/23
+- [x] M6 정상·무관·위험 질문 Guardrails 비교 기록 (가드레일 점검 세트 11문항 실행) | 12/23
 
 **M7 Supervisor · Langfuse**
 
