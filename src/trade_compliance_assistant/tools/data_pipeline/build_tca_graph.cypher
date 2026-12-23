@@ -634,8 +634,9 @@ WHERE a.model_version = $model_version AND b.model_version = $model_version
 RETURN a.chunk_id AS start, b.location_key AS end, properties(r) AS props
 
 // name: live_totals
-MATCH (n) WHERE any(l IN labels(n) WHERE l STARTS WITH 'TCA_') WITH count(n) AS nodes
-OPTIONAL MATCH (a)-[r]->(b) WHERE any(l IN labels(a) WHERE l STARTS WITH 'TCA_') OR any(l IN labels(b) WHERE l STARTS WITH 'TCA_')
+// 수입 요건(load_customs_confirm_graph)의 라벨·관계는 이 모델이 아니라서 총 건수에서 뺀다
+MATCH (n) WHERE any(l IN labels(n) WHERE l STARTS WITH 'TCA_') AND NOT n:TCA_CSTM_CFRM WITH count(n) AS nodes
+OPTIONAL MATCH (a)-[r]->(b) WHERE (any(l IN labels(a) WHERE l STARTS WITH 'TCA_') OR any(l IN labels(b) WHERE l STARTS WITH 'TCA_')) AND type(r) <> 'TCA_REQUIRES_CONFIRM'
 RETURN nodes, count(r) AS relationships
 
 // name: live_indexes
@@ -658,6 +659,11 @@ MATCH (n) WITH count(n) AS nodes OPTIONAL MATCH ()-[r]->() RETURN nodes, count(r
 // name: non_tca_totals
 MATCH (n) WHERE NOT any(l IN labels(n) WHERE l STARTS WITH 'TCA_') WITH count(n) AS nodes
 OPTIONAL MATCH (a)-[r]->(b) WHERE NOT any(l IN labels(a) WHERE l STARTS WITH 'TCA_') AND NOT any(l IN labels(b) WHERE l STARTS WITH 'TCA_')
+RETURN nodes, count(r) AS relationships
+
+// name: steam_totals
+MATCH (n:SG_NODE) WITH count(n) AS nodes
+OPTIONAL MATCH (:SG_NODE)-[r]->(:SG_NODE)
 RETURN nodes, count(r) AS relationships
 
 // name: tca_totals
