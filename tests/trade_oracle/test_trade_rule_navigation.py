@@ -1528,14 +1528,14 @@ def test_candidate_table_shows_plain_rates_and_other_kinds(project, tmp_path):
         assert view.plain_rate(two, "A") == "-1000 8% · -2000 6.5%"                                          # 10자리 세번마다 끝 4자리와 함께
         assert view.national_names([dict(two[0], national_name="귀리로 만든 것"), two[1]]) == "-1000 귀리로 만든 것 · -2000 그 밖의 것"
         assert view.conclusion_rate_line(result) == ("관세율(한국 수입 기준, 조회일 2026-12-18): 반도체 매체를 이용하는 기기(8519.81) 기본세율 8% · WTO협정세율 0%")
-    assert view.other_rate_kinds(rates) == ["FTA 협정세율 2종 · 원산지 증명이 있어야 적용", "할당관세 · 기간·물량 한정"]               # 선택 세율·북한산은 뺌
+    assert view.other_rate_kinds(rates) == ["한미 FTA 협정세율 · 미국산 물품, 원산지 증명이 있어야 적용", "할당관세 · 기간·물량 한정"]               # 선택 세율·북한산은 뺌
 
     script = tmp_path / "rates.py"
     script.write_text(RESULT_APP.format(package=project, result=json.dumps(result, ensure_ascii=False)), encoding="utf-8")
     app = AppTest.from_file(str(script), default_timeout=30).run()
     frame = app.dataframe[0].value
     assert list(frame["기본세율"]) == ["8%", "확인 필요"] and list(frame["WTO협정세율"]) == ["0%", "확인 필요"]              # 조회 결과가 없는 번호는 확인 필요
-    assert any("8519.81 다른 세율: FTA 협정세율 2종" in item.value for item in app.caption)
+    assert any("8519.81 다른 세율: 한미 FTA 협정세율" in item.value for item in app.caption)
     assert "기본세율 8% · WTO협정세율 0%" in app.info[0].value                                                       # 결론 카드에 후보 세율 한 줄
     assert any(item.value.startswith("8519.81 수입 요건: 확인 필요") for item in app.caption)                        # 요건 자료가 없으면 지어내지 않고 확인 필요
 
