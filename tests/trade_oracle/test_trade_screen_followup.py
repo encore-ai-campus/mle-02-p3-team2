@@ -4,6 +4,7 @@
 화면 함수는 실제 Streamlit 실행기(AppTest)에서 부른다. DB·모델은 부르지 않고 저장된 결과 값을 입력으로 준다.
 """
 
+import os
 from importlib import import_module
 from pathlib import Path
 
@@ -201,3 +202,67 @@ def test_off_topic_keeps_previous_candidates(package):
     assert app.session_state["turns"][-2]["text"] == "오늘 서울 날씨 어때?"
     assert any("관련 없는 말" in item.value for item in app.warning)
     assert any("후보는 0712.39입니다." in item.value for item in app.info)
+
+
+# ==============================================================
+# 세율 행: 표시 번호 수 제한 밖의 번호를 골라도 그 번호의 값을 쓰고, 없으면 다른 번호 값으로 대신하지 않음
+# ==============================================================
+def rate_row(code: str, kind: str, value: str) -> dict:
+    return {"territory": "KOR", "hs6": "850440", "national_code": code, "national_name": "", "rate_kind": kind, "raw": "",
+            "value": value, "form": "AD_VALOREM", "agreement": None, "rate_kind_name": "", "validity": "CONFIRMED",
+            "valid_start": "20260101", "valid_end": "20261231", "source_as_of": None, "row": ""}
+
+
+def picked_result(picked: str, hidden: list) -> dict:
+    return {"status": "ANSWERED", "badge": "C", "gaps": [], "choices": {}, "national_picks": {"850440": picked},
+            "reference": {"evaluated_date": "20261223"},
+            "hs_candidates": [{"hs6": "850440", "name": "정지형 변환기", "component": "충전기", "grade": "C"}],
+            "national_codes": {"850440": [{"code": "8504401010", "name": "가"}, {"code": "8504403090", "name": "나"}]},
+            "documents": [{"id": "TARIFF:KOR:850440", "kind": "tariff", "title": "", "text": "",
+                           "rates": [rate_row("8504401010", "A", "종가 8%"), rate_row("8504401010", "C", "종가 1%")],
+                           "hidden_rates": hidden}]}
+
+
+@pytest.mark.parametrize("package", PACKAGES)
+def test_picked_code_beyond_the_shown_limit_uses_its_own_rates(package):
+    view = import_module(f"{BASE}.{package}.view.result_view")
+    result = picked_result("8504403090", [rate_row("8504403090", "A", "종가 5%"), rate_row("8504403090", "C", "종가 0%")])
+
+    assert "세율(한국 수입 기준): 기본세율 5% · WTO협정세율 0%" in view.final_lines(result)
+    assert "기본세율 5% · WTO협정세율 0%" in view.conclusion_rate_line(result)
+    assert "기본세율 5%" in view.national_options(result, "850440")["8504403090"]
+
+
+@pytest.mark.parametrize("package", PACKAGES)
+def test_picked_code_without_rates_does_not_borrow_another_code(package):
+    view = import_module(f"{BASE}.{package}.view.result_view")
+    result = picked_result("8504403090", [])
+
+    assert f"세율: {view.NO_CODE_RATE}" in view.final_lines(result)
+    line: str = view.conclusion_rate_line(result)
+    assert view.NO_CODE_RATE in line and "8%" not in line
+    single = result | {"national_picks": {}, "national_codes": {"850440": [{"code": "8504403090", "name": "나"}]}}
+    assert f"세율: {view.NO_CODE_RATE}" in view.final_lines(single)
+
+
+# ==============================================================
+# 실제 관세율 자료(읽기 전용): 8504.40 은 10자리가 여럿이라 8504.40-3090 이 표시 제한 밖에 있음
+# ==============================================================
+@pytest.mark.skipif(os.environ.get("TRADE_TCA_INTEGRATION") != "1"
+                    or os.environ.get("TRADE_NEO4J_INTEGRATION") != "1", reason="실제 Oracle·Neo4j 읽기 전용 시험")
+@pytest.mark.parametrize("package", PACKAGES)
+def test_korean_tariff_document_keeps_rates_beyond_the_shown_limit(package):
+    repository = import_module(f"{BASE}.{package}.repository.trade_repository").TradeRepository()
+    search = import_module(f"{BASE}.{package}.service.trade_search_service").TradeSearchService(None, repository)
+    view = import_module(f"{BASE}.{package}.view.result_view")
+    try:
+        found = search.read_rates(["KOR"], ["850440"], "20261223")[("KOR", "850440")]
+        document = repository.tariff_document("KOR", "850440", "850440", found)
+    finally:
+        repository.close()
+
+    assert "8504403090" not in {rate["national_code"] for rate in document["rates"]}
+    mine = view.korean_rates({"documents": [document], "national_picks": {"850440": "8504403090"}}, "850440")
+    assert {rate["national_code"] for rate in mine} == {"8504403090"}
+    assert (view.plain_rate(mine, "A"), view.plain_rate(mine, "C")) == ("8%", "0%")
+
