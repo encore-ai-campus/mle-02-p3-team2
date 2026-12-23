@@ -109,12 +109,35 @@ def render_question_form(title: str) -> QuestionRequest | None:
     return QuestionRequest(question=question, search_only=search_clicked, started=perf_counter())                           # 검색 전용 여부는 눌린 버튼으로 결정
 
 
+OFF_TOPIC_NOTE = "품목분류·관세와 관련 없는 말이라 답하지 않았어요. 앞의 후보와 확인한 사실은 그대로 두었어요."
+
+
+# ==============================================================
+# 앞에 후보가 있는데 이번 말이 업무 범위 밖이면 앞 결과를 그대로 두고 안내 말풍선만 덧붙입니다. 반환: 그렇게 했는지
+# ==============================================================
+def keep_previous(request: QuestionRequest, result: ScreenResult) -> bool:
+    previous: ScreenResult = st.session_state.get("result") or {}
+    if result.get("withheld_reason") != "out_of_scope" or not previous.get("hs_candidates"):
+        return False
+    turns: list[dict] = list(st.session_state.get("turns") or [])
+    turns.append({"role": "user", "text": request.note or request.question}
+                 | ({"answers": request.answers} if request.answers else {}))
+    turns.append({"role": "assistant", "text": OFF_TOPIC_NOTE, "line": "품목분류와 무관한 말", "off_topic": True})                   # 이어서 답한 횟수에 넣지 않음
+    st.session_state["turns"] = turns[-CHAT_TURNS:]
+    st.session_state["result"] = previous | {"off_topic": True}
+    for key in [key for key in st.session_state if str(key).startswith("free_")]:
+        st.session_state[key] = ""                                                                                          # 질문 칸의 자유 칸에 남은 무관한 말은 비움 (다음에 또 보내지 않게)
+    return True
+
+
 # ==============================================================
 # Controller 가 돌려준 결과에 질문과 실행 시간을 덧붙여 session_state 에 저장
 # ==============================================================
 def save_result(request: QuestionRequest, result: TradeResult) -> None:
     seconds: float = perf_counter() - request.started                                                                       # 버튼 클릭부터 결과 수신까지의 경과 시간(초)
     saved: ScreenResult = result | {"question": request.question, "seconds": seconds}                                       # 화면에 필요한 값을 덧붙인 복사본
+    if keep_previous(request, saved):                                                                                       # 무관한 말이면 앞 후보·카드 유지
+        return
     add_turns(request, saved)                                                                                               # 대화에 질문·답변 말풍선을 덧붙임
     st.session_state["result"] = saved                                                                                      # 결과 dict 를 복사해 화면에 필요한 값을 덧붙임
 
@@ -292,6 +315,8 @@ def render_result(result: ScreenResult) -> None:
         st.write("안전성 검사를 실행하지 못해 답변하지 않았습니다." if result.get("guard_unavailable")
                  else "검색 또는 답변 실행에 실패했습니다. 터미널 로그를 확인하세요.")
         return                                                                                                              # 오류 결과에는 정상 답변 렌더링을 이어가지 않음
+    if result.get("off_topic"):                                                                                             # 이번 말은 답하지 않고 앞 결과를 다시 보임
+        st.warning(OFF_TOPIC_NOTE)
     status = result["status"]                                                                                               # Controller가 결정한 답변·검색·보류 상태
     reason = result.get("blocked_reason") or result.get("withheld_reason")                                                  # 차단 사유가 없으면 보류 사유를 화면 설명에 사용
     label = STATUS_LABELS[status] + (f" · 사유: {REASON_LABELS.get(reason, reason)}" if reason else "")                       # 등록된 사유는 한글화하고 새 사유 코드는 그대로
@@ -468,10 +493,40 @@ def backed_headings(result: ScreenResult, path: RulePath) -> set[str]:
 
 # ==============================================================
 # 수입 요건(세관장 확인 대상) 한 줄: DB(TCA_CSTM_CFRM·TCA_CSTM_CFRM_CHK)에서 읽은 값만 쓴다
-#   조회 기록이 없으면 "확인 필요", 조회했는데 요건이 없으면 "없음 (DB 기준)", 있으면 법령(기관)
+#   조회 기록이 없으면 "확인 필요", 조회했는데 요건이 없으면 "없음 (DB 기준)", 있으면 요건 수와 법령·서류(승인 기관)
 # ==============================================================
 REQUIREMENT_UNKNOWN = "확인 필요 · 이 번호는 세관장 확인 대상 자료를 아직 받지 않았어요. 관세청 세관장확인대상물품 고시(관세법 제226조)로 확인해 주세요."
-REQUIREMENT_LIMIT = 3                                                                                                       # 한 줄에 보일 법령(기관) 수, 나머지는 "외 N개"
+REQUIREMENT_LIMIT = 3                                                                                                       # 한 줄에 보일 요건(법령·서류) 수, 나머지는 "외 N개"
+AGENCY_LIMIT = 5                                                                                                            # 요건 하나에 이름을 적을 승인 기관 수, 나머지는 "외 N곳"
+
+
+# ==============================================================
+# 조회한 요건 줄(10자리 × 법령 × 승인 기관)을 요건 하나(확인 법령·확인 서류)로 묶는다. 조회가 수입(IMEX_CD=2)만 읽어 구분은 하나다
+#   반환: [{law, doc, agencies: 이름 목록, rows: 묶인 원래 줄}] (조회 순서 유지)
+# ==============================================================
+def requirement_groups(items: list[dict]) -> list[dict]:
+    groups: dict[tuple, list[dict]] = {}                                                                                    # (법령 코드, 서류명) -> 원래 줄
+    for item in items:
+        groups.setdefault((item.get("law_cd") or item.get("law_nm"), item.get("doc_nm") or ""), []).append(item)            # 기관만 다른 줄은 같은 요건
+    return [{"law": rows[0].get("law_nm") or rows[0].get("law_cd") or "법령 이름 없음", "doc": key[1], "rows": rows,              # 법령·서류 이름
+             "agencies": sorted({row.get("agency_nm") or row.get("agency_cd") or "기관 이름 없음" for row in rows})}              # 공통코드로 푼 기관 이름 (중복 제거)
+            for key, rows in groups.items()]
+
+
+# ==============================================================
+# 요건 하나의 승인 기관 문구. 여럿이면 그중 한 곳의 승인을 받으면 되고, 10자리 번호마다 기관이 다르면 그렇게 적는다
+# ==============================================================
+def agency_text(group: dict) -> str:
+    names: list[str] = group["agencies"]                                                                                    # 이 요건의 승인 기관 이름
+    if len(names) == 1:
+        return names[0]
+    per_code: dict[str, set] = {}                                                                                           # 10자리 -> 그 번호의 승인 기관
+    for row in group["rows"]:
+        per_code.setdefault(row.get("hs_cd"), set()).add(row.get("agency_nm") or row.get("agency_cd") or "기관 이름 없음")
+    shown: str = ", ".join(names[:AGENCY_LIMIT]) + (f" 외 {len(names) - AGENCY_LIMIT}곳" if len(names) > AGENCY_LIMIT else "")
+    if any(found != set(names) for found in per_code.values()):                                                             # 번호마다 다르면 "N곳 중 1곳"이 틀릴 수 있음
+        return f"승인 기관은 10자리 번호마다 달라요, 모두 {len(names)}곳: {shown}"
+    return f"승인 기관 {len(names)}곳 중 1곳: {shown}"
 
 
 def requirement_summary(info: dict | None) -> str:
@@ -479,15 +534,14 @@ def requirement_summary(info: dict | None) -> str:
         return REQUIREMENT_UNKNOWN
     total: int = int(info.get("total") or 0)                                                                                # 품목 코드 표의 10자리 번호 수 (모르면 0)
     partial: str = (f" (10자리 {total}개 중 {info['checked']}개만 조회함)" if info["checked"] < total else "")                       # 수집이 덜 된 번호
-    pairs: list[str] = list(dict.fromkeys(
-        f"{item.get('law_nm') or item.get('law_cd') or '법령 이름 없음'}({item.get('agency_nm') or item.get('agency_cd') or '기관 이름 없음'})"
-        for item in info.get("items") or []))
+    pairs: list[str] = [f"{group['law']}" + (f" 「{group['doc']}」" if group["doc"] else "") + f"({agency_text(group)})"      # 요건 하나에 한 문구
+                        for group in requirement_groups(info.get("items") or [])]
     if not pairs and partial:                                                                                               # 받은 번호에 요건이 없어도 나머지는 모름
         return f"확인 필요 · 받은 번호에는 요건이 없지만 아직 다 받지 않았어요{partial}. 관세청 세관장확인대상물품 고시(관세법 제226조)로 확인해 주세요."
     if not pairs:
         return "수입 요건 없음 (DB 기준, 세관장 확인 대상이 아님)"
     more: str = f" 외 {len(pairs) - REQUIREMENT_LIMIT}개" if len(pairs) > REQUIREMENT_LIMIT else ""
-    return "수입 요건 있음 · " + " · ".join(pairs[:REQUIREMENT_LIMIT]) + more + partial
+    return f"수입 요건 {len(pairs)}개 · " + " · ".join(pairs[:REQUIREMENT_LIMIT]) + more + partial                               # 묶은 요건 수를 앞에
 
 
 def requirement_lines(result: ScreenResult) -> list[str]:
@@ -497,10 +551,15 @@ def requirement_lines(result: ScreenResult) -> list[str]:
 
 
 def render_requirements(result: ScreenResult) -> None:
-    rows: list[dict] = [{"HS": f"{item['hs_cd'][:4]}.{item['hs_cd'][4:6]}-{item['hs_cd'][6:]}", "확인 법령": item.get("law_nm") or item.get("law_cd"),
-                         "요건 승인 기관": item.get("agency_nm") or item.get("agency_cd"), "확인 서류": item.get("doc_nm") or "",
-                         "적용 시작": date_text(item.get("start_date"))}
-                        for info in (result.get("requirements") or {}).values() for item in info.get("items") or []]
+    rows: list[dict] = []                                                                                                   # 10자리 × 요건마다 한 줄
+    for info in (result.get("requirements") or {}).values():
+        for hs_cd in dict.fromkeys(item["hs_cd"] for item in info.get("items") or []):
+            for group in requirement_groups([item for item in info["items"] if item["hs_cd"] == hs_cd]):
+                count: int = len(group["agencies"])                                                                         # 승인 기관 수
+                agencies: str = (f"{count}곳 중 1곳: " if count > 1 else "") + ", ".join(group["agencies"])
+                rows.append({"HS": f"{hs_cd[:4]}.{hs_cd[4:6]}-{hs_cd[6:]}", "확인 법령": group["law"], "확인 서류": group["doc"],
+                             "요건 승인 기관": agencies,
+                             "적용 시작": date_text(max((row.get("start_date") or "" for row in group["rows"]), default=""))})
     if rows:
         st.subheader("수입 요건 (세관장 확인 대상)")
         table(rows)
@@ -642,9 +701,9 @@ def conclusion_rate_line(result: ScreenResult) -> str:
         if len(by_code) > 4:                                                                                                # 더 있으면
             lines.append(f"    - 그 밖에 {len(by_code) - 4}개는 자세히 보기")                                                         # 나머지는 자세히 보기로
     day: str = ((result.get("reference") or {}).get("evaluated_date") or "")
-    when: str = f", {day[:4]}-{day[4:6]}-{day[6:]} 기준" if len(day) == 8 else ""
+    when: str = f", 조회일 {day[:4]}-{day[4:6]}-{day[6:]}" if len(day) == 8 else ""
     note: str = f"\n\n:gray[{WTO_HIGHER_NOTE}]" if higher else ""                                                           # 세율 묶음에 한 번만
-    return f"관세율(한국 수입{when})\n" + "\n".join(lines) + note if lines else ""                                                 # 제목 줄 + 후보 줄 + (안내)
+    return f"관세율(한국 수입 기준{when})\n" + "\n".join(lines) + note if lines else ""                                                 # 제목 줄 + 후보 줄 + (안내)
 
 
 # ==============================================================
@@ -932,7 +991,10 @@ def markdown_hover(text: str) -> None:
 # 카드가 뜨면 위 근거 등급 줄의 사전심사 회색 줄은 숨긴다(두 번 보이지 않게)
 # ==============================================================
 FINAL_NEXT = "이 번호로 신고하기 전에 품목분류 사전심사를 신청하세요."                                                                              # 마무리 카드의 다음 단계 문구
-RATE_NOT_ASKED = "이번 질문에서는 세율을 조회하지 않았어요. 세율도 물어보면 알려 드려요."                                                                 # 세율을 안 물어 관세율을 조회하지 않은 실행
+RATE_NOT_ASKED = "이번 질문에서는 세율을 조회하지 않았어요. 세율도 물어보면 알려 드려요."                     # 세율을 묻지 않은 질문
+RATE_FAILED = "세율을 조회하지 못했어요."                                                                    # 물었는데 조회를 건너뛴 안내의 첫 문장
+RATE_NO_COUNTRY = f"{RATE_FAILED} 수입국이 적혀 있지 않아요. '한국으로 수입해요'라고 알려 주면 조회해요."
+RATE_EXPORT_NO_COUNTRY = f"{RATE_FAILED} 수출 질문인데 도착 나라를 알 수 없어요. 어느 나라로 보내는지 알려 주세요."
 HELD_NOTE = ("번호는 좁혀졌지만 답변 검증이 끝나지 않아(근거 등급 확인 필요) 정해진 번호로 보이지 않았어요. "
              "위 후보는 참고만 하고, 다시 질문하거나 품목분류 사전심사로 확인해 주세요.")                                                                  # 검증이 막힌 결과의 마무리 칸 대신
 
@@ -942,6 +1004,19 @@ HELD_NOTE = ("번호는 좁혀졌지만 답변 검증이 끝나지 않아(근거
 # ==============================================================
 def held_back(result: ScreenResult) -> bool:
     return result.get("status") == "WITHHELD" or result.get("badge") == "보류"                                                # 보류 상태 또는 보류 배지
+
+
+# ==============================================================
+# 사용자가 모른다고만 답해 확인된 답이 하나도 없는지. 같은 물품의 고시(등급 A)가 있으면 고시가 정하므로 아니라고 봅니다
+# ==============================================================
+def nothing_confirmed(result: ScreenResult) -> bool:
+    choices: dict = result.get("choices") or {}
+    if not (choices.get("unknown_facts") or choices.get("turn_unknowns")):                                                  # 모른다고 한 적이 없음
+        return False
+    if choices.get("facts") or choices.get("confirmed_chapters") or choices.get("rejected_chapters") or any(
+            (choices.get("six_picks") or {}).values()):                                                                     # 예·아니요·직접 쓴 사실·고른 번호가 있으면 확인된 답이 있음
+        return False
+    return not any(item.get("grade") == "A" for item in result.get("hs_candidates") or [])
 
 
 # ==============================================================
@@ -957,8 +1032,38 @@ def final_code(result: ScreenResult, ignore_hold: bool = False) -> tuple[HsCandi
         return None                                                                                                         # 카드 없음
     codes: list[str] = [row["code"] for row in national_list(result, items[0]["hs6"])]                                      # 그 6자리 아래 10자리
     picked: str = picked_code(result, items[0]["hs6"])                                                                      # 10자리 질문에서 고른 번호
+    if not picked and nothing_confirmed(result):                                                                            # 확인된 답 없이 번호를 정한 것처럼 보이지 않게
+        return None                                                                                                         # 카드 없음 (10자리를 직접 골랐으면 카드)
     code: str = codes[0] if len(codes) == 1 else picked if picked in codes else ""                                          # 세번이 하나면 그 번호, 아니면 고른 번호
     return (items[0], code) if code else None                                                                               # (후보, 10자리) 또는 None
+
+
+# ==============================================================
+# 마무리 카드의 세율 칸에 넣을 한국 세율이 없을 때의 글.
+# 세율을 묻지 않은 질문이면 그렇게 알리고, 물었으면 조회하지 못한 이유를 알려요.
+# ==============================================================
+def missing_rate_text(result: ScreenResult) -> str:
+    analysis: dict = result.get("analysis") or {}
+    if "tariff" not in (analysis.get("topics") or []):                                                      # 세율을 묻지 않은 질문
+        return RATE_NOT_ASKED
+    gaps: str = " ".join(result.get("gaps") or [])
+    importers: list[str] = analysis.get("importers") or []
+    if unsupported := analysis.get("unsupported_countries"):                                                # 지원하지 않는 수입국
+        return f"{RATE_FAILED} {', '.join(unsupported)}의 관세율은 이 서비스에서 조회할 수 없어요."
+    if "수입국이 지정되지 않아" in gaps:                                                                         # 도착 나라를 알 수 없음
+        return RATE_EXPORT_NO_COUNTRY if "수출" in (result.get("question") or "") else RATE_NO_COUNTRY
+    if any(item.get("territory") in importers for item in result.get("restrictions") or []):                # 자료 사용 제한
+        return f"{RATE_FAILED} 수입국의 관세율 자료에 사용 제한이 있어요. 사용 제한 안내를 확인해 주세요."
+    if "HS 코드를 특정하지 못해" in gaps:                                                                         # 조회할 번호가 없음
+        return f"{RATE_FAILED} 품목번호가 확정되지 않았어요."
+    foreign: list[str] = list(dict.fromkeys(doc["territory_name"] for doc in result.get("documents") or []  # 조회한 다른 나라
+                                            if doc.get("kind") == "tariff" and not doc["id"].startswith("TARIFF:KOR:")))
+    if foreign:                                                                                             # 수출처럼 다른 나라 세율만 조회한 질문
+        return (f"한국 수입 질문이 아니어서 한국 세율은 조회하지 않았어요. "
+                f"{', '.join(foreign)} 세율은 '자세히 보기'의 관세율 조회 결과에서 확인해 주세요.")
+    if "현재 관세율 자료가 없습니다" in gaps:                                                                        # 조회했지만 자료가 없음
+        return f"{RATE_FAILED} 이 번호의 현재 관세율 자료가 없어요."
+    return f"{RATE_FAILED} '자세히 보기'의 확인하지 못한 것을 살펴봐 주세요."
 
 
 # ==============================================================
@@ -978,12 +1083,12 @@ def final_lines(result: ScreenResult) -> list[str]:
     rates: list = korean_rates(result, hs6)                                                                                 # 고른 번호의 세율만
     rate: str = (f"기본세율 {plain_rate(rates, 'A')} · WTO협정세율 {plain_rate(rates, 'C')}"                                        # 고른 번호의 기본·WTO 세율 (WTO 가 더 높으면 안내)
                  + (f" :gray[({WTO_HIGHER_NOTE})]" if wto_higher(rates) else "")) if rates else (
-        "확인 필요 (관세율 조회 결과 없음)" if has_korean_rates(result) else RATE_NOT_ASKED)                                             # 세율을 조회했는데 없으면 확인 필요, 안 물어 조회하지 않았으면 그렇게
+        "확인 필요 (관세율 조회 결과 없음)" if has_korean_rates(result) else missing_rate_text(result))      # 조회했는데 없으면 확인 필요, 아니면 안 물었는지 못 했는지 구분
     info: dict | None = (result.get("requirements") or {}).get(hs6)                                                         # 이 6자리의 수입 요건 조회 결과
     if info:                                                                                                                # 이 10자리의 요건 줄만
         info = info | {"items": [row for row in info.get("items") or [] if row.get("hs_cd") == code]}                       # 이 10자리의 요건 줄만 남김
     need: str = requirement_summary(info).removeprefix("수입 요건 ")                                                            # 있음·없음·확인 필요 문장
-    return [f"✓ **좁힌 번호: {full_code(code)} {step_text(name)}**", f"근거: {basis}", f"세율: {rate}",                             # 좁힌 번호·근거·세율·수입 요건·다음 단계
+    return [f"✓ **좁힌 번호: {full_code(code)} {step_text(name)}**", f"근거: {basis}", f"세율{'(한국 수입 기준)' if rates else ''}: {rate}",  # 좁힌 번호·근거·세율·수입 요건·다음 단계
             f"수입 요건: {step_text(need)}",
             *([f"모른다고 답한 사실: {' / '.join(unknown_facts(result))}"] if unknown_facts(result) else []), f"다음 단계: {FINAL_NEXT}"]
 
@@ -1000,10 +1105,17 @@ def unknown_facts(result: ScreenResult) -> list[str]:
 # ==============================================================
 def unknown_closing_lines(result: ScreenResult) -> list[str]:
     asked: list[str] = unknown_facts(result)
-    if not asked or result.get("status") == "BLOCKED" or choice_form_open(result) or final_lines(result):
+    if not (asked or nothing_confirmed(result)) or result.get("status") == "BLOCKED" or choice_form_open(result) or final_lines(result):
         return []
-    return ["**모른다고 답한 사실** · 아래 사실은 확인하지 못했어요.", "\n".join(f"- {item}" for item in asked),
-            "다음 단계: 서류로 확인해 알려 주시거나, 품목분류 사전심사를 신청하세요."]
+    lines: list[str] = []
+    if nothing_confirmed(result):
+        items: dict = {item["hs6"]: item for item in result.get("hs_candidates") or [] if item.get("hs6")}
+        if items:
+            shown: str = " · ".join(f"{dotted(code)} {step_text(short_name(item['name']))}" for code, item in list(items.items())[:3])
+            lines.append(f"**후보** {shown} · 확정한 번호가 아니에요.")                                                                 # ✓ 카드 대신 후보
+    if asked:
+        lines += ["**모른다고 답한 사실** · 아래 사실은 확인하지 못했어요.", "\n".join(f"- {item}" for item in asked)]
+    return [*lines, "다음 단계: 서류로 확인해 알려 주시거나, 품목분류 사전심사를 신청하세요."]
 
 
 # ==============================================================
@@ -1912,7 +2024,7 @@ def render_previous_answer(turn: dict[str, str]) -> None:
 # 사이드바: 지금까지 확인된 사실(고른 답·직접 쓴 사실·류 답)과 항목별 지우기, 새 상담
 # 항목을 지우면 그 답을 뺀 사실로 같은 질문을 다시 답한다
 # ==============================================================
-def render_fact_sidebar() -> None:
+def render_fact_sidebar(box=None) -> None:
     if not rule_navigation_enabled():                                                                                       # 규정 단계를 끄면 이어서 답하기가 없으므로 사이드바도 없음
         return
     result: ScreenResult = st.session_state.get("result") or {}                                                             # 최근 결과
@@ -1923,7 +2035,7 @@ def render_fact_sidebar() -> None:
 
     limited: bool = followups_used() >= RULE_MAX_FOLLOWUPS                                                                  # 이어서 답하기 상한에 닿았는지
 
-    with st.sidebar:
+    with box or st.sidebar:                                                                                                 # 자동 답 버튼보다 위에 잡아 둔 자리(없으면 사이드바 끝)
         st.subheader("지금까지 확인된 사실")
 
         if not items:                                                                                                       # 아직 답이 없음
@@ -1950,7 +2062,7 @@ def render_fact_sidebar() -> None:
 # 이번 상담에서 이어서 답한 횟수 (첫 답변 뒤의 답변 수)
 # ==============================================================
 def followups_used() -> int:
-    answers: int = sum(turn["role"] == "assistant" for turn in st.session_state.get("turns") or [])                         # 이번 상담의 답변 수
+    answers: int = sum(turn["role"] == "assistant" and not turn.get("off_topic") for turn in st.session_state.get("turns") or [])  # 이번 상담의 답변 수
     return max(0, answers - 1)
 
 
@@ -1974,23 +2086,39 @@ def new_consultation() -> None:
 
 
 # ==============================================================
-# 맨 아래 입력창: 같은 상담에서 직접 쓴 문장("겉감은 폴리에스터예요")을 사실로 붙여 이어서 답한다
-# 결과가 없거나 실패한 화면에서는 입력창을 그리지 않는다
+# 맨 아래 입력창의 제출 콜백: 쓴 말을 다음 실행에서 꺼내게 맡긴다 (콜백은 스크립트보다 먼저 실행됨)
+# ==============================================================
+def keep_typed() -> None:
+    st.session_state["typed_said"] = st.session_state.get("followup_text") or ""                                            # 입력창이 비워지기 전에 따로 보관
+
+
+# ==============================================================
+# 맨 아래 입력창에 직접 쓴 문장("겉감은 폴리에스터예요")으로 같은 상담의 이어서 답하기 요청을 만든다
+# 입력창은 render_followup_input 이 답변을 만든 뒤에 그리므로 여기서는 맡겨 둔 말만 꺼낸다. 반환: 요청 또는 None
 # ==============================================================
 def followup_request() -> QuestionRequest | None:
+    text: str = st.session_state.pop("typed_said", "") or ""                                                                # 제출한 말 (한 번 꺼내면 지움, 중복 실행 방지)
+    return said_request(text) if text else None                                                                             # 입력창 말을 사실·질문·모름으로 나눌 이어서 답하기 요청으로
+
+
+# ==============================================================
+# 맨 아래 입력창을 지금 결과에 맞춰 그린다. 답변을 만들기 전에 그리면 앞 결과를 보고 숨기거나 보여서 한 차례 늦다
+# 결과가 없거나 실패한 화면, 질문 칸이 떠 있는 화면에서는 그리지 않는다
+# ==============================================================
+def render_followup_input() -> None:
     if not rule_navigation_enabled():                                                                                       # 규정 단계를 끄면 입력창을 그리지 않음
-        return None
+        return
     result: ScreenResult = st.session_state.get("result") or {}                                                             # 최근 결과
 
     if not result.get("question") or "error" in result:                                                                     # 이어 갈 상담이 없음
-        return None
+        return
     if followups_used() >= RULE_MAX_FOLLOWUPS:                                                                              # 상한에 닿으면 입력창만 막아 둠
         st.chat_input(f"이어서 답하기는 한 상담에 {RULE_MAX_FOLLOWUPS}번까지예요. 사이드바의 새 상담을 눌러 주세요.", disabled=True)
-        return None
+        return
     if choice_form_open(result):                                                                                            # 질문 칸이 떠 있으면 쓰는 곳은 칸 맨 아래 자유 칸 하나로
-        return None
-    text: str | None = st.chat_input("더 알려 줄 사실이나 궁금한 점을 쓰면 이어서 답합니다 (예: 겉감은 폴리에스터예요, 저장 기능도 있나요?)")
-    return said_request(text or "")                                                                                         # 입력창 말을 사실·질문·모름으로 나눌 이어서 답하기 요청으로
+        return
+    st.chat_input("더 알려 줄 사실이나 궁금한 점을 쓰면 이어서 답합니다 (예: 겉감은 폴리에스터예요, 저장 기능도 있나요?)",
+                  key="followup_text", on_submit=keep_typed)                                                                # 제출하면 콜백이 말을 맡긴 뒤 스크립트가 다시 실행됨
 
 
 # ==============================================================
@@ -2006,7 +2134,7 @@ def said_request(text: str) -> QuestionRequest | None:
     previous: ChoiceAnswers = tidy_choices(result.get("choices"))                                                           # 앞의 답
     choices: ChoiceAnswers = {key: previous[key] for key in ("confirmed_chapters", "rejected_chapters", "facts", "fact_headings",
                                                              "fact_against", "six_picks",
-                                                             "split_asked")
+                                                             "split_asked", "unknown_facts")
                               if key in previous} | {"said": fact}                                                          # 사실로 붙일지는 Workflow 가 나눠 정함
     st.session_state.pop("pending_choices", None)                                                                           # 같은 실행에 맡긴 답이 있으면 이 말을 우선
     st.session_state.pop("pending_note", None)
