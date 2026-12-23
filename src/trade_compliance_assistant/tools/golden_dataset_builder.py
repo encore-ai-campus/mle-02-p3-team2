@@ -30,7 +30,7 @@ from openai import OpenAI                                                       
 
 from ..simple.config import ANSWER_MODEL                                                                                                             # 프로젝트가 정한 OpenAI 모델 이름 (새 모델을 도입하지 않는다)
 from ..simple.service.question_analysis_service import ask_structured                                                                                # 구조화 출력 호출 (기존 프로젝트의 호출 방식 그대로)
-from .evaluate import LLM_PRICE, BudgetGuard, UsageMeter                                                                                             # 기존 평가기의 단가·사용량 계측·예산 가드
+from ..evaluation.runners.evaluate import LLM_PRICE, BudgetGuard, UsageMeter                                                                                             # 기존 평가기의 단가·사용량 계측·예산 가드
 from .golden_dataset_facts import AS_OF, LEVELS, SPARE, build_candidates, dotted, percent_text, squeeze, verify_candidate
 from .golden_dataset_model import ALL_PACKAGES, GRAPH_PACKAGES, QUESTION_TYPES, DraftBatch, ReviewBatch                                              # 유형 정의와 LLM 응답 계약
 from .golden_dataset_repository import GoldenDatasetRepository                                                                                       # 읽기 전용 Oracle·Neo4j

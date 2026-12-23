@@ -327,7 +327,7 @@ mle-02-p3-team2/
 ## 평가 모듈
 
 `src/trade_compliance_assistant/evaluation/` 은 검색·답변 구현과 독립적인 평가 전용 패키지예요.
-네 업무 패키지의 실행 결과는 `tools/evaluate.py` 가 평가 입력으로 연결해요. 사용 방법은
+네 업무 패키지의 실행 결과는 `evaluation/runners/evaluate.py` 가 평가 입력으로 연결해요. 사용 방법은
 [평가 모듈 README](src/trade_compliance_assistant/evaluation/README.md) 를 따라요.
 
 ## 디버깅

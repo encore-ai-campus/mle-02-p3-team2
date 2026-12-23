@@ -13,7 +13,7 @@ import pytest
 from openai import OpenAI
 
 BASE = "trade_compliance_assistant"
-ROOT = Path(__file__).resolve().parents[2] / "src" / "trade_compliance_assistant"
+ROOT = Path(__file__).resolve().parents[3] / "src" / "trade_compliance_assistant"
 PACKAGES = ["simple", "simple_graph", "simple_project", "simple_project_graph"]
 PROJECTS = ["simple_project", "simple_project_graph"]
 SET_TEXT = "세트로 포장해 판매하는 햇빛가리개와 커버의 분류를 알려 주세요."

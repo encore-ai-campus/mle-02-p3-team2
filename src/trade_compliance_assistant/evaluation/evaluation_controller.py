@@ -6,10 +6,10 @@ from pathlib import Path                                                        
 from typing import Any                                                                                                       # RAGAS 등 동적 평가 결과의 타입 표현
 
 from .config import EvaluationConfig                                                                                         # 실행 모델과 평가 문항 상한
-from .evaluation_service import (                                                                                            # 검색·인용·RAGAS 계산과 DeepEval 케이스 변환
+from .scoring.evaluation_service import (                                                                                            # 검색·인용·RAGAS 계산과 DeepEval 케이스 변환
     CitationValidator, RagasEvaluator, RetrievalEvaluator, build_deepeval_cases,
 )
-from .judge_service import LlmJudgeEvaluator, select_criteria                                                                # 선택 Judge 실행과 질문 유형 사전 검사
+from .scoring.judge_service import LlmJudgeEvaluator, select_criteria                                                                # 선택 Judge 실행과 질문 유형 사전 검사
 
 REQUIRED_KEYS = ("sample_id", "question")                                                                                    # 모든 레코드의 필수 키
 

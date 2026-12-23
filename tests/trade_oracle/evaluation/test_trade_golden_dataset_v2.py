@@ -10,7 +10,7 @@ import os
 import pytest
 
 from trade_compliance_assistant.tools import golden_dataset_v2 as v2
-from trade_compliance_assistant.tools.evaluate import checks_of, load_questions
+from trade_compliance_assistant.evaluation.runners.evaluate import checks_of, load_questions
 from trade_compliance_assistant.tools.golden_dataset_builder import read_jsonl, sha256_of
 
 INTEGRATION = os.getenv("TRADE_TCA_INTEGRATION") == "1"

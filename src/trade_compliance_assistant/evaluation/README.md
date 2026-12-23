@@ -1,7 +1,53 @@
 # 한국 수입 품목분류·관세율 평가 모듈 (`trade_compliance_assistant.evaluation`)
 
-검색·답변 구현과 독립적인 평가 전용 패키지예요. DB 조회와 답변 생성을 하지 않고 전달받은 레코드만 평가해요.
-네 업무 패키지의 실행 결과는 `../tools/evaluate.py` 가 아래 입력 형식으로 바꿔 전달한다 (2026-12-10, `simple_project` 로 실제 연동 확인).
+한국 수입 품목분류·관세율 프로젝트의 RAGAS·골든셋 평가 코드와 결과를 모은 폴더예요.
+
+## 구조
+
+| 위치 | 담는 것 |
+|---|---|
+| `judge_llm.py` | 채점 모델을 만드는 한 곳 |
+| `scoring/` | 검색·인용·RAGAS 지표(`evaluation_service.py`), LLM Judge, 골든셋 규칙 지표, 채점 문맥(`golden_evidence.py`) |
+| `runners/` | 골든셋 평가(`evaluate.py`), 여러 단계 대화 평가(`golden_e2e_check.py`), 결과 파일 작성(`golden_dialogue_report.py`) |
+| `notebooks/` | 채점 LLM 연결·채점 시험 Notebook 01~04 |
+| `results/` | 실행 결과 `<날짜>_<N>차_<패키지>_<채점모델>/` 와 [RAGAS 실행 기록](results/RAGAS_실행기록.md) |
+| `evaluation_controller.py`, `config.py` | 평가 순서와 설정 |
+
+`scoring/` 과 Controller 는 DB 조회와 답변 생성을 하지 않고 전달받은 레코드만 평가해요. 업무 패키지를 실행하는 것은 `runners/` 뿐이에요.
+서비스 코드는 이 폴더를 import 하지 않아요.
+
+골든셋 원본은 [docs/05_평가/골든셋](../docs/05_평가/골든셋/README.md), 평가 설명은 [여러 단계 평가 실행](../docs/05_평가/여러_단계_평가_실행.md),
+발표용 요약은 [발표용 평가 요약](../docs/05_평가/발표용_평가_요약.md)에 있어요. 골든셋을 만드는 도구는 `../tools/golden_dataset_*` 예요.
+
+## 실행 명령
+
+저장소 루트에서 실행해요. 둘 다 기본은 계획·미리보기만 해서 비용이 없어요.
+
+```bash
+# 골든셋 평가 (실행하려면 --run, RAGAS 추가는 --ragas. 유료)
+uv run python -m trade_compliance_assistant.evaluation.runners.evaluate
+
+# 여러 단계 대화 평가 (실행하려면 --execute. 유료)
+uv run python -m trade_compliance_assistant.evaluation.runners.golden_e2e_check --package simple_graph --ids G01,M01,U01
+```
+
+## 채점 모델: 로컬 LLM(Gemma) 임시 고정
+
+- RAGAS 채점 LLM 은 `judge_llm.py` 에서 로컬 LLM(Gemma)으로 **임시 고정**했어요. 설정 파일로 바꿀 예정이에요(2026-12-23 사용자 결정).
+- `.env` 의 `HYEMI_API_KEY`·`HYEMI_BASE_URL`·`HYEMI_MODEL` 을 써요. 값은 Git·로그에 남기지 않아요.
+- 서비스 답변 모델과 임베딩(OpenAI)은 그대로예요.
+- OpenAI 채점으로 되돌리려면 `scoring/evaluation_service.py` 의 주석 줄을 살려요. 결과 폴더 이름의 `JUDGE_LABEL` 도 함께 바꿔요.
+
+## 결과 폴더
+
+여러 단계 평가의 결과는 `results/<YYYYMMDD>_<N>차_<패키지>_<채점모델>/` 에 실행 시각이 붙은 파일로 쌓여요. 예: `20261224_1차_simple_graph_gemma`.
+
+- `N` 은 그날의 회차예요. 같은 날짜의 차수 폴더 가운데 가장 큰 숫자에 1을 더하고, 없으면 1이에요. 패키지와 채점 모델이 달라도 하루의 회차는 하나로 세요.
+- 한 번에 여러 패키지를 돌리면 모두 같은 회차 번호를 써요.
+- 같은 이름의 폴더가 이미 있으면 덮어쓰지 않고 멈춰요.
+- 실행이 끝나면 [RAGAS 실행 기록](results/RAGAS_실행기록.md)의 회차 표 맨 아래에 패키지마다 한 줄이 자동으로 더해져요. `바뀐 것` 칸은 비어 있으니 직접 채워요.
+
+`evaluate.py` 의 실행별 산출물과 근거 본문이 든 원본 기록은 지금처럼 `logs/`(Git 제외)에 남아요.
 
 ## 입력 레코드
 
