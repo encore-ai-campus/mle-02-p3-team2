@@ -1,0 +1,203 @@
+"""이어서 답하기 화면의 약속: 모름 기록 유지, 입력창 제출, 세율 칸 문구, 사이드바를 그리는 순서,
+수입국 기본값(한국), 모름뿐인 상담의 후보 표시, 무관한 말에도 앞 후보 유지.
+
+화면 함수는 실제 Streamlit 실행기(AppTest)에서 부른다. DB·모델은 부르지 않고 저장된 결과 값을 입력으로 준다.
+"""
+
+from importlib import import_module
+from pathlib import Path
+
+import pytest
+from streamlit.testing.v1 import AppTest
+
+BASE = "trade_compliance_assistant"
+ROOT = Path(__file__).resolve().parents[2] / "src" / "trade_compliance_assistant"
+PACKAGES = ("simple", "simple_graph", "simple_project", "simple_project_graph")
+
+
+# ==============================================================
+# 저장된 결과가 있는 상담에서 입력창을 그리고, 제출한 말로 만든 요청을 session_state 에 남기는 화면
+# ==============================================================
+def followup_app(module: str):
+    from importlib import import_module
+
+    import streamlit as st
+
+    view = import_module(module)
+    st.session_state.setdefault("result", {
+        "question": "민트 맛 초콜릿", "status": "ANSWERED", "seconds": 1.0,
+        "choices": {"facts": [], "unknown_facts": [{"question": "이 물품이 제18류에 해당하는지", "yes_fact": "", "no_fact": "",
+                                                    "headings": [], "axes": []}]}})
+    request = view.followup_request()
+
+    if request is not None:
+        st.session_state["sent"] = request.choices
+
+    view.render_followup_input()
+
+
+@pytest.mark.parametrize("package", PACKAGES)
+def test_typed_followup_keeps_unknown_answers(package, monkeypatch):
+    monkeypatch.setenv("TRADE_RULE_NAVIGATION", "1")                                  # 공통 설정이 끈 규정 단계를 켜야 입력창이 그려짐
+    app = AppTest.from_function(followup_app, args=(f"{BASE}.{package}.view.result_view",), default_timeout=60).run()
+    assert len(app.chat_input) == 1 and "sent" not in app.session_state
+
+    app.chat_input[0].set_value("그건 잘 모르겠어요").run()
+
+    sent: dict = app.session_state["sent"]
+    assert sent["said"] == "그건 잘 모르겠어요"
+    assert [row["question"] for row in sent["unknown_facts"]] == ["이 물품이 제18류에 해당하는지"]
+
+
+def card_result(**values) -> dict:
+    return {"status": "ANSWERED", "badge": "C", "gaps": [],
+            "hs_candidates": [{"hs6": "071239", "name": "건조한 채소", "component": "버섯", "grade": "C"}],
+            "national_codes": {"071239": [{"code": "0712391090", "name": "기타"}]}} | values
+
+
+def asked(importers: list | None = None, unsupported: list | None = None) -> dict:
+    return {"topics": ["classification", "tariff"], "importers": importers or [], "unsupported_countries": unsupported or []}
+
+
+NO_COUNTRY_GAP = "수입국이 지정되지 않아 관세율을 조회하지 않았습니다."
+VNM_DOCUMENT = {"id": "TARIFF:VNM:071239", "kind": "tariff", "territory_name": "베트남", "rates": []}
+
+
+@pytest.mark.parametrize("package", PACKAGES)
+@pytest.mark.parametrize(("values", "expected"), [
+    ({"analysis": asked(), "gaps": [NO_COUNTRY_GAP]}, "수입국이 적혀 있지 않아요"),
+    ({"analysis": asked(), "gaps": [NO_COUNTRY_GAP], "question": "수출할 때 관세율은?"}, "수출 질문인데 도착 나라를"),
+    ({"analysis": asked(unsupported=["태국"])}, "태국의 관세율은 이 서비스에서 조회할 수 없어요"),
+    ({"analysis": asked(["KOR"]), "restrictions": [{"territory": "KOR", "message": "x"}]}, "사용 제한이 있어요"),
+    ({"analysis": asked(["KOR"]), "gaps": ["품목의 HS 코드를 특정하지 못해 관세율을 조회하지 않았습니다."]}, "품목번호가 확정되지 않았어요"),
+    ({"analysis": asked(["VNM"]), "documents": [VNM_DOCUMENT]}, "베트남 세율은"),
+    ({"analysis": asked(["KOR"]), "gaps": ["한국의 HS 071239 현재 관세율 자료가 없습니다."]}, "현재 관세율 자료가 없어요"),
+    ({"analysis": asked(["KOR"])}, "확인하지 못한 것을 살펴봐"),
+])
+def test_final_card_says_why_an_asked_rate_is_missing(package, values, expected):
+    view = import_module(f"{BASE}.{package}.view.result_view")
+    line: str = next(line for line in view.final_lines(card_result(**values)) if line.startswith("세율"))
+
+    assert expected in line and view.RATE_NOT_ASKED not in line
+
+
+@pytest.mark.parametrize("package", PACKAGES)
+@pytest.mark.parametrize("values", [
+    {},
+    {"analysis": {"topics": ["classification"], "importers": ["KOR"]}},
+    {"analysis": {"topics": ["classification"], "importers": []}, "gaps": [NO_COUNTRY_GAP], "question": "수출할 때 번호는?"},
+])
+def test_final_card_keeps_the_notice_when_rate_was_not_asked(package, values):
+    view = import_module(f"{BASE}.{package}.view.result_view")
+
+    assert f"세율: {view.RATE_NOT_ASKED}" in view.final_lines(card_result(**values))
+
+
+@pytest.mark.parametrize("package", PACKAGES)
+def test_sidebar_and_input_are_drawn_after_the_answer(package):
+    source: str = (ROOT / package / "view" / "streamlit_app.py").read_text(encoding="utf-8")
+    answered: int = source.index("save_result(request, result)")
+
+    for call in ("\nrender_fact_sidebar(facts_box)", "\nrender_followup_input()"):
+        assert source.rindex(call) > answered, call
+
+
+# ==============================================================
+# ① 수입국을 적지 않으면 한국, 적었거나 수출·미지원 국가면 그대로
+# ==============================================================
+@pytest.mark.parametrize("package", PACKAGES)
+@pytest.mark.parametrize(("importers", "unsupported", "question", "expected"), [
+    ([], [], "말린 버섯의 HS 코드와 관세율은?", ["KOR"]),
+    (["VNM"], [], "베트남으로 보내면 관세율은?", ["VNM"]),
+    ([], ["태국"], "태국으로 보내면 관세율은?", []),
+    ([], [], "한국에서 만든 화장품을 수출할 때 관세율은?", []),
+])
+def test_missing_import_country_becomes_korea(package, importers, unsupported, question, expected):
+    service = import_module(f"{BASE}.{package}.service.question_analysis_service")
+
+    assert service.default_importers(importers, unsupported, question) == expected
+
+
+def rated_result(**choices) -> dict:
+    rate = lambda kind: {"territory": "KOR", "hs6": "071239", "national_code": "0712391090", "national_name": "", "rate_kind": kind,
+                         "raw": "", "value": "종가 30%", "form": "AD_VALOREM", "agreement": None, "rate_kind_name": "",
+                         "validity": "CONFIRMED", "valid_start": "20260101", "valid_end": "20261231", "source_as_of": None, "row": ""}
+    return {"status": "ANSWERED", "badge": "C", "gaps": [], "choices": choices, "reference": {"evaluated_date": "20261223"},
+            "hs_candidates": [{"hs6": "071239", "name": "건조한 채소", "component": "버섯", "grade": "C"}],
+            "national_codes": {"071239": [{"code": "0712391090", "name": "기타"}]},
+            "documents": [{"id": "TARIFF:KOR:071239", "kind": "tariff", "title": "", "text": "", "rates": [rate("A"), rate("C")]}]}
+
+
+@pytest.mark.parametrize("package", PACKAGES)
+def test_screen_says_rates_are_for_korean_import(package):
+    view = import_module(f"{BASE}.{package}.view.result_view")
+
+    assert any(line.startswith("세율(한국 수입 기준): 기본세율 30%") for line in view.final_lines(rated_result()))
+    assert view.conclusion_rate_line(rated_result()).startswith("관세율(한국 수입 기준, 조회일 2026-12-23)")
+
+
+# ==============================================================
+# ② 모른다고만 했으면 ✓ 카드 대신 후보, 확인된 답·고시 일치·직접 고른 10자리가 있으면 카드
+# ==============================================================
+UNKNOWN_ONLY = [{"question": "짠 직물인가요?", "yes_fact": "", "no_fact": "", "headings": [], "axes": []}]
+
+
+@pytest.mark.parametrize("package", PACKAGES)
+def test_only_unknown_answers_show_candidate_not_confirmed_card(package):
+    view = import_module(f"{BASE}.{package}.view.result_view")
+    result = rated_result(facts=[], unknown_facts=UNKNOWN_ONLY)
+
+    assert view.final_lines(result) == []
+    closing = view.unknown_closing_lines(result)
+    assert closing[0].startswith("**후보** 0712.39") and "확정한 번호가 아니에요" in closing[0]
+    assert any("짠 직물인가요?" in line for line in closing)
+    assert view.unknown_closing_lines(rated_result(facts=[], turn_unknowns=["6자리 가운데 어느 것인지"]))[0].startswith("**후보**")
+
+
+@pytest.mark.parametrize("package", PACKAGES)
+def test_confirmed_answer_keeps_final_card(package):
+    view = import_module(f"{BASE}.{package}.view.result_view")
+    answered = rated_result(facts=["말린 것이다"], unknown_facts=UNKNOWN_ONLY)
+    ruled = rated_result(facts=[], unknown_facts=UNKNOWN_ONLY)
+    ruled["hs_candidates"][0]["grade"] = "A"
+    picked = rated_result(facts=[], unknown_facts=UNKNOWN_ONLY) | {"national_picks": {"071239": "0712391090"}}
+
+    for result in (answered, ruled, picked, rated_result()):
+        assert view.final_lines(result)[0].startswith("✓ **좁힌 번호: 0712.39-1090")
+
+
+# ==============================================================
+# ③ 무관한 말은 앞 후보·카드를 지우지 않고 안내만 덧붙임
+# ==============================================================
+def off_topic_app(module: str):
+    from importlib import import_module
+    from time import perf_counter
+
+    import streamlit as st
+
+    view = import_module(module)
+
+    if "result" not in st.session_state:
+        st.session_state["result"] = {
+            "question": "말린 버섯", "status": "ANSWERED", "seconds": 1.0, "answer": "후보는 0712.39입니다.", "choices": {"facts": []},
+            "documents": [], "gaps": [], "notices": [], "problems": [], "restrictions": [], "steps": [],
+            "hs_candidates": [{"hs6": "071239", "name": "건조한 채소", "component": "버섯", "grade": "C", "basis": "", "reason": ""}]}
+        st.session_state["turns"] = [{"role": "user", "text": "말린 버섯"}, {"role": "assistant", "text": "후보는 0712.39입니다."}]
+        st.session_state["free_abc"] = "오늘 서울 날씨 어때?"
+        request = view.QuestionRequest(question="말린 버섯", search_only=False, started=perf_counter(), choices={"facts": []},
+                                       note="오늘 서울 날씨 어때?")
+        view.save_result(request, {"status": "WITHHELD", "withheld_reason": "out_of_scope", "answer": "답하지 않습니다."})
+        st.session_state["used"] = view.followups_used()
+    view.show_saved_result()
+
+
+@pytest.mark.parametrize("package", PACKAGES)
+def test_off_topic_keeps_previous_candidates(package):
+    app = AppTest.from_function(off_topic_app, args=(f"{BASE}.{package}.view.result_view",), default_timeout=60).run()
+
+    assert not app.exception
+    assert app.session_state["result"]["hs_candidates"][0]["hs6"] == "071239"
+    assert app.session_state["used"] == 0 and app.session_state["free_abc"] == ""
+    assert app.session_state["turns"][-2]["text"] == "오늘 서울 날씨 어때?"
+    assert any("관련 없는 말" in item.value for item in app.warning)
+    assert any("후보는 0712.39입니다." in item.value for item in app.info)
