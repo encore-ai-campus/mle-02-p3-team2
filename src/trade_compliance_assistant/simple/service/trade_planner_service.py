@@ -93,6 +93,10 @@ class TradePlannerService:
 
         if not analysis.in_scope:                                                                                   # 무역 규제 업무 범위를 벗어나면 검색 계획을 생성하지 않음
             return planned | {"gaps": [OUT_OF_SCOPE_GAP]}                                                           # dict 합집합으로 공유 결과를 복사하고 미실행 사유를 덧붙임
+
+        if analysis.procedure:                                                                                      # 물품 없는 FTA·관세 절차 질문은 검색·세율 조회 계획을 세우지 않음
+            return planned                                                                                          # Supervisor가 고정 절차 안내로 종료
+
         requested = analysis.importers[:MAX_COUNTRIES]                                                              # 분석 결과의 수입 영역 가운데 조회 상한까지만 선택
         restricted: dict[str, DataRestriction] = (self.search.restrictions(requested, reference["evaluated_date"])  # 관세 질문에 한해 기준일별 사용 제한을 Repository 결과로 확인
                                                   if "tariff" in analysis.topics and requested else {})             # 요청 영역이 있을 때만 조회하고 나머지는 빈 dict 사용

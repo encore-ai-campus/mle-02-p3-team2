@@ -30,6 +30,9 @@ TOPIC_WORDS = {"classification": ("분류", "사례", "세번", "HS", "품목번
 HS_PATTERN = re.compile(r"(?<![\d.])\d{4}(?:[.\-]?\d{2}){0,3}(?![\d])")                                                          # 점·하이픈이 있거나 없는 HS 번호 후보를 문장에서 찾음
 ANSWER_BLOCKS = re.compile(r"\n\n\[(?:사용자가 답한 사실|이번 차례)\]\n")                                                                    # 질문 뒤에 붙는 사용자 답 묶음의 제목 (규정 단계가 붙임)
 ENTRY_PATTERN = re.compile(r"연번\s*(\d{1,3})")                                                                                    # 질문이 직접 지정한 결정 고시 연번 추출 패턴
+EXPORT_WORDS = re.compile(r"수출(?!자|업자|업체|회사|국)|보내|보낼")                                                                           # 한국에서 나가는 물품을 묻는 표현 (원산지증명서를 내는 수출자는 제외)
+GENERIC_GOODS = re.compile(r"(?:미국산?|한국|한미|FTA|협정|세율|관세|적용|대상|특정|일반|모든|어떤|외국산?|해외|수입하?|하는|할|되지|않은|에서|으로|의|을|를"
+                           r"|물품|제품|상품|물건|품목|화물|품|[\s·,()])*")                                                                   # 무엇인지 알 수 없는 말로만 된 물품 이름
 # 기준일 표기는 'YYYY년 M월 D일'·'YYYY-MM-DD'·'YYYY/MM/DD' 만 인정한다. 점 표기(2008.10.20)는 HS 번호와 구분되지 않아 제외한다.
 DATE_PATTERN = re.compile(r"(?<!\d)((?:19|20)\d{2})(?:\s*년\s*(\d{1,2})\s*월\s*(\d{1,2})\s*일|[-/](\d{1,2})[-/](\d{1,2}))(?!\d)")   # 질문에서 지원하는 달력 날짜만 추출하며 점 표기는 제외
 CURRENT_WORDS = ("현재", "지금", "오늘", "현행", "요즘")                                                                                   # 현재성 질문 여부를 가려낼 표현 목록
@@ -59,6 +62,9 @@ ANALYSIS_PROMPT = """품목분류·관세 업무 질문을 분석하세요. 질�
   packaging_quote: packaging 을 정한 근거인 질문 원문 문구를 한 글자도 바꾸지 말고 그대로 적으세요. 없으면 빈 문자열.
   direct_sale: 재포장 없이 최종 사용자에게 그대로 판매하는 형태라고 적혀 있으면 yes, 아니라고 적혀 있으면 no, 없으면 not_stated. direct_sale_quote: 그 근거 원문 문구.
   common_purpose: 구성품이 함께 쓰이는 용도·활동이 질문에 적혀 있으면 그 원문 문구, 없으면 빈 문자열.
+- procedure: 어떤 물품인지 말하지 않고 FTA 세율을 받는 법, 원산지 증명에 필요한 것, 관세를 합법적으로 줄이는 법처럼 FTA·관세 절차만 물으면 true (이때 in_scope 도 true).
+  "미국산 물품", "수입품", "제품"처럼 무엇인지 알 수 없는 말은 물품 이름이 아닙니다. goods 와 components 를 비워 두세요.
+  물품 이름이나 설명이 질문이나 뒤에 붙은 사용자 답에 하나라도 있으면 false (예: "미국산 이어폰 수입할 때 한미 FTA 세율"). 수출 절차 질문도 false.
 - topics: classification(어떤 번호로 분류하는지·분류 사례), rule(통칙·부의 주·류의 주 같은 해석 규정), tariff(관세율)
 
 관세 영역 목록: {territories}"""                                                                                                       # 질문 분석 모델에 전달할 구조화 추출 기준
@@ -120,9 +126,23 @@ class QuestionAnalysis(BaseModel):
     unsupported_countries: list[str] = Field(default_factory=list, description="목록에 없는 수입국 이름")                                  # 시스템 기준 목록과 연결되지 않은 국가 이름
     topics: list[Topic] = Field(default_factory=list, description="묻는 주제")                                                       # Planner의 검색·관세 조회 계획을 고르는 주제 목록
     entry_numbers: list[int] = Field(default_factory=list, description="질문에 적힌 고시 연번")                                           # 고시 연번으로 Graph 시작점을 지정할 때 쓰는 값
+    procedure: bool = Field(default=False, description="물품 없는 FTA·관세 절차 질문")                                                     # 참이면 분류·세율 조회 없이 고정 절차 안내로 답함
     question_kind: Literal["product", "concept"] = Field(default="product", description="물품 질문 또는 개념 질문")                        # 물품별 번호 선택이 필요한지 규정 원칙 질문인지 구분
     compare_targets: list[str] = Field(default_factory=list, description="비교 대상 물품")                                             # 비교 대상별로 검색 결과와 근거 연결을 분리
     presentation: Presentation = Field(default_factory=Presentation, description="질문에 적힌 포장·결합 사실")                              # 질문 원문 문구로 확인된 사실만 남는다(없으면 not_stated)
+
+
+# ==============================================================
+# 모델이 물품 없는 FTA·관세 절차 질문이라고 본 것을 코드로 다시 확인 (2026-12-23 사용자 결정)
+# 물품 이름·HS 번호·고시 연번이 하나라도 있거나 수출 질문이면 아니라고 보고 원래 분류 흐름으로 보냅니다.
+#   입력: 원문 대조를 마친 분석 결과, 질문 전체(뒤에 붙은 사용자 답 포함). 반환: 절차 안내로 답할지
+# ==============================================================
+def procedure_only(result: QuestionAnalysis, question: str) -> bool:
+    if not result.procedure or result.hs_codes or result.entry_numbers or result.unsupported_countries:
+        return False
+    if EXPORT_WORDS.search(question) or not set(result.importers) <= {"KOR", "USA"}:                                             # 한미 FTA 의 미국을 수입국으로 잘못 뽑아도 안내함
+        return False
+    return all(GENERIC_GOODS.fullmatch(name) for name in [result.goods, *result.components, *result.compare_targets])            # 남은 이름이 모두 "미국산 물품" 같은 말뿐인지
 
 
 # ==============================================================
@@ -317,7 +337,7 @@ class QuestionAnalysisService:
         asked = [re.sub(r"\D", "", code) for code in result.hs_codes]                                                            # 모델이 반환한 코드를 숫자만 남긴 비교 형태로 변환
         kept = [code for code in asked if 4 <= len(code) <= 10 and code in digits]                                               # 모델이 뽑은 번호 중 질문 원문에서도 확인 가능한 번호만 남김
         written = [code for code in codes_in_question(own) if len(code) >= 6]                                                    # 코드 규칙이 찾은 원문 번호를 모델 결과와 합치기 위한 별도 목록
-        return result.model_copy(update={                                                                                        # Pydantic 객체를 복사하면서 정리된 필드만 교체
+        checked: QuestionAnalysis = result.model_copy(update={                                                                   # Pydantic 객체를 복사하면서 정리된 필드만 교체
             "hs_codes": list(dict.fromkeys(kept + written)),                                                                     # 모델 결과와 원문 추출 번호를 합치고 중복은 첫 등장 기준으로 제거
             "importers": default_importers([code for code in dict.fromkeys(result.importers) if code in self.territories],       # 허용 영역 사전에 존재하는 국가 코드만 보존
                                            result.unsupported_countries, question),                                              # 적힌 수입국이 없으면 한국
@@ -328,6 +348,7 @@ class QuestionAnalysisService:
             "entry_numbers": [int(value) for value in dict.fromkeys(ENTRY_PATTERN.findall(question))],                           # 원문에서 찾은 고시 연번을 중복 제거 후 정수 목록으로 변환
             "presentation": verify_presentation(result.presentation, question),                                                  # 질문에 실제로 적힌 문구가 있는 사실만 인정
         })
+        return checked.model_copy(update={"procedure": procedure_only(checked, question)})                                       # 절차 질문 여부는 정리된 물품·번호로 다시 확인
 
     # ==============================================================
     # 모델을 사용할 수 없을 때 질문에 적힌 관세 영역·주제·번호로 기초 분석을 구성

@@ -120,11 +120,12 @@ class TradePlannerService:
         if len(analysis.compare_targets) > 1:                                                                             # 비교 대상마다 HS 후보를 고른다
             analysis = analysis.model_copy(update={"components": analysis.compare_targets})                               # Pydantic 원본을 유지하며 비교 대상 목록을 후보 선택 구성품으로 반영
         requested = analysis.importers[:MAX_COUNTRIES]                                                                    # 확인할 수입 영역 수를 검색 Service의 설정 상한으로 제한
-        self.search.prepare(requested if (analysis.in_scope and "tariff" in analysis.topics and requested) else [])       # 묶음 A: 정책 + 요청 영역의 관세율 원천을 한 번에 읽는다. 조회에 실패하면 여기서 중단한다
+        searchable: bool = analysis.in_scope and not analysis.procedure                                                   # 범위 밖 질문과 물품 없는 절차 질문은 검색·세율 조회를 하지 않음
+        self.search.prepare(requested if (searchable and "tariff" in analysis.topics and requested) else [])              # 묶음 A: 정책 + 요청 영역의 관세율 원천을 한 번에 읽는다. 조회에 실패하면 여기서 중단한다
         restricted: dict[str, DataRestriction] = {}                                                                       # 제한 대상이 없는 경우에도 결과 자료형을 dict로 유지
-        if analysis.in_scope and "tariff" in analysis.topics and requested:                                               # 업무 범위 안이며 관세 주제가 실제 있을 때만 영역별 정책 확인
+        if searchable and "tariff" in analysis.topics and requested:                                                      # 업무 범위 안이며 관세 주제가 실제 있을 때만 영역별 정책 확인
             restricted = self.search.restrictions(requested, reference["evaluated_date"])                                 # 요청 기준일에서 관세 데이터 사용이 제한되는 영역을 확인
-        plan = make_plan(question, analysis, bool(restricted)) if analysis.in_scope else None                             # 실행 계획(범위 밖이면 None)
+        plan = make_plan(question, analysis, bool(restricted)) if searchable else None                                    # 실행 계획(범위 밖이거나 절차 안내면 None)
 
         if plan is not None:
             plan["direct_tariff"] = bool(from_l1 and plan["tariff"] and not (                                             # L1 분석이면서 검색·후보 선택·제한·비교·그래프 없이 관세율 조회만 하는 계획
