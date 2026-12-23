@@ -853,9 +853,9 @@ def national_options(result: ScreenResult, hs6: str) -> dict[str, str]:
                                                       if doc.get("kind") == "tariff" and doc["id"] == f"TARIFF:KOR:{hs6}"
                                                       for rate in all_tariff_rates(doc)])                                            # 고른 번호로 거르기 전의 세율 전체
     noticed: tuple[str, dict] | None = notice_national(result, hs6)                                                         # 고시가 정한 10자리 (없으면 None)
-    rows: list[dict] = sorted(national_list(result, hs6),                                                  # "기타"는 앞의 번호에 해당하지 않을 때라 맨 뒤
-                              key=lambda row: (bool(GENERIC_NAME.match(row["name"] or "")),
-                                               noticed is None or row["code"] != noticed[0]))              # 그 안에서는 고시가 정한 번호를 앞으로
+    rows: list[dict] = sorted(national_list(result, hs6),                                                  # 고시가 정한 번호는 "기타"여도 맨 앞
+                              key=lambda row: (noticed is None or row["code"] != noticed[0],
+                                               bool(GENERIC_NAME.match(row["name"] or ""))))               # 고시 번호가 없으면 "기타"는 맨 뒤
     options: dict[str, str] = {}                                                                                            # {10자리: 보기 글} (지역 변수)
     for row in rows:                                                                                                        # 10자리마다
         name: str = row["name"] or "이름 없음"                                                                                  # 현재 판본 품명
