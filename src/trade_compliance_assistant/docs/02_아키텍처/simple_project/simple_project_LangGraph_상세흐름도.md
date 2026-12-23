@@ -46,7 +46,7 @@ flowchart TD
     D0 -->|"예"| W0["끝내기로 결정: 보류<br/>반복 한도 초과"]
     D0 -->|"아니요"| D1{"처음 들어온 질문인가?<br/>(질문 분석 전)"}
     D1 -->|"예: 분석부터"| P1
-    D1 -->|"아니요: 이미 분석함"| D2
+    D1 -->|"아니요: 이미 분석함"| DP
     subgraph PLN["planner: 질문 분석·실행 계획"]
         P1["[코드] 'HS 코드 + 관세율' 형식의 간단한 질문인지 확인"]
         P2["[LLM] 질문 분석<br/>LLM 실패 시 [코드] 규칙으로 분석"]
@@ -56,7 +56,9 @@ flowchart TD
         P1 -->|"예 (분석 LLM 생략)"| P3
         P3 --> P4
     end
-    P4 --> D2{"무역·관세 질문인가?"}
+    P4 --> DP{"물품 없이 FTA·관세<br/>절차만 묻나?"}
+    DP -->|"예: 근거 검증 없이"| WP["끝내기로 결정: 답변 완료<br/>고정 절차 안내 + 물품 묻기<br/>확인 필요 배지"]
+    DP -->|"아니요"| D2{"무역·관세 질문인가?"}
     D2 -->|"아니요"| W1["끝내기로 결정: 보류<br/>업무 범위 밖"]
     D2 -->|"예"| D3{"사례·규정 검색이 필요한데<br/>아직 안 했나?"}
     D3 -->|"예"| R1
@@ -131,6 +133,7 @@ flowchart TD
     VR -->|"검증 불가 · 조회 오류 · 두 번째 실패"| W7["끝내기로 결정: 보류"]
     W0 --> O0
     W1 --> O0
+    WP --> O0
     W2 --> O0
     W3 --> O0
     W4 --> O0
@@ -149,7 +152,7 @@ flowchart TD
     classDef guard fill:#ffd6d6,stroke:#d86a6a,color:#4a1212
     classDef note fill:#ffffff,stroke:#b8b8b8,stroke-dasharray:4 3,color:#333333
     class S,XI1,XI2,XI3,XE1,XE2,XE3,Q1,Q2,Q3,Q4 ctrl
-    class D0,D1,D2,D3,DR,D4,D5,D6,P1,P2,P3,P4,RP,A0,W0,W1,W2,W3,W4,W5,W6,W7,VR sup
+    class D0,DP,WP,D1,D2,D3,DR,D4,D5,D6,P1,P2,P3,P4,RP,A0,W0,W1,W2,W3,W4,W5,W6,W7,VR sup
     class R1,R2,R3,R4,R5,R6,U0,U1,U2,U5,U6,U7,T1,T2,T3,A2,A3,A4 agent
     class I1,I2,A1,V1,V2,O0,O1 guard
     class N0 note

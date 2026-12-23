@@ -303,6 +303,18 @@ def render_grade_line(badge: str, ruling: bool = True, candidates: list[HsCandid
 
 
 # ==============================================================
+# 물품 없는 FTA·관세 절차 질문의 화면: 고정 안내문 → 자료 출처 → '확인 필요' 배지
+# 물품을 말하면 맨 아래 입력창의 말이 사실로 붙어 원래 분류 흐름으로 이어집니다.
+# ==============================================================
+def render_procedure(result: ScreenResult) -> None:
+    st.info(result["answer"], title="절차 안내")                                                                                # 결론 자리에 고정 안내문
+    for notice in result.get("notices") or []:                                                                              # 자료 출처 이름·주소
+        st.caption(notice)
+    st.markdown(f":{GRADE_COLORS['보류']}-badge[{GRADE_LABELS['보류']}] :small[:gray[일반 안내예요. 물품마다 적용 여부와 세율이 달라요.]]")          # 확정처럼 보이지 않게
+    st.caption(f"실행 시간 {result['seconds']:.1f}초")
+
+
+# ==============================================================
 # 저장된 실행 dict를 대화 말풍선 안에 표시: 핵심 결론 → 후보 요약 → 갈림 질문 → (자세히 보기) 나머지
 # 정상 응답은 따로 알리지 않는다. 차단 또는 범위 밖이면 후보·근거를 그리기 전에 반환한다.
 # ==============================================================
@@ -317,6 +329,10 @@ def render_result(result: ScreenResult) -> None:
     if result.get("off_topic"):                                                                                             # 이번 말은 답하지 않고 앞 결과를 다시 보임
         st.warning(OFF_TOPIC_NOTE)
     status = result["status"]                                                                                               # Controller가 결정한 답변·검색·보류 상태
+
+    if status == "ANSWERED" and (result.get("analysis") or {}).get("procedure"):                                            # 물품 없는 FTA·관세 절차 질문
+        render_procedure(result)
+        return                                                                                                              # 후보·세율·근거가 없으므로 안내만 보임
     reason = result.get("blocked_reason") or result.get("withheld_reason")                                                  # 차단 사유가 없으면 보류 사유를 화면 설명에 사용
     label = STATUS_LABELS[status] + (f" · 사유: {REASON_LABELS.get(reason, reason)}" if reason else "")                       # 등록된 사유는 한글화하고 새 사유 코드는 그대로
 
