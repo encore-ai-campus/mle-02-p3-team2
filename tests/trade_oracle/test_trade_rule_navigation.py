@@ -828,6 +828,7 @@ typed = rv.followup_request()
 if typed:
     st.session_state["sent"] = {{"choices": typed.choices, "note": typed.note}}
 rv.show_saved_result()
+rv.render_followup_input()
 '''
 
 
@@ -1476,7 +1477,7 @@ def test_conclusion_rates_one_line_per_national_code():
     codes = [("8519811000", "3%", "5%"), ("8519819010", "8%", "13%"), ("8519819090", "8%", "13%")]
     result["documents"][0]["rates"] = [dict(kor_rate(kind, f"종가 {value}"), national_code=code)
                                        for code, basic, wto in codes for kind, value in (("A", basic), ("C", wto))]
-    assert view.conclusion_rate_line(result) == ("관세율(한국 수입, 2026-12-18 기준)\n"
+    assert view.conclusion_rate_line(result) == ("관세율(한국 수입 기준, 조회일 2026-12-18)\n"
                                                  "- 반도체 매체를 이용하는 기기(8519.81): 10자리 번호마다 달라요\n"
                                                  "    - 8519.81-1000: 기본세율 3% · WTO협정세율 5%\n"
                                                  "    - 8519.81-9010: 기본세율 8% · WTO협정세율 13%\n"
@@ -1521,12 +1522,12 @@ def test_candidate_table_shows_plain_rates_and_other_kinds(project, tmp_path):
     if project in SCREENS:                                                                           # 10자리 번호 전체(끝 4자리만 쓰면 -1000 이 세율처럼 읽힘)
         assert view.plain_rate(two, "A") == "8519.81-1000: 8% · 8519.81-2000: 6.5%"
         assert view.national_names([dict(two[0], national_name="귀리로 만든 것"), two[1]]) == "8519.81-1000 귀리로 만든 것 · 8519.81-2000 그 밖의 것"
-        assert view.conclusion_rate_line(result) == ("관세율(한국 수입, 2026-12-18 기준)\n"
+        assert view.conclusion_rate_line(result) == ("관세율(한국 수입 기준, 조회일 2026-12-18)\n"
                                                      "- 반도체 매체를 이용하는 기기(8519.81): 기본세율 8% · WTO협정세율 0%")
     else:
         assert view.plain_rate(two, "A") == "-1000 8% · -2000 6.5%"                                          # 10자리 세번마다 끝 4자리와 함께
         assert view.national_names([dict(two[0], national_name="귀리로 만든 것"), two[1]]) == "-1000 귀리로 만든 것 · -2000 그 밖의 것"
-        assert view.conclusion_rate_line(result) == ("관세율(한국 수입, 2026-12-18 기준): 반도체 매체를 이용하는 기기(8519.81) 기본세율 8% · WTO협정세율 0%")
+        assert view.conclusion_rate_line(result) == ("관세율(한국 수입 기준, 조회일 2026-12-18): 반도체 매체를 이용하는 기기(8519.81) 기본세율 8% · WTO협정세율 0%")
     assert view.other_rate_kinds(rates) == ["FTA 협정세율 2종 · 원산지 증명이 있어야 적용", "할당관세 · 기간·물량 한정"]               # 선택 세율·북한산은 뺌
 
     script = tmp_path / "rates.py"
@@ -1563,7 +1564,8 @@ def test_requirement_line_says_found_none_or_unknown(tmp_path, package):
     view = importlib.import_module(f"{BASE}.{package}.view.result_view")
     items = requirement_items()
     assert view.requirement_summary({"checked": 2, "items": items}) == \
-        "수입 요건 있음 · 전기용품 및 생활용품 안전관리법(한국제품안전관리원) · 전파법(국립전파연구원)"
+        ("수입 요건 2개 · 전기용품 및 생활용품 안전관리법 「안전확인신고증명서」(한국제품안전관리원)"
+         " · 전파법 「적합성평가확인서」(국립전파연구원)")
     assert view.requirement_summary({"checked": 3, "items": []}).startswith("수입 요건 없음 (DB 기준")
     assert view.requirement_summary({"checked": 0, "items": []}).startswith("확인 필요")
     assert view.requirement_summary(None).startswith("확인 필요")                                                # 조회 실패·자료 없음
@@ -1571,17 +1573,17 @@ def test_requirement_line_says_found_none_or_unknown(tmp_path, package):
     assert half.startswith("확인 필요") and "10자리 5개 중 2개만 조회함" in half
     assert view.requirement_summary({"checked": 2, "total": 5, "items": items}).endswith("(10자리 5개 중 2개만 조회함)")
     assert view.requirement_summary({"checked": 3, "total": 3, "items": []}).startswith("수입 요건 없음")      # 다 받았으면 없음
-    many = [dict(items[0], law_nm=f"법 {n}") for n in range(5)]
+    many = [dict(items[0], law_cd=f"{n}", law_nm=f"법 {n}") for n in range(5)]
     assert view.requirement_summary({"checked": 1, "items": many}).endswith("외 2개")
 
     result = rated_result() | {"requirements": {"851981": {"checked": 2, "items": items}, "852713": {"checked": 4, "items": []}}}
     assert view.requirement_lines(result) == [
-        "8519.81 수입 요건: 있음 · 전기용품 및 생활용품 안전관리법(한국제품안전관리원) · 전파법(국립전파연구원)",
+        "8519.81 수입 요건: 2개 · 전기용품 및 생활용품 안전관리법 「안전확인신고증명서」(한국제품안전관리원) · 전파법 「적합성평가확인서」(국립전파연구원)",
         "8527.13 수입 요건: 없음 (DB 기준, 세관장 확인 대상이 아님)"]
     script = tmp_path / "req.py"
     script.write_text(RESULT_APP.format(package=package, result=json.dumps(result, ensure_ascii=False)), encoding="utf-8")
     app = AppTest.from_file(str(script), default_timeout=30).run()
-    assert any(item.value.startswith("8519.81 수입 요건: 있음") for item in app.caption)
+    assert any(item.value.startswith("8519.81 수입 요건: 2개") for item in app.caption)
 
 
 @pytest.mark.parametrize("package", ["simple_project", "simple_project_graph"])
@@ -1943,7 +1945,7 @@ def test_ten_digit_question_lists_every_code_and_fills_the_blank():
     picked = result | {"national_picks": {"190420": "1904201000"}}                                            # 1904.20-1000 을 고름
     assert view.six_label(picked, "190420") == "1904.20-1000"
     assert view.plain_rate(view.korean_rates(picked, "190420"), "A") == "45%"
-    assert view.conclusion_rate_line(picked) == ("관세율(한국 수입, 2026-12-18 기준)\n"
+    assert view.conclusion_rate_line(picked) == ("관세율(한국 수입 기준, 조회일 2026-12-18)\n"
                                                  "- 볶지 않은 곡물 플레이크(1904.20-1000): 기본세율 45% · WTO협정세율 45%")
     assert view.ten_digit_names(picked, "190420") == ""
     unknown = result | {"national_picks": {"190420": view.NATIONAL_UNKNOWN}}                                  # 잘 모르겠음이면 빈칸 그대로
@@ -2002,9 +2004,9 @@ def test_ten_digit_box_waits_for_open_questions_then_final_card(tmp_path):
     picked = result | {"national_picks": {"190420": "1904209000"}}
     assert view.final_lines(picked) == [
         "✓ **좁힌 번호: 1904.20-9000 기타**", "근거: :green[**\\[관세청 품목분류 고시\\]**] 연번 148 · 비슷한 물품",
-        "세율: 기본세율 5.4% · WTO협정세율 5.4%", "수입 요건: 없음 (DB 기준, 세관장 확인 대상이 아님)", f"다음 단계: {view.FINAL_NEXT}"]
+        "세율(한국 수입 기준): 기본세율 5.4% · WTO협정세율 5.4%", "수입 요건: 없음 (DB 기준, 세관장 확인 대상이 아님)", f"다음 단계: {view.FINAL_NEXT}"]
     other = result | {"national_picks": {"190420": "1904201000"}}
-    assert view.final_lines(other)[3] == "수입 요건: 있음 · 식품위생법(식약처)"                                       # 고른 10자리의 요건 줄만
+    assert view.final_lines(other)[3] == "수입 요건: 1개 · 식품위생법(식약처)"                                       # 고른 10자리의 요건 줄만
     single = result | {"national_codes": {"190420": result["national_codes"]["190420"][:1]}}                    # 세번이 하나면 바로 카드
     assert view.final_lines(single)[0] == "✓ **좁힌 번호: 1904.20-1000 볶지 않은 곡물 플레이크를 주로 한 것**"
 
