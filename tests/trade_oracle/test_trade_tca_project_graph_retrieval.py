@@ -233,7 +233,7 @@ def test_traversals_match_oracle(graph, cursor):
 
 
 # ==============================================================
-# 국가·기간 안내: 한국 정상, 미국·대만 정책 제한, 영국 자료 미확보, 그 밖의 국가 지원 대상 아님, 2027 기간 밖
+# 국가·기간 안내: 한국 정상, 미국·대만 정책 제한, 목록에 없는 나라도 같은 안내, 2027 기간 밖
 # ==============================================================
 @needs_db
 def test_country_and_period_guidance(graph, cursor):
@@ -249,14 +249,13 @@ def test_country_and_period_guidance(graph, cursor):
 
     restricted = search.restrictions(["KOR", "USA", "TWN"], AS_OF)
     assert set(restricted) == {"USA", "TWN"} and all(item["reason"] == "NOT_USE" for item in restricted.values())     # 정책 제한
-    assert all("조회 결과가 없는 것이 아니라" in item["message"] for item in restricted.values())                      # 자료 없음과 다름을 명시
+    assert all("세율은 다루지 않아요" in item["message"] for item in restricted.values())                      # 한국 수입 세율만 다룬다는 안내
     documents, gaps = search.tariffs(analysis, [], AS_OF, restricted)
     assert [doc["id"] for doc in documents] == ["TARIFF:KOR:330499"] and gaps == []                                   # 한국만 조회된다
 
     unsupported = QuestionAnalysis(hs_codes=["330499"], importers=["KOR"], unsupported_countries=["영국", "독일"], topics=["tariff"])
     _, gaps = search.tariffs(unsupported, [], AS_OF, {})
-    assert any("영국" in gap and "자료를 확보하지 못" in gap and "관세가 없다는 뜻이 아닙니다" in gap for gap in gaps)       # 영국: 자료 미확보
-    assert any("독일" in gap and "지원 대상 국가가 아니" in gap for gap in gaps)                                          # 독일: 지원 대상 아님
+    assert "영국, 독일 세율은 다루지 않아요. 이 서비스는 한국 수입 세율만 다뤄요. 수출 물품은 HS 6자리까지만 참고해 주세요." in gaps
 
     future = search.restrictions(["KOR"], "20270101")
     assert future["KOR"]["reason"] == "NOT_SECURED" and "조회 기간 밖" in future["KOR"]["message"]                       # 2027 은 기간 밖

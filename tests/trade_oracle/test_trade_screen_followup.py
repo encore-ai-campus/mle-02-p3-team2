@@ -68,10 +68,10 @@ VNM_DOCUMENT = {"id": "TARIFF:VNM:071239", "kind": "tariff", "territory_name": "
 @pytest.mark.parametrize(("values", "expected"), [
     ({"analysis": asked(), "gaps": [NO_COUNTRY_GAP]}, "수입국이 적혀 있지 않아요"),
     ({"analysis": asked(), "gaps": [NO_COUNTRY_GAP], "question": "수출할 때 관세율은?"}, "이 서비스는 한국 수입 세율만 다뤄요"),
-    ({"analysis": asked(unsupported=["태국"])}, "태국의 관세율은 이 서비스에서 조회할 수 없어요"),
+    ({"analysis": asked(unsupported=["태국"])}, "태국 세율은 다루지 않아요. 이 서비스는 한국 수입 세율만 다뤄요."),
     ({"analysis": asked(["KOR"]), "restrictions": [{"territory": "KOR", "message": "x"}]}, "사용 제한이 있어요"),
     ({"analysis": asked(["KOR"]), "gaps": ["품목의 HS 코드를 특정하지 못해 관세율을 조회하지 않았습니다."]}, "품목번호가 확정되지 않았어요"),
-    ({"analysis": asked(["VNM"]), "documents": [VNM_DOCUMENT]}, "이 서비스는 한국 수입 세율만 다뤄요"),
+    ({"analysis": asked(["VNM"]), "documents": [VNM_DOCUMENT]}, "베트남 세율은 다루지 않아요. 이 서비스는 한국 수입 세율만 다뤄요"),
     ({"analysis": asked(["KOR"]), "gaps": ["한국의 HS 071239 현재 관세율 자료가 없습니다."]}, "현재 관세율 자료가 없어요"),
     ({"analysis": asked(["KOR"])}, "확인하지 못한 것을 살펴봐"),
 ])

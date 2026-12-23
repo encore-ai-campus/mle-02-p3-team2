@@ -26,7 +26,7 @@ from ..config import (ANSWER_MODEL, EMBEDDING_DIMENSION, EMBEDDING_MODEL, HS_NAM
                      MAX_HS_CODES, MAX_RULES, FUSED_TOP_K, RRF_C, RULE_TEXT_LIMIT, SEARCH_TOP_K)                           # 검색 집합 크기, 임베딩·관세 설정 및 RRF 상수
 from ..performance import add_embedding                                                                                    # 임베딩 호출 시간·토큰 누적
 from .data_usage_service import (CLSF_DECISION, HS_CODE, NO_DATA, RAG_PATH, RULE_DOC, DataUsagePolicy,
-                                 tariff_restriction)                                                                       # 용도별 사용 정책과 대상 데이터 종류 상수
+                                 foreign_rate_notice, tariff_restriction)                                                  # 용도별 사용 정책과 대상 데이터 종류 상수
 from .question_analysis_service import QuestionAnalysis, ask_structured                                                    # 검색 질의와 후보 생성에 필요한 질문 분석 스키마와 모델 호출
 from .trade_classification_service import judge                                                                            # 질문에 적힌 사실로 정한 판단 유형과 근거 통칙
 from .trade_rule_navigation_service import rule_path_text                                                                  # 후보 선택 입력에 붙일 규정 단계 문단
@@ -41,7 +41,6 @@ from ..repository.trade_repository import TradeRepository                       
 
 logger = logging.getLogger(__name__)                                                                                       # 색인 부재와 검색 상태를 모듈 로그로 전달
 
-UK_NAMES = ("영국", "uk", "u.k.", "gbr", "united kingdom", "great britain", "britain")                                       # 관세율 자료를 아직 확보하지 못한 영국의 표기 후보
 CASE_KIND = "CLASSIFICATION_DECISION"                                                                                      # Neo4j 청크에서 결정 사례만 찾을 자료 종류 코드
 RULE_KIND = "CLASSIFICATION_RULE"                                                                                          # Neo4j 청크에서 해석 규정만 찾을 자료 종류 코드
 TARGET_TOP_K = 2                                                                                                           # 비교 대상 하나가 후보로 가져오는 결정 수
@@ -285,16 +284,6 @@ class Corpus:
 
 CORPUS: dict[str, tuple[tuple, Corpus]] = {}                                                                               # {DB: ((정책 값, 만든 날짜), 검색 대상)}
 CORPUS_LOCK = threading.Lock()                                                                                             # 공유 색인의 생성·교체가 동시에 일어나지 않게 보호
-
-
-# ==============================================================
-# 지원 범위 밖 국가 안내: 영국은 자료 미확보, 그 밖의 국가는 지원 대상이 아님으로 구분
-# ==============================================================
-def unsupported_country_gap(name: str) -> str:
-
-    if name.strip().lower() in UK_NAMES:                                                                                   # 자료를 확보하지 못한 영국
-        return f"{name}(GBR)의 관세율은 아직 자료를 확보하지 못해 조회하지 않았습니다. 관세가 없다는 뜻이 아닙니다."
-    return f"{name}은(는) 이 서비스의 관세율 지원 대상 국가가 아니어서 조회하지 않았습니다."                                                             # 지원 대상 밖 국가
 
 
 # ==============================================================
@@ -641,7 +630,8 @@ class TradeSearchService:
                 restricted: dict[str, DataRestriction] | None = None,
                 picks: dict[str, str] | None = None) -> tuple[list[TariffDocument], list[str]]:
         as_of = as_of or today_text()                                                                                      # 기준일 미전달 시 한국 시간 기준 오늘 날짜를 적용
-        gaps: list[str] = [unsupported_country_gap(name) for name in analysis.unsupported_countries]                       # 현재 저장소가 지원하지 않는 국가별 누락 안내를 먼저 구성
+        gaps: list[str] = ([foreign_rate_notice(analysis.unsupported_countries)]                                           # 다른 나라 세율은 다루지 않는다는 안내를 먼저 구성
+                           if analysis.unsupported_countries else [])
 
         if analysis.hs_codes:                                                                                              # 사용자가 직접 적은 번호가 있으면 LLM 후보 대신 우선 사용
             targets = [(code[:6], code) for code in analysis.hs_codes if len(code) >= 6]                                   # 질문 명시 번호는 앞 여섯 자리 HS로 SQL 검색하되 원래 번호도 보존
@@ -676,6 +666,11 @@ class TradeSearchService:
                 if document := self.repository.tariff_document(territory, hs6, prefix, rates.get((territory, hs6), []),
                                                                    (picks or {}).get(hs6, "") if territory == "KOR" else ""):   # 조회 결과로 만든 문서를 저장하고 결과가 없으면 누락 사유를 추가
                     documents.append(document)                                                                             # 근거로 완성된 국가·HS 문서만 답변 근거에 추가
+                elif territory != "KOR":                                                                                   # 한국 밖 영역은 번호마다 되풀이하지 않고 한 번만 안내
+                    notice: str = foreign_rate_notice([self.repository.territories[territory]])
+
+                    if notice not in gaps:
+                        gaps.append(notice)
                 else:
                     gaps.append(f"{self.repository.territories[territory]}의 HS {hs6} 현재 관세율 자료가 없습니다.")                    # 정책 허용 후에도 세율 행이 없으면 검색 누락으로 안내
         return documents, gaps                                                                                             # 조회 근거와 국가별 누락 사유를 함께 반환

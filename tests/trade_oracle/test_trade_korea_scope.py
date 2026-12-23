@@ -13,6 +13,7 @@ import pytest
 BASE = "trade_compliance_assistant"
 ROOT = Path(__file__).resolve().parents[2] / "src" / "trade_compliance_assistant"
 PACKAGES = ("simple", "simple_graph", "simple_project", "simple_project_graph")
+ONLY_KOREA = "이 서비스는 한국 수입 세율만 다뤄요. 수출 물품은 HS 6자리까지만 참고해 주세요."
 CODES = ("A", "C", "F", "FUS1", "FCN1", "FRCCN1", "FID1")
 POLICY = SimpleNamespace(tariff_sources=lambda artifacts, day: (artifacts, None, []), allowed=lambda *args: [],
                          korean_tariff_as_of=lambda artifact: None, signature=())
@@ -57,26 +58,32 @@ def test_rate_kind_line_names_the_us_fta(package):
 
 
 @pytest.mark.parametrize("package", PACKAGES)
-@pytest.mark.parametrize(("values", "question"), [
-    ({"gaps": ["수입국이 지정되지 않아 관세율을 조회하지 않았습니다."]}, "수출할 때 관세율은?"),
-    ({"analysis": {"topics": ["tariff"], "importers": ["VNM"]}}, "베트남에 수출하면 관세율은?"),
+@pytest.mark.parametrize(("values", "question", "country"), [
+    ({"gaps": ["수입국이 지정되지 않아 관세율을 조회하지 않았습니다."]}, "수출할 때 관세율은?", ""),
+    ({"analysis": {"topics": ["tariff"], "importers": ["VNM"]}}, "베트남에 수출하면 관세율은?", ""),
+    ({"analysis": {"topics": ["tariff"], "importers": ["VNM"]}, "gaps": [f"베트남 세율은 다루지 않아요. {ONLY_KOREA}"]},
+     "베트남에 수출하면 관세율은?", "베트남"),
     ({"analysis": {"topics": ["tariff"], "importers": ["USA"]},
-      "restrictions": [{"territory": "USA", "message": "x"}]}, "미국에 보내면 관세율은?"),
+      "restrictions": [{"territory": "USA", "message": f"미합중국 세율은 다루지 않아요. {ONLY_KOREA}"}]}, "미국에 보내면 관세율은?", "미합중국"),
+    ({"analysis": {"topics": ["tariff"], "importers": [], "unsupported_countries": ["태국"]}}, "태국에 수출하면 관세율은?", "태국"),
+    ({"analysis": {"topics": ["tariff"], "importers": ["USA"], "unsupported_countries": ["태국"]},
+      "restrictions": [{"territory": "USA", "message": f"미합중국 세율은 다루지 않아요. {ONLY_KOREA}"}]},
+     "태국과 미국에 수출하면 관세율은?", "태국, 미합중국"),
 ])
-def test_export_question_says_only_korean_import_rates(package, values, question):
+def test_export_question_says_only_korean_import_rates(package, values, question, country):
     view = module(package, "view.result_view")
     result = {"analysis": {"topics": ["tariff"], "importers": []}, "question": question} | values
 
-    assert view.missing_rate_text(result) == ("세율을 조회하지 않았어요. 이 서비스는 한국 수입 세율만 다뤄요. "
-                                              "수출 물품은 HS 6자리까지만 참고해 주세요.")
+    assert view.missing_rate_text(result) == (f"{country} 세율은 다루지 않아요. " if country else "") + ONLY_KOREA
 
 
 @pytest.mark.parametrize("package", PACKAGES)
-def test_other_territory_restriction_message(package):
+@pytest.mark.parametrize("reason", ["NOT_USE", "NOT_SECURED"])
+def test_other_territory_restriction_message(package, reason):
     usage = module(package, "service.data_usage_service")
 
-    message = usage.tariff_restriction("미합중국", "USA", "NOT_USE", "20261223", ["2026"])["message"]
-    assert message == "미합중국의 관세율은 다루지 않습니다. 이 서비스는 한국 수입 관세율만 다룹니다."
+    message = usage.tariff_restriction("미합중국", "USA", reason, "20261223", ["2026"])["message"]
+    assert message == f"미합중국 세율은 다루지 않아요. {ONLY_KOREA}"
 
 
 @pytest.mark.parametrize("package", PACKAGES)
@@ -86,3 +93,15 @@ def test_screen_title_and_notice_state_korean_import(package):
 
     assert 'render_question_form("한국 수입 품목분류·관세율 (' in title
     assert "한국으로 수입하는 물품만 다루며 원산지는 따지지 않습니다. FTA 협정세율은 한미 FTA만 참고로 보여 줍니다(원산지 증명 필요)." in notice
+
+
+# ==============================================================
+# 누락 안내도 같은 문장: 목록에 없는 나라가 여럿이면 한 줄로 묶음 (수입국 코드가 없어 DB 조회 전에 끝나는 경로)
+# ==============================================================
+@pytest.mark.parametrize("package", PACKAGES)
+def test_tariff_gaps_use_the_same_notice(package):
+    analysis = module(package, "service.question_analysis_service").QuestionAnalysis(
+        topics=["tariff"], unsupported_countries=["태국", "영국"], hs_codes=["852351"])
+    tariffs = module(package, "service.trade_search_service").TradeSearchService.tariffs
+
+    assert tariffs(None, analysis, [], "20261223", {}) == ([], [f"태국, 영국 세율은 다루지 않아요. {ONLY_KOREA}"])
