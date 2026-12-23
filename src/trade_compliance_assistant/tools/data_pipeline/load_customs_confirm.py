@@ -14,13 +14,13 @@ SQL: database/oracle/trade_compliance_assistant/150(만들기)·151(검증)·152
   ... load_customs_confirm --apply-codes         -> 153 을 실행하고 COMMIT (있으면 건너뜀)
   ... load_customs_confirm --execute             -> 코드 추가, 기준·원천 파일 등록, 조회 기록·연결·근거 MERGE, 한 번에 COMMIT
   ... load_customs_confirm --verify              -> 151 검증 SQL 을 돌려 결과를 출력 (조회만)
-  같은 명령을 다시 돌려도 중복이 생기지 않는다 (논리 키로 MERGE, 기준은 업무 키로 찾고 없을 때만 FN_GET_BIZ_ID 로 채번).
+  같은 명령을 다시 돌려도 중복이 생기지 않는다 (PK 로 MERGE, 같은 값이면 쓰지 않는다. 기준은 업무 키로 찾고 없을 때만 FN_GET_BIZ_ID 로 채번).
 
 규칙
 - 번호마다 checks.csv 의 마지막 기록만 쓰고, 그 기록이 정상(OK)인 번호만 넣는다. ERROR 로 남은 번호는 다음 수집 뒤에 들어간다.
 - 요건 줄은 그 마지막 정상 조회 때 받은 줄만 쓴다. 근거 ROW_NO 는 items.jsonl 의 줄 번호(1부터), SHEET_NO 는 1.
 - HS 판본은 --edition(기본 HSK2026)의 TCA_HS_EDITION 행이다. TCA_HS_CD 에 없는 10자리 번호는 넣지 않고 건수·예시를 알린다.
-- 물리 PK 가 없으므로 논리 키 중복은 이 도구가 막는다. 원천에서 빠진 옛 연결은 지우지 않고(데이터 보존) 건수만 알린다.
+- PK 열(150)로 MERGE 하고 값이 다른 행만 갱신한다. 물리 FK 는 없어 부모 키는 이 도구가 맞춘다. 원천에서 빠진 옛 연결은 지우지 않고(데이터 보존) 건수만 알린다.
 - 쓰는 다른 테이블: TCA_CMN_CD(CFRM_LAW·CFRM_AGNC 코드 추가), TCA_SOURCE_ARTIFACT(items.jsonl 한 행). Neo4j 는 건드리지 않는다.
 - 비밀번호·접속 정보·API 키는 출력하지 않는다.
 """
@@ -52,7 +52,8 @@ NEW_OBJECTS = ("TCA_CSTM_CFRM", "TCA_CSTM_CFRM_LINK", "TCA_CSTM_CFRM_CHK", "TCA_
 RAW_KEYS = ("hs_raw", "start_raw", "law_cd_raw", "law_nm_raw", "agency_cd_raw", "agency_nm_raw", "doc_raw", "src_kind_raw")
 ALLOWED = {                                                                                           # 파일마다 실행을 허용하는 문장 시작 (그 밖의 문장이 있으면 멈춤)
     "ddl": (f"CREATE SEQUENCE {SCHEMA}.SEQ_TCA_CSTM_CFRM ", f"CREATE TABLE {SCHEMA}.TCA_CSTM_CFRM",
-            f"CREATE INDEX {SCHEMA}.IDX_TCA_CSTM_CFRM", f"COMMENT ON TABLE {SCHEMA}.TCA_CSTM_CFRM",
+            f"CREATE INDEX {SCHEMA}.IDX_TCA_CSTM_CFRM", f"ALTER TABLE {SCHEMA}.TCA_CSTM_CFRM",
+            f"COMMENT ON TABLE {SCHEMA}.TCA_CSTM_CFRM",
             f"COMMENT ON COLUMN {SCHEMA}.TCA_CSTM_CFRM"),
     "codes": (f"INSERT INTO {SCHEMA}.TCA_DATA_SOURCE ", f"INSERT INTO {SCHEMA}.TCA_SOURCE_TERMS ",
               f"INSERT INTO {SCHEMA}.TCA_CMN_CD_GRP ", f"INSERT INTO {SCHEMA}.TCA_CMN_CD "),
@@ -120,6 +121,8 @@ UPDATE {SCHEMA}.TCA_SOURCE_ARTIFACT
    SET CONTENT_HASH = :content_hash, BYTE_SIZE = :byte_size, COLLECTED_AT = TO_TIMESTAMP_TZ(:collected_at, '{TIMESTAMP_FORMAT}'),
        SOURCE_AS_OF = :source_as_of, UPDATE_DATE = SYSTIMESTAMP, UPDATE_USER_ID = :user_id
  WHERE SOURCE_ARTIFACT_ID = :artifact_id
+   AND (CONTENT_HASH <> :content_hash OR BYTE_SIZE <> :byte_size OR DECODE(SOURCE_AS_OF, :source_as_of, 0, 1) = 1
+        OR COLLECTED_AT <> TO_TIMESTAMP_TZ(:collected_at, '{TIMESTAMP_FORMAT}'))
 """
 HS_KEY_USING = ":kind TERRITORY_KIND_CD, :territory TERRITORY_ID, :edition HS_EDITION_ID, :hs_cd HS_CD"
 HS_KEY_ON = ("T.TERRITORY_KIND_CD = S.TERRITORY_KIND_CD AND T.TERRITORY_ID = S.TERRITORY_ID AND T.HS_EDITION_ID = S.HS_EDITION_ID "
@@ -130,6 +133,8 @@ USING (SELECT {HS_KEY_USING}, :imex_cd IMEX_CD FROM DUAL) S
    ON ({HS_KEY_ON} AND T.IMEX_CD = S.IMEX_CD)
 WHEN MATCHED THEN UPDATE SET T.DATA_SOURCE_ID = :source_id, T.CFRM_ROW_CNT = :row_cnt, T.RESULT_CD = :result_cd,
      T.CHECKED_AT = TO_TIMESTAMP_TZ(:checked_at, '{TIMESTAMP_FORMAT}'), T.UPDATE_DATE = SYSTIMESTAMP, T.UPDATE_USER_ID = :user_id
+     WHERE T.DATA_SOURCE_ID <> :source_id OR T.CFRM_ROW_CNT <> :row_cnt OR T.RESULT_CD <> :result_cd
+        OR T.CHECKED_AT <> TO_TIMESTAMP_TZ(:checked_at, '{TIMESTAMP_FORMAT}')
 WHEN NOT MATCHED THEN INSERT (TERRITORY_KIND_CD, TERRITORY_ID, HS_EDITION_ID, HS_CD, IMEX_CD, HS6_CD, DATA_SOURCE_ID, CFRM_ROW_CNT,
      RESULT_CD, CHECKED_AT, CREATE_USER_ID, UPDATE_USER_ID)
      VALUES (:kind, :territory, :edition, :hs_cd, :imex_cd, :hs6_cd, :source_id, :row_cnt, :result_cd,
@@ -141,6 +146,7 @@ USING (SELECT {HS_KEY_USING}, :cfrm_id CSTM_CFRM_ID, :start_date VALID_START_DAT
    ON ({HS_KEY_ON} AND T.CSTM_CFRM_ID = S.CSTM_CFRM_ID AND T.VALID_START_DATE = S.VALID_START_DATE)
 WHEN MATCHED THEN UPDATE SET T.COLLECTED_AT = TO_TIMESTAMP_TZ(:collected_at, '{TIMESTAMP_FORMAT}'), T.UPDATE_DATE = SYSTIMESTAMP,
      T.UPDATE_USER_ID = :user_id
+     WHERE T.COLLECTED_AT <> TO_TIMESTAMP_TZ(:collected_at, '{TIMESTAMP_FORMAT}')
 WHEN NOT MATCHED THEN INSERT (TERRITORY_KIND_CD, TERRITORY_ID, HS_EDITION_ID, HS_CD, CSTM_CFRM_ID, VALID_START_DATE, HS6_CD, COLLECTED_AT,
      CREATE_USER_ID, UPDATE_USER_ID)
      VALUES (:kind, :territory, :edition, :hs_cd, :cfrm_id, :start_date, :hs6_cd, TO_TIMESTAMP_TZ(:collected_at, '{TIMESTAMP_FORMAT}'),
@@ -156,6 +162,10 @@ WHEN MATCHED THEN UPDATE SET T.HS_CD_RAW = :hs_raw, T.VALID_START_DATE_RAW = :st
      T.CFRM_LAW_NM_RAW = :law_nm_raw, T.APRV_AGNC_CD_RAW = :agency_cd_raw, T.APRV_AGNC_NM_RAW = :agency_nm_raw,
      T.CFRM_DOC_NM_RAW = :doc_raw, T.SRC_KIND_CD_RAW = :src_kind_raw, T.COLLECTED_AT = TO_TIMESTAMP_TZ(:collected_at, '{TIMESTAMP_FORMAT}'),
      T.UPDATE_DATE = SYSTIMESTAMP, T.UPDATE_USER_ID = :user_id
+     WHERE DECODE(T.HS_CD_RAW, :hs_raw, 0, 1) = 1 OR DECODE(T.VALID_START_DATE_RAW, :start_raw, 0, 1) = 1 OR DECODE(T.CFRM_LAW_CD_RAW, :law_cd_raw, 0, 1) = 1
+        OR DECODE(T.CFRM_LAW_NM_RAW, :law_nm_raw, 0, 1) = 1 OR DECODE(T.APRV_AGNC_CD_RAW, :agency_cd_raw, 0, 1) = 1 OR DECODE(T.APRV_AGNC_NM_RAW, :agency_nm_raw, 0, 1) = 1
+        OR DECODE(T.CFRM_DOC_NM_RAW, :doc_raw, 0, 1) = 1 OR DECODE(T.SRC_KIND_CD_RAW, :src_kind_raw, 0, 1) = 1
+        OR T.COLLECTED_AT <> TO_TIMESTAMP_TZ(:collected_at, '{TIMESTAMP_FORMAT}')
 WHEN NOT MATCHED THEN INSERT (TERRITORY_KIND_CD, TERRITORY_ID, HS_EDITION_ID, HS_CD, CSTM_CFRM_ID, VALID_START_DATE, SOURCE_ARTIFACT_ID,
      SHEET_NO, ROW_NO, HS_CD_RAW, VALID_START_DATE_RAW, CFRM_LAW_CD_RAW, CFRM_LAW_NM_RAW, APRV_AGNC_CD_RAW, APRV_AGNC_NM_RAW,
      CFRM_DOC_NM_RAW, SRC_KIND_CD_RAW, COLLECTED_AT, CREATE_USER_ID, UPDATE_USER_ID)
@@ -354,9 +364,11 @@ def load(folder: Path, territory_code: str, edition_key: str, execute: bool) -> 
             artifact_id: str = found[0][0]
             cursor.execute(UPDATE_ARTIFACT, {key: artifact[key] for key in ("content_hash", "byte_size", "collected_at", "source_as_of")} |
                            {"artifact_id": artifact_id, "user_id": USER_ID})
+            artifact_written: int = cursor.rowcount
         else:
             artifact_id = cursor.execute(NEXT_ID_SQL, table_nm="TCA_SOURCE_ARTIFACT").fetchone()[0]
             cursor.execute(INSERT_ARTIFACT, artifact | {"artifact_id": artifact_id, "source_id": source_id, "user_id": USER_ID})
+            artifact_written = 1
 
         link_rows: dict[tuple, dict] = {}
         evd_rows: list[dict] = []
@@ -366,12 +378,16 @@ def load(folder: Path, territory_code: str, edition_key: str, execute: bool) -> 
             link_rows.setdefault(link_bk(row), link | {"hs6_cd": row["hs6_cd"]})
             evd_rows.append(link | {key: row[key] for key in (*RAW_KEYS, "row_no")} | {"artifact_id": artifact_id, "sheet_no": SHEET_NO})
         chk_rows = [{key: row[key] for key in ("hs_cd", "hs6_cd", "imex_cd", "row_cnt", "result_cd", "checked_at")} for row in checks]
+        written: list[int] = []                                                                       # 조회 기록·연결·근거 순서로 실제 넣거나 고친 행 수
         for statement, rows in ((MERGE_CHK, chk_rows), (MERGE_LINK, list(link_rows.values())), (MERGE_EVD, evd_rows)):
+            written.append(0)
             for start in range(0, len(rows), BATCH):
                 cursor.executemany(statement, binds(statement, rows[start:start + BATCH], common))
+                written[-1] += cursor.rowcount
         connection.commit()                                                                           # 코드·기준·원천 파일·조회 기록·연결·근거를 한 번에
         log(step="done", checks=len(chk_rows), cfrm_new=len(new_cfrm), links=len(link_rows), evd=len(evd_rows),
-            artifact_id=artifact_id, new_codes=len(new_codes))
+            artifact_id=artifact_id, new_codes=len(new_codes), checks_written=written[0], links_written=written[1], evd_written=written[2],
+            artifact_written=artifact_written)
         return plan
 
 

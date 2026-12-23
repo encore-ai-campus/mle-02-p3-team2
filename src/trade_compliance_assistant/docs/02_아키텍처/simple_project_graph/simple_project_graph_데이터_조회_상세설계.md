@@ -1469,7 +1469,7 @@ Cypher 파일에는 분리 방식 문장 두 개가 남아 있으나 **질문 �
 
 ### 3.5 화면 보조 조회 (2026-12-22 추가)
 
-> **2026-12-22 추가.** 답변이 끝난 뒤 컨트롤러가 화면에 보일 값을 따로 읽는 조회예요. LangGraph 노드 밖에서 돌고, 실패해도 답변은 그대로 둬요(빈 값 → 화면은 6자리 표기 유지·6자리 질문 없음·수입 요건 `확인 필요`). 네 패키지가 같은 화면을 쓰게 되면서 네 패키지에 모두 들어갔어요. 이 환경에서는 실제 DB 실행 기록이 없고 시험은 가짜 저장소로만 했어요. Neo4j 조회 문장은 실제 그래프에서 아직 확인하지 않았어요.
+> **2026-12-22 추가.** 답변이 끝난 뒤 컨트롤러가 화면에 보일 값을 따로 읽는 조회예요. LangGraph 노드 밖에서 돌고, 실패해도 답변은 그대로 둬요(빈 값 → 화면은 6자리 표기 유지·6자리 질문 없음·수입 요건 `확인 필요`). 네 패키지가 같은 화면을 쓰게 되면서 네 패키지에 모두 들어갔어요. 이 환경에서는 실제 DB 실행 기록이 없고 시험은 가짜 저장소로만 했어요. Neo4j 조회 문장 가운데 `select_customs_confirm` 만 2026-12-23 에 실제 그래프에서 확인했고, 나머지는 아직 확인하지 않았어요.
 
 #### 3.5.1 `select_national_codes`: HS 6자리 아래 한국 10자리 세번
 
@@ -1571,7 +1571,7 @@ ORDER BY hs6
 | 실행 순서 | 응답 조립 끝 (화면 보조, LangGraph 실행 뒤) |
 | 실행 시점·조건 | 결과 조립 때 후보 HS6 가 있을 때만. 차단·업무 범위 밖이면 건너뜀. 캐시 없음 |
 | 호출 클래스·메서드 | `TradeGraphController.build_result` → `customs_requirements` → `TradeRepository.customs_confirm` → `select("select_customs_confirm")` |
-| 조회 목적 | Oracle 의 `select_customs_confirm_checks`·`select_customs_confirm_items` 를 한 문장으로 해요. 2차 구조(`TCA_CSTM_CFRM_CHK`, `TCA_CSTM_CFRM_LINK` → `TCA_CSTM_CFRM`)를 같은 이름 라벨로 올린 노드를 읽어요 |
+| 조회 목적 | Oracle 의 `select_customs_confirm_checks`·`select_customs_confirm_items` 와 같은 값을 한 문장으로 읽어요. HS 10자리 노드의 조회 속성 `cfrm_import_*` 와 관계 `TCA_REQUIRES_CONFIRM` → `TCA_CSTM_CFRM` ([그래프 설계](../../03_데이터베이스/Neo4j_수입요건_그래프_설계.md)) |
 
 **입력 파라미터**
 
@@ -1579,33 +1579,46 @@ ORDER BY hs6
 |---|---|---|---|
 | `$hs6_codes` | 조회할 HS 6자리 | 중복 제거 | 문자열 목록 |
 | `$imex` | 수출입 구분 | 기본값 `"2"`(수입) | 문자 1자리 |
+| `$as_of_date` | 판본·연결의 유효 기준일 | `today_text()` | `YYYYMMDD` |
 
 **파라미터 Cypher 원문**
 
 <!-- query-source: cypher simple_project_graph select_customs_confirm -->
 ```cypher
 // name: select_customs_confirm
-// 세관장 확인 대상(수입 요건): HS 6자리로 정상 조회 기록 수와 요건. Oracle 2차 구조(TCA_CSTM_CFRM_CHK, TCA_CSTM_CFRM_LINK → TCA_CSTM_CFRM)를
-// 같은 이름 라벨과 연결 관계 TCA_CSTM_CFRM 으로 올린 노드를 읽는다. 법령·기관 이름은 기준 노드 속성(공통코드 이름을 올릴 때 붙임)
-// 노드는 Oracle 적재를 확인한 뒤 Neo4j 올리기 단계에서 만든다 (아직 없음, 그때 이 모양을 확정). 노드가 없으면 checked 0 → 화면은 "확인 필요"
+// 세관장 확인 대상(수입 요건)을 HS 6자리로 읽는다. HS 10자리 노드의 조회 속성 cfrm_import_* 와 관계 TCA_REQUIRES_CONFIRM → TCA_CSTM_CFRM
+// (적재: tools/data_pipeline/load_customs_confirm_graph.py, 설계: docs/03_데이터베이스/Neo4j_수입요건_그래프_설계.md).
+// Oracle 조회와 같은 기준: 기준일에 유효한 한국 HSK 판본과 연결, 같은 번호의 같은 법령·기관은 시작일이 가장 늦은 줄만, 번호·법령·기관 순.
+// total 은 그 6자리 아래 10자리 번호 수, checked 는 그중 정상 조회한 번호 수(0 이면 화면은 "확인 필요")
 UNWIND $hs6_codes AS hs6
-OPTIONAL MATCH (c:TCA_CSTM_CFRM_CHK) WHERE c.hs6_cd = hs6 AND c.imex_cd = $imex AND c.result_cd = 'OK'
-WITH hs6, count(c) AS checked
-OPTIONAL MATCH (l:TCA_CSTM_CFRM_LINK)-[:TCA_CSTM_CFRM]->(r:TCA_CSTM_CFRM) WHERE l.hs6_cd = hs6 AND r.imex_cd = $imex
-WITH hs6, checked, l, r ORDER BY l.hs_cd, r.cfrm_law_nm
-RETURN hs6, checked, collect(CASE WHEN l IS NULL THEN NULL ELSE {hs_cd: l.hs_cd, law_cd: r.cfrm_law_cd, law_nm: r.cfrm_law_nm,
-                                agency_cd: r.aprv_agnc_cd, agency_nm: r.aprv_agnc_nm, doc_nm: r.cfrm_doc_nm, start_date: l.valid_start_date} END) AS items
+OPTIONAL MATCH (:TCA_HS6 {hs6_code: hs6})<-[:TCA_IN_HS6]-(h:TCA_HS_CODE {level: 10})-[:TCA_IN_EDITION]->(e:TCA_HS_EDITION {scheme_cd: 'KOREAN_HSK'})
+WHERE coalesce(e.valid_start_date, '00000101') <= $as_of_date AND coalesce(e.valid_end_date, '99991231') >= $as_of_date
+WITH hs6, collect(h) AS all_codes
+WITH hs6, size(all_codes) AS total, [x IN all_codes WHERE $imex = '2' AND x.cfrm_import_result_cd = 'OK'] AS codes
+CALL (codes) {
+  UNWIND codes AS h
+  MATCH (h)-[q:TCA_REQUIRES_CONFIRM {imex_cd: $imex}]->(r:TCA_CSTM_CFRM)
+  WHERE q.valid_start_date <= $as_of_date AND q.valid_end_date >= $as_of_date
+  WITH h, q, r ORDER BY q.valid_start_date DESC
+  WITH h, r.cfrm_law_cd AS law_cd, r.aprv_agnc_cd AS agency_cd,
+       head(collect({hs_cd: h.hs_code, law_cd: r.cfrm_law_cd, law_nm: r.cfrm_law_nm, agency_cd: r.aprv_agnc_cd,
+                     agency_nm: r.aprv_agnc_nm, doc_nm: r.cfrm_doc_nm, start_date: q.valid_start_date})) AS item
+  WITH item ORDER BY item.hs_cd, item.law_nm, item.agency_nm
+  RETURN collect(item) AS items
+}
+RETURN hs6, size(codes) AS checked, total, items
 ```
 
 **반환 구조.** | 컬럼 | 한글 설명 |
 |---|---|
 | `hs6` | HS 6자리 |
-| `checked` | 정상 조회 기록 수 |
+| `checked` | 정상 조회한 10자리 번호 수 |
+| `total` | 그 6자리 아래 10자리 번호 수 |
 | `items` | 요건 줄 목록(`hs_cd, law_cd, law_nm, agency_cd, agency_nm, doc_nm, start_date`) |
 
-**실제 실행 결과.** 이 환경에서 실행한 기록은 없어요(시험은 가짜 저장소).
+**실제 실행 결과 (2026-12-23, 실제 Neo4j).** `851713` checked 1/1·요건 6줄, `854233` checked 4/4·0줄, `242400` checked 0/1(확인 필요). HS 6자리 5,613개 전체에서 `simple` 의 Oracle 조회와 화면 문구·요건 줄·순서가 같았어요.
 
-**다음 단계로 넘기는 값.** `{6자리: {checked, items}}`. **노드는 아직 Neo4j 에 올리지 않았어요**(Oracle 적재 확인 뒤 올리기 단계에서 모양 확정). 노드가 없으면 `checked` 0 이고 화면은 `확인 필요`.
+**다음 단계로 넘기는 값.** `{6자리: {checked, total, items}}`. `checked` 가 0 이면 화면은 `확인 필요`예요.
 
 ## 4. 실제 값을 넣은 실행 쿼리
 

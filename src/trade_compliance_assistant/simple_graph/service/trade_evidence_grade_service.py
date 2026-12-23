@@ -2,9 +2,9 @@
 
 판정 규칙은 docs/02_아키텍처/품목분류_근거등급_설계.md 4절을 따르며 DB·모델을 부르지 않는 순수 함수입니다.
 이 패키지(simple 계열)는 후보와 사례를 잇는 연번(entries)과 검증 Agent(verdict)가 없어 A 조건 A2·A8 을 확인할 수 없습니다.
-그래서 결정사례에서 나온 번호도 최대 B 이고, A 는 붙이지 않습니다.
-  B: 검색된 결정사례가 이 번호로 결정함 (같은 물품인지는 확인 안 됨)
-  C: 결정사례 없이 규정 단계(류·주·호 이름) 또는 품명 검색으로만 고른 번호
+그래서 관세청 품목분류 고시에서 나온 번호도 최대 B 이고, A 는 붙이지 않습니다.
+  B: 검색된 관세청 품목분류 고시가 이 번호로 결정함 (같은 물품인지는 확인 안 됨, 상태가 삭제인 고시는 빼요)
+  C: 관세청 품목분류 고시 없이 규정 단계(류·주·호 이름) 또는 품명 검색으로만 고른 번호
   보류: 사실 부족(NEED_INFO)이거나 후보가 없음
 """
 
@@ -21,7 +21,7 @@ GRADE_LABELS: dict[str, str] = {"A": "고시 일치", "B": "고시 유사", "C":
 GRADE_NOTES: dict[str, str] = {"A": "관세청이 같은 물품을 이 번호로 정한 고시가 있어요.",
                                "B": "비슷한 물품을 이 번호로 정한 고시가 있어요.",
                                "C": "관세율표 문구로 좁힌 번호예요. 같은 번호의 고시는 아직 없어요.",
-                               "보류": "검증이 막혀서 다시 봐야 해요."}                                  # 배지 아래 한 줄 설명
+                               "보류": "번호를 가를 사실이 부족하거나 권할 후보가 없어 다시 봐야 해요."}               # 배지 아래 한 줄 설명
 GRADE_COLORS: dict[str, str] = {"A": "green", "B": "blue", "C": "gray", "보류": "orange"}    # 배지 색
 ADVANCE_RULING = "이 결과는 후보이며 확정 분류가 아닙니다. 분류를 확정하려면 관세청 품목분류 사전심사(관세법 제86조)를 받으세요."        # 모든 답변에 붙는 안내
 
@@ -31,10 +31,11 @@ ADVANCE_RULING = "이 결과는 후보이며 확정 분류가 아닙니다. 분�
 # ==============================================================
 def candidate_grade(candidate: HsCandidate, cases: list[CaseDocument], judgment: ClassificationJudgment) -> tuple[Grade, str]:
     entries: list[int] = [case["decision"]["entry_no"] for case in cases
-                          if candidate["hs6"] in case["decision"]["decided_hs6"]]          # 이 번호로 결정한 검색 사례
+                          if candidate["hs6"] in case["decision"]["decided_hs6"]
+                          and case["decision"].get("status") != "삭제"]                      # 이 번호로 결정한 검색 사례
 
     if entries:                                                                            # 결정사례에서 나온 번호
-        reason = f"비슷한 결정사례(연번 {', '.join(map(str, entries))})가 이 번호로 결정했습니다. 같은 물품인지는 확인되지 않았습니다."
+        reason = f"비슷한 관세청 품목분류 고시(연번 {', '.join(map(str, entries))})가 이 번호로 결정했습니다. 같은 물품인지는 확인되지 않았습니다."
 
         if judgment["stance"] != "DETERMINED":                                             # 조건부·사실 부족
             reason += " 포장·판매 형태 같은 사실에 따라 번호가 달라질 수 있습니다."

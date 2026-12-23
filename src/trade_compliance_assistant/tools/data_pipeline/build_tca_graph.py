@@ -42,7 +42,6 @@ CHUNK_BATCH_SIZE = 100                                                          
 AUDIT_PREFIXES = ("CREATE_", "UPDATE_")                                                                      # 그래프에 싣지 않는 감사 컬럼 접두사
 DROP_COLUMNS = {"STORAGE_URI"}                                                                               # 로컬 파일 경로라 싣지 않는 컬럼 (Oracle 에 보존)
 FREE_LIMITS = {"nodes": 200_000, "relationships": 400_000}                                                   # AuraDB Free 한도 가정 (콘솔 확인 필요)
-STEAM_COUNTS = {"nodes": 4_720, "relationships": 4_866}                                                      # 보존 대상 Steam SG_* 그래프 건수 (읽기 전용 측정값)
 PRIOR_REF = re.compile(r"^[가-힣]+\d*[가-힣]*\d*-\d+$")                                                          # 종전공문 번호 조각의 보수적 형식
 
 # 노드 라벨 -> 식별키 속성
@@ -134,8 +133,10 @@ def expected_cypher() -> str:
                   "WHERE a.model_version = $model_version AND b.model_version = $model_version",
                   f"RETURN a.{NODE_KEYS[start]} AS start, b.{NODE_KEYS[end]} AS end, properties(r) AS props", ""]
     lines += ["// name: live_totals",
-              "MATCH (n) WHERE any(l IN labels(n) WHERE l STARTS WITH 'TCA_') WITH count(n) AS nodes",
-              "OPTIONAL MATCH (a)-[r]->(b) WHERE any(l IN labels(a) WHERE l STARTS WITH 'TCA_') OR any(l IN labels(b) WHERE l STARTS WITH 'TCA_')",
+              "// 수입 요건(load_customs_confirm_graph)의 라벨·관계는 이 모델이 아니라서 총 건수에서 뺀다",
+              "MATCH (n) WHERE any(l IN labels(n) WHERE l STARTS WITH 'TCA_') AND NOT n:TCA_CSTM_CFRM WITH count(n) AS nodes",
+              "OPTIONAL MATCH (a)-[r]->(b) WHERE (any(l IN labels(a) WHERE l STARTS WITH 'TCA_') OR any(l IN labels(b) WHERE l STARTS WITH 'TCA_'))"
+              " AND type(r) <> 'TCA_REQUIRES_CONFIRM'",
               "RETURN nodes, count(r) AS relationships", "",
               "// name: live_indexes", "SHOW INDEXES YIELD name, type, state, populationPercent RETURN name, type, state, populationPercent", "",
               "// name: live_constraints", "SHOW CONSTRAINTS YIELD name RETURN name", "",
@@ -150,6 +151,10 @@ def expected_cypher() -> str:
               "MATCH (n) WHERE NOT any(l IN labels(n) WHERE l STARTS WITH 'TCA_') WITH count(n) AS nodes",
               "OPTIONAL MATCH (a)-[r]->(b) WHERE NOT any(l IN labels(a) WHERE l STARTS WITH 'TCA_')"
               " AND NOT any(l IN labels(b) WHERE l STARTS WITH 'TCA_')",
+              "RETURN nodes, count(r) AS relationships", "",
+              "// name: steam_totals",
+              "MATCH (n:SG_NODE) WITH count(n) AS nodes",
+              "OPTIONAL MATCH (:SG_NODE)-[r]->(:SG_NODE)",
               "RETURN nodes, count(r) AS relationships", "",
               "// name: tca_totals",
               "MATCH (n) WHERE any(l IN labels(n) WHERE l STARTS WITH 'TCA_')",
@@ -634,11 +639,6 @@ def main() -> None:
     for name, count in rel_counts.items():
         print(f"  {RELATIONSHIPS[name][0]} ({RELATIONSHIPS[name][1]} -> {RELATIONSHIPS[name][2]}) [{name}]: {count:,}")
     size = estimate_storage(data)                                                                            # 예상 저장 용량
-    total_nodes, total_rels = node_total + STEAM_COUNTS["nodes"], rel_total + STEAM_COUNTS["relationships"]  # Steam 포함 예상 합계
-    print(f"  합계: 노드 {node_total:,} · 관계 {rel_total:,} (Steam 포함 노드 {total_nodes:,} · 관계 {total_rels:,})")
-    print(f"[Free 한도 대비(가정 20만/40만)] 노드 {total_nodes / FREE_LIMITS['nodes']:.0%} · 관계 {total_rels / FREE_LIMITS['relationships']:.0%}")
-    print(f"[예상 저장 용량(추정, ±30% 이상 오차 가능)] 저장소 {size['store_mb']:.0f} MB + 인덱스 {size['index_mb']:.0f} MB"
-          f" (Steam 약 170 MB 별도, 콘솔 확인 필요)")
     print("[Cypher Mapper]", "build_tca_graph.cypher 가 문장 정의와 다릅니다. --write-cypher 로 다시 쓰세요" if stale else "문장 정의와 일치")
     failed = verify_graph(cursor, data, "메모리 변환 결과 검증")                                                      # 독립 정합성 검증 (X1~X12, 적재 전 변환 결과)
     driver = create_neo4j_driver()                                                                           # Neo4j 드라이버 (조회 전용으로만 쓴다)
@@ -649,9 +649,16 @@ def main() -> None:
         state = neo4j_state(graph)                                                                           # 현재 상태 (읽기)
         print(f"[Neo4j {database}] 노드 {state['nodes']:,} · 관계 {state['relationships']:,} · 비 TCA_(Steam 등) 노드 {state['outside_nodes']:,}"
               f" · 관계 {state['outside_relationships']:,} · 기존 TCA_ 노드 {state['tca_nodes']:,} (현재 모델 {state['current_model_nodes']:,})")
-        steam_ok = (state["outside_nodes"], state["outside_relationships"]) == (STEAM_COUNTS["nodes"], STEAM_COUNTS["relationships"])
-        print(f"  Steam 격리: 비 TCA_ 건수 {'측정값과 일치' if steam_ok else '측정값과 다름(확인 필요)'}"
-              f" · TCA_ 와 다른 그래프를 잇는 관계 {state['crossing']} · 이름 충돌 {state['clashes']}")
+        total_nodes, total_rels = node_total + state["outside_nodes"], rel_total + state["outside_relationships"]  # 지금 있는 비 TCA_ 그래프 포함 예상 합계
+        print(f"  합계: 노드 {node_total:,} · 관계 {rel_total:,} (비 TCA_ 포함 노드 {total_nodes:,} · 관계 {total_rels:,})")
+        print(f"[Free 한도 대비(가정 20만/40만)] 노드 {total_nodes / FREE_LIMITS['nodes']:.0%} · 관계 {total_rels / FREE_LIMITS['relationships']:.0%}")
+        print(f"[예상 저장 용량(추정, ±30% 이상 오차 가능)] 저장소 {size['store_mb']:.0f} MB + 인덱스 {size['index_mb']:.0f} MB"
+              f" (Steam 약 170 MB 별도, 콘솔 확인 필요)")
+        source = fetch_rows(cursor, load_mapper("build_tca_graph.sql")["steam_counts"])[0]                   # Oracle 원천에서 지금 센 SG_* 기대 건수
+        steam = graph.select_one(f"{NAMESPACE}.steam_totals")                                                # Neo4j 의 SG_* 노드·관계
+        steam_ok = (steam["nodes"], steam["relationships"]) == (source["NODES"], source["RELATIONSHIPS"])
+        print(f"  Steam 격리: SG_ 노드 {steam['nodes']:,}(Oracle {source['NODES']:,}) · 관계 {steam['relationships']:,}(Oracle {source['RELATIONSHIPS']:,})"
+              f" {'일치' if steam_ok else '불일치(확인 필요)'} · TCA_ 와 다른 그래프를 잇는 관계 {state['crossing']} · 이름 충돌 {state['clashes']}")
         conflicts = state["foreign_nodes"] + len(state["clashes"]) + state["crossing"]                       # 쓰기를 막는 충돌
         legacy = state["tca_nodes"] - state["current_model_nodes"]                                           # 옛 모델 TCA_ 노드 (삭제는 별도 승인)
 

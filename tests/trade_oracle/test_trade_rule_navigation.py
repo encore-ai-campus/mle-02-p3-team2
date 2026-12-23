@@ -240,6 +240,38 @@ def test_grades_badge_and_branch_points(package):
     assert grade.answer_badge(graded, {"stance": "NEED_INFO"}) == "보류" and grade.answer_badge([], determined) == "보류"
     points = grade.branch_points(graded, {"questions": [{"question": "몸체가 플라스틱인가요?", "yes_fact": "플라스틱", "no_fact": "철강"}]})
     assert points[0].startswith("몸체가 플라스틱인가요?") and "호(앞 4자리)에서 3924.90 / 7323.93" in points[1]
+    assert "관세청 품목분류 고시(연번 57)" in graded[0]["grade_reason"] and "결정사례" not in graded[0]["grade_reason"]
+
+
+# ==============================================================
+# 근거 등급: 상태가 "삭제"인 고시는 근거로 치지 않는다 (네 패키지 같은 규칙, 2026-12-22 사용자 요청)
+# ==============================================================
+@pytest.mark.parametrize("package", PACKAGES)
+def test_deleted_notice_is_not_evidence(package):
+    grade = module(package, "trade_evidence_grade_service")
+    deleted = {"text": "", "decision": {"entry_no": 57, "decided_hs6": ["392490"], "status": "삭제", "review_state": "AUTO_EXTRACTED"}}
+    candidate = {"component": "용기", "hs6": "392490", "name": "", "reason": "", "basis": "연번 57 결정", "entries": [57]}
+    graded = grade.grade_candidates([candidate], [deleted], {"stance": "DETERMINED"})
+    assert graded[0]["grade"] == "C"                                                                         # 삭제된 고시뿐이면 관세율표 기준
+
+
+# ==============================================================
+# 근거 등급 A(실전판): 실제 DB 의 검토 상태 값으로 자동 추출(AUTO_EXTRACTED)은 A, 검토 필요(NEEDS_REVIEW)는 B
+# ==============================================================
+@pytest.mark.parametrize("package", PROJECTS)
+def test_grade_a_uses_real_review_state_values(package):
+    grade = module(package, "trade_evidence_grade_service")
+    determined = {"stance": "DETERMINED"}
+    candidate = {"component": "용기", "hs6": "392490", "name": "", "reason": "", "basis": "연번 57 결정", "entries": [57]}
+
+    def case(review_state: str) -> dict:
+        return {"text": "", "decision": {"entry_no": 57, "decided_hs6": ["392490"], "status": "유효", "review_state": review_state}}
+    auto = grade.grade_candidates([candidate], [case("AUTO_EXTRACTED")], determined, {"392490"})
+    assert auto[0]["grade"] == "A" and "관세청 품목분류 고시(연번 57)" in auto[0]["grade_reason"]
+    assert grade.final_grades(auto, "supported")[0]["grade"] == "A"                                          # 검증 통과면 그대로
+    assert grade.final_grades(auto, "unsupported")[0]["grade"] == "B"                                        # 검증 실패면 B
+    review = grade.grade_candidates([candidate], [case("NEEDS_REVIEW")], determined, {"392490"})
+    assert review[0]["grade"] == "B" and "검토 필요" in review[0]["grade_reason"]
 
 
 # ==============================================================
@@ -1188,7 +1220,8 @@ def test_grade_line_shows_badge_name_and_one_line_note(package, tmp_path):
     expected = {"A": (":green-badge[고시 일치]", "관세청이 같은 물품을 이 번호로 정한 고시가 있어요."),
                 "B": (":blue-badge[고시 유사]", "비슷한 물품을 이 번호로 정한 고시가 있어요."),
                 "C": (":gray-badge[관세율표 기준]", "관세율표 문구로 좁힌 번호예요. 같은 번호의 고시는 아직 없어요."),
-                "보류": (":orange-badge[확인 필요]", "검증이 막혀서 다시 봐야 해요.")}
+                "보류": (":orange-badge[확인 필요]", "사실이 부족하거나 후보가 없거나 답변 검증을 통과하지 못해 다시 봐야 해요." if package in PROJECTS
+                         else "번호를 가를 사실이 부족하거나 권할 후보가 없어 다시 봐야 해요.")}                                       # 기본판엔 검증 단계가 없어 검증 이야기를 하지 않음
     for badge, (mark, note) in expected.items():
         script = tmp_path / "grade.py"
         script.write_text(GRADE_APP.format(package=package, badge=badge), encoding="utf-8")
@@ -1645,7 +1678,7 @@ def test_customs_confirm_collector_saves_files_and_resumes(tmp_path, monkeypatch
 
 
 # ==============================================================
-# 수입 요건 적재: 파일 → TCA_CSTM_CFRM·TCA_CSTM_CFRM_CHK. 마지막 정상 조회 줄만, 논리 키 중복 없이, 물리 PK 없는 DDL
+# 수입 요건 적재: 파일 → TCA_CSTM_CFRM·TCA_CSTM_CFRM_CHK. 마지막 정상 조회 줄만, PK 열 중복 없이, 물리 PK 있음·FK 없음 DDL
 # ==============================================================
 def test_customs_confirm_loader_reads_latest_ok_rows(tmp_path):
     loader = importlib.import_module("trade_compliance_assistant.tools.data_pipeline.load_customs_confirm")
@@ -1684,11 +1717,11 @@ def test_customs_confirm_loader_reads_latest_ok_rows(tmp_path):
         assert set(loader.binds(statement, [row], common)[0]) == set(re.findall(r":([a-z]\w*)", statement)), statement[:40]
 
 
-def test_customs_confirm_ddl_has_no_physical_keys_and_full_comments():
+def test_customs_confirm_ddl_has_primary_keys_without_foreign_keys_and_full_comments():
     folder = Path(__file__).resolve().parents[2] / "database" / "oracle" / "trade_compliance_assistant"
     ddl = (folder / "150_proposed_customs_confirm_create.sql").read_text(encoding="utf-8")
     body = "\n".join(line for line in ddl.splitlines() if not line.lstrip().startswith("--"))
-    assert "PRIMARY KEY" not in body and "FOREIGN KEY" not in body and "CHECK (" not in body and "UNIQUE" not in body   # 사용자 결정: 물리 제약 없음
+    assert "FOREIGN KEY" not in body and "REFERENCES" not in body and "CHECK (" not in body and "UNIQUE" not in body     # 사용자 결정: 물리 FK·CHECK 없음
     assert body.count("CREATE SEQUENCE") == 1 and "SEQ_TCA_CSTM_CFRM START WITH 1" in body                     # 기준 표만 채번
     hs_key = ["TERRITORY_KIND_CD", "TERRITORY_ID", "HS_EDITION_ID", "HS_CD"]
     keys = {"TCA_CSTM_CFRM": ["CSTM_CFRM_ID"], "TCA_CSTM_CFRM_LINK": hs_key + ["CSTM_CFRM_ID", "VALID_START_DATE"],
@@ -1698,11 +1731,12 @@ def test_customs_confirm_ddl_has_no_physical_keys_and_full_comments():
         block = re.search(rf"CREATE TABLE TRADE_COMPLIANCE_ASSISTANT\.{table} \((.*?)\) TABLESPACE DATA LOGGING;", body, re.S).group(1)
         columns = [line.split()[0] for line in block.strip().splitlines()]
         assert columns[:len(key)] == key, table
+        assert f"ADD CONSTRAINT PK_{table} PRIMARY KEY ({', '.join(key)});" in body, table                  # 물리 PK 는 부모 키를 승계한 열 순서
         assert f"COMMENT ON TABLE TRADE_COMPLIANCE_ASSISTANT.{table} IS" in body
         assert all(f"COMMENT ON COLUMN TRADE_COMPLIANCE_ASSISTANT.{table}.{column} IS" in body for column in columns), table
         assert columns[-4:] == ["CREATE_DATE", "CREATE_USER_ID", "UPDATE_DATE", "UPDATE_USER_ID"]
     loader = importlib.import_module("trade_compliance_assistant.tools.data_pipeline.load_customs_confirm")
-    assert [len(loader.statements(kind)) for kind in ("ddl", "codes", "verify", "drop_old")] == [77, 11, 10, 4]   # 허용한 문장만 (시퀀스 1·테이블 4·인덱스 9·코멘트 63)
+    assert [len(loader.statements(kind)) for kind in ("ddl", "codes", "verify", "drop_old")] == [81, 11, 11, 4]   # 허용한 문장만 (시퀀스 1·테이블 4·인덱스 9·PK 4·코멘트 63)
     codes = (folder / "153_proposed_customs_confirm_codes.sql").read_text(encoding="utf-8")
     assert all(f"'{group}'" in codes for group in ("IMEX", "CFRM_LAW", "CFRM_AGNC", "CFRM_SRC_KIND", "JSONL", "OPEN_API"))
     assert not re.search(r"^\s*COMMIT\s*;", codes, re.M)

@@ -576,12 +576,12 @@ class TradeRepository:
 
     # ==============================================================
     # 관세율: 세번 노드의 JSON 속성을 정확 조회하고 유효기간·적용 조건은 여기서 판정
-    # 세관장 확인 대상(수입 요건)을 HS 6자리 앞자리로 읽는다. imex 는 수집 때 넘긴 수출입 구분 코드(기본 2)
-    # 반환 {HS 6자리: {"checked": 조회한 10자리 번호 수, "items": 요건 행 목록}}. 노드가 없으면 checked 0
+    # 세관장 확인 대상(수입 요건)을 HS 6자리로 읽는다. imex 는 수집 때 넘긴 수출입 구분 코드(기본 2)
+    # 반환 {HS 6자리: {"checked": 조회한 10자리 번호 수, "total": 그 6자리의 10자리 번호 수, "items": 요건 행 목록}}. 조회 기록이 없으면 checked 0
     # ==============================================================
     def customs_confirm(self, hs6_codes: list[str], imex: str = "2") -> dict[str, dict]:
-        rows = self.select("select_customs_confirm", {"hs6_codes": list(dict.fromkeys(hs6_codes)), "imex": imex})
-        return {row["hs6"]: {"checked": row["checked"], "items": [item for item in row["items"] if item.get("hs_cd")]} for row in rows}
+        rows = self.select("select_customs_confirm", {"hs6_codes": list(dict.fromkeys(hs6_codes)), "imex": imex, "as_of_date": today_text()})
+        return {row["hs6"]: {"checked": row["checked"], "total": row["total"], "items": row["items"]} for row in rows}
 
     # ==============================================================
     # 반환 {(관세 영역, HS 6자리): 세율 행 목록}. 구성 요소는 각 행의 components 에 모은다.
