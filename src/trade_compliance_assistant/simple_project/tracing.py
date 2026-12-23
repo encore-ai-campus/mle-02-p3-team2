@@ -1,3 +1,4 @@
+# 원본: simple_project_graph, sync_packages.py 로 복사
 """Langfuse 실행 추적 설정: 요청 한 건을 하나의 Trace 로 남기고 원문 전송을 제한합니다.
 
 이 파일은 simple_project 와 simple_project_graph 에서 내용이 같고, 모듈 구분은 패키지 이름에서 얻는다.

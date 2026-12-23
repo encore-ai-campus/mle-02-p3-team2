@@ -1,3 +1,4 @@
+# 원본: simple_project_graph, sync_packages.py 로 복사
 """질문 분석 Service: 질문에서 물품, 구성요소, 수입 관세 영역, 묻는 주제를 뽑습니다.
 
 LLM 구조화 출력으로 뽑고 코드로 검증합니다. 질문에 없는 HS 코드·연번과 목록에 없는 관세 영역은 버립니다.
@@ -68,7 +69,7 @@ ANALYSIS_PROMPT = """품목분류·관세 업무 질문을 분석하세요. 질�
   물품 이름이나 설명이 질문이나 뒤에 붙은 사용자 답에 하나라도 있으면 false (예: "미국산 이어폰 수입할 때 한미 FTA 세율"). 수출 절차 질문도 false.
 - topics: classification(어떤 번호로 분류하는지·분류 사례), rule(통칙·부의 주·류의 주 같은 해석 규정), tariff(관세율)
 
-관세 영역 목록: {territories}"""                                                                                                    # 질문 분석 모델에 전달할 구조화 추출 기준
+관세 영역 목록: {territories}"""                                                                                                       # 질문 분석 모델에 전달할 구조화 추출 기준
 
 
 # ==============================================================
@@ -123,7 +124,7 @@ class QuestionAnalysis(BaseModel):
     components: list[str] = Field(default_factory=list, description="구성품 이름")                                                    # 복합 물품의 개별 구성 요소 목록
     search_query: str = Field(default="", description="결정·규정 검색 문장")                                                             # 사례·규정 검색에 전달할 문장
     hs_codes: list[str] = Field(default_factory=list, description="질문에 적힌 HS 코드")                                                # 질문 원문에서 확인할 HS 코드 후보
-    importers: list[str] = Field(default_factory=list, description="수입 관세 영역 코드")                                                # Oracle 기준 영역 목록에 대조할 수입국 코드
+    importers: list[str] = Field(default_factory=list, description="수입 관세 영역 코드")                                                # DB 기준 영역 목록에 대조할 수입국 코드
     unsupported_countries: list[str] = Field(default_factory=list, description="목록에 없는 수입국 이름")                                  # 시스템 기준 목록과 연결되지 않은 국가 이름
     topics: list[Topic] = Field(default_factory=list, description="묻는 주제")                                                       # Planner의 검색·관세 조회 계획을 고르는 주제 목록
     entry_numbers: list[int] = Field(default_factory=list, description="질문에 적힌 고시 연번")                                           # 고시 연번으로 Graph 시작점을 지정할 때 쓰는 값
@@ -164,7 +165,7 @@ def create_chat_model(client: OpenAI) -> BaseChatModel:
 def ask_structured(client: OpenAI, schema: type[StructuredAnswer], instruction: str, content: str) -> StructuredAnswer | None:
     """구조화 출력으로 LLM 에 한 번 묻기 (유료 API 1회). 실패하면 None."""
 
-    try:                                                                                                                         # 달력 생성은 잘못된 월·일을 ValueError로 거부하므로 이를 질문 후보 오류로 처리
+    try:
         model: Runnable = create_chat_model(client).with_structured_output(schema, method="function_calling")                    # 함수 호출 방식으로 Pydantic 응답 계약을 모델에 전달
         result = model.invoke([SystemMessage(content=instruction), HumanMessage(content=content)])                               # 지시문과 질문을 다른 메시지 역할로 전송
     except Exception as error:
@@ -192,7 +193,7 @@ def codes_in_question(question: str) -> list[str]:
     for match in HS_PATTERN.finditer(question):                                                                                  # 점·하이픈 표기를 포함한 HS 후보 구간을 차례로 찾음
 
         if any(start <= match.start() < end for start, end in dates):                                                            # 숫자 후보 시작점이 날짜 구간 안에 있는지 확인
-            continue                                                                                                             # 연·월·일 숫자는 HS 코드 후보에서 제외
+            continue
         digits = re.sub(r"\D", "", match.group())                                                                                # 구분 기호를 제거해 숫자 코드 비교 형식으로 통일
         before = question[max(0, match.start() - 4):match.start()].upper()                                                       # 앞쪽 문맥에서 HS라는 명시 표기를 찾기 위한 짧은 구간
         after = question[match.end():match.end() + 1]                                                                            # 코드 뒤에 한국어 '호'가 붙었는지 확인할 문자
@@ -209,7 +210,7 @@ def codes_in_question(question: str) -> list[str]:
 #  - 코드 밖의 말이 DIRECT_WORDS(한국·수입·관세율·기준일 안내 같은 정해 둔 낱말)로만 이루어져 있다. 그 밖의 말이 하나라도 있으면
 #    분류·비교·세트·다른 나라·수출·연번 같은 요청이 섞였을 수 있어 L1 을 쓰지 않는다.
 #  - 한국·수입·관세 단어가 모두 있다(지원 국가, 수입 방향, 조회 목적).
-#  - 코드 바로 뒤 괄호 설명은 읽기만 하고, 공식 품명과 같은지는 호출한 쪽(Planner)이 Oracle 자료로 확인한다.
+#  - 코드 바로 뒤 괄호 설명은 읽기만 하고, 공식 품명과 같은지는 호출한 쪽(Planner)이 DB 자료로 확인한다.
 # 기준일은 reference_in_question 이 질문 날짜를 읽으며, 이 함수는 날짜 표현을 코드 밖의 말에서 제외만 한다.
 # 6자리 코드에 세부 번호가 여럿이어도 하나를 고르지 않는다. 번호별 조회는 관세율 조회(SQL)가 모두 보여 준다.
 # ==============================================================
@@ -291,10 +292,10 @@ def reference_in_question(question: str, today: date) -> QuestionReference:
         year, *rest = match.groups()                                                                                             # 첫 캡처는 연도에 두고 나머지 대체 패턴의 그룹은 목록으로 수집
         month, day = (rest[0], rest[1]) if rest[0] else (rest[2], rest[3])                                                       # 한글 날짜 그룹 또는 구분자 날짜 그룹 중 채워진 쌍을 선택
 
-        try:                                                                                                                     # int 변환과 date 생성으로 월·일 범위를 실제 달력 기준 검증
+        try:
             asked = date(int(year), int(month), int(day))                                                                        # 문자열 숫자를 달력 날짜 객체로 바꾸어 실제 날짜인지 검증
         except ValueError:                                                                                                       # 예를 들어 2월 30일처럼 실제 달력에 없는 날짜는 다음 후보로 넘어감
-            continue                                                                                                             # 잘못된 날짜 표기는 버리고 다음 날짜 후보 확인
+            continue
         return {"mode": "AS_OF", "requested_date": asked.strftime("%Y%m%d")}                                                     # 사용자 요청 기준일을 YYYYMMDD로 정규화해 반환
 
     if any(word in question for word in CURRENT_WORDS) and any(word in question for word in APPLY_WORDS):                        # 현재성 표현과 적용·시행 표현이 함께 있을 때만 현행 질문으로 분류
@@ -307,14 +308,15 @@ def reference_in_question(question: str, today: date) -> QuestionReference:
 # ==============================================================
 class QuestionAnalysisService:
 
+
     # ==============================================================
     # 인스턴스 멤버 변수 (값은 기존 객체 조립 또는 생성자 초기화에서 할당)
     # ==============================================================
     client: OpenAI                                                                                                               # 구조화 질문 분석에 사용하는 OpenAI 접속 객체
-    territories: dict[str, str]                                                                                                  # Oracle에서 조회한 관세 영역 코드와 이름의 대응표
+    territories: dict[str, str]                                                                                                  # DB에서 조회한 관세 영역 코드와 이름의 대응표
 
     # ==============================================================
-    # 모델 접속 자원과 Oracle에서 조회한 코드별 관세 영역 이름을 보관
+    # 모델 접속 자원과 DB에서 조회한 코드별 관세 영역 이름을 보관
     # ==============================================================
     def __init__(self, client: OpenAI, territories: dict[str, str]) -> None:
         self.client = client                                                                                                     # 매 질문에서 사용할 이미 조립된 OpenAI 접속 객체
@@ -322,7 +324,7 @@ class QuestionAnalysisService:
 
     # ==============================================================
     # 질문을 분석해 Planner가 사용할 구조화 결과를 작성
-    # Oracle에서 읽은 영역 코드와 질문에 실제 쓰인 번호를 기준으로 모델 값을 정리한다.
+    # DB에서 읽은 영역 코드와 질문에 실제 쓰인 번호를 기준으로 모델 값을 정리한다.
     # 모델 응답에 실패하면 코드 규칙으로 기본 분석을 얻고 나머지 정리는 같은 경로를 따른다.
     # ==============================================================
     def analyze(self, question: str) -> QuestionAnalysis:

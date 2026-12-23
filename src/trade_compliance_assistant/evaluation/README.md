@@ -8,7 +8,7 @@
 |---|---|
 | `judge_llm.py` | 채점 모델을 만드는 한 곳 |
 | `scoring/` | 검색·인용·RAGAS 지표(`evaluation_service.py`), LLM Judge, 골든셋 규칙 지표, 채점 문맥(`golden_evidence.py`) |
-| `runners/` | 골든셋 평가(`evaluate.py`), 여러 단계 대화 평가(`golden_e2e_check.py`), 결과 파일 작성(`golden_dialogue_report.py`) |
+| `runners/` | 골든셋 평가(`evaluate.py`), 여러 단계 대화 평가(`golden_e2e_check.py`), 결과 파일 작성(`golden_dialogue_report.py`), 점검 문서 질문으로 회귀 확인(`regression_check.py`) |
 | `notebooks/` | 채점 LLM 연결·채점 시험 Notebook 01~04, Hyemi API 구조화 출력(05)·Thinking(06) 검증 |
 | `results/` | 실행 결과 `<날짜>_<N>차_<패키지>_<채점모델>/` 와 [RAGAS 실행 기록](results/RAGAS_실행기록.md) |
 | `evaluation_controller.py`, `config.py` | 평가 순서와 설정 |
@@ -21,7 +21,7 @@
 
 ## 실행 명령
 
-저장소 루트에서 실행해요. 둘 다 기본은 계획·미리보기만 해서 비용이 없어요.
+저장소 루트에서 실행해요. 모두 기본은 계획·미리보기만 해서 비용이 없어요.
 
 ```bash
 # 골든셋 평가 (실행하려면 --run, RAGAS 추가는 --ragas. 유료)
@@ -29,7 +29,20 @@ uv run python -m trade_compliance_assistant.evaluation.runners.evaluate
 
 # 여러 단계 대화 평가 (실행하려면 --execute. 유료)
 uv run python -m trade_compliance_assistant.evaluation.runners.golden_e2e_check --package simple_graph --ids G01,M01,U01
+
+# 회귀 확인: 화면·가드레일 점검 세트와 대표 질문 (실행하려면 --execute, 네 패키지는 --package all. 유료)
+uv run python -m trade_compliance_assistant.evaluation.runners.regression_check
 ```
+
+## 회귀 확인 (`regression_check.py`)
+
+코드를 고친 뒤 [화면 점검 세트](../docs/05_평가/화면_점검_세트.md)·[가드레일 점검 세트](../docs/05_평가/가드레일_점검_세트.md)·[대표 질문](../docs/05_평가/발표_대표질문.md)을 한 번에 다시 돌려 보는 실행기예요. 질문과 기대값은 세 문서에서 읽으므로 문서만 고치면 돼요.
+
+- 문항마다 첫 답변 한 번만 봐요. 번호의 "일치"는 후보 안에 정답이 있다는 뜻이에요.
+- 갈래(분류 흐름·차단·범위 안내·절차 안내), 6자리·10자리 후보, 세율 줄 문구, 배지, 시간을 md·csv 로 남기고 기대값과 견줘요. 답변이 보류되거나 오류가 나면 갈래에 "답변 보류"·"오류"로 적어요.
+- 수출·다른 나라 질문은 품목을 분류하면서 세율만 안내하므로 갈래는 "분류 흐름"이고, 세율 줄 문구로 안내를 확인해요.
+- 결과는 `results/<YYYYMMDD>_회귀_<N>차_<패키지>/` 에 쌓여요. 여러 패키지를 돌리면 다른 줄만 모은 `..._패키지비교/` 도 생겨요. 회차는 골든셋 평가와 따로 세요.
+- 아직 실제 모델로 돌린 적은 없어요. 가짜 응답으로 동작만 확인했어요(2026-12-23).
 
 ## 채점 모델: 로컬 LLM(Gemma) 임시 고정
 

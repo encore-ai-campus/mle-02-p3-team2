@@ -1,3 +1,4 @@
+# 원본: simple_project_graph, sync_packages.py 로 복사
 """그래프 자료형: Neo4j 관계 경로와 탐색 기록."""
 
 from typing import Literal, NotRequired, TypedDict   # TypedDict 선언·선택 키·고정 문자열
@@ -22,7 +23,7 @@ class GraphPath(TypedDict):
     confirmed: bool                                  # 확정된 관계인가(재변경 후보는 False)
     text: str                                        # 경로를 읽기 쉽게 나타낸 문자열
     relation: str                                    # 경로의 업무 의미 설명
-    evidence_id: NotRequired[str | None]             # Oracle 원문을 확보한 경로의 CASE:연번. 확보하지 못하면 None
+    evidence_id: NotRequired[str | None]             # Neo4j 원문을 확보한 경로의 CASE:연번. 확보하지 못하면 None
 
 
 # ==============================================================
@@ -62,4 +63,4 @@ class GraphSearchResult(TypedDict):
     # 멤버 변수 (딕셔너리 키)
     # ==============================================================
     graph: GraphTrace                                # 관계 탐색 기록
-    graph_documents: list[CaseDocument]              # 경로로 찾아 Oracle 에서 다시 읽은 결정 원문
+    graph_documents: list[CaseDocument]              # 경로로 찾아 Neo4j 에서 다시 읽은 결정 원문

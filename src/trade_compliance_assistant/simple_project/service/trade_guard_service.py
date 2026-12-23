@@ -1,3 +1,4 @@
+# 원본: simple_project_graph, sync_packages.py 로 복사
 """안전성 검사 Service: NeMo Guardrails 로 질문, 검색 자료, 답변을 검사합니다.
 
     질문   → check_input     → 위험하면 BLOCKED, 무역 업무와 무관하면 WITHHELD(out_of_scope)

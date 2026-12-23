@@ -1,3 +1,4 @@
+# 원본: simple_project_graph, sync_packages.py 로 복사
 """종류별 예시 질문과 연속형 대화의 자동 답을 Streamlit 화면에 그립니다.
 
 질문 목록은 docs/SCREEN_QUESTION_KINDS.json (tools/kind_question_set.py 가 스냅샷 정답으로 만든 파일)에서 읽습니다.

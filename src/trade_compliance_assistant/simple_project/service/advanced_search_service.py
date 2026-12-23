@@ -1,3 +1,4 @@
+# 원본: simple_project_graph, sync_packages.py 로 복사
 """고급 RAG Service: 요청에서 기법 하나를 고르면 기본 검색 대신 그 방식으로 검색합니다.
 
     rewrite    질문을 검색어로 바꿔서 서술형 자료를 검색            (Query Rewriting)

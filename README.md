@@ -286,6 +286,7 @@ mle-02-p3-team2/
 │       ├── simple_project/
 │       ├── simple_project_graph/
 │       ├── evaluation/
+│       ├── scripts/                             # 네 패키지 공통 파일 복사(sync_packages.py)
 │       └── tools/data_pipeline/
 ├── tests/
 │   ├── trade_oracle/
@@ -308,6 +309,10 @@ mle-02-p3-team2/
 ├── uv.lock
 └── README.md
 ```
+
+### 네 패키지 공통 파일 규칙
+
+네 패키지 중 공통 파일은 `simple_project_graph` 가 원본이고 `src/trade_compliance_assistant/scripts/sync_packages.py` 로 나머지 세 패키지에 복사해요. 복사 목록과 일부러 다른 파일은 [패키지 공통 파일 목록](src/trade_compliance_assistant/docs/04_개발/패키지_공통파일_목록.md)에 있고, AI 도구용 규칙은 [CLAUDE.md](CLAUDE.md)·[AGENTS.md](AGENTS.md)에 있어요.
 
 ## 문서
 
