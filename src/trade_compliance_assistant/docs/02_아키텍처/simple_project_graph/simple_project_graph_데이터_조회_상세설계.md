@@ -1029,7 +1029,7 @@ RETURN traces, decisions
 
 **묶음 D 성능.** 그래프 탐색 유형이 있는 4문항(`E1-G-01`~`E1-G-04`) × 5회에서 경로와 도착 결정이 20/20 일치했고, Neo4j 호출은 매번 1회였어요(묶음 전 평균 2.55회). 묶음 전 시간(2026-12-19 저장 기준값, 평균/중앙값/P95 935.53 / 1,011.68 / 1,527.60 ms)과 묶음 후 DB 시간(434.80 / 306.58 / 1,125.33 ms)은 측정 날짜가 달라 같은 시각의 교대 비교가 아니므로 참고 값이에요([전후 비교 10.2절](../../05_평가/검색_성능_비교/통합쿼리_전후_비교.md#102-그래프-관계-탐색-경로)).
 
-**다음 단계로 넘기는 값.** `TradeGraphSearchService.explore`가 `traces`를 `path()`로 경로 텍스트·관계 설명·확정 여부로 바꾸고, `decision_cases`가 새 결정을 `CASE:` 근거 문서(`graph_documents`)로 조립하며, `link_evidence`가 읽은 원문과 기존 근거에 있는 결정에만 경로의 `evidence_id`를 이어요. 시작값이 없어 건너뛴 탐색과 실행 실패(`FAILED`)는 추적(`graph_trace`)에 남아요. 후보 경로는 확정처럼 답하지 않도록 답변 지시와 `verification_agent`가 제한해요.
+**다음 단계로 넘기는 값.** `TradeGraphSearchService.explore`가 `traces`를 `path()`로 경로 텍스트·관계 설명·확정 여부로 바꾸고, `decision_cases`가 새 결정을 `CASE:` 근거 문서(`graph_documents`)로 조립하며, `link_evidence`가 읽은 원문과 기존 근거에 있는 결정에만 경로의 `evidence_id`를 이어요. 시작값이 없어 건너뛴 탐색과 실행 실패(`FAILED`)는 추적 정보(`explore` 가 돌려주는 `graph`)에 남아요. 후보 경로는 확정처럼 답하지 않도록 답변 지시와 `verification_agent`가 제한해요.
 
 #### 3.2.4 `select_rate_codes`: 관세율 JSON 읽기
 
@@ -1458,7 +1458,7 @@ RETURN t.territory_cd AS territory_code,                                        
 
 ### 3.4 실행 경로에 없는 비교용 문장
 
-Cypher 파일에는 분리 방식 문장 두 개가 남아 있으나 **질문 처리 경로에서 실행되지 않는다** [소스].
+Cypher 파일에는 분리 방식 문장 두 개가 남아 있으나 **질문 처리 경로에서 실행되지 않아요** [소스].
 
 | 문장 | 남아 있는 이유 | 호출하는 코드 |
 |---|---|---|
