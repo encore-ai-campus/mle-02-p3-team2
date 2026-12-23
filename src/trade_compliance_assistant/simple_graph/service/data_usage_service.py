@@ -40,6 +40,7 @@ APPLIED_YEAR = re.compile(r"\d{4}")                                             
 
 NO_DATA = "NO_DATA"                                                                                            # 적재된 자료가 없음 (정책 제한이 아님)
 NOT_SECURED = "NOT_SECURED"                                                                                    # 요청 연도의 자료를 아직 확보하지 못함
+KOREA_ONLY_NOTICE = "이 서비스는 한국 수입 세율만 다뤄요. 수출 물품은 HS 6자리까지만 참고해 주세요."                                          # 수출·다른 나라 세율 질문의 공통 안내
 UNREGISTERED = "UNREGISTERED"                                                                                  # 판정 행 자체가 없는 원천의 차단 사유 코드
 # 여러 파일이 서로 다른 이유로 막혔을 때 앞의 것을 알린다
 REASON_PRIORITY = ("REVIEW", "NOT_USE", "TERMS", "NOT_VERIFIED", "CONDITION_NOT_IMPLEMENTED", UNREGISTERED)    # 여러 차단 사유 중 사용자에게 우선 표시할 순서
@@ -182,16 +183,23 @@ class DataUsagePolicy:
 
 
 # ==============================================================
+# 한국이 아닌 나라의 세율을 물었을 때의 안내. 나라 이름을 모르면 공통 안내 두 문장만 (화면·누락 안내·사용 제한이 함께 씀)
+# ==============================================================
+def foreign_rate_notice(names: list[str]) -> str:
+    return f"{', '.join(names)} 세율은 다루지 않아요. {KOREA_ONLY_NOTICE}" if names else KOREA_ONLY_NOTICE
+
+
+# ==============================================================
 # 평가 연도 미확보와 정책상 사용 제한을 구분한 관세 영역별 결과를 구성
 # ==============================================================
 def tariff_restriction(name: str, territory: str, reason: str, as_of: str, years: list[str]) -> DataRestriction:
     """관세율을 내지 못한 이유. 자료가 없는 것(NO_DATA)과 정책에 의한 제한을 구분한다."""
 
-    if reason == NOT_SECURED:                                                                                  # 기준 연도에 맞는 자료가 확보되지 않은 상황을 별도 안내
+    if territory != "KOR":                                                                                     # 한국 수입 관세율만 다룸 (연도·사유와 관계없이 같은 안내)
+        message = foreign_rate_notice([name])
+    elif reason == NOT_SECURED:                                                                                # 기준 연도에 맞는 자료가 확보되지 않은 상황을 별도 안내
         message = (f"{name}의 {as_of[:4]}년 관세율은 자료 미확보입니다 (이 서비스의 조회 기간 밖, 보유: {', '.join(years)}년 적용분). "
                    "유효기간이 남은 일부 행이 있어도 전체 결과로 보여 주지 않습니다.")                                                    # 기준 연도 자료 전체가 없다는 점과 부분 행을 섞지 않는 이유를 함께 설명
-    elif territory != "KOR":                                                                                   # 한국 수입 관세율만 다룸
-        message = f"{name}의 관세율은 다루지 않습니다. 이 서비스는 한국 수입 관세율만 다룹니다."
     else:                                                                                                      # 그 밖의 사유는 사용 정책상 제한으로 설명
         message = (f"{name}의 관세율은 지원하지 않는 자료입니다: {REASON_TEXT[reason]}입니다. "
                    "조회 결과가 없는 것이 아니라 서비스에서 사용하지 않습니다.")                                                        # 정책 차단과 단순 검색 결과 없음이 다름을 구분
