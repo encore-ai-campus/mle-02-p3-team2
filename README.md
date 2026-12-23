@@ -40,7 +40,7 @@
 | [실행 가이드](src/trade_compliance_assistant/docs/04_실행가이드/Oracle_RAG_가이드.md) | Oracle RAG 처리 흐름, 실행 명령, 데이터, 검증, 한계 |
 | [화면 사용법](src/trade_compliance_assistant/docs/04_실행가이드/화면_사용법.md) | 질문 넣기부터 갈림 질문 답하기, 근거 등급 배지, 마무리 카드 읽는 법까지 |
 | [발표 대표 질문](src/trade_compliance_assistant/docs/05_평가/발표_대표질문.md) | 발표용 대표 질문 11개와 기대 답변·원문 위치·관세율 |
-| [발표 구성안](src/trade_compliance_assistant/docs/07_발표자료/발표_구성안.md) | 발표 목차와 항목별 연결 문서, 검증된 구현과 진행 예정 작업의 구분 |
+| [발표구상안](src/trade_compliance_assistant/docs/07_발표자료/발표구상안.md) | 22장 발표 원고(본판): 장별 화면 문구·발표 메모·근거 |
 
 ## 품목분류 답변 근거 등급
 
