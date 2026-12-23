@@ -58,7 +58,7 @@ uv run python -m trade_compliance_assistant.data_pipeline.verify_graph
 ```bash
 uv run streamlit run src/trade_compliance_assistant/<패키지>/streamlit_app.py
 uv run python -m trade_compliance_assistant.<패키지>.main "베트남에 HS 330499 를 수출할 때 관세율은?"
-uv run python -m trade_compliance_assistant.tools.evaluate --packages simple_project --ragas   # 유료
+uv run python -m trade_compliance_assistant.evaluation.runners.evaluate --packages simple_project --ragas   # 유료
 TRADE_ORACLE_INTEGRATION=1 uv run pytest tests/trade_oracle -q                                  # 적재 후, 읽기 전용
 ```
 

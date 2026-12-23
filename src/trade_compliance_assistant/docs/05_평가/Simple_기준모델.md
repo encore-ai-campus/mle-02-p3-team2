@@ -45,7 +45,7 @@
 
 ## 5. 제한 사항
 
-- `tools/evaluate.py` 는 `simple` 결과에 없는 `rankings` 를 읽으므로 지금은 `simple` 을 평가하지 못한다 (코드 확인, 실행하지 않음).
+- `evaluation/runners/evaluate.py` 는 `simple` 결과에 없는 `rankings` 를 읽으므로 지금은 `simple` 을 평가하지 못하아요 (코드 확인, 실행하지 않음).
 - 평가 문항 `QUESTION_SET.json` 40건 중 15건은 외국 관세율이 필요해 지원 범위 밖이에요. 평가 도구와 연결되어 있지 않아요.
 - 실행 추적(Langfuse), 안전 필터, 에이전트 흐름이 없어요.
 - 2027-01-01 부터 한국 관세율은 "자료 미확보"가 돼요. 연중 개정은 반영되지 않았을 수 있어요.

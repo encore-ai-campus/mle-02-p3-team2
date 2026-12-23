@@ -150,7 +150,7 @@ def test_tariff_items_copy_golden_v2(builder):
 # 평가기(evaluate.py --question-file)가 한 차례 문항 파일을 그대로 읽는다
 # ==============================================================
 def test_question_set_loads_in_evaluator(builder):
-    evaluate = import_module(f"{ROOT}.tools.evaluate")
+    evaluate = import_module(f"{ROOT}.evaluation.runners.evaluate")
     version, questions = evaluate.load_questions(path=builder.QUESTION_SET)
     assert version == "kind-1.0-draft" and len(questions) >= 40
 
