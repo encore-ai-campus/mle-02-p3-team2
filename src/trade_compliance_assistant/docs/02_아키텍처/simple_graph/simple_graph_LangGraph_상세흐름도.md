@@ -42,7 +42,7 @@ flowchart TD
     end
     W4 --> D0{"supervisor<br/>처음 들어온 질문인가?<br/>(질문 분석 전)"}
     D0 -->|"예: 분석부터"| P1
-    D0 -->|"아니요: 이미 분석함"| D1
+    D0 -->|"아니요: 이미 분석함"| DP
     subgraph PLN["planner: 질문 분석·실행 계획"]
         P1["[코드] 'HS 코드 + 관세율' 형식의 간단한 질문인지 확인"]
         P2["[LLM] 질문 분석<br/>LLM 실패 시 [코드] 규칙으로 분석"]
@@ -53,7 +53,9 @@ flowchart TD
         P1 -->|"예 (분석 LLM 생략)"| P3
         P3 --> P4 --> P5
     end
-    P5 --> D1{"무역·관세 질문인가?"}
+    P5 --> DP{"물품 없이 FTA·관세<br/>절차만 묻나?"}
+    DP -->|"예"| XP(["종료: 답변 완료<br/>고정 절차 안내 + 물품 묻기<br/>출처 · 확인 필요 배지"])
+    DP -->|"아니요"| D1{"무역·관세 질문인가?"}
     D1 -->|"아니요"| X1(["종료: 답변 보류<br/>업무 범위 밖"])
     D1 -->|"예"| D2{"사례·규정 검색이 필요한데<br/>아직 안 했나?"}
     D2 -->|"예"| R1
@@ -158,9 +160,9 @@ flowchart TD
     classDef newctrl fill:#e8dcff,stroke:#e8590c,stroke-width:3px,color:#231a3d
     classDef newsup fill:#fff1b8,stroke:#e8590c,stroke-width:3px,color:#3a2e00
     classDef newagent fill:#d2e6ff,stroke:#e8590c,stroke-width:3px,color:#0e2a47
-    class S,X1,X2,X3,X4,X5 ctrl
+    class S,XP,X1,X2,X3,X4,X5 ctrl
     class X6 newctrl
-    class D0,D1,D2,DG,D3,D4,D5,D6,P1,P2,P3,P4,P5 sup
+    class D0,DP,D1,D2,DG,D3,D4,D5,D6,P1,P2,P3,P4,P5 sup
     class W0,W1,W2,W3,W4 newctrl
     class V1,V2,V3,V4,V5,V6,V7,V8,V9,XE newctrl
     class DR newsup

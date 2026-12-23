@@ -34,7 +34,8 @@ from .question_analysis_service import QuestionAnalysis                         
 from .trade_classification_service import judge                                                                           # 판단 유형과 확정 상태
 from ..tracing import get_client, traced                                                                                  # Langfuse trace 접근과 노드별 실행 추적
 from ..performance import add_stage                                                                                       # compile 시간을 요청 성능 기록에 추가
-from .trade_answer_service import (POLICY_WITHHELD_ANSWER, WITHHELD_ANSWER, TradeAnswerService, build_notices, direct_answer)  # 답변과 정책 안내 생성
+from .trade_answer_service import (POLICY_WITHHELD_ANSWER, PROCEDURE_SOURCE, WITHHELD_ANSWER, TradeAnswerService,
+                                   build_notices, direct_answer)                                                          # 답변과 정책 안내 생성
 from .trade_guard_service import BLOCKED_ANSWER, TradeGuardService                                                        # 질문·문서·최종 답변 안전 검사
 from .trade_planner_service import TradePlannerService                                                                    # 질문 분석과 검색 계획 수립
 from .trade_search_service import TradeSearchService, drop_contradicted, pick_sixes                                                          # 문서·HS 코드·관세 자료 검색, 고른 6자리 반영
@@ -83,6 +84,8 @@ def step_result(node: str, update: dict, before: dict) -> tuple[str, str] | None
         return "통과", "green"                                                                                              # 통과 (초록)
     if node == "planner":                                                                                                 # 질문 분석·계획 노드
         plan: dict | None = update.get("plan")                                                                            # 이번 계획 (범위 밖이면 None)
+        if (update.get("analysis") or {}).get("procedure"):                                                               # 물품 없는 FTA·관세 절차 질문
+            return "물품 없는 절차 질문: 고정 안내", "gray"                                                                           # 검색 없이 안내문으로 답함
         if plan is None:                                                                                                  # 계획이 없으면
             return "업무 범위 밖으로 판단", "red"                                                                                  # 업무 범위 밖
         work: list[str] = [name for key, name in (("search", "고시·규정 검색"), ("rule_navigation", "규정 탐색"),                   # 계획에서 켜진 일만 이름으로
@@ -822,6 +825,9 @@ class TradeWorkflowService:
 
         if blocked and "badge" in finished:                                                                               # 출력 검사에서 막힌 답에는 A 를 남기지 않고 배지는 보류
             finished |= {"hs_candidates": final_grades(finished["hs_candidates"], "output_blocked"), "badge": "보류"}
+        if state["analysis"].get("procedure"):                                                                            # 절차 안내는 근거 문서가 없어 출처 한 줄만 붙임
+            get_client().update_current_span(metadata={"end_reason": "output_blocked" if blocked else "procedure"})
+            return {**finished, **blocked, "notices": [] if blocked else [PROCEDURE_SOURCE]}
         notices: list[str] = [] if blocked else [*state.get("usage_notices", []),
                                                  *build_notices(state["documents"], state.get("hs_candidates") or [],
                                                                 state.get("reference")),

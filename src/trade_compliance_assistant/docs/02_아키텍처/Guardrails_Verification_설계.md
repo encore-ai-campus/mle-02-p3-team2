@@ -65,6 +65,7 @@ flowchart TD
     IG -->|"위험 요청"| B1["BLOCKED unsafe_input<br/>고정 안내 · 종료"]
     IG -->|"무역과 무관"| W1["WITHHELD out_of_scope<br/>고정 안내 · 종료"]
     IG -->|"통과"| AG["Planner · Retrieval · Graph · Data<br/>근거 수집"]
+    AG -->|"물품 없는 FTA·관세 절차 질문<br/>(고정 안내, 근거 검증 없음)"| OG
     AG --> DG{"document_guard: 검색 자료 안전 검사<br/>(check_documents, 같은 근거로 다시 쓸 때는 생략)"}
     DG -->|"자료에 AI를 조종하려는 지시문이 있음"| B2["BLOCKED unsafe_document"]
     DG -->|"통과"| GEN["answer_agent<br/>답변 생성"]
@@ -90,6 +91,7 @@ flowchart TD
 
 - 복구 1회의 상세(재검색은 Planner부터, 재생성은 답변만 다시)는 [Multi-Agent 설계 4.1절](Multi-Agent_설계.md#41-검증-판정-뒤의-종료와-복구-after_verification)에 있어요. 그림의 `RC → AG`는 재검색을 대표로 그렸고 재생성은 `answer_agent`로 돌아가요.
 - Guardrails가 입력 단계에서 끝낸 요청은 Supervisor를 거치지 않아요. 입력 차단에서는 Cypher·SQL 정책 조회 외의 검색·LLM 답변이 실행되지 않아요(2026-12-18 `D-01` 실행에서 확인, [평가 4절](../05_평가/평가_검증결과.md#4-실제-api-검증-기록)).
+- 물품 없는 FTA·관세 절차 질문은 분류·세율 조회와 `verification_agent`를 거치지 않고 고정 안내문(`PROCEDURE_ANSWER`)으로 답해요. 붙일 근거 ID가 없어 검증하면 늘 보류되기 때문이에요. 입력·출력 Guardrails는 그대로 거치고, 배지는 "확인 필요"예요. 기본판은 Guardrails 없이 같은 안내로 끝나요.
 
 ## 4. Verification: 답변과 근거 대조
 
