@@ -99,6 +99,16 @@ def verify_presentation(presentation: Presentation, question: str) -> Presentati
                         common_purpose=presentation.common_purpose.strip() if written(presentation.common_purpose) else "")
 
 
+# ==============================================================
+# 수입국을 적지 않은 질문은 한국 수입으로 봅니다(2026-12-23 사용자 결정).
+# 수출 질문과 지원하지 않는 나라를 말한 질문은 채우지 않습니다. 화면은 세율 옆에 "한국 수입 기준"을 적습니다.
+# ==============================================================
+def default_importers(importers: list[str], unsupported: list[str], question: str) -> list[str]:
+    if importers or unsupported or "수출" in question:
+        return importers
+    return ["KOR"]
+
+
 class QuestionAnalysis(BaseModel):
     in_scope: bool = True                                                                                                        # 품목분류·관세 업무 범위 질문인지 나타내 후속 실행 여부 결정
     goods: str = Field(default="", description="분류 대상 물품")                                                                       # 질문에서 모델이 요약한 분류 대상
@@ -307,7 +317,8 @@ class QuestionAnalysisService:
         written = [code for code in codes_in_question(own) if len(code) >= 6]                                                    # 코드 규칙이 찾은 원문 번호를 모델 결과와 합치기 위한 별도 목록
         return result.model_copy(update={                                                                                        # Pydantic 객체를 복사하면서 정리된 필드만 교체
             "hs_codes": list(dict.fromkeys(kept + written)),                                                                     # 모델 결과와 원문 추출 번호를 합치고 중복은 첫 등장 기준으로 제거
-            "importers": [code for code in dict.fromkeys(result.importers) if code in self.territories],                         # 허용 영역 사전에 존재하는 국가 코드만 보존
+            "importers": default_importers([code for code in dict.fromkeys(result.importers) if code in self.territories],       # 허용 영역 사전에 존재하는 국가 코드만 보존
+                                           result.unsupported_countries, question),                                              # 적힌 수입국이 없으면 한국
             "components": [name.strip() for name in result.components if name.strip()][:4],                                      # 공백 구성품을 제거하고 검색 계획이 처리할 최대 네 개로 제한
             "compare_targets": [name.strip() for name in result.compare_targets if name.strip()][:4],
             "search_query": result.search_query.strip() or question,                                                             # 모델 검색문이 비면 원 질문을 검색어로 되돌림

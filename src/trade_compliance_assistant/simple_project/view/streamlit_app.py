@@ -11,7 +11,8 @@ from common.query_log_config import configure_terminal_logging
 from trade_compliance_assistant.simple_project.controller.trade_controller import answer_trade_question, warm_up          # Controller: 질문 한 건 실행 (Ctrl+클릭으로 이동)
 from trade_compliance_assistant.simple_project.view.result_view import (PROGRESS_TITLE, StepBoard, render_question_form,
                                                                                 save_error, save_result, show_saved_result,
-                                                                                auto_answer_request, followup_request, pending_request, render_fact_sidebar)      # 입력 폼·결과 저장·결과 표시 함수
+                                                                                auto_answer_request, followup_request, pending_request,
+                                                                                render_fact_sidebar, render_followup_input)                  # 입력 폼·결과 저장·결과 표시 함수
 
 APP_LOGGERS = ("trade_compliance_assistant",)
 configure_terminal_logging(APP_LOGGERS)                                                                                                      # 단계·조회 정보가 로거 기준에 따라 보이도록 기본 수준을 지정
@@ -22,8 +23,8 @@ warm_up()                                                                       
 # Streamlit 은 위젯을 조작할 때마다 이 파일을 처음부터 다시 실행한다.
 # ==============================================================
 request = render_question_form("품목분류·관세 지원 (Multi-Agent RAG)")                                                                                                      # 화면을 그리고 버튼이 눌린 재실행에서만 질문 요청을 받음 (아니면 None)
-render_fact_sidebar()                                                                                                                        # 지금까지 확인된 사실·지우기·새 상담
-typed = followup_request()                                                                                                                   # 맨 아래 입력창에 직접 쓴 사실이나 궁금한 점
+facts_box = st.sidebar.container()                                                                                                           # 확인된 사실 자리만 먼저 잡음 (내용은 이번 답변을 만든 뒤에 그림)
+typed = followup_request()                                                                                                                   # 맨 아래 입력창에 방금 제출한 사실이나 궁금한 점
 auto = auto_answer_request()                                                                                                                 # 사이드바 자동 답 버튼을 누른 재실행에서만 이어서 답하기 요청 (연속형·실사용 대화 예시)
 request = request or typed or auto or pending_request()                                                                                      # 결과 화면에서 고른 답·뺀 답으로 다시 질문한 경우
 
@@ -43,4 +44,6 @@ if request is not None:                                                         
         board.finish(ok=False)
         save_error(error, request)                                                                                                           # 예외 종류만 session_state 에 저장
 
+render_fact_sidebar(facts_box)                                                                                                               # 지금까지 확인된 사실·지우기·새 상담 (이번 결과 기준)
 show_saved_result()                                                                                                                          # 이번 또는 이전 재실행의 결과를 화면에 표시
+render_followup_input()                                                                                                                      # 이번 결과에 질문 칸이 없으면 맨 아래 입력창
