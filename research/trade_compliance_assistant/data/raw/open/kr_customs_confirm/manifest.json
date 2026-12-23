@@ -1,0 +1,37 @@
+{
+  "runs": [
+    {
+      "started_at": "2026-12-22T21:54:02+09:00",
+      "ended_at": "2026-12-22T22:05:51+09:00",
+      "calls": 1630,
+      "requests": 1635,
+      "items": 1763,
+      "errors": 5,
+      "imex": "2",
+      "stop": "연결 실패가 5번 이어져 멈춤. 잠시 뒤 같은 명령으로 이어서 받으세요",
+      "left": 1339,
+      "commit": "991f9dc"
+    },
+    {
+      "started_at": "2026-12-23T09:05:23+09:00",
+      "ended_at": "2026-12-23T09:11:15+09:00",
+      "calls": 1339,
+      "requests": 1342,
+      "items": 937,
+      "errors": 0,
+      "imex": "2",
+      "stop": "",
+      "left": 0,
+      "commit": "1a3a532"
+    }
+  ],
+  "source": "https://www.data.go.kr/data/15101589/openapi.do",
+  "license": "이용허락범위 제한 없음 (공공데이터포털 표시)",
+  "api_url": "https://apis.data.go.kr/1220000/retrieveCcctLworCd/getRetrieveCcctLworCd",
+  "note": "인증키는 담지 않음. items.jsonl 한 줄 = 요건 한 행(item 은 응답 항목 원문), checks.csv 한 줄 = 번호 하나의 조회 기록(0건 포함)",
+  "checked_hs": 11326,
+  "hs_with_items": 4774,
+  "item_rows": 12554,
+  "not_ok": 0,
+  "updated_at": "2026-12-23T09:11:15+09:00"
+}

@@ -193,16 +193,27 @@ ORDER BY published_on DESC, entry_no
 LIMIT $limit
 
 // name: select_customs_confirm
-// 세관장 확인 대상(수입 요건): HS 6자리로 정상 조회 기록 수와 요건. Oracle 2차 구조(TCA_CSTM_CFRM_CHK, TCA_CSTM_CFRM_LINK → TCA_CSTM_CFRM)를
-// 같은 이름 라벨과 연결 관계 TCA_CSTM_CFRM 으로 올린 노드를 읽는다. 법령·기관 이름은 기준 노드 속성(공통코드 이름을 올릴 때 붙임)
-// 노드는 Oracle 적재를 확인한 뒤 Neo4j 올리기 단계에서 만든다 (아직 없음, 그때 이 모양을 확정). 노드가 없으면 checked 0 → 화면은 "확인 필요"
+// 세관장 확인 대상(수입 요건)을 HS 6자리로 읽는다. HS 10자리 노드의 조회 속성 cfrm_import_* 와 관계 TCA_REQUIRES_CONFIRM → TCA_CSTM_CFRM
+// (적재: tools/data_pipeline/load_customs_confirm_graph.py, 설계: docs/03_데이터베이스/Neo4j_수입요건_그래프_설계.md).
+// Oracle 조회와 같은 기준: 기준일에 유효한 한국 HSK 판본과 연결, 같은 번호의 같은 법령·기관은 시작일이 가장 늦은 줄만, 번호·법령·기관 순.
+// total 은 그 6자리 아래 10자리 번호 수, checked 는 그중 정상 조회한 번호 수(0 이면 화면은 "확인 필요")
 UNWIND $hs6_codes AS hs6
-OPTIONAL MATCH (c:TCA_CSTM_CFRM_CHK) WHERE c.hs6_cd = hs6 AND c.imex_cd = $imex AND c.result_cd = 'OK'
-WITH hs6, count(c) AS checked
-OPTIONAL MATCH (l:TCA_CSTM_CFRM_LINK)-[:TCA_CSTM_CFRM]->(r:TCA_CSTM_CFRM) WHERE l.hs6_cd = hs6 AND r.imex_cd = $imex
-WITH hs6, checked, l, r ORDER BY l.hs_cd, r.cfrm_law_nm
-RETURN hs6, checked, collect(CASE WHEN l IS NULL THEN NULL ELSE {hs_cd: l.hs_cd, law_cd: r.cfrm_law_cd, law_nm: r.cfrm_law_nm,
-                                agency_cd: r.aprv_agnc_cd, agency_nm: r.aprv_agnc_nm, doc_nm: r.cfrm_doc_nm, start_date: l.valid_start_date} END) AS items
+OPTIONAL MATCH (:TCA_HS6 {hs6_code: hs6})<-[:TCA_IN_HS6]-(h:TCA_HS_CODE {level: 10})-[:TCA_IN_EDITION]->(e:TCA_HS_EDITION {scheme_cd: 'KOREAN_HSK'})
+WHERE coalesce(e.valid_start_date, '00000101') <= $as_of_date AND coalesce(e.valid_end_date, '99991231') >= $as_of_date
+WITH hs6, collect(h) AS all_codes
+WITH hs6, size(all_codes) AS total, [x IN all_codes WHERE $imex = '2' AND x.cfrm_import_result_cd = 'OK'] AS codes
+CALL (codes) {
+  UNWIND codes AS h
+  MATCH (h)-[q:TCA_REQUIRES_CONFIRM {imex_cd: $imex}]->(r:TCA_CSTM_CFRM)
+  WHERE q.valid_start_date <= $as_of_date AND q.valid_end_date >= $as_of_date
+  WITH h, q, r ORDER BY q.valid_start_date DESC
+  WITH h, r.cfrm_law_cd AS law_cd, r.aprv_agnc_cd AS agency_cd,
+       head(collect({hs_cd: h.hs_code, law_cd: r.cfrm_law_cd, law_nm: r.cfrm_law_nm, agency_cd: r.aprv_agnc_cd,
+                     agency_nm: r.aprv_agnc_nm, doc_nm: r.cfrm_doc_nm, start_date: q.valid_start_date})) AS item
+  WITH item ORDER BY item.hs_cd, item.law_nm, item.agency_nm
+  RETURN collect(item) AS items
+}
+RETURN hs6, size(codes) AS checked, total, items
 
 // name: select_national_codes
 // HS 6자리 아래 한국 10자리 세번과 품명 (화면의 "8482.10-□□□□ · 세번 3개" 표기와 10자리 질문용). 판본은 select_hs_headings 와 같게 하나만

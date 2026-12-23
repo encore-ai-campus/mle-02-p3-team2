@@ -4,10 +4,10 @@
 이 패키지(simple_project 계열)는 후보와 사례를 잇는 연번(entries)과 검증 Agent 판정이 있어 A 까지 붙일 수 있습니다.
   A: 아래를 모두 채움 (A8 검증 통과는 검증 뒤 final_grades 가 확인)
      A1 이 번호를 결정한 사례가 검색됨 · A2 후보의 entries 가 그 사례를 가리킴 · A3 사례가 유효하고 다시 변경되지 않음
-     A4 사례에 검토 표시가 없음 · A5 번호가 현행 품명표에 있음 · A6 더 물을 사실이 없음(DETERMINED)
+     A4 사례에 검토 필요(NEEDS_REVIEW) 표시가 없음 · A5 번호가 현행 품명표에 있음 · A6 더 물을 사실이 없음(DETERMINED)
      A7 같은 구성품의 다른 후보가 다른 사례에서 다른 번호로 나오지 않음
-  B: 결정사례가 이 번호로 결정했지만 A 조건 하나 이상이 빠짐
-  C: 결정사례 없이 규정 단계(류·주·호 이름) 또는 품명 검색으로만 고른 번호
+  B: 관세청 품목분류 고시가 이 번호로 결정했지만 A 조건 하나 이상이 빠짐
+  C: 관세청 품목분류 고시 없이 규정 단계(류·주·호 이름) 또는 품명 검색으로만 고른 번호
   보류: 사실 부족(NEED_INFO)이거나 후보가 없거나 답변 검증을 통과하지 못함
 """
 
@@ -24,9 +24,10 @@ GRADE_LABELS: dict[str, str] = {"A": "고시 일치", "B": "고시 유사", "C":
 GRADE_NOTES: dict[str, str] = {"A": "관세청이 같은 물품을 이 번호로 정한 고시가 있어요.",
                                "B": "비슷한 물품을 이 번호로 정한 고시가 있어요.",
                                "C": "관세율표 문구로 좁힌 번호예요. 같은 번호의 고시는 아직 없어요.",
-                               "보류": "검증이 막혀서 다시 봐야 해요."}                                                    # 배지 아래 한 줄 설명
+                               "보류": "사실이 부족하거나 후보가 없거나 답변 검증을 통과하지 못해 다시 봐야 해요."}                           # 배지 아래 한 줄 설명
 GRADE_COLORS: dict[str, str] = {"A": "green", "B": "blue", "C": "gray", "보류": "orange"}                      # 배지 색
 ADVANCE_RULING = "이 결과는 후보이며 확정 분류가 아닙니다. 분류를 확정하려면 관세청 품목분류 사전심사(관세법 제86조)를 받으세요."                          # 모든 답변에 붙는 안내
+NEEDS_REVIEW = "NEEDS_REVIEW"                                                                                # 사례 검토 상태 중 A 를 막는 값 (TCA_CLSF_DCSN.REVIEW_STATE)
 RECHANGED = "다시 변경되었다"                                                                                       # 사례 본문에서 후속 변경을 알리는 문구 (trade_repository.case_document)
 UNVERIFIED = " 답변이 근거와 맞다는 검증을 통과하지 못해 A 로 보지 않았습니다."                                                        # 검증 실패로 A 를 내릴 때 붙이는 이유
 
@@ -54,8 +55,8 @@ def candidate_grade(candidate: HsCandidate, cases: list[CaseDocument], judgment:
         missing.append("같은 물품인지 연결되지 않았습니다")
     elif not any(case["decision"]["status"] == "유효" and RECHANGED not in case["text"] for case in linked):   # A3
         missing.append("이 결정이 이후 다시 변경되었거나 유효하지 않습니다")
-    elif not any(not case["decision"]["review_state"] for case in linked):                                   # A4
-        missing.append("고시 자료에 검토 표시가 있습니다")
+    elif not any(case["decision"]["review_state"] != NEEDS_REVIEW for case in linked):                       # A4: 검토 필요 표시만 막음 (자동 추출 AUTO_EXTRACTED 는 통과)
+        missing.append("고시 자료에 검토 필요 표시가 있습니다")
 
     if candidate["hs6"] not in current:                                                                      # A5
         missing.append("결정 당시 번호가 지금 품명표에 없습니다")
@@ -67,8 +68,8 @@ def candidate_grade(candidate: HsCandidate, cases: list[CaseDocument], judgment:
         missing.append("비슷한 관세청 품목분류 고시가 서로 다른 번호로 결정했습니다")
 
     if not missing:
-        return "A", f"같은 물품으로 연결된 유효한 결정사례(연번 {entries})가 이 번호로 결정했습니다."
-    return "B", f"비슷한 결정사례(연번 {entries})가 이 번호로 결정했습니다. " + " ".join(f"{text}." for text in missing)
+        return "A", f"같은 물품으로 연결된 유효한 관세청 품목분류 고시(연번 {entries})가 이 번호로 결정했습니다."
+    return "B", f"비슷한 관세청 품목분류 고시(연번 {entries})가 이 번호로 결정했습니다. " + " ".join(f"{text}." for text in missing)
 
 
 # ==============================================================
