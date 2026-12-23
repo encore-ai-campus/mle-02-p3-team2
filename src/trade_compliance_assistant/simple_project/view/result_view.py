@@ -589,12 +589,28 @@ OTHER_RATE_KINDS = [                                                            
 ]
 
 
+# ==============================================================
+# 근거 문서의 세율 행 전체. 본문·표에 담는 번호 수 제한 밖의 행(hidden_rates)까지 봅니다
+# ==============================================================
+def all_tariff_rates(doc: dict) -> list:
+    return [*doc["rates"], *(doc.get("hidden_rates") or [])]
+
+
+# ==============================================================
+# 세율을 보여 줄 10자리: 고른 번호, 고르지 않았고 세번이 하나뿐이면 그 번호, 아니면 빈 문자열
+# ==============================================================
+def chosen_code(result: ScreenResult, hs6: str) -> str:
+    codes: list[dict] = national_list(result, hs6)
+    return picked_code(result, hs6) or (codes[0]["code"] if len(codes) == 1 else "")
+
+
 def korean_rates(result: ScreenResult, hs6: str) -> list:
-    rates: list = [rate for doc in result.get("documents") or [] if doc.get("kind") == "tariff" and doc["id"] == f"TARIFF:KOR:{hs6}"  # 이 6자리의 한국 세율 행 전체
-                   for rate in doc["rates"]]                                                                                # 이 번호의 한국 세율 행
-    picked: str = picked_code(result, hs6)                                                                                  # 10자리 질문에서 고른 번호 (없으면 빈 문자열)
-    chosen: list = [rate for rate in rates if rate["national_code"] == picked]                                              # 고른 번호의 세율 행만
-    return chosen or rates                                                                                                  # 10자리를 골랐으면 그 번호의 세율만
+    rates: list = [rate for doc in result.get("documents") or [] if doc.get("kind") == "tariff" and doc["id"] == f"TARIFF:KOR:{hs6}"
+                   for rate in all_tariff_rates(doc)]                                                                       # 이 6자리의 한국 세율 행 전체
+    code: str = chosen_code(result, hs6)                                                                                    # 고른 번호 (세번이 하나면 그 번호)
+    if not code:                                                                                                            # 번호가 정해지지 않았으면 전체
+        return rates
+    return [rate for rate in rates if rate["national_code"] == code]                                                        # 없으면 빈 목록. 다른 번호 값으로 대신하지 않음
 
 
 def has_korean_rates(result: ScreenResult) -> bool:
@@ -684,9 +700,12 @@ def conclusion_rate_line(result: ScreenResult) -> str:
     higher: bool = False                                                                                                    # WTO협정세율이 기본세율보다 높은 번호가 있는지
     for item in list({row["hs6"]: row for row in result.get("hs_candidates") or []}.values())[:2]:                          # 후보 두 개까지
         rates = korean_rates(result, item["hs6"])
-        if not rates:                                                                                                       # 이 후보의 세율 조회 결과가 없으면
+        if not rates and not chosen_code(result, item["hs6"]):                                                               # 이 후보의 세율 조회 결과가 없으면
             continue                                                                                                        # 다음 후보로
         label: str = f"{short_name(item['name'])}({six_label(result, item['hs6'])})"                                        # 후보 이름(번호), 10자리를 골랐으면 그 번호
+        if not rates:                                                                                                       # 고른 번호의 자료가 없음
+            lines.append(f"- {label}: {NO_CODE_RATE}")
+            continue
         higher = higher or wto_higher(rates)                                                                                # 한 번호라도 WTO 가 높으면 안내
         by_code: dict[str, dict[str, str]] = rates_by_code(rates)                                                           # 10자리별 기본·WTO 세율
         pairs: set[tuple] = {(row.get("A"), row.get("C")) for row in by_code.values()}                                      # 서로 다른 (기본, WTO) 조합
@@ -830,7 +849,7 @@ def notice_national(result: ScreenResult, hs6: str) -> tuple[str, dict] | None:
 def national_options(result: ScreenResult, hs6: str) -> dict[str, str]:
     rates: dict[str, dict[str, str]] = rates_by_code([rate for doc in result.get("documents") or []                         # 고른 번호로 거르기 전의 10자리별 세율
                                                       if doc.get("kind") == "tariff" and doc["id"] == f"TARIFF:KOR:{hs6}"
-                                                      for rate in doc["rates"]])                                            # 고른 번호로 거르기 전의 세율 전체
+                                                      for rate in all_tariff_rates(doc)])                                            # 고른 번호로 거르기 전의 세율 전체
     noticed: tuple[str, dict] | None = notice_national(result, hs6)                                                         # 고시가 정한 10자리 (없으면 None)
     rows: list[dict] = sorted(national_list(result, hs6), key=lambda row: noticed is None or row["code"] != noticed[0])     # 고시가 정한 번호를 맨 앞으로
     options: dict[str, str] = {}                                                                                            # {10자리: 보기 글} (지역 변수)
@@ -898,7 +917,7 @@ def national_box(result: ScreenResult, hs6: str) -> None:
     options: dict[str, str] = national_options(result, hs6)                                                                 # 보기 {10자리: 글}
     rates: dict[str, dict[str, str]] = rates_by_code([rate for doc in result.get("documents") or []                         # 10자리별 기본·WTO 세율
                                                       if doc.get("kind") == "tariff" and doc["id"] == f"TARIFF:KOR:{hs6}"
-                                                      for rate in doc["rates"]])
+                                                      for rate in all_tariff_rates(doc)])
     differ: bool = len({row.get("A") for row in rates.values()}) > 1                                                        # 10자리마다 기본세율이 다른지
     name: str = short_name(next(item["name"] for item in result["hs_candidates"] if item["hs6"] == hs6))                    # 후보 짧은 이름
     key: str = f"national_{hs6}_{detail_key(result)}"                                                                       # 이번 결과의 위젯 키
@@ -990,6 +1009,7 @@ def markdown_hover(text: str) -> None:
 # ==============================================================
 FINAL_NEXT = "이 번호로 신고하기 전에 품목분류 사전심사를 신청하세요."                                                                              # 마무리 카드의 다음 단계 문구
 RATE_NOT_ASKED = "이번 질문에서는 세율을 조회하지 않았어요. 세율도 물어보면 알려 드려요."                     # 세율을 묻지 않은 질문
+NO_CODE_RATE = "이 번호의 세율 자료 없음"                                                              # 조회했지만 고른 번호의 행이 없음
 RATE_FAILED = "세율을 조회하지 못했어요."                                                                    # 물었는데 조회를 건너뛴 안내의 첫 문장
 RATE_NO_COUNTRY = f"{RATE_FAILED} 수입국이 적혀 있지 않아요. '한국으로 수입해요'라고 알려 주면 조회해요."
 RATE_EXPORT_NO_COUNTRY = f"{RATE_FAILED} 수출 질문인데 도착 나라를 알 수 없어요. 어느 나라로 보내는지 알려 주세요."
@@ -1081,7 +1101,7 @@ def final_lines(result: ScreenResult) -> list[str]:
     rates: list = korean_rates(result, hs6)                                                                                 # 고른 번호의 세율만
     rate: str = (f"기본세율 {plain_rate(rates, 'A')} · WTO협정세율 {plain_rate(rates, 'C')}"                                        # 고른 번호의 기본·WTO 세율 (WTO 가 더 높으면 안내)
                  + (f" :gray[({WTO_HIGHER_NOTE})]" if wto_higher(rates) else "")) if rates else (
-        "확인 필요 (관세율 조회 결과 없음)" if has_korean_rates(result) else missing_rate_text(result))      # 조회했는데 없으면 확인 필요, 아니면 안 물었는지 못 했는지 구분
+        NO_CODE_RATE if has_korean_rates(result) else missing_rate_text(result))                                            # 조회했는데 이 번호 자료가 없음, 아니면 안 물었는지 못 했는지 구분
     info: dict | None = (result.get("requirements") or {}).get(hs6)                                                         # 이 6자리의 수입 요건 조회 결과
     if info:                                                                                                                # 이 10자리의 요건 줄만
         info = info | {"items": [row for row in info.get("items") or [] if row.get("hs_cd") == code]}                       # 이 10자리의 요건 줄만 남김
@@ -1220,7 +1240,9 @@ def render_rates(result: ScreenResult) -> None:
     for doc in result.get("documents", []):                                                                                 # 근거 문서를 순서대로 확인
         if doc["kind"] != "tariff":                                                                                         # 검색 사례가 아닌 정형 관세 문서만 표에 사용
             continue                                                                                                        # 다음 문서로 이동
-        for rate in doc["rates"]:                                                                                           # 문서에 포함된 개별 세율 행을 표 행으로 변환
+        extra: list = [rate for rate in doc.get("hidden_rates") or []                                                      # 제한 밖이지만 고른 번호의 행
+                       if rate["national_code"] == chosen_code(result, doc["hs6"])]
+        for rate in [*doc["rates"], *extra]:                                                                                # 문서에 포함된 개별 세율 행을 표 행으로 변환
             rows.append({"수입국": doc["territory_name"], "HS": doc["hs6"], "국가 세번": full_code(rate["national_code"]),         # 한 세율 행이 표의 한 행이 됨
                         "세율 종류": rate["rate_kind"], "원문": rate["raw"], "해석": rate["value"],
                         "유효 시작": date_text(rate["valid_start"]), "유효 종료": date_text(rate["valid_end"]),
