@@ -1,6 +1,7 @@
 """Supervisor: State 를 보고 다음에 일할 Agent 를 규칙으로 고릅니다 (LLM 호출 없음).
 
     계획 없음 → planner
+    물품 없는 FTA·관세 절차 질문 → 고정 안내로 종료(답변 생성·근거 검증 없음)
     plan.search 이고 근거 없음 → retrieval_agent        plan.rule_navigation 이고 후보 전 → rule_agent
     plan.data 이고 조회 전 → data_agent
     근거가 모이면 → answer_agent → verification_agent → 판정에 따라
@@ -9,6 +10,7 @@
 """
 
 from ..model.agent_state_model import SearchPlan, SupervisorUpdate, TradeState, VerificationReport                                                             # State 와 Supervisor 변경값 자료형
+from .trade_answer_service import PROCEDURE_ANSWER                                                                                                             # 물품 없는 FTA·관세 절차 질문의 고정 안내문
 
 MAX_SUPERVISOR_STEPS = 12                                                                                                                                      # Agent에서 되돌아오는 순환에 대한 요청당 업무 상한
 MAX_RECOVERY = 1                                                                                                                                               # 재검색과 재생성에 공통으로 쓰는 한 번의 복구 기회
@@ -118,6 +120,10 @@ def decide(state: TradeState) -> SupervisorUpdate:
 
     if not state.get("analysis"):                                                                                                                              # 분석과 계획이 없으므로 Planner부터 실행
         return send("planner", "질문 분석과 계획이 필요함")                                                                                                               # 아직 분석 필드가 없으면 Planner를 첫 업무 Agent로 배정
+
+    if state["analysis"].get("procedure"):                                                                                                                     # 물품이 없으면 근거 ID 를 붙일 수 없어 답변 생성·검증 없이 고정 안내로 답함
+        return finish("물품 없는 FTA·관세 절차 질문", "ANSWERED", answer=PROCEDURE_ANSWER,
+                      badge="보류")                                                                                                                              # 확정처럼 보이지 않게 '확인 필요' 배지
 
     if not state["analysis"]["in_scope"]:                                                                                                                      # 업무 범위 밖 질문은 검색·LLM 실행 없이 보류 상태로 마감
         return finish("품목분류·관세 질문이 아님", "WITHHELD", withheld_reason="out_of_scope")                                                                            # 범위 밖 질문은 검색·답변 전에 종료

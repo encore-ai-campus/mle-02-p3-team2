@@ -242,7 +242,9 @@ flowchart TD
     C -->|"예"| FIN2["끝냄: 보류<br/>반복 한도 초과 (step_limit)"]
     C -->|"아니오"| D{"처음 들어온 질문인가?<br/>(질문 분석 전, analysis 없음)"}
     D -->|"예"| PLN["planner"]
-    D -->|"아니오"| E{"무역·관세 질문이 아닌가?<br/>(in_scope 거짓)"}
+    D -->|"아니오"| P{"물품 없이 FTA·관세<br/>절차만 묻나? (procedure)"}
+    P -->|"예"| FIN0["끝냄: 답변 완료<br/>고정 절차 안내 + 물품 묻기"]
+    P -->|"아니오"| E{"무역·관세 질문이 아닌가?<br/>(in_scope 거짓)"}
     E -->|"예"| FIN3["끝냄: 보류<br/>업무 범위 밖 (out_of_scope)"]
     E -->|"아니오"| F{"다시 검색하라는<br/>표시가 있나? (replan)"}
     F -->|"예"| PLN
@@ -268,7 +270,7 @@ flowchart TD
     classDef sup fill:#fff1b8,stroke:#d4a72c,color:#3a2e00
     classDef agent fill:#d2e6ff,stroke:#4a90d9,color:#0e2a47
     classDef guard fill:#ffd6d6,stroke:#d86a6a,color:#4a1212
-    class FIN1,FIN4 ctrl
+    class FIN0,FIN1,FIN4 ctrl
     class A,B,C,D,PLN,E,F,G,H,I,J,K,PLN2,L,M,N,O sup
     class RET,GRA,DAT,ANS agent
     class FIN2,FIN3,FIN5,VER guard
