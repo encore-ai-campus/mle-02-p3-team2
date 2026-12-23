@@ -1,4 +1,4 @@
-# 무역 업무 평가 모듈 (`trade_compliance_assistant.evaluation`)
+# 관세·FTA 품목분류 평가 모듈 (`trade_compliance_assistant.evaluation`)
 
 검색·답변 구현과 독립적인 평가 전용 패키지예요. DB 조회와 답변 생성을 하지 않고 전달받은 레코드만 평가해요.
 네 업무 패키지의 실행 결과는 `../tools/evaluate.py` 가 아래 입력 형식으로 바꿔 전달한다 (2026-12-10, `simple_project` 로 실제 연동 확인).
