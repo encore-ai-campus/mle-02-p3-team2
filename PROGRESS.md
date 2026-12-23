@@ -1,6 +1,6 @@
 # 진행 관리 (PROGRESS)
 
-무역 업무 지원 AI(Trade Compliance Assistant) 3차 프로젝트의 진행 관리 파일이에요. 최종 발표 자료는 [README.md](README.md)이고, 이 파일은 할 일·일지·팀 규칙·산출물만 적어요.
+관세·FTA 품목분류 AI(Trade Compliance Assistant) 3차 프로젝트의 진행 관리 파일이에요. 최종 발표 자료는 [README.md](README.md)이고, 이 파일은 할 일·일지·팀 규칙·산출물만 적어요.
 
 저장소 `main` 의 코드·문서와 PR 기록을 기준으로 적었어요. 끝난 일의 마감일은 실제 완료일(PR 병합일)이고, 남은 일의 마감일은 팀이 정하면 적어요(정하기 전에는 `미정`).
 
