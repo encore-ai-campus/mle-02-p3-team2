@@ -23,7 +23,7 @@ from ..model.search_model import ChunkRow, HsHeadingRow                         
 from ..model.tariff_model import RateSqlRow, TariffRateRow                                                                                 # 관세율 SQL 행과 항목별 묶음 자료형
 
 from ..performance import add_sql                                                                                                          # 요청별 Oracle 호출 횟수·시간 누적
-from ..config import (CASE_TEXT_LIMIT, DB_SCHEMA, DENIED_DB_USERS, MAX_RATE_ROWS, MAX_TARIFF_LINES, RRF_C,
+from ..config import (SHOWN_FTA_PREFIXES, CASE_TEXT_LIMIT, DB_SCHEMA, DENIED_DB_USERS, MAX_RATE_ROWS, MAX_TARIFF_LINES, RRF_C,
                      sql_log_path)                                                                                                         # 스키마·허용되지 않는 계정·근거 발췌 및 관세 행 수 제한
 from ..service.data_usage_service import (CLSF_DECISION, EMBEDDING_PATH, HS_CODE, RAG_PATH, RULE_DOC, SQL_PATH,
                                  DataUsagePolicy)                                                                                          # 데이터 사용 정책 판정
@@ -119,6 +119,15 @@ def component_text(part: RateSqlRow) -> str:
         unit = f" {part['currency_code']}/{part['quantity_unit']}" if part["currency_code"] else " (통화·단위 원천에 없음)"                         # 통화가 확인될 때만 단위 문자열에 포함
         return f"종량 {number(part['unit_amount'])}{unit}"                                                                                   # 종량세는 수량 단위당 금액으로 표현
     return "기타 구성"                                                                                                                         # 수치 또는 종가·종량 구분이 없는 구성 요소 표시
+
+
+# ==============================================================
+# 보여 줄 세율 부호인지. F 뒤에 글자가 더 붙는 것은 FTA 협정세율이라 한미 FTA(FUS)만 남김
+# F(국제협력관세) 한 글자와 그 밖의 부호는 그대로 둠
+# ==============================================================
+def shown_rate_kind(code: str | None) -> bool:
+    code = code or ""
+    return not (len(code) >= 2 and code.startswith("F") and not code.startswith(SHOWN_FTA_PREFIXES))
 
 
 # ==============================================================
@@ -673,6 +682,8 @@ class TradeRepository:
                       "NAME_IDS_JSON": id_list(policy.allowed(HS_CODE, SQL_PATH, RAG_PATH))}                                               # 세율과 품명에 각각 허용된 출처 집합을 전달
 
         for row in self.select("select_rates", parameters):                                                                                # Mapper가 반환한 세율과 종가·종량 구성 행을 순서대로 처리
+            if not shown_rate_kind(row["rate_kind_code"]):                                                               # 한미 FTA 가 아닌 협정세율은 뺌
+                continue
             entry = entries.get(row["tariff_entry_id"])                                                                                    # 같은 세율 ID의 대표 행이 이미 만들어졌는지 확인
 
             if entry is None:                                                                                                              # 세율 ID의 첫 행이면 기본 정보와 빈 구성 목록을 초기화
