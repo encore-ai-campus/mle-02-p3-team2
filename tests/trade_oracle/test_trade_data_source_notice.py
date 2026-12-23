@@ -63,7 +63,7 @@ def test_screen_has_collapsed_source_section(package):
     for expected in (*SOURCE_URLS, "한국 수입 관세율만"):
         assert expected in text
 
-    assert any("한국 수입 관세율만" in element.value for element in app.caption)
+    assert any("한국으로 수입하는 물품만 다루며" in element.value for element in app.caption)
 
 
 # ==============================================================

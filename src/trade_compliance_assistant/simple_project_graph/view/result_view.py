@@ -79,7 +79,7 @@ class QuestionRequest:
 def render_question_form(title: str) -> QuestionRequest | None:
     st.set_page_config(page_title=title, layout="wide")                                                                     # 페이지 요소를 만들기 전에 제목과 넓은 레이아웃 설정
     st.title(title)                                                                                                         # 전달받은 프로젝트 이름을 화면 제목으로 표시
-    st.caption("참고용 정보이며 법적 효력이 없습니다. 품목분류와 적용 세율을 확정하지 않습니다. 관세율은 한국 수입 관세율만 지원합니다.")                                                             # 결과의 참고 성격과 법적 판단 한계를 입력 단계에서 안내
+    st.caption("참고용 정보이며 법적 효력이 없습니다. 품목분류와 적용 세율을 확정하지 않습니다. 한국으로 수입하는 물품만 다루며 원산지는 따지지 않습니다. FTA 협정세율은 한미 FTA만 참고로 보여 줍니다(원산지 증명 필요). 수출 물품은 HS 6자리까지만 참고해 주세요.")                                                             # 결과의 참고 성격과 법적 판단 한계를 입력 단계에서 안내
 
     with st.expander(DATA_SOURCE_TITLE, expanded=False):                                                                    # 접힌 상태의 출처 안내 영역
         st.markdown(DATA_SOURCE_NOTICE)                                                                                     # 실제 사용 자료·이용 조건·지원 범위를 표시
@@ -581,7 +581,7 @@ def missed_leads(result: ScreenResult) -> str:
 #   모델이 숫자를 쓰지 않으므로 답변 검증과 무관하고, 값이 없으면 "확인 필요"
 # ==============================================================
 OTHER_RATE_KINDS = [                                                                                                        # (부호 앞글자, 종류 이름, 적용 조건) 앞에서부터 맞는 것 하나
-    (("F",), "FTA 협정세율", "원산지 증명이 있어야 적용"),
+    (("FUS",), "한미 FTA 협정세율", "미국산 물품, 원산지 증명이 있어야 적용"),
     (("P",), "할당관세", "기간·물량 한정"),
     (("L",), "조정관세", "기간 한정"),
     (("D", "E", "G", "R"), "개도국·최빈국 특혜세율", "해당 나라 원산지만"),
@@ -1016,7 +1016,7 @@ RATE_NOT_ASKED = "이번 질문에서는 세율을 조회하지 않았어요. �
 NO_CODE_RATE = "이 번호의 세율 자료 없음"                                                              # 조회했지만 고른 번호의 행이 없음
 RATE_FAILED = "세율을 조회하지 못했어요."                                                                    # 물었는데 조회를 건너뛴 안내의 첫 문장
 RATE_NO_COUNTRY = f"{RATE_FAILED} 수입국이 적혀 있지 않아요. '한국으로 수입해요'라고 알려 주면 조회해요."
-RATE_EXPORT_NO_COUNTRY = f"{RATE_FAILED} 수출 질문인데 도착 나라를 알 수 없어요. 어느 나라로 보내는지 알려 주세요."
+RATE_EXPORT_NO_COUNTRY = "세율을 조회하지 않았어요. 이 서비스는 한국 수입 세율만 다뤄요. 수출 물품은 HS 6자리까지만 참고해 주세요."
 HELD_NOTE = ("번호는 좁혀졌지만 답변 검증이 끝나지 않아(근거 등급 확인 필요) 정해진 번호로 보이지 않았어요. "
              "위 후보는 참고만 하고, 다시 질문하거나 품목분류 사전심사로 확인해 주세요.")                                                                  # 검증이 막힌 결과의 마무리 칸 대신
 
@@ -1074,15 +1074,12 @@ def missing_rate_text(result: ScreenResult) -> str:
         return f"{RATE_FAILED} {', '.join(unsupported)}의 관세율은 이 서비스에서 조회할 수 없어요."
     if "수입국이 지정되지 않아" in gaps:                                                                         # 도착 나라를 알 수 없음
         return RATE_EXPORT_NO_COUNTRY if "수출" in (result.get("question") or "") else RATE_NO_COUNTRY
+    if importers and "KOR" not in importers:                                                                # 한국 수입이 아닌 질문 (수출·다른 나라)
+        return RATE_EXPORT_NO_COUNTRY
     if any(item.get("territory") in importers for item in result.get("restrictions") or []):                # 자료 사용 제한
         return f"{RATE_FAILED} 수입국의 관세율 자료에 사용 제한이 있어요. 사용 제한 안내를 확인해 주세요."
     if "HS 코드를 특정하지 못해" in gaps:                                                                         # 조회할 번호가 없음
         return f"{RATE_FAILED} 품목번호가 확정되지 않았어요."
-    foreign: list[str] = list(dict.fromkeys(doc["territory_name"] for doc in result.get("documents") or []  # 조회한 다른 나라
-                                            if doc.get("kind") == "tariff" and not doc["id"].startswith("TARIFF:KOR:")))
-    if foreign:                                                                                             # 수출처럼 다른 나라 세율만 조회한 질문
-        return (f"한국 수입 질문이 아니어서 한국 세율은 조회하지 않았어요. "
-                f"{', '.join(foreign)} 세율은 '자세히 보기'의 관세율 조회 결과에서 확인해 주세요.")
     if "현재 관세율 자료가 없습니다" in gaps:                                                                        # 조회했지만 자료가 없음
         return f"{RATE_FAILED} 이 번호의 현재 관세율 자료가 없어요."
     return f"{RATE_FAILED} '자세히 보기'의 확인하지 못한 것을 살펴봐 주세요."
