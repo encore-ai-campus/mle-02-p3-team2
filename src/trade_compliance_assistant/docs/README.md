@@ -1,4 +1,4 @@
-# 무역 업무 지원 (`trade_compliance_assistant`)
+# 관세·FTA 품목분류 (`trade_compliance_assistant`)
 
 물품의 **품목분류(HS 번호)와 관세율**을 공식 관세청 품목분류 고시(「수출입물품 등에 대한 품목분류 변경고시」, 관세청고시 제2026-55호 별표 685건), 관세율표 해석 규정, HS 품명, 관세율표에서 찾아 출처가 붙은 답으로 알려 주는 질의응답 프로젝트예요. 같은 업무를 **Oracle 관계형 DB 기반 RAG**와 **Neo4j 그래프 DB 기반 GraphRAG**로, 각각 기본판과 실전판(Multi-Agent·Guardrails·Verification)으로 구현한 **독립 패키지 네 개**를 비교할 수 있어요. 기준은 `main` 커밋 `960ada7`(2026-12-18)이며, 관세율은 한국만 지원해요.
 
