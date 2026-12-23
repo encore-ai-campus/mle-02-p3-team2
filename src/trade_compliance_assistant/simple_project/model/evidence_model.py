@@ -138,6 +138,7 @@ class TariffDocument(TypedDict):
     source_as_of: str | None                                     # 원천 자료 기준일(법적 시행일이 아님)
     start_unknown_count: int                                     # 유효 시작일을 확인하지 못한 행 수
     rates: list[TariffRateLine]                                  # 표시할 세율 행
+    hidden_rates: NotRequired[list[TariffRateLine]]              # 한국: 표시 번호 수 제한 밖의 세율 행 (카드·번호 고르기에서만 씀)
 
 
 RagDocument = CaseDocument | RuleDocument                        # 검색 Agent 가 모은 근거(결정 사례 또는 해석 규정)
