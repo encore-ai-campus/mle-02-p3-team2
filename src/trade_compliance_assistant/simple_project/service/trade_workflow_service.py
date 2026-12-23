@@ -37,7 +37,7 @@ from ..performance import add_stage                                             
 from .trade_answer_service import (POLICY_WITHHELD_ANSWER, WITHHELD_ANSWER, TradeAnswerService, build_notices, direct_answer)  # 답변과 정책 안내 생성
 from .trade_guard_service import BLOCKED_ANSWER, TradeGuardService                                                        # 질문·문서·최종 답변 안전 검사
 from .trade_planner_service import TradePlannerService                                                                    # 질문 분석과 검색 계획 수립
-from .trade_search_service import TradeSearchService, pick_sixes                                                          # 문서·HS 코드·관세 자료 검색, 고른 6자리 반영
+from .trade_search_service import TradeSearchService, drop_contradicted, pick_sixes                                                          # 문서·HS 코드·관세 자료 검색, 고른 6자리 반영
 from .trade_verification_service import TradeVerificationService                                                          # 생성 답변의 근거와 정책 검증
 from .trade_evidence_grade_service import ADVANCE_RULING, GRADE_LABELS, GRADE_NOTES, answer_badge, branch_points, final_grades, grade_candidates  # 근거 등급·갈림 지점·사전심사 안내
 from .trade_rule_navigation_service import RuleNavigator, question_with_facts, tidy_choices, with_said                    # 규정 단계(류 → 주 → 호)와 사용자 답 붙이기
@@ -661,6 +661,7 @@ class TradeWorkflowService:
         judgment = judge(analysis)                                                                                        # 확정 상태(등급 판정에 씀)
         rows = pick_sixes(self.search.hs_candidates(state["question"], analysis, cases, path),
                           (state.get("choices") or {}).get("six_picks") or {}, corpus.heading_by_code)                    # 규정 호 아래 번호 + 사례 번호 → 후보 (6자리 질문에서 고른 번호 반영)
+        rows = drop_contradicted(rows, state.get("choices"), path)                                                     # 고른 답과 어긋나는 후보는 뺌
         candidates: list[HsCandidate] = grade_candidates(rows, cases, judgment, set(corpus.heading_by_code))              # 후보 → 등급
         notes: list[RuleDocument] = self.note_documents(evidence, path, navigator)                                        # 답변 근거로 덧붙일 부·류의 주 원문
         logger.info("Agent rule_agent: %s", {"chapters": [f"{row['chapter']}:{row['status']}" for row in path["chapters"]],
@@ -728,7 +729,8 @@ class TradeWorkflowService:
 
         if plan["tariff"]:
             restricted = {item["territory"]: item for item in state.get("restrictions") or [] if item.get("territory")}   # 관세 영역별 제한 정보를 맵으로 구성
-            tariffs, gaps = self.search.tariffs(analysis, candidates, state["reference"]["evaluated_date"], restricted)   # 기준일·후보·제한을 함께 전달
+            tariffs, gaps = self.search.tariffs(analysis, candidates, state["reference"]["evaluated_date"], restricted,
+                                             (state.get("choices") or {}).get("national_picks"))   # 기준일·후보·제한을 함께 전달
         update: TradeState = {"hs_candidates": candidates, "code_names": names, "tariffs": tariffs, "gaps": gaps}         # Data Agent의 후보·품명·세율·검색 누락 결과를 하나의 State 조각으로 묶음
 
         if plan["targets"]:

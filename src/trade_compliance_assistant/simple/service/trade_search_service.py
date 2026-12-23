@@ -35,7 +35,8 @@ from ..model.agent_state_model import DataRestriction, TradeState               
 from ..model.evidence_model import CaseDocument, RuleDocument, TariffDocument                                             # 근거 문서 자료형
 from ..model.search_model import ChunkHit, ChunkHitView, ChunkRow, HsCandidate as HsCandidateRow, HsHeadingRow            # 검색 청크·품명 행·HS 후보 자료형(LLM 응답용 HsCandidate 와 구분해 별칭 사용)
 from ..model.tariff_model import TariffRateRow                                                                            # 관세율 SQL 조회 행 자료형
-from ..model.rule_model import RulePath                                                                                   # 규정 단계 결과(류·호 경로)
+from ..model.hs_chapter_model import section_of
+from ..model.rule_model import drop_accessories, RulePath                                                                                   # 규정 단계 결과(류·호 경로)
 from ..repository.trade_repository import today_text                                                                      # 검색 캐시와 조회 기준에 쓰는 한국 시간 날짜
 from ..repository.trade_repository import TradeRepository                                                                 # 검색 서비스가 호출하는 Repository 타입
 
@@ -149,6 +150,29 @@ def pick_sixes(rows: list[HsCandidateRow], picks: dict[str, str], names: dict[st
         rest: list[HsCandidateRow] = [row for row in rows if row["hs6"][:4] != heading]                                   # 다른 호의 후보
         rows = rest[:first] + kept + rest[first:]                                                                         # 원래 순서 자리에 고른 6자리
     return rows                                                                                                           # 바뀐 후보
+
+
+# ==============================================================
+# 사용자가 고른 답과 어긋나는 후보 제외 (2026-12-23 화면 시험: 플라스틱 쪽을 골랐는데 섬유 후보가 남던 문제)
+#   ① 반대 답이 가리킨 호의 부(部)에 속한 후보, "아니다"라고 고른 류의 후보는 뺌
+#   ② 규정 단계가 고른 호에도 없고 고른 답이 가리킨 부에도 속하지 않는 후보(사례 번호로만 들어온 것)는 뺌
+# 답이 호·류를 가리키지 않았거나 다 빠지게 되면 그대로 둠
+# 입력: 후보 행, 사용자 답, 규정 단계 경로. 반환: 남은 후보 행
+# ==============================================================
+def drop_contradicted(rows: list[HsCandidateRow], choices: dict | None, path: dict | None) -> list[HsCandidateRow]:
+    choices = choices or {}
+    leads: set[str] = set((choices.get("fact_headings") or {}).values()) | {
+        heading for heading, code in (choices.get("six_picks") or {}).items() if code}                     # 고른 답이 가리킨 호
+    wanted: set = {section_of(code[:2]) for code in leads} | {section_of(code) for code in choices.get("confirmed_chapters") or []}
+    rejected: set[str] = set(choices.get("rejected_chapters") or [])
+    if not wanted and not rejected:
+        return rows
+    against: set = {section_of(code[:2]) for code in (choices.get("fact_against") or {}).values()} - wanted   # 반대 답의 부
+    ruled: set[str] = {row["heading"] for row in (path or {}).get("headings") or []}
+    kept: list[HsCandidateRow] = [row for row in rows
+                                  if row["hs6"][:2] not in rejected and section_of(row["hs6"][:2]) not in against
+                                  and (not wanted or row["hs6"][:4] in ruled or section_of(row["hs6"][:2]) in wanted)]
+    return kept or rows
 
 
 # ==============================================================
@@ -451,7 +475,7 @@ class TradeSearchService:
             if code in pool and row:                                                                                      # 모델이 고른 번호를 원래 후보와 품명 색인 양쪽에서 확인
                 selected.append({"component": item.component, "hs6": code, "name": heading_label(row),                    # 검증된 후보에 구성품·품명·이유·후보 출처를 연결
                                  "reason": item.reason, "basis": ", ".join(dict.fromkeys(pool[code]))})
-        return selected[:8]                                                                                               # 구성품별 중복 응답이 있어도 최대 여덟 건만 Supervisor에 전달
+        return drop_accessories(selected, question, lambda row: row["component"])[:8]                                   # 부속품 후보를 빼고 최대 여덟 건
 
                                                                                                                           # ==============================================================
                                                                                                                           # 관세율을 낼 수 없는 영역과 이유 (데이터 사용 정책). 자료가 아예 없는 영역은 여기에 넣지 않는다.
@@ -498,7 +522,8 @@ class TradeSearchService:
                                                                                                                           # 반환: (근거 문서, 확인하지 못한 것). 정책으로 제한한 영역은 restrictions() 가 따로 알린다.
                                                                                                                           # ==============================================================
     def tariffs(self, analysis: QuestionAnalysis, candidates: list[HsCandidateRow], as_of: str | None = None,
-                restricted: dict[str, DataRestriction] | None = None) -> tuple[list[TariffDocument], list[str]]:
+                restricted: dict[str, DataRestriction] | None = None,
+                picks: dict[str, str] | None = None) -> tuple[list[TariffDocument], list[str]]:
         as_of = as_of or today_text()                                                                                     # 기준일 미전달 시 한국 시간 기준 오늘 날짜를 적용
         gaps: list[str] = [f"{name}의 관세율 자료는 데이터에 없습니다." for name in analysis.unsupported_countries]                      # 현재 저장소가 지원하지 않는 국가별 누락 안내를 먼저 구성
 
@@ -532,7 +557,8 @@ class TradeSearchService:
 
             for territory in territories:                                                                                 # 한 HS 후보를 정책 통과 국가마다 각각 조회 결과와 연결
 
-                if document := self.repository.tariff_document(territory, hs6, prefix, rates.get((territory, hs6), [])):  # 조회 결과로 만든 문서를 저장하고 결과가 없으면 누락 사유를 추가
+                if document := self.repository.tariff_document(territory, hs6, prefix, rates.get((territory, hs6), []),
+                                                                   (picks or {}).get(hs6, "") if territory == "KOR" else ""):  # 조회 결과로 만든 문서를 저장하고 결과가 없으면 누락 사유를 추가
                     documents.append(document)                                                                            # 근거로 완성된 국가·HS 문서만 답변 근거에 추가
                 else:
                     gaps.append(f"{self.repository.territories[territory]}의 HS {hs6} 현재 관세율 자료가 없습니다.")                   # 정책 허용 후에도 세율 행이 없으면 검색 누락으로 안내

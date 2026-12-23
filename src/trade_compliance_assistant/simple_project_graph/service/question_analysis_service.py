@@ -15,6 +15,7 @@ from langchain_core.messages import HumanMessage, SystemMessage                 
 from openai import OpenAI                                                                                                        # 모델 호출 client
 from pydantic import BaseModel, Field                                                                                            # 구조화 출력 스키마
 
+from ..model.rule_model import drop_accessories
 from ..config import ANSWER_MODEL
 from ..performance import PerformanceCallback                                                                                    # LLM 호출 시간·토큰 측정 callback                                                                                                # 질문 분석·근거 검증 모델 이름
 from ..model.agent_state_model import QuestionReference                                                                          # 기준일 정보 자료형
@@ -39,6 +40,7 @@ ANALYSIS_PROMPT = """품목분류·관세 업무 질문을 분석하세요. 질�
 - in_scope: 물품의 품목분류, 관세율표 해석 규정, 관세율에 관한 질문이면 true. "어떤 상품으로 신고하나", "세금이 얼마인가" 처럼 물어도 true.
 - goods: 분류 대상 물품을 한 문장으로. 물품이 없으면 빈 문자열.
 - components: 물품이 서로 다른 구성품으로 이루어졌으면(세트·결합 물품) 구성품 이름 목록. 하나의 물품이면 그 물품 이름 1개. 물품이 없으면 빈 목록.
+  본품과 함께 담겨 오는 보관 가방·케이스·수리 패치·설명서·포장재 같은 부속품은 따로 나누지 마세요(통칙 제5호). 따로 파는 물품이 섞인 세트는 나눕니다.
 - search_query: 과거 품목분류 결정과 해석 규정을 찾기 위한 한국어 검색 문장 (물품의 형태·재질·용도·구성).
   결정 원문은 정식 용어와 영문 품명을 씁니다. 질문의 쉬운 말은 그대로 두고, 같은 뜻의 정식 용어·다른 이름·영문 품명을 덧붙이세요.
   질문에 없는 물품·재질·기능은 더하지 마세요.
@@ -319,7 +321,8 @@ class QuestionAnalysisService:
             "hs_codes": list(dict.fromkeys(kept + written)),                                                                     # 모델 결과와 원문 추출 번호를 합치고 중복은 첫 등장 기준으로 제거
             "importers": default_importers([code for code in dict.fromkeys(result.importers) if code in self.territories],       # 허용 영역 사전에 존재하는 국가 코드만 보존
                                            result.unsupported_countries, question),                                              # 적힌 수입국이 없으면 한국
-            "components": [name.strip() for name in result.components if name.strip()][:4],                                      # 공백 구성품을 제거하고 검색 계획이 처리할 최대 네 개로 제한
+            "components": drop_accessories([name.strip() for name in result.components if name.strip()],               # 부속품은 본품과 같이 분류
+                                           question)[:4],                                                              # 검색 계획이 처리할 최대 네 개
             "compare_targets": [name.strip() for name in result.compare_targets if name.strip()][:4],
             "search_query": result.search_query.strip() or question,                                                             # 모델 검색문이 비면 원 질문을 검색어로 되돌림
             "entry_numbers": [int(value) for value in dict.fromkeys(ENTRY_PATTERN.findall(question))],                           # 원문에서 찾은 고시 연번을 중복 제거 후 정수 목록으로 변환

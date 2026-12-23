@@ -21,7 +21,7 @@ from ..service.trade_answer_service import readable_answer                      
 from ..repository.trade_repository import date_text                                                                         # Oracle 기준일 문자열을 날짜 표시 형식으로 변환
 from ..model.evidence_model import EvidenceDocument                                                                         # 근거 문서 자료형
 from ..model.search_model import HsCandidate                                                                                # 구성품별 HS 후보 자료형
-from ..model.rule_model import ChoiceAnswers, RulePath                                                                      # 규정 단계 결과와 사용자 답
+from ..model.rule_model import either_or, ChoiceAnswers, RulePath                                                                      # 규정 단계 결과와 사용자 답
 from ..service.trade_evidence_grade_service import ADVANCE_RULING, GRADE_COLORS, GRADE_LABELS, GRADE_NOTES                  # 근거 등급 이름과 사전심사 안내
 from ..service.trade_rule_navigation_service import chapter_checks, merged_choices, rule_navigation_enabled, tidy_choices, without_choices, remember_unknowns  # 사용자 답 잇기·빼기·류 확인 고르기
 from ..model.trade_result_model import ScreenResult, TradeResult                                                            # Controller 결과와 화면 저장 결과 자료형
@@ -851,7 +851,9 @@ def national_options(result: ScreenResult, hs6: str) -> dict[str, str]:
                                                       if doc.get("kind") == "tariff" and doc["id"] == f"TARIFF:KOR:{hs6}"
                                                       for rate in all_tariff_rates(doc)])                                            # 고른 번호로 거르기 전의 세율 전체
     noticed: tuple[str, dict] | None = notice_national(result, hs6)                                                         # 고시가 정한 10자리 (없으면 None)
-    rows: list[dict] = sorted(national_list(result, hs6), key=lambda row: noticed is None or row["code"] != noticed[0])     # 고시가 정한 번호를 맨 앞으로
+    rows: list[dict] = sorted(national_list(result, hs6),                                                  # "기타"는 앞의 번호에 해당하지 않을 때라 맨 뒤
+                              key=lambda row: (bool(GENERIC_NAME.match(row["name"] or "")),
+                                               noticed is None or row["code"] != noticed[0]))              # 그 안에서는 고시가 정한 번호를 앞으로
     options: dict[str, str] = {}                                                                                            # {10자리: 보기 글} (지역 변수)
     for row in rows:                                                                                                        # 10자리마다
         name: str = row["name"] or "이름 없음"                                                                                  # 현재 판본 품명
@@ -1434,7 +1436,8 @@ def choice_box(result: ScreenResult, path: RulePath, chapters: list) -> None:
                 rows.append(answer_row(UNKNOWN, row["question"], "", options, labels[UNKNOWN]))
             elif choice in ("예", "아니요"):
                 answers[row["id"]] = choice
-                rows.append(answer_row(choice, row["question"], "", options, labels[choice]))
+                shown_answer: str = row["yes_fact" if choice == "예" else "no_fact"] if either_or(row["question"]) else choice
+                rows.append(answer_row(shown_answer, row["question"], "", options, labels[choice], ANSWER_COLORS[choice]))
         free: str = " ".join(st.text_area(FREE_LABEL, key=f"free_{run}", height=68,
                                           placeholder="예: 너트에 볼이 미리 끼워져 납품돼요. 사전심사는 얼마나 걸리나요?").split())[:TYPED_FACT_CHARS]
         count: int = (1 if picked or both_fact else 0) + sum(1 for value in answers.values() if value) + len(unknowns)      # 답한 질문 수(모름 포함)
@@ -1770,7 +1773,9 @@ def fact_labels(row: dict, targets: dict[str, str], backed: set[str] | frozenset
     for answer, key in (("예", "yes_heading"), ("아니요", "no_heading")):
         code: str = row.get(key) or ""
         tag: str = f" {source_tag(code in backed)}"                                                                         # 고시가 있으면 [관세청 품목분류 고시], 없으면 [관세율표]
-        labels[answer] = f"{answer} → {targets[code]} 쪽 후보{tag}" if code in targets else answer                             # 답이 가리키는 호 이름(번호)과 근거 표시
+        word: str = row.get("yes_fact" if answer == "예" else "no_fact") if either_or(row.get("question", "")) else ""
+        word = word or answer                                                                                   # 둘 중 하나를 묻는 질문은 사실 문장을 보기로
+        labels[answer] = f"{word} → {targets[code]} 쪽 후보{tag}" if code in targets else word                  # 답이 가리키는 호 이름(번호)과 근거 표시
     return labels | {DIRECT_INPUT: f"{DIRECT_INPUT} (아래 칸에 써 주세요)", UNKNOWN: UNKNOWN_LEAD}
 
 
@@ -1789,7 +1794,8 @@ def combination_lines(path: RulePath, first: int, targets: dict[str, str] | None
         splits += 1
         for label, code in (("예", yes), ("아니요", no)):
             if code:
-                leads.setdefault(code, []).append(f"질문 {number} {label}")
+                said: str = row["yes_fact" if label == "예" else "no_fact"] if either_or(row.get("question", "")) else label
+                leads.setdefault(code, []).append(f"질문 {number} {said}")
     if splits < 2 or len(leads) < 2:                                                                                        # 갈리는 질문이 하나면 보기 글로 충분
         return []
     return [f"- {targets.get(code, f'제{code}호')} 쪽 후보: {' · '.join(answers)}" for code, answers in leads.items()]
@@ -2062,6 +2068,8 @@ def followups_used() -> int:
 # 같은 상담에 이어서 답할 사실 묶음을 맡기고 화면을 다시 실행 (pending_request 가 꺼낸다)
 # ==============================================================
 def queue_choices(choices: ChoiceAnswers, note: str, answers: list[dict[str, str]] | None = None) -> None:
+    if choices and (picks := session_picks()):                                                              # 고른 10자리를 다음 답변에 넘김
+        choices = choices | {"national_picks": picks}
     st.session_state["pending_choices"] = choices                                                                           # 다음 실행에서 꺼낼 답
     st.session_state["pending_answers"] = answers or []                                                                     # 말풍선에 보일 답 줄
     st.session_state["pending_note"] = note                                                                                 # 사용자 말풍선에 보일 글
@@ -2127,7 +2135,7 @@ def said_request(text: str) -> QuestionRequest | None:
     choices: ChoiceAnswers = {key: previous[key] for key in ("confirmed_chapters", "rejected_chapters", "facts", "fact_headings",
                                                              "fact_against", "six_picks",
                                                              "split_asked", "unknown_facts")
-                              if key in previous} | {"said": fact}                                                          # 사실로 붙일지는 Workflow 가 나눠 정함
+                              if key in previous} | ({"national_picks": session_picks()} if session_picks() else {}) | {"said": fact}                                                          # 사실로 붙일지는 Workflow 가 나눠 정함
     st.session_state.pop("pending_choices", None)                                                                           # 같은 실행에 맡긴 답이 있으면 이 말을 우선
     st.session_state.pop("pending_note", None)
     st.session_state.pop("pending_answers", None)
