@@ -1,3 +1,4 @@
+# 원본: simple_project_graph, sync_packages.py 로 복사
 """규정 단계 자료형: 류 → 부·류의 주 → 호 경로, 갈림 질문, 사용자가 화면에서 고른 답."""
 
 import re

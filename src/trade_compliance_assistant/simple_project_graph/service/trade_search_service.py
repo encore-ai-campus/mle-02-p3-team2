@@ -1,6 +1,7 @@
+# 원본: simple_project_graph, sync_packages.py 로 복사
 """검색·업무 조회 Service: Retrieval Agent 와 Data Agent 가 쓰는 검색과 SQL 조회입니다.
 
-    find_evidence   벡터(Neo4j 벡터 인덱스) + BM25(키워드) → RRF 로 결정 사례·해석 규정을 찾는다
+    find_evidence   벡터(DB 벡터 인덱스) + BM25(키워드) → RRF 로 결정 사례·해석 규정을 찾는다
                     (사례가 인용한 통칙·주는 따라가서 함께 가져온다)
     hs_candidates   사례의 결정 번호 + 품명 검색 → LLM 이 후보 안에서 선택
     tariffs         정해진 HS 6자리와 관세 영역으로 SQL 조회 (순위·추정 없음)
@@ -34,15 +35,15 @@ from ..model.hs_chapter_model import section_of
 from ..model.rule_model import drop_accessories, RulePath                                                                                    # 규정 단계 결과(류·호 경로)
 from ..model.agent_state_model import DataRestriction, TradeState                                                          # Agent State 와 데이터 사용 제한 자료형
 from ..model.evidence_model import CaseDocument, RuleDocument, TariffDocument                                              # 근거 문서 자료형
-from ..model.search_model import ChunkHit, ChunkRow, HsCandidate as HsCandidateRow, HsHeadingRow                           # 검색 청크·품명 행·HS 후보 자료형(LLM 응답용 HsCandidate 와 구분해 별칭 사용)
+from ..model.search_model import ChunkHit, ChunkHitView, ChunkRow, HsCandidate as HsCandidateRow, HsHeadingRow             # 검색 청크·품명 행·HS 후보 자료형(LLM 응답용 HsCandidate 와 구분해 별칭 사용)
 from ..model.tariff_model import TariffRateRow                                                                             # 관세율 SQL 조회 행 자료형
 from ..repository.trade_repository import today_text                                                                       # 품명 판본과 관세율 기준일을 정할 오늘 날짜 문자열
 from ..repository.trade_repository import TradeRepository                                                                  # 검색 서비스가 호출하는 Repository 타입
 
 logger = logging.getLogger(__name__)                                                                                       # 색인 부재와 검색 상태를 모듈 로그로 전달
 
-CASE_KIND = "CLASSIFICATION_DECISION"                                                                                      # Neo4j 청크에서 결정 사례만 찾을 자료 종류 코드
-RULE_KIND = "CLASSIFICATION_RULE"                                                                                          # Neo4j 청크에서 해석 규정만 찾을 자료 종류 코드
+CASE_KIND = "CLASSIFICATION_DECISION"                                                                                      # DB 청크에서 결정 사례만 찾을 자료 종류 코드
+RULE_KIND = "CLASSIFICATION_RULE"                                                                                          # DB 청크에서 해석 규정만 찾을 자료 종류 코드
 TARGET_TOP_K = 2                                                                                                           # 비교 대상 하나가 후보로 가져오는 결정 수
 KEYWORD_TAGS = ("SL", "SN", "SH", "XR")                                                                                    # 명사·동사 외에 남길 품사
 STOPWORDS = {"하", "되", "있", "없", "알", "알리", "주", "것", "수", "때", "어떻", "무엇", "얼마", "관세", "관세율", "세율",
@@ -219,7 +220,7 @@ class Corpus:
     # 인스턴스 멤버 변수 (값은 기존 객체 조립 또는 생성자 초기화에서 할당)
     # ==============================================================
     kiwi: Kiwi                                                                                                             # 청크·품명·질문에 공통 적용하는 형태소 분석기
-    chunks: list[ChunkRow]                                                                                                 # 검색이 허용된 Neo4j 청크 행의 순서 있는 목록
+    chunks: list[ChunkRow]                                                                                                 # 검색이 허용된 DB 청크 행의 순서 있는 목록
     by_id: dict[str, ChunkRow]                                                                                             # 검색된 청크 ID로 원래 행을 찾는 인덱스
     chunk_index: BM25Okapi | None                                                                                          # 청크 검색용 BM25 색인. 청크가 없으면 None
     headings: list[HsHeadingRow]                                                                                           # 정책과 조회 날짜를 만족한 HS 품명 행
@@ -231,7 +232,7 @@ class Corpus:
     # ==============================================================
     def __init__(self, chunks: list[ChunkRow], headings: list[HsHeadingRow]) -> None:
         self.kiwi = Kiwi()                                                                                                 # 청크·품명 색인과 질의에 공통으로 적용할 형태소 분석기
-        self.chunks = chunks                                                                                               # 정책을 통과한 Neo4j 청크 행을 검색 순서 그대로 보관
+        self.chunks = chunks                                                                                               # 정책을 통과한 DB 청크 행을 검색 순서 그대로 보관
         self.by_id = {chunk["chunk_id"]: chunk for chunk in chunks}                                                        # RRF 결과 ID로 코퍼스의 청크 행을 찾는 사전
         self.chunk_index = self.build([f"{chunk['unit_locator'] or ''} {chunk['chunk_body']}" for chunk in chunks])        # 규정 위치와 본문을 합쳐 청크별 BM25 문서를 구성
         self.headings = headings                                                                                           # 정책과 조회 기준일을 통과한 품목명 행을 보관
@@ -287,7 +288,7 @@ CORPUS_LOCK = threading.Lock()                                                  
 
 
 # ==============================================================
-# 요청별 정책·코퍼스를 관리하고 Neo4j 검색과 모델 호출을 연결
+# 요청별 정책·코퍼스를 관리하고 DB 검색과 모델 호출을 연결
 # ==============================================================
 class TradeSearchService:
 
@@ -307,14 +308,14 @@ class TradeSearchService:
     # ==============================================================
     def __init__(self, client: OpenAI, repository: TradeRepository, policy: DataUsagePolicy | None = None) -> None:
         self.client = client                                                                                               # 임베딩과 HS 후보 구조화 요청에 사용할 API 객체
-        self.repository = repository                                                                                       # SQL Mapper 접근과 Neo4j 데이터 조회를 위임할 Repository
+        self.repository = repository                                                                                       # SQL Mapper 접근과 DB 데이터 조회를 위임할 Repository
         self._policy = policy                                                                                              # Controller가 미리 읽은 정책이 있으면 재사용
         self._corpus: Corpus | None = None                                                                                 # 요청 중에는 같은 검색 대상을 쓴다
         self._last_rates = None                                                                                            # 새 요청의 검색 Service 는 조회 결과를 가지지 않고 시작
         self._plan_artifacts = {}                                                                                          # 묶음 A(prepare)를 부르기 전에는 읽은 원천이 없음
 
     # ==============================================================
-    # 묶음 A: 요청의 처음에 정책 판정 행과 요청 관세 영역의 관세율 원천을 Neo4j 한 번으로 읽어 요청 동안 보관
+    # 묶음 A: 요청의 처음에 정책 판정 행과 요청 관세 영역의 관세율 원천을 DB 한 번으로 읽어 요청 동안 보관
     # 입력: 세율을 확인할 관세 영역 (관세 주제가 아니면 빈 목록)
     # 정책이 이미 있으면(주입됐거나 앞서 읽음) 정책은 그대로 쓰고, 원천을 모르는 영역만 select_tariff_artifacts 로 읽는다.
     # ==============================================================
@@ -361,7 +362,7 @@ class TradeSearchService:
 
                 if "oracle" not in CORPUS or CORPUS["oracle"][0] != key:                                                   # 정책이 바뀌면 이전 캐시를 버린다
                     CORPUS.pop("oracle", None)                                                                             # 만료된 키를 공유 캐시에서 제거해 새 정책 데이터와 혼용 방지
-                    chunks = self.repository.load_chunks(self.policy)                                                      # 현재 정책이 허용한 검색 청크만 Neo4j에서 읽음
+                    chunks = self.repository.load_chunks(self.policy)                                                      # 현재 정책이 허용한 검색 청크만 DB에서 읽음
 
                     if not chunks:                                                                                         # 허용 청크가 없어도 빈 색인을 만들어 후속 검색 계약 유지
                         logger.warning("검색에 쓸 수 있는 청크가 없습니다. 적재 상태와 데이터 사용 정책을 확인하세요.")                                    # 빈 검색 인덱스의 원인을 운영 로그에서 점검하도록 경고
@@ -384,7 +385,7 @@ class TradeSearchService:
 
     # ==============================================================
     # 청크 검색: 벡터와 BM25 순위를 RRF 로 합친다 (LLM 재순위화 없음. 대신 사례를 MAX_CASES 건까지 근거로 쓴다)
-    # Neo4j Vector Search와 메모리 BM25를 병행한 뒤 RRF로 순위를 융합
+    # DB 벡터 검색과 메모리 BM25를 병행한 뒤 RRF로 순위를 융합
     # 반환값은 청크 본문과 벡터·키워드·최종 순위를 가진 dict 목록이다.
     # ==============================================================
     def search(self, query: str, vector: list[float], document_kind: str, limit: int = FUSED_TOP_K) -> list[ChunkHit]:
@@ -397,10 +398,10 @@ class TradeSearchService:
         # with가 스레드 풀을 정리한다. copy_context().run으로 현재 요청의 로그 컨텍스트를 작업 스레드로 전달한다.
         # BM25는 메모리에서 계산하고 두 결과를 모두 확보한 다음 순위 위치로 RRF를 계산한다.
         # --------------------------------------------------------------
-        with ThreadPoolExecutor(max_workers=1) as pool:                                                                    # Neo4j Vector 검색 작업을 별도 스레드로 실행
+        with ThreadPoolExecutor(max_workers=1) as pool:                                                                    # DB 벡터 검색 작업을 별도 스레드로 실행
             vector_task = pool.submit(copy_context().run, self.repository.search_chunks_by_vector,                         # 요청 로그 구분 유지
                                       self.policy, vector, document_kind, SEARCH_TOP_K)
-            keyword_ids: list[str] = corpus.search_chunks(query, document_kind, SEARCH_TOP_K)                              # Neo4j 벡터 조회를 기다리는 동안 검색어의 형태소로 키워드 순위 산출
+            keyword_ids: list[str] = corpus.search_chunks(query, document_kind, SEARCH_TOP_K)                              # DB 벡터 조회를 기다리는 동안 검색어의 형태소로 키워드 순위 산출
             by_vector: list[tuple[str, float]] = vector_task.result()                                                      # DB 결과를 기다리고 작업 스레드의 조회 예외를 호출자에 전달
         similarity: dict[str, float] = dict(by_vector)                                                                     # 벡터 검색의 청크 ID와 유사도를 표시용 조회 표로 변환
         vector_ids: list[str] = [chunk_id for chunk_id, _ in by_vector if chunk_id in corpus.by_id]                        # 현재 코퍼스에 있는 허용 청크의 ID만 벡터 순위에 반영
@@ -411,7 +412,7 @@ class TradeSearchService:
                  "final_rank": rank} for rank, chunk_id in enumerate(ranked, start=1)]                                     # enumerate의 1 기반 결합 순위를 최종 결과에 기록
 
     # ==============================================================
-    # 통합 청크 검색: Python 은 Kiwi+BM25 순위만 만들고, 벡터 검색·RRF 결합·상위 후보 선정은 DB 한 번의 조회(Neo4j)로 처리
+    # 통합 청크 검색: Python 은 Kiwi+BM25 순위만 만들고, 벡터 검색·RRF 결합·상위 후보 선정은 DB 한 번의 조회로 처리
     # 사례와 규정을 한 번에 조회한다. 결과는 search() 와 같은 ChunkHit 목록이며 종류별로 반환한다.
     # ==============================================================
     def search_fused(self, query: str, vector: list[float], limit: int = FUSED_TOP_K) -> dict[str, list[ChunkHit]]:
@@ -451,7 +452,7 @@ class TradeSearchService:
     def case_documents(self, analysis: QuestionAnalysis, hits: list[ChunkHit], limit: int = MAX_CASES) -> list[CaseDocument]:
         ids: list[str] = self.repository.decision_ids_by_entry(self.policy, analysis.entry_numbers)                        # 질문에서 명시한 연번의 공식 결정 ID를 우선 조회
         ids += [hit["classification_decision_id"] for hit in hits if hit["classification_decision_id"]]                    # 검색 청크가 연결된 결정 ID를 뒤에 추가
-        return self.repository.decision_documents(self.policy, list(dict.fromkeys(ids))[:limit])                           # ID 중복을 순서 유지 제거한 뒤 Neo4j 원문 근거를 상한까지 재조회
+        return self.repository.decision_documents(self.policy, list(dict.fromkeys(ids))[:limit])                           # ID 중복을 순서 유지 제거한 뒤 DB 원문 근거를 상한까지 재조회
 
     # ==============================================================
     # 해석 규정: 질문이 인용한 규정 → (구성품이 둘 이상이면) 세트 규칙 → 사례가 인용한 규정 → 검색 결과 순
@@ -598,7 +599,7 @@ class TradeSearchService:
 
     # ==============================================================
     # 관세율 SQL 조회. 같은 요청 안에서 조회 조건이 완전히 같을 때만 직전 결과를 다시 쓴다
-    # 조건은 데이터 사용 정책 서명, 관세 영역 목록, HS 6자리 목록, 기준일이다. 하나라도 다르면 Neo4j 을 다시 조회한다.
+    # 조건은 데이터 사용 정책 서명, 관세 영역 목록, HS 6자리 목록, 기준일이다. 하나라도 다르면 DB 를 다시 조회한다.
     # 이 객체는 요청마다 새로 만들어지므로 요청 간 캐시가 아니다(공식 품명 확인과 Data Agent 의 중복 조회 제거용).
     # ==============================================================
     def read_rates(self, territories: list[str], hs6_codes: list[str], as_of: str) -> dict[tuple[str, str], list[TariffRateRow]]:
@@ -607,7 +608,7 @@ class TradeSearchService:
         if self._last_rates is not None and self._last_rates[0] == query:                                                  # 직전 조회와 조건이 모두 같을 때만
             return self._last_rates[1]                                                                                     # 같은 요청에서 이미 읽은 세율 행
 
-        rates = self.repository.rates_for(self.policy, territories, hs6_codes, as_of, self.artifacts_for(territories))                                      # 조건이 다르거나 처음이면 기존처럼 Neo4j 조회
+        rates = self.repository.rates_for(self.policy, territories, hs6_codes, as_of, self.artifacts_for(territories))                                      # 조건이 다르거나 처음이면 기존처럼 DB 조회
         self._last_rates = (query, rates)                                                                                  # 다음 조회가 같은 조건이면 재사용
         return rates                                                                                                       # 조회 결과
 
@@ -657,7 +658,7 @@ class TradeSearchService:
             gaps.append("품목의 HS 코드를 특정하지 못해 관세율을 조회하지 않았습니다.")                                                             # 검색 번호가 없어서 생략한 이유를 응답 누락 목록에 기록
             return [], gaps
         documents: list[TariffDocument] = []                                                                               # 허용 국가·HS 조합에서 만든 세율 근거 문서를 순서대로 누적
-        rates = self.read_rates(territories, [hs6 for hs6, _ in targets], as_of)                                           # 허용 영역과 HS6 조합의 세율을 Neo4j Mapper로 정확 조회
+        rates = self.read_rates(territories, [hs6 for hs6, _ in targets], as_of)                                           # 허용 영역과 HS6 조합의 세율을 DB Mapper로 정확 조회
 
         for hs6, prefix in targets:                                                                                        # 번호별로 각 허용 국가 영역의 관세율 문서를 구성
 
@@ -678,7 +679,7 @@ class TradeSearchService:
     # ==============================================================
     # Retrieval Agent 의 검색: 검색어마다 벡터·BM25 를 RRF 로 합치고, 검색어가 여럿이면 순위를 다시 합친다
     # wider=True 는 근거가 부족해 다시 찾을 때 후보와 근거 수를 늘린다
-    # Planner 검색어를 사례·규정에 적용한 뒤 Neo4j 원문을 다시 조회해 근거를 작성
+    # Planner 검색어를 사례·규정에 적용한 뒤 DB 원문을 다시 조회해 근거를 작성
     # region Retrieval Agent 의 검색: 검색어마다 벡터·BM25 를 RRF 로 합치고, 검색어가 여럿이면 순위를 다시 합친다
     # 비교 대상마다 결정 원문 품명이 일치한 후보를 보존하고 어떤 청크가 근거에 사용됐는지 별도로 기록한다.
     # endregion
@@ -694,7 +695,7 @@ class TradeSearchService:
         bundled_cases: list[CaseDocument] = []                                                                             # 묶음 B 가 고른 근거 결정 원문(비교·재검색 경로에서는 비어 있음)
         found: dict[str, list[list[ChunkHit]]] = {CASE_KIND: [], RULE_KIND: []}                                            # 검색어별로 사례·규정 순위 결과를 각각 모을 빈 목록
         for query in queries:                                                                                              # 검색어 한 건마다 하나의 임베딩을 사례·규정 두 검색에 재사용
-            vector: list[float] = self.embed(query)                                                                        # 동일 질의의 Neo4j Vector·BM25 검색에 사용할 임베딩 생성
+            vector: list[float] = self.embed(query)                                                                        # 동일 질의의 DB 벡터·BM25 검색에 사용할 임베딩 생성
             if bundled:                                                                                                    # 묶음 B: 검색 + 근거 결정 고르기 + 결정 원문
                 by_kind, bundled_cases = self.search_bundle(analysis, query, vector, top)                                  # select_search_bundle
             else:                                                                                                          # 비교·재검색은 검색어별 순위를 Python 이 합치고 품명을 대조해야 해서
@@ -725,7 +726,7 @@ class TradeSearchService:
         # --------------------------------------------------------------
         # 4단계: 결정 사례·해석 규정 원문을 조립
         # --------------------------------------------------------------
-        limit = (MAX_CASES + 3 if wider else MAX_CASES) + (len(own) if own else 0)                                         # 복구 단계와 대상 수에 맞춰 Neo4j 원문 상한 계산
+        limit = (MAX_CASES + 3 if wider else MAX_CASES) + (len(own) if own else 0)                                         # 복구 단계와 대상 수에 맞춰 DB 원문 상한 계산
         cases: list[CaseDocument] = (bundled_cases if bundled
                                      else self.case_documents(analysis, first + case_hits, limit))                                # 선택된 청크의 고시 원문을 정책 필터를 거쳐 다시 조회
         rules: list[RuleDocument] = self.rule_documents(question, cases, rule_hits, judge(analysis)["rule_units"], rule_first,  # 규정 질문 또는 확장 재검색이면 근거 후보 상한을 높임
@@ -745,7 +746,7 @@ class TradeSearchService:
         # 6단계: 대상별 후보를 근거 ID로 연결해 State 로 반환
         # --------------------------------------------------------------
         located = {doc["locator"]: doc["id"] for doc in cases}                                                             # 원문 위치를 근거 ID로 바꾸어 비교 대상별 링크를 생성
-        target_candidates: dict[str, list[str]] = {}                                                                       # 대상별 검색에 연결된 Neo4j CASE 근거 ID 목록
+        target_candidates: dict[str, list[str]] = {}                                                                       # 대상별 검색에 연결된 DB CASE 근거 ID 목록
         for target, hits in own.items():                                                                                   # 대상별 사례 청크를 확인
             case_ids: list[str] = [located[hit["unit_locator"]] for hit in hits if hit["unit_locator"] in located]         # 원문 위치를 근거 ID로 바꿈(채택된 사례만)
             target_candidates[target] = list(dict.fromkeys(case_ids))                                                      # 같은 근거 ID는 순서를 유지해 중복 제거
@@ -761,7 +762,7 @@ class TradeSearchService:
 
         decisions: list[str] = list(dict.fromkeys(                                                                         # 후보 결정 ID 를 검색 순위대로 중복 없이 모음
             hit["classification_decision_id"] for hit in hits if hit["classification_decision_id"]))
-        documents = self.repository.decision_document_map(self.policy, decisions)                                          # 후보 전체의 Neo4j 원문을 DB 한 번의 조회로 가져옴(후보마다 따로 조회하지 않음)
+        documents = self.repository.decision_document_map(self.policy, decisions)                                          # 후보 전체의 원문을 DB 한 번의 조회로 가져옴(후보마다 따로 조회하지 않음)
 
         for hit in hits:                                                                                                   # 검색 순위가 높은 후보부터 조회해 둔 원문과 대조
             decision = hit["classification_decision_id"]                                                                   # 검색 청크가 가리키는 원천 결정 ID

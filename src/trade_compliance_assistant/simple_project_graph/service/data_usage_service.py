@@ -1,3 +1,4 @@
+# 원본: simple_project_graph, sync_packages.py 로 복사
 """데이터 사용 정책 Service: TCA_DATA_USAGE 의 판정을 읽어 "이 파일의 이 종류를 이 경로에 써도 되는가" 를 정합니다.
 
 판정 규칙은 이 파일 한 곳에만 둡니다. Repository 는 여기서 받은 허용 원천 파일 ID 를 SQL 바인드로 넘겨
@@ -63,7 +64,7 @@ class DataUsagePolicy:
 
     # rows: trade_repository.select_usage_policy 의 결과 (판정 이력 전체 + 원천 파일 + 최신 이용 조건)
     # ==============================================================
-    # Neo4j 조회 행을 원천·종류별 최신 판정 및 캐시 비교용 서명으로 바꿈
+    # DB 조회 행을 원천·종류별 최신 판정 및 캐시 비교용 서명으로 바꿈
     # ==============================================================
     def __init__(self, rows: list[dict]) -> None:
         latest: dict[tuple[str, str], dict] = {}                                                                # 원천 파일과 데이터 종류를 튜플 키로 쓴 대표 판정 표

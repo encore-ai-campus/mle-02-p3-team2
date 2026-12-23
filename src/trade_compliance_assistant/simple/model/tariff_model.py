@@ -1,3 +1,4 @@
+# 원본: simple_project_graph, sync_packages.py 로 복사
 """관세율 SQL 행 자료형: select_rates 한 행과 그 행을 항목별로 묶은 값."""
 
 from decimal import Decimal          # 세율 숫자를 부동소수점 오차 없이 담는 형

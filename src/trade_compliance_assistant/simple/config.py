@@ -81,7 +81,7 @@ def error_log_path(day: date | None = None) -> Path:
 # 데이터를 다시 적재하면 docs/01_프로젝트/데이터_출처_수집방법.md 와 함께 고친다.
 # ==============================================================
 DATA_SOURCE_NOTICE = """
-**서비스가 실제로 사용하는 자료 (6종)**
+**서비스가 실제로 사용하는 자료 (7종)**
 
 - HS부호 (관세청, 2026-01-01 기준) · 공공누리 제1유형(출처표시) · https://www.data.go.kr/data/15049722/fileData.do
 - HS부호 단위별 품목명 (관세청, 2026-01-01 기준) · 공공누리 제1유형(출처표시) · https://www.data.go.kr/data/15130660/fileData.do
@@ -89,6 +89,7 @@ DATA_SOURCE_NOTICE = """
 - 국가·지역별 표준코드 (외교부, 2026-07-28 수정본) · 이용허락범위 제한 없음 · https://www.data.go.kr/data/15076566/fileData.do
 - 품목분류 변경고시 제2026-55호 별표 (관세청, 2026-09-14) · 저작권법 제7조(국가의 고시) · https://www.law.go.kr/LSW/flDownload.do?flSeq=169130593
 - 관세법 별표 관세율표 (대한민국, 2022-12-31 개정) · 저작권법 제7조(법령) · http://www.law.go.kr/BYL/grtFile/law0015562022123119186KC_000000E.hwp
+- 세관장확인대상물품 (관세청 · 공공데이터포털 Open API, 수집일 기준) · 이용허락범위 제한 없음 · https://www.data.go.kr/data/15101589/openapi.do
 
 **이용 조건**
 

@@ -1,3 +1,4 @@
+# 원본: simple_project_graph, sync_packages.py 로 복사
 """근거 문서 자료형: 검색·조회가 만드는 결정 사례, 해석 규정, 관세율 문서의 키 구조."""
 
 from typing import Literal, NotRequired, TypedDict               # TypedDict 선언과 고정 문자열(Literal)
@@ -53,7 +54,7 @@ class CaseDecision(TypedDict):
 
 
 # ==============================================================
-# Neo4j 에서 읽은 품목분류 결정 사례 근거 문서
+# DB 에서 읽은 품목분류 결정 사례 근거 문서
 # id 는 CASE:<연번> 이며 답변 인용과 그래프 근거 연결의 기준이다.
 # ==============================================================
 class CaseDocument(TypedDict):
@@ -116,7 +117,7 @@ class TariffRateLine(TypedDict):
 
 # ==============================================================
 # 한 관세 영역·HS 6자리의 관세율 근거 문서
-# Neo4j 정형 조회값이며 id 는 TARIFF:<영역>:<HS6> 이다.
+# DB 정형 조회값이며 id 는 TARIFF:<영역>:<HS6> 이다.
 # ==============================================================
 class TariffDocument(TypedDict):
 

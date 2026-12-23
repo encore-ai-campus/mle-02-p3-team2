@@ -1,3 +1,4 @@
+# 원본: simple_project_graph, sync_packages.py 로 복사
 """품목분류 판단 조건 Service: 질문에 적힌 사실로 분류 대상의 유형을 정하고, 부족한 사실은 추가 질문으로 돌립니다.
 
 LLM 이 뽑은 사실(포장·결합 형태 등)은 질문 원문에 그 문구가 실제로 있을 때만 인정합니다(question_analysis_service).
@@ -10,7 +11,7 @@ LLM 이 뽑은 사실(포장·결합 형태 등)은 질문 원문에 그 문구�
 소매용 세트 요건과 본질적 특성의 법적 기준은 서비스에 적재된 공식 근거가 아직 없어 판정하지 않고,
 해당 유형은 항상 조건부(CONDITIONAL)로 답하게 합니다.
 
-이 파일은 4개 Oracle 프로젝트에서 같다. simple·simple_graph 는 질문 분석에 개념·비교 필드가 없어 그 분기만 뺐다.
+이 파일은 simple_project·simple_project_graph 에서 같다. simple·simple_graph 는 질문 분석에 개념·비교 필드가 없어 그 분기만 뺐다.
 """
 
 import re                                                                                                                   # 확정 어조 표현을 정규식으로 찾음
@@ -21,7 +22,7 @@ from .question_analysis_service import QuestionAnalysis, Presentation           
 Kind = Literal["concept", "comparison", "unassembled", "composite", "separate", "set_candidate", "insufficient", "single"]  # 분류 대상 유형
 Stance = Literal["DETERMINED", "CONDITIONAL", "NEED_INFO"]                                                                  # 답변 확정 상태
 
-RULE_UNIT = "해석에 관한 통칙 제{number}호"                                                                                          # Oracle 규정 단위 이름(find_rule 이 찾는 위치 이름)
+RULE_UNIT = "해석에 관한 통칙 제{number}호"                                                                                          # DB 규정 단위 이름(find_rule 이 찾는 위치 이름)
 ASK_PACKAGING = "각 물품을 따로 포장해 판매합니까, 하나의 포장에 함께 담아 판매합니까, 아니면 물리적으로 결합된 하나의 제품입니까?"                                         # 포장·결합 형태 질문
 ASK_DIRECT_SALE = "그 포장은 다시 포장하지 않고 최종 사용자에게 그대로 판매하는 형태입니까?"                                                               # 판매 형태 질문
 ASK_PURPOSE = "구성품이 함께 어떤 용도나 활동을 위해 구성되었습니까?"                                                                              # 함께 구성한 용도 질문
