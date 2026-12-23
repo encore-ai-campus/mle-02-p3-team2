@@ -50,10 +50,10 @@ uv run python -m trade_compliance_assistant.tools.data_pipeline.collect_customs_
 
 | 테이블 | 논리 키 (앞부분은 부모에서 이어받음) | 채번 | 내용 |
 | --- | --- | --- | --- |
-| `TCA_CSTM_CFRM` 요건 기준 | CSTM_CFRM_ID | `SEQ_TCA_CSTM_CFRM` + `FN_GET_BIZ_ID` | 수출입 구분·확인 법령·요건 승인 기관 코드·확인 서류명 한 벌 (업무 유일, 일반 인덱스) |
-| `TCA_CSTM_CFRM_LINK` 연결 | TCA_HS_CD 키(TERRITORY_KIND_CD, TERRITORY_ID, HS_EDITION_ID, HS_CD) + CSTM_CFRM_ID + VALID_START_DATE | 없음 | HS 6단위, 적용 종료일, 수집 일시 |
-| `TCA_CSTM_CFRM_CHK` 조회 기록 | TCA_HS_CD 키 + IMEX_CD | 없음 | HS 6단위, 출처, 요건 줄 수, 결과 코드, 조회 일시 (요건 0건 번호도 남김) |
-| `TCA_CSTM_CFRM_EVD` 근거 | 연결 키 + SOURCE_ARTIFACT_ID + SHEET_NO(1) + ROW_NO(items.jsonl 줄 번호) | 없음 | 응답 8항목 원문(*_RAW), 수집 일시 |
+| `TCA_CSTM_CFRM` 세관장확인 요건(수입요건) - 법령·승인기관별 | CSTM_CFRM_ID | `SEQ_TCA_CSTM_CFRM` + `FN_GET_BIZ_ID` | 수출입 구분·확인 법령·요건 승인 기관 코드·확인 서류명 한 벌 (업무 유일, 일반 인덱스) |
+| `TCA_CSTM_CFRM_LINK` 품목별 세관장확인 요건(수입요건) | TCA_HS_CD 키(TERRITORY_KIND_CD, TERRITORY_ID, HS_EDITION_ID, HS_CD) + CSTM_CFRM_ID + VALID_START_DATE | 없음 | HS 6단위, 적용 종료일, 수집 일시 |
+| `TCA_CSTM_CFRM_CHK` 품목별 세관장확인 조회 결과(수입요건) | TCA_HS_CD 키 + IMEX_CD | 없음 | HS 6단위, 출처, 요건 줄 수, 결과 코드, 조회 일시 (요건 0건 번호도 남김) |
+| `TCA_CSTM_CFRM_EVD` 품목별 세관장확인 요건 근거(수입요건) | 연결 키 + SOURCE_ARTIFACT_ID + SHEET_NO(1) + ROW_NO(items.jsonl 줄 번호) | 없음 | 응답 8항목 원문(*_RAW), 수집 일시 |
 
 논리 관계: TCA_HS_CD 키 → `TCA_HS_CD`(한국 HSK 판본, 기본 `HSK2026`), CSTM_CFRM_ID → `TCA_CSTM_CFRM`, 출처 → `TCA_DATA_SOURCE`, 원천 파일 → `TCA_SOURCE_ARTIFACT`(items.jsonl 한 행), 코드 → `TCA_CMN_CD`.
 새 약어(사전 추가 대상): CSTM(CUSTOMS), CFRM(CONFIRM), CHK(CHECK), IMEX(IMPORT·EXPORT), APRV(APPROVE), AGNC(AGENCY), CNT(COUNT), SRC(SOURCE).

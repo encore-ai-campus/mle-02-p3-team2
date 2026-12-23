@@ -104,7 +104,7 @@ flowchart TB
 
 ## 핵심 구성도
 
-간략한 전체 구성도다. 세부 구성도는 [아키텍처](02_아키텍처/시스템_아키텍처.md), Multi-Agent 흐름은 [LangGraph 흐름도](02_아키텍처/LangGraph_흐름도.md)·[Multi-Agent 설계](02_아키텍처/Multi-Agent_설계.md), 검색 흐름은 [RAG 설계](02_아키텍처/Oracle_RAG_설계.md)·[GraphRAG 설계](02_아키텍처/Neo4j_GraphRAG_설계.md), 실제 조회 SQL·Cypher는 [데이터 조회 상세 설계](02_아키텍처/데이터_조회_상세설계.md)(패키지별 4개 문서로 안내)에 있어요.
+간략한 전체 구성도예요. 세부 구성도는 [아키텍처](02_아키텍처/시스템_아키텍처.md), Multi-Agent 흐름은 [LangGraph 흐름도](02_아키텍처/LangGraph_흐름도.md)·[Multi-Agent 설계](02_아키텍처/Multi-Agent_설계.md), 검색 흐름은 [RAG 설계](02_아키텍처/Oracle_RAG_설계.md)·[GraphRAG 설계](02_아키텍처/Neo4j_GraphRAG_설계.md), 실제 조회 SQL·Cypher는 [데이터 조회 상세 설계](02_아키텍처/데이터_조회_상세설계.md)(패키지별 4개 문서로 안내)에 있어요.
 
 **범례** (모든 문서의 색상 의미는 같아요): 보라 Controller·Workflow·화면 / 노랑 Supervisor·Planner / 파랑 업무 Agent / 초록 검색 기술·GraphRAG·Repository / 빨강 Guardrails·Verification / 남색 데이터베이스 / 회색 외부 서비스·관측·도구. 실선은 호출·데이터 흐름, 점선은 조건부·선택·미구현, 마름모는 분기, 원통은 DB, 둥근 양끝은 START/END예요.
 
@@ -442,8 +442,8 @@ uv run streamlit run src/trade_compliance_assistant/<패키지>/view/streamlit_a
 ## 적용 이력 참고
 
 Oracle 설계 문서의 내용은 2026-12-11 에 Oracle 에 적용했습니다 (`database/oracle/trade_compliance_assistant/10 → 11 → 09`).
-설계 문서의 "설계안", "아직 실행하지 않았다"는 표현은 적용 전 시점의 것입니다. 적용 결과는 [가이드 4절](04_실행가이드/Oracle_RAG_가이드.md)에 있습니다.
-그래프 전용 Oracle 테이블 5개는 2026-12-11 에 삭제했습니다. 그래프(GraphRAG)는 Neo4j 적재 때 Oracle 업무 테이블에서 만들며 아직 구현하지 않았습니다. **(2026-12-18 갱신: 이후 Neo4j M3 그래프로 구현·적재했어요. 현재 구조는 [GraphRAG 설계](02_아키텍처/Neo4j_GraphRAG_설계.md)를 따라요.)**
+설계 문서의 "설계안", "아직 실행하지 않았다"는 표현은 적용 전 시점의 것이에요. 적용 결과는 [가이드 4절](04_실행가이드/Oracle_RAG_가이드.md)에 있어요.
+그래프 전용 Oracle 테이블 5개는 2026-12-11 에 삭제했어요. 그래프(GraphRAG)는 Neo4j 적재 때 Oracle 업무 테이블에서 만들며 아직 구현하지 않았어요. **(2026-12-18 갱신: 이후 Neo4j M3 그래프로 구현·적재했어요. 현재 구조는 [GraphRAG 설계](02_아키텍처/Neo4j_GraphRAG_설계.md)를 따라요.)**
 
 이중 청킹 적용 결과는 [Oracle 이관 결과](06_작업이력/마이그레이션/Oracle_이중청킹_이관결과.md)를 참조해요.
 
