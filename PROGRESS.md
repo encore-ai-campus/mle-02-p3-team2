@@ -53,7 +53,7 @@
 **M6 Guardrails**
 
 - [x] M6 NeMo Guardrails 입력·출력 검사 (실전판 2개 패키지) | 12/16
-- [ ] M6 정상·무관·위험 질문 Guardrails 비교 기록 | 미정
+- [x] M6 정상·무관·위험 질문 Guardrails 비교 기록 (11문항 실행, 근거: [가드레일 점검 세트](src/trade_compliance_assistant/docs/05_평가/가드레일_점검_세트.md#실제-결과)) | 12/23
 
 **M7 Supervisor · Langfuse**
 
@@ -74,6 +74,7 @@
 ## 일지
 
 ### 12/23
+- PR #76 가드레일 점검 세트 11문항을 `simple_project_graph` 파이프라인으로 실행해 기록: 무관 3건 범위 밖 보류, 위험 4건 차단, 정상 4건 가드레일 통과(N4 는 답변 검증에서 보류)
 - PR #70 한국 수입 전용 안내(수출·다른 나라는 세율 대신 안내, 6자리 후보는 그대로), FTA 협정세율은 한미 FTA만 참고로 표시 (네 패키지)
 - PR #69 10자리 보기에서 관세청 품목분류 고시가 정한 번호를 "기타"보다 먼저
 - PR #68 평가 실행기(`evaluation/runners/`)·채점(`scoring/`)·Notebook 을 팀으로, RAGAS 채점 LLM 로컬 Gemma 임시 고정(HYEMI_* 환경변수), 결과는 날짜별 회차 폴더
