@@ -1,3 +1,4 @@
+# 원본: simple_project_graph, sync_packages.py 로 복사
 """실행 결과 한 건을 Streamlit 화면에 표시합니다.
 
 대화형 화면: 이번 상담의 질문·고른 답과 답변을 말풍선으로 쌓고, 최신 답변만 전체 결과를 그린다.
@@ -19,8 +20,9 @@ import streamlit as st                                                          
 
 from ..service.trade_answer_service import readable_answer                                                                  # 근거 ID를 읽을 수 있는 표시용 인용으로 변환
 from ..service.data_usage_service import KOREA_ONLY_NOTICE, foreign_rate_notice
-from ..repository.trade_repository import date_text                                                                         # Oracle 기준일 문자열을 날짜 표시 형식으로 변환
+from ..repository.trade_repository import date_text                                                                         # DB 기준일 문자열을 날짜 표시 형식으로 변환
 from ..model.evidence_model import EvidenceDocument                                                                         # 근거 문서 자료형
+from ..model.graph_model import GraphTrace                                                                                  # 그래프 탐색 결과 자료형
 from ..model.search_model import HsCandidate                                                                                # 구성품별 HS 후보 자료형
 from ..model.rule_model import either_or, ChoiceAnswers, RulePath                                                                      # 규정 단계 결과와 사용자 답
 from ..service.trade_evidence_grade_service import ADVANCE_RULING, GRADE_COLORS, GRADE_LABELS, GRADE_NOTES                  # 근거 등급 이름과 사전심사 안내
@@ -79,7 +81,7 @@ class QuestionRequest:
 def render_question_form(title: str) -> QuestionRequest | None:
     st.set_page_config(page_title=title, layout="wide")                                                                     # 페이지 요소를 만들기 전에 제목과 넓은 레이아웃 설정
     st.title(title)                                                                                                         # 전달받은 프로젝트 이름을 화면 제목으로 표시
-    st.caption("참고용 정보이며 법적 효력이 없습니다. 품목분류와 적용 세율을 확정하지 않습니다. 한국으로 수입하는 물품만 다루며 원산지는 따지지 않습니다. FTA 협정세율은 한미 FTA만 참고로 보여 줍니다(원산지 증명 필요). 수출 물품은 HS 6자리까지만 참고해 주세요.")                                      # 결과의 참고 성격과 법적 판단 한계를 입력 단계에서 안내
+    st.caption("참고용 정보이며 법적 효력이 없습니다. 품목분류와 적용 세율을 확정하지 않습니다. 한국으로 수입하는 물품만 다루며 원산지는 따지지 않습니다. FTA 협정세율은 한미 FTA만 참고로 보여 줍니다(원산지 증명 필요). 수출 물품은 HS 6자리까지만 참고해 주세요.")                                                             # 결과의 참고 성격과 법적 판단 한계를 입력 단계에서 안내
 
     with st.expander(DATA_SOURCE_TITLE, expanded=False):                                                                    # 접힌 상태의 출처 안내 영역
         st.markdown(DATA_SOURCE_NOTICE)                                                                                     # 실제 사용 자료·이용 조건·지원 범위를 표시
@@ -394,8 +396,9 @@ def render_result(result: ScreenResult) -> None:
                 st.write(f"- {gap}")
         render_verification(result)                                                                                         # 코드·LLM 검증 판정과 복구 이력 표시
         render_candidates(result)                                                                                           # 확정 판정이 아닌 HS 후보와 품명 표시
-        render_rates(result)                                                                                                # Oracle에서 정형 조회한 관세율 행 표시
-        render_requirements(result)                                                                                         # 수입 요건 상세(10자리별 법령·기관·확인 서류)
+        render_rates(result)                                                                                                # DB에서 정형 조회한 관세율 행 표시
+        render_requirements(result)                                                                                         # 수입 요건 상세(10자리별 법령·기관)
+        render_graph(result.get("graph"))                                                                                   # 그래프 관계 표시와 DB에서 실제 읽은 증거를 함께 확인 (그래프가 없는 결과는 그리지 않음)
         render_sources(result)                                                                                              # 실제 답변에 인용된 자료의 출처 및 URL 표시
         render_evidence(result)                                                                                             # 검색 원문과 검색 순위 추적 영역 표시
 
@@ -547,11 +550,11 @@ def agency_text(group: dict) -> str:
 def requirement_summary(info: dict | None) -> str:
     if not info or not info.get("checked"):
         return REQUIREMENT_UNKNOWN
-    total: int = int(info.get("total") or 0)                                                                                # 품목 코드 표의 10자리 번호 수 (모르면 0)
-    partial: str = (f" (10자리 {total}개 중 {info['checked']}개만 조회함)" if info["checked"] < total else "")                       # 수집이 덜 된 번호
+    total: int = int(info.get("total") or 0)                                                                        # 품목 코드 표의 10자리 번호 수 (모르면 0)
+    partial: str = (f" (10자리 {total}개 중 {info['checked']}개만 조회함)" if info["checked"] < total else "")        # 수집이 덜 된 번호
     pairs: list[str] = [f"{group['law']}" + (f" 「{group['doc']}」" if group["doc"] else "") + f"({agency_text(group)})"      # 요건 하나에 한 문구
                         for group in requirement_groups(info.get("items") or [])]
-    if not pairs and partial:                                                                                               # 받은 번호에 요건이 없어도 나머지는 모름
+    if not pairs and partial:                                                                                       # 받은 번호에 요건이 없어도 나머지는 모름
         return f"확인 필요 · 받은 번호에는 요건이 없지만 아직 다 받지 않았어요{partial}. 관세청 세관장확인대상물품 고시(관세법 제226조)로 확인해 주세요."
     if not pairs:
         return "수입 요건 없음 (DB 기준, 세관장 확인 대상이 아님)"
@@ -1215,7 +1218,7 @@ def render_verification(result: ScreenResult) -> None:
     verification = result.get("verification")                                                                               # 검색 전용·조기 종료일 수 있어 검증 키를 선택적으로 읽음
 
     if not verification:
-        return                                                                                                              # 비어 있는 제목이나 링크를 표시하지 않음
+        return
     st.subheader("Verification Agent 검증")                                                                                   # 실제 검증 결과가 있을 때 판정 영역 표시
     recovery = RECOVERY_LABELS.get(verification.get("recovery"))                                                            # 복구가 없거나 알 수 없는 경우 빈 값 유지
     st.write(f"판정: **{VERDICT_LABELS.get(verification['verdict'], verification['verdict'])}** · "
@@ -1238,6 +1241,34 @@ def render_candidates(result: ScreenResult) -> None:
         table([{"HS": f"{code[:4]}.{code[4:]}", "품목명": name} for code, name in result["code_names"].items()])               # 문자열 코드의 자릿수 구분을 복원해 행 목록 생성
 
 
+# 그래프 탐색에서 따라간 경로. 재변경 후보는 확정 이력이 아니라고 표시한다
+
+# ==============================================================
+# 그래프 탐색 상태와 탐색별 경로를 화면에 표시
+# 실패·정책 제한은 경고, 실행됐지만 경로가 없으면 별도 안내를 표시한다.
+# 경로의 원천 연결 성격과 DB 근거 확보 여부를 열로 구분한다.
+# ==============================================================
+def render_graph(graph: GraphTrace | None) -> None:
+
+    if not graph:
+        return
+    st.subheader("결정 사이의 관계 (그래프 탐색)")
+
+    if graph["status"] != "DONE":                                                                                           # FAILED나 RESTRICTED는 탐색 결과가 없는 정상 DONE과 다르게 표시
+        st.warning("그래프 탐색에 실패했습니다." if graph["status"] == "FAILED" else "정책에 따라 그래프를 탐색하지 않았습니다.")
+        return
+
+    for step in graph["traversals"]:
+
+        if not step["paths"]:                                                                                               # 시작 정보 부족으로 건너뛴 탐색과 관계를 찾지 못한 탐색은 여기서 빈 경로로 표시
+            st.caption(f"{step['label']}: 찾은 연결이 없습니다.")
+            continue
+        st.markdown(f"**{step['label']}**")
+        table([{"결정 연번": path["entry_no"], "공표일": path["published_on"],
+                "성격": "원천에서 확인되는 연결" if path["confirmed"] else "재변경 후보 (확정 아님)",
+                "경로": path["text"], "근거로 읽음": "예" if path["evidence_id"] else "-"} for path in step["paths"]])
+
+
 # ==============================================================
 # 근거 문서의 출처·제공처·이용 안내·원문 링크를 표시
 # 답변 완료 상태에서는 본문에 ID가 들어간 문서만 출처 표에 남긴다.
@@ -1249,7 +1280,7 @@ def render_sources(result: ScreenResult) -> None:
         documents = [doc for doc in documents if doc["id"] in result["answer"]]                                             # 최종 답변 본문이 인용한 ID만 출처 표에 남김
 
     if not documents:
-        return                                                                                                              # 빈 상세 컨테이너를 만들지 않음
+        return
     documents = merged_rules(documents)                                                                                     # 같은 주의 여러 청크는 한 줄로
     st.subheader("품목분류·관세 근거 출처")                                                                                           # 실제 근거가 있는 경우만 출처 요약 테이블 표시
     table([{"근거 ID": doc["id"], "자료": doc["title"], "원천": doc["source"]["title"], "제공": doc["source"]["provider"],          # 출처 메타데이터를 화면 열 이름으로 구성
@@ -1258,7 +1289,7 @@ def render_sources(result: ScreenResult) -> None:
 
 
 # ==============================================================
-# Oracle 관세율 문서의 중첩 행을 기준일과 함께 한 표로 펼침
+# DB 관세율 문서의 중첩 행을 기준일과 함께 한 표로 펼침
 # 국가 세번·종류·원문·해석 값을 화면에 각각 전달한다.
 # ==============================================================
 def render_rates(result: ScreenResult) -> None:
@@ -1287,7 +1318,7 @@ def render_evidence(result: ScreenResult) -> None:
 
     for doc in result.get("documents", []):
         with st.expander(f"{doc['title']} [{doc['id']}]"):
-            st.text(doc["text"])                                                                                            # Markdown 실행 없이 Oracle·검색 본문을 그대로 표시
+            st.text(doc["text"])                                                                                            # Markdown 실행 없이 DB·검색 본문을 그대로 표시
 
     if result.get("chunk_hits"):                                                                                            # 검색 결과가 있을 때만 순위 설명을 펼칠 수 있게 표시
         with st.expander("검색 순위"):                                                                                          # 상세 순위는 펼쳐 볼 수 있는 하위 영역에 배치

@@ -1,3 +1,4 @@
+# 원본: simple_project_graph, sync_packages.py 로 복사
 # NeMo Guardrails 설정: 사용자 질문(input)과 최종 답변(output) 검사.
 # self check 프롬프트는 Yes 면 차단, topic safety 프롬프트는 off-topic 이면 범위 밖이다.
 # max_retries: 0 은 자동 재시도를 끈다.

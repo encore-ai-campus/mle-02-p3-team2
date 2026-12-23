@@ -1,3 +1,4 @@
+# 원본: simple_project_graph, sync_packages.py 로 복사
 """그래프 자료형: Neo4j 관계 경로와 탐색 기록."""
 
 from typing import Literal, NotRequired, TypedDict   # TypedDict 선언·선택 키·고정 문자열

@@ -1,3 +1,4 @@
+# 원본: simple_project_graph, sync_packages.py 로 복사
 """질문 분석 Service: 질문에서 물품, 구성요소, 수입 관세 영역, 묻는 주제를 뽑습니다.
 
 LLM 구조화 출력으로 뽑고 코드로 검증합니다. 질문에 없는 HS 코드·연번과 목록에 없는 관세 영역은 버립니다.
@@ -12,6 +13,7 @@ from typing import Literal, TypedDict, TypeVar                                  
 from langchain.chat_models import init_chat_model                                                                                # 공급자 문자열로 채팅 모델 생성
 from langchain_core.language_models import BaseChatModel                                                                         # init_chat_model 이 반환하는 채팅 모델 타입
 from langchain_core.messages import HumanMessage, SystemMessage                                                                  # LLM 입력 메시지 형식
+from langchain_core.runnables import Runnable                                                                                    # with_structured_output 이 반환하는 실행 가능 객체 타입
 from openai import OpenAI                                                                                                        # 모델 호출 client
 from pydantic import BaseModel, Field                                                                                            # 구조화 출력 스키마
 
@@ -122,7 +124,7 @@ class QuestionAnalysis(BaseModel):
     components: list[str] = Field(default_factory=list, description="구성품 이름")                                                    # 복합 물품의 개별 구성 요소 목록
     search_query: str = Field(default="", description="결정·규정 검색 문장")                                                             # 사례·규정 검색에 전달할 문장
     hs_codes: list[str] = Field(default_factory=list, description="질문에 적힌 HS 코드")                                                # 질문 원문에서 확인할 HS 코드 후보
-    importers: list[str] = Field(default_factory=list, description="수입 관세 영역 코드")                                                # Neo4j 기준 영역 목록에 대조할 수입국 코드
+    importers: list[str] = Field(default_factory=list, description="수입 관세 영역 코드")                                                # DB 기준 영역 목록에 대조할 수입국 코드
     unsupported_countries: list[str] = Field(default_factory=list, description="목록에 없는 수입국 이름")                                  # 시스템 기준 목록과 연결되지 않은 국가 이름
     topics: list[Topic] = Field(default_factory=list, description="묻는 주제")                                                       # Planner의 검색·관세 조회 계획을 고르는 주제 목록
     entry_numbers: list[int] = Field(default_factory=list, description="질문에 적힌 고시 연번")                                           # 고시 연번으로 Graph 시작점을 지정할 때 쓰는 값
@@ -208,7 +210,7 @@ def codes_in_question(question: str) -> list[str]:
 #  - 코드 밖의 말이 DIRECT_WORDS(한국·수입·관세율·기준일 안내 같은 정해 둔 낱말)로만 이루어져 있다. 그 밖의 말이 하나라도 있으면
 #    분류·비교·세트·다른 나라·수출·연번 같은 요청이 섞였을 수 있어 L1 을 쓰지 않는다.
 #  - 한국·수입·관세 단어가 모두 있다(지원 국가, 수입 방향, 조회 목적).
-#  - 코드 바로 뒤 괄호 설명은 읽기만 하고, 공식 품명과 같은지는 호출한 쪽(Planner)이 Neo4j 자료로 확인한다.
+#  - 코드 바로 뒤 괄호 설명은 읽기만 하고, 공식 품명과 같은지는 호출한 쪽(Planner)이 DB 자료로 확인한다.
 # 기준일은 reference_in_question 이 질문 날짜를 읽으며, 이 함수는 날짜 표현을 코드 밖의 말에서 제외만 한다.
 # 6자리 코드에 세부 번호가 여럿이어도 하나를 고르지 않는다. 번호별 조회는 관세율 조회(SQL)가 모두 보여 준다.
 # ==============================================================
@@ -311,10 +313,10 @@ class QuestionAnalysisService:
     # 인스턴스 멤버 변수 (값은 기존 객체 조립 또는 생성자 초기화에서 할당)
     # ==============================================================
     client: OpenAI                                                                                                               # 구조화 질문 분석에 사용하는 OpenAI 접속 객체
-    territories: dict[str, str]                                                                                                  # Neo4j에서 조회한 관세 영역 코드와 이름의 대응표
+    territories: dict[str, str]                                                                                                  # DB에서 조회한 관세 영역 코드와 이름의 대응표
 
     # ==============================================================
-    # 모델 접속 자원과 Neo4j에서 조회한 코드별 관세 영역 이름을 보관
+    # 모델 접속 자원과 DB에서 조회한 코드별 관세 영역 이름을 보관
     # ==============================================================
     def __init__(self, client: OpenAI, territories: dict[str, str]) -> None:
         self.client = client                                                                                                     # 매 질문에서 사용할 이미 조립된 OpenAI 접속 객체
@@ -322,7 +324,7 @@ class QuestionAnalysisService:
 
     # ==============================================================
     # 질문을 분석해 Planner가 사용할 구조화 결과를 작성
-    # Neo4j에서 읽은 영역 코드와 질문에 실제 쓰인 번호를 기준으로 모델 값을 정리한다.
+    # DB에서 읽은 영역 코드와 질문에 실제 쓰인 번호를 기준으로 모델 값을 정리한다.
     # 모델 응답에 실패하면 코드 규칙으로 기본 분석을 얻고 나머지 정리는 같은 경로를 따른다.
     # ==============================================================
     def analyze(self, question: str) -> QuestionAnalysis:

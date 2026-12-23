@@ -1,3 +1,4 @@
+# 원본: simple_project_graph, sync_packages.py 로 복사
 """실행 결과 한 건을 Streamlit 화면에 표시합니다.
 
 대화형 화면: 이번 상담의 질문·고른 답과 답변을 말풍선으로 쌓고, 최신 답변만 전체 결과를 그린다.
@@ -19,7 +20,7 @@ import streamlit as st                                                          
 
 from ..service.trade_answer_service import readable_answer                                                                  # 근거 ID를 읽을 수 있는 표시용 인용으로 변환
 from ..service.data_usage_service import KOREA_ONLY_NOTICE, foreign_rate_notice
-from ..repository.trade_repository import date_text                                                                         # Oracle 기준일 문자열을 날짜 표시 형식으로 변환
+from ..repository.trade_repository import date_text                                                                         # DB 기준일 문자열을 날짜 표시 형식으로 변환
 from ..model.evidence_model import EvidenceDocument                                                                         # 근거 문서 자료형
 from ..model.graph_model import GraphTrace                                                                                  # 그래프 탐색 결과 자료형
 from ..model.search_model import HsCandidate                                                                                # 구성품별 HS 후보 자료형
@@ -395,9 +396,9 @@ def render_result(result: ScreenResult) -> None:
                 st.write(f"- {gap}")
         render_verification(result)                                                                                         # 코드·LLM 검증 판정과 복구 이력 표시
         render_candidates(result)                                                                                           # 확정 판정이 아닌 HS 후보와 품명 표시
-        render_rates(result)                                                                                                # Oracle에서 정형 조회한 관세율 행 표시
+        render_rates(result)                                                                                                # DB에서 정형 조회한 관세율 행 표시
         render_requirements(result)                                                                                         # 수입 요건 상세(10자리별 법령·기관)
-        render_graph(result.get("graph"))                                                                                   # Neo4j 관계 표시와 Oracle에서 실제 읽은 증거를 함께 확인
+        render_graph(result.get("graph"))                                                                                   # 그래프 관계 표시와 DB에서 실제 읽은 증거를 함께 확인 (그래프가 없는 결과는 그리지 않음)
         render_sources(result)                                                                                              # 실제 답변에 인용된 자료의 출처 및 URL 표시
         render_evidence(result)                                                                                             # 검색 원문과 검색 순위 추적 영역 표시
 
@@ -1245,7 +1246,7 @@ def render_candidates(result: ScreenResult) -> None:
 # ==============================================================
 # 그래프 탐색 상태와 탐색별 경로를 화면에 표시
 # 실패·정책 제한은 경고, 실행됐지만 경로가 없으면 별도 안내를 표시한다.
-# 경로의 원천 연결 성격과 Oracle 근거 확보 여부를 열로 구분한다.
+# 경로의 원천 연결 성격과 DB 근거 확보 여부를 열로 구분한다.
 # ==============================================================
 def render_graph(graph: GraphTrace | None) -> None:
 
@@ -1288,7 +1289,7 @@ def render_sources(result: ScreenResult) -> None:
 
 
 # ==============================================================
-# Oracle 관세율 문서의 중첩 행을 기준일과 함께 한 표로 펼침
+# DB 관세율 문서의 중첩 행을 기준일과 함께 한 표로 펼침
 # 국가 세번·종류·원문·해석 값을 화면에 각각 전달한다.
 # ==============================================================
 def render_rates(result: ScreenResult) -> None:
@@ -1317,7 +1318,7 @@ def render_evidence(result: ScreenResult) -> None:
 
     for doc in result.get("documents", []):
         with st.expander(f"{doc['title']} [{doc['id']}]"):
-            st.text(doc["text"])                                                                                            # Markdown 실행 없이 Oracle·검색 본문을 그대로 표시
+            st.text(doc["text"])                                                                                            # Markdown 실행 없이 DB·검색 본문을 그대로 표시
 
     if result.get("chunk_hits"):                                                                                            # 검색 결과가 있을 때만 순위 설명을 펼칠 수 있게 표시
         with st.expander("검색 순위"):                                                                                          # 상세 순위는 펼쳐 볼 수 있는 하위 영역에 배치
