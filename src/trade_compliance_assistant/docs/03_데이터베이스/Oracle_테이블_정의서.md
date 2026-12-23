@@ -2,7 +2,7 @@
 
 > 2026-12-15 업무 유효기간 컬럼 26개를 `VALID_START_DATE`·`VALID_END_DATE` 로 바꿨고, 공통코드 두 테이블의 `VALID_START_DATE` 는 NOT NULL 이에요. [변경 결과](../06_작업이력/DB표준화/Oracle_유효시간_컬럼표준_결과.md)
 
-> 2026-12-15 공통코드 두 테이블에 정렬 순번·유효기간을 더해 현재 업무 테이블 31개, 컬럼 474개다 (`TCA_TARIFF_ENTRY.RATE_KIND_RAW` 제거, [결과](../06_작업이력/구조개선/Oracle_RAW컬럼_정리결과.md)). `TCA_CMN_CD_GRP`·`TCA_CMN_CD` 절은 현행 정의예요. [변경 결과](../06_작업이력/구조개선/Oracle_공통코드_정렬순번_유효기간_결과.md)
+> 2026-12-15 공통코드 두 테이블에 정렬 순번·유효기간을 더해 현재 업무 테이블 31개, 컬럼 474개예요 (`TCA_TARIFF_ENTRY.RATE_KIND_RAW` 제거, [결과](../06_작업이력/구조개선/Oracle_RAW컬럼_정리결과.md)). `TCA_CMN_CD_GRP`·`TCA_CMN_CD` 절은 현행 정의예요. [변경 결과](../06_작업이력/구조개선/Oracle_공통코드_정렬순번_유효기간_결과.md)
 
 > 2026-12-15 공통코드 그룹 31개·상세 312건을 등록했어요. 컬럼 정의는 그대로이고 업무 테이블 전체는 1,727,890행이에요. [공통코드 등록 결과](../06_작업이력/데이터적재/Oracle_공통코드_등록결과.md)
 
@@ -18,7 +18,7 @@ Oracle 실물 기준 업무 테이블 31개, 컬럼 474개 (2026-12-15 최종, �
 
 일반 본문과 설명에는 `VARCHAR2(32767 BYTE)`를 적용했어요. `TCA_DOC.EXTRACTED_BODY`는 문서 전문 2건이 한도를 초과하고 한 문서의 위치 정보가 전문 전체를 덮지 못하므로 CLOB으로 보존했어요. `EMBEDDING`은 1,536차원 FLOAT32이며 코사인 HNSW 검색을 사용해요.
 
-> 2026-12-15 이 문서의 테이블별 컬럼·제약조건·인덱스 표는 실제 Oracle 카탈로그(ACADEMY_USER 읽기 전용 조회)에서 재생성해 `TCA_TERRITORY`, `TCA_REL_TERRITORY_COUNTRY` 와 현행 컬럼명(`TERRITORY_KIND_CD`, `TERRITORY_ID` 등)으로 맞췄어요. 위의 이력 문장의 옛 이름은 당시 기록이에요. 채번 DEFAULT 는 없다 ([채번 함수](Oracle_현행_스키마.md)).
+> 2026-12-15 이 문서의 테이블별 컬럼·제약조건·인덱스 표는 실제 Oracle 카탈로그(ACADEMY_USER 읽기 전용 조회)에서 재생성해 `TCA_TERRITORY`, `TCA_REL_TERRITORY_COUNTRY` 와 현행 컬럼명(`TERRITORY_KIND_CD`, `TERRITORY_ID` 등)으로 맞췄어요. 위의 이력 문장의 옛 이름은 당시 기록이에요. 채번 DEFAULT 는 없어요 ([채번 함수](Oracle_현행_스키마.md)).
 
 ### `TCA_CMN_CD_GRP`
 
