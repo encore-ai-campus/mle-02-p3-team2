@@ -473,7 +473,8 @@ class TradeRepository:
     # 입력: 관세 영역, HS6, 세번 접두어, 조회 행
     # 반환: 출처·원문·세율 행을 담은 근거 문서 또는 None
     # ==============================================================
-    def tariff_document(self, territory: str, hs6: str, prefix: str, rates: list[TariffRateRow]) -> TariffDocument | None:
+    def tariff_document(self, territory: str, hs6: str, prefix: str, rates: list[TariffRateRow],
+                        chosen: str = "") -> TariffDocument | None:
         """한 관세 영역·HS 6자리의 관세율 근거. prefix 를 주면 그 세번만 (없으면 6자리 전체)."""
 
         # --------------------------------------------------------------
@@ -512,9 +513,15 @@ class TradeRepository:
                        and any(rate["validity_status"] != START_UNKNOWN for rate in rates))
         shown: list[TariffRateRow] = []                                                                                                   # 표시 대상 세번의 구조화 세율 행을 모음
 
-        for code, items in list(by_code.items())[:MAX_TARIFF_LINES]:                                                                      # 화면·근거 본문에 표시할 세번 수를 설정 한도까지 제한
+        listed: dict[str, list[TariffRateRow]] = dict(list(by_code.items())[:MAX_TARIFF_LINES])                          # 근거 본문에 담을 세번
+        if chosen in by_code:                                                                                             # 고른 번호는 개수 제한과 상관없이 담음
+            listed[chosen] = by_code[chosen]
+        elif chosen:
+            lines.append(f"세번 {chosen} (사용자가 고른 번호): 이 번호의 세율 자료 없음")
+
+        for code, items in listed.items():
             items = sorted(items, key=rate_priority)                                                                                      # 우선 표시할 기본·MFN과 주요 세율 부호를 앞에 배치
-            lines.append(f"세번 {code} {one_line(items[0]['name_ko'] or items[0]['name_en'])[:120]}")                                       # 세번 번호와 대표 한글·영문 품명을 제목 행으로 추가
+            lines.append(f"세번 {code} {one_line(items[0]['name_ko'] or items[0]['name_en'])[:120]}" + (" (사용자가 고른 번호)" if code == chosen else ""))                                       # 세번 번호와 대표 한글·영문 품명을 제목 행으로 추가
             lines += [format_rate(rate, mixed) for rate in items[:MAX_RATE_ROWS]]                                                         # 세번별 최대 행까지만 원문 및 구성 요소 설명을 추가
             shown += items                                                                                                                # 화면 표와 상세 보기는 조회한 세율을 모두 쓴다
 
@@ -531,14 +538,14 @@ class TradeRepository:
             "text": "\n".join(lines), "locator": f"{first['file_name']} 시트 {first['sheet_no']} {first['row_no']}행 부터",                    # 요약 문장과 원천 파일의 시트·행 위치를 구성
             "source": self.source(first["source_key"]),                                                                                   # 원천 키에 등록된 기관·URL·이용 안내 연결
             "territory_name": name, "hs6": hs6, "national_count": len(by_code),                                                           # 화면 표가 사용할 영역·HS6과 전체 세번 수
-            "shown_count": min(len(by_code), MAX_TARIFF_LINES), "basis": one_line(first["basis_raw"]),                                    # 출력한 세번 수 상한과 원천 관세율표 표시를 보존
+            "shown_count": min(len(by_code), MAX_TARIFF_LINES) + (chosen in list(by_code)[MAX_TARIFF_LINES:]), "basis": one_line(first["basis_raw"]),                                    # 출력한 세번 수 상한과 원천 관세율표 표시를 보존
             "source_artifact_ids": sorted({rate["source_artifact_id"] for rate in rates}),                                                # 중복 없는 원천 ID를 정렬해 근거 추적 정보로 보존
             "source_as_of": as_of, "start_unknown_count": sum(rate["validity_status"] == START_UNKNOWN for rate in rates),                # 원천 기준일과 시작일 미확인 행 수 기록
             "rates": rate_lines,
             "hidden_rates": [],
         }
 
-        rest: list[TariffRateRow] = ([rate for _, items in list(by_code.items())[MAX_TARIFF_LINES:] for rate in sorted(items, key=rate_priority)]
+        rest: list[TariffRateRow] = ([rate for code, items in by_code.items() if code not in listed for rate in sorted(items, key=rate_priority)]
                                      if territory == "KOR" else [])  # 한국은 화면에서 어느 10자리를 골라도 세율을 찾게 제한 밖 행도 담음
 
         for target, source_rows in ((rate_lines, shown), (document["hidden_rates"], rest)):
