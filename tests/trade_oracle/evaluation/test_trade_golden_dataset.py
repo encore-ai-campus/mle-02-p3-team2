@@ -8,7 +8,7 @@ import os                                                                       
 
 import pytest                                                                                                # 조건부 skip
 
-from trade_compliance_assistant.tools.evaluate import load_questions, summarize_checks    # 평가기 문항 읽기·요약
+from trade_compliance_assistant.evaluation.runners.evaluate import load_questions, summarize_checks    # 평가기 문항 읽기·요약
 from trade_compliance_assistant.tools.golden_dataset_builder import (FACTS, mechanical_check, read_jsonl, to_question)  # 기계 검사·사실 파일·평가기 변환
 from trade_compliance_assistant.tools.golden_dataset_facts import (dotted, percent_text, prior_tokens, squeeze)  # 순수 변환 함수
 from trade_compliance_assistant.tools.golden_dataset_model import QUESTION_TYPES, DraftBatch, ReviewBatch  # 유형 정의와 응답 계약

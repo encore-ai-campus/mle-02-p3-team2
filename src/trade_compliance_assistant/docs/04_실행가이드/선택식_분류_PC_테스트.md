@@ -122,9 +122,9 @@ uv run streamlit run src/trade_compliance_assistant/simple_graph/view/streamlit_
 
 ```powershell
 $Q="src/trade_compliance_assistant/docs/05_평가/골든셋/GOLDEN_QUESTION_SET_V2.json"
-uv run python -m trade_compliance_assistant.tools.evaluate --question-file $Q --packages simple simple_graph     # 계획·예상 호출 수만 (API 없음)
-$env:TRADE_RULE_NAVIGATION="0"; uv run python -m trade_compliance_assistant.tools.evaluate --question-file $Q --packages simple simple_graph --run
-$env:TRADE_RULE_NAVIGATION="1"; uv run python -m trade_compliance_assistant.tools.evaluate --question-file $Q --packages simple simple_graph --run
+uv run python -m trade_compliance_assistant.evaluation.runners.evaluate --question-file $Q --packages simple simple_graph     # 계획·예상 호출 수만 (API 없음)
+$env:TRADE_RULE_NAVIGATION="0"; uv run python -m trade_compliance_assistant.evaluation.runners.evaluate --question-file $Q --packages simple simple_graph --run
+$env:TRADE_RULE_NAVIGATION="1"; uv run python -m trade_compliance_assistant.evaluation.runners.evaluate --question-file $Q --packages simple simple_graph --run
 Remove-Item Env:TRADE_RULE_NAVIGATION
 ```
 
@@ -178,7 +178,7 @@ Remove-Item Env:TRADE_RULE_NAVIGATION
   service/trade_workflow_service.py(rule_work, note_documents, run 의 choices, rule_notices), service/trade_search_service.py(hs_candidates 의 rule_path),
   service/trade_answer_service.py(RULE_ANSWER_RULE, build_prompt), model/agent_state_model.py, model/search_model.py, model/trade_result_model.py,
   controller(choices 인자), main.py(--fact, --confirm-chapter, --reject-chapter), view/result_view.py·streamlit_app.py(분류 경로 영역과 다시 질문)
-- 그 밖: tools/evaluate.py(run_meta 에 rule_navigation), tests/trade_oracle/conftest.py·simple_project_mocks.py, 새 시험 tests/trade_oracle/test_trade_rule_navigation.py
+- 그 밖: evaluation/runners/evaluate.py(run_meta 에 rule_navigation), tests/trade_oracle/conftest.py·simple_project_mocks.py, 새 시험 tests/trade_oracle/test_trade_rule_navigation.py
 - simple_project, simple_project_graph, DB 스키마·SQL·Cypher 는 바뀌지 않아야 한다.
 
 [확인할 동작]
@@ -298,8 +298,7 @@ uv run streamlit run src/trade_compliance_assistant/simple/view/streamlit_app.py
 
 ### 알려진 문제와 확인하지 못한 것
 
-- 손난로처럼 후보가 두 호로 갈렸는데 갈림 질문이 나오지 않는 경우가 있어요(아카이브에서 고치는 중).
-- 후보마다 근거 등급이 다를 때 결론 아래 등급 줄이 가장 약한 후보 등급 하나로 보여요.
+- 손난로처럼 후보가 두 호로 갈렸는데 갈림 질문이 나오지 않던 문제와, 후보마다 근거 등급이 다를 때 등급 줄이 등급 하나로만 보이던 문제는 2026-12-22 고쳤어요(`542b5f7`·`5e6e64d`·`4e5979a`). 지금은 호 질문이 나오고, 등급 줄은 번호마다 배지를 따로 보여 줘요. 기록: [실DB 점검 결과](../05_평가/골든셋/실DB_점검_결과.md)
 - 그래프 두 패키지의 새 Neo4j 조회(`select_national_codes`, `select_heading_sixes`)는 실제 그래프에서 아직 돌려 보지 않았어요. 수입 요건 노드는 아직 Neo4j 에 올리지 않아 그래프 패키지는 "확인 필요"로 보여요.
 - 수입 요건은 11,326개 번호를 모두 조회해 Oracle 에 넣었어요(2026-12-23). 절차는 [수입 요건 수집·적재](수입요건_수집_PC_실행.md)를 봐 주세요.
 

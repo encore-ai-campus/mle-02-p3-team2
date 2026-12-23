@@ -27,7 +27,7 @@ from openai import OpenAI                                                       
 
 from ..simple.config import ANSWER_MODEL                                                                                                                 # 프로젝트가 정한 OpenAI 모델 (새 모델을 도입하지 않는다)
 from ..simple.service.question_analysis_service import ask_structured                                                                                    # 구조화 출력 호출 (기존 프로젝트의 호출 방식 그대로)
-from .evaluate import UsageMeter, BudgetGuard                                                                                                            # 실제 HTTP 응답 기준 사용량·예산 가드
+from ..evaluation.runners.evaluate import UsageMeter, BudgetGuard                                                                                                            # 실제 HTTP 응답 기준 사용량·예산 가드
 from .golden_dataset_builder import (DATASET as V1_DATASET, DRAFT_SYSTEM, GOLD_DIR, LOG_ROOT, ROOT, SIMILAR, TYPE_GUIDE, git_commit,                      # V1 도구의 검증된 부품을 재사용
                                      mechanical_check, read_jsonl, sha256_of, to_question, write_jsonl)
 from .golden_dataset_facts import AS_OF, SourceData, dotted, build_candidates, squeeze, verify_candidate                                                 # 원천 자료·정답 계산·관계 검증

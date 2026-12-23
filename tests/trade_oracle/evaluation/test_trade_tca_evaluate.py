@@ -8,7 +8,7 @@ import os                                                                       
 
 import pytest                                                                                                                # Oracle 조건부 skip과 예외 발생 검증에 사용
 
-from trade_compliance_assistant.tools.evaluate import (BudgetGuard, UsageMeter, call_plan, case_ranking,
+from trade_compliance_assistant.evaluation.runners.evaluate import (BudgetGuard, UsageMeter, call_plan, case_ranking,
                                                                           load_questions, summarize_checks, to_record)       # 평가 입력·실행 계획·레코드 요약을 담당하는 도구 함수
 
 
