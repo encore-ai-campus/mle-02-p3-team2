@@ -88,6 +88,16 @@ def test_single_six_asks_the_ten_digit_with_other_last(package):
 
 
 @pytest.mark.parametrize("package", PACKAGES)
+def test_without_a_notice_other_comes_last(package):
+    view = module(package, "view.result_view")
+    result = mattress_result([{"component": "매트리스", "hs6": "392690", "name": "기타", "grade": "C"}])
+    result["national_codes"]["392690"].insert(0, result["national_codes"]["392690"].pop())      # "기타"를 목록 맨 앞에 둠
+
+    assert view.notice_national(result, "392690") is None
+    assert list(view.national_options(result, "392690"))[:3] == ["3926901000", "3926902000", "3926909000"]
+
+
+@pytest.mark.parametrize("package", PACKAGES)
 def test_picked_ten_digit_is_kept_for_the_next_answer(package):
     navigation = module(package, "service.trade_rule_navigation_service")
 
