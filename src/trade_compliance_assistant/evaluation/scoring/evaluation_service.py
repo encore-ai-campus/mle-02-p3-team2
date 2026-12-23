@@ -147,7 +147,7 @@ class RagasEvaluator:
     # Context Recall(question,contexts,reference): 기준 답변의 사실이 검색 문맥에 포함되는 정도(0~1).
     # Context Precision(question,contexts,reference): 순위가 높은 검색 문맥이 질문·기준 정답에 유용한 정도(0~1).
     # 이 코드는 collections의 기본 설정을 그대로 사용하며 점수 계산식이나 metric 가중치를 직접 바꾸지 않는다.
-    # tools/evaluate.py는 이 중 Faithfulness와 Answer Relevancy만 골라 실제 평가 경로에 전달한다.
+    # runners/evaluate.py는 이 중 Faithfulness와 Answer Relevancy만 골라 실제 평가 경로에 전달한다.
     # endregion
     DEFAULT_NEEDS: ClassVar[dict[str, tuple[str, ...]]] = {
         "answer_relevancy": ("user_input", "response"),
@@ -203,14 +203,20 @@ class RagasEvaluator:
             return self.metrics
         from openai import AsyncOpenAI
         from ragas.embeddings.base import embedding_factory
-        from ragas.llms import llm_factory
+        from ragas.llms import llm_factory                                                                  # OpenAI 채점으로 되돌릴 때 씀 (지금은 임시 고정으로 미사용)
         from ragas.metrics.collections import (
             AnswerCorrectness, AnswerRelevancy, ContextPrecision, ContextRecall, Faithfulness,
         )
 
         if self.client is None:
             self.client = AsyncOpenAI(max_retries=0)
-        judge = llm_factory(self.judge_model, client=self.client, max_tokens=4096, max_retries=0)
+        # 임시 고정, 설정 파일화 예정(2026-12-23 사용자 결정): 채점 LLM 은 로컬 LLM(HYEMI_*, Mode.MD_JSON).
+        # 임베딩은 위 self.client(OpenAI) 그대로. self.judge_model 은 되돌렸을 때만 씀.
+        # OpenAI 채점으로 되돌리려면 create_local_judge 두 줄을 지우고 아래 주석 줄을 살림
+        # judge = llm_factory(self.judge_model, client=self.client, max_tokens=4096, max_retries=0)
+        from ..judge_llm import create_local_judge                                                         # 로컬 채점 LLM 생성 (임시 고정)
+
+        judge = create_local_judge(max_tokens=8192)                                                         # 모든 지표가 함께 쓰는 로컬 채점 LLM
         embeddings = embedding_factory("openai", model=self.embedding_model, client=self.client)
         available = {
             "answer_relevancy": AnswerRelevancy(llm=judge, embeddings=embeddings),

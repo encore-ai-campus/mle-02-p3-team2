@@ -7,7 +7,7 @@
 
 import pytest
 
-from trade_compliance_assistant.tools import evaluate
+from trade_compliance_assistant.evaluation.runners import evaluate
 
 _, QUESTIONS = evaluate.load_questions(path=evaluate.resolve_question_file("QUESTION_SET_E1.json"))
 BY_ID = {question["id"]: question for question in QUESTIONS}

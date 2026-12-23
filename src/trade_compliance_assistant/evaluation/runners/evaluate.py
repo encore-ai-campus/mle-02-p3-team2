@@ -1,7 +1,7 @@
 """무역 업무 프로젝트의 실행 결과를 같은 문항·같은 기준으로 평가합니다.
 
 실행 위치: 프로젝트 루트
-  uv run python -m trade_compliance_assistant.tools.evaluate                     # 계획만 출력 (API 없음)
+  uv run python -m trade_compliance_assistant.evaluation.runners.evaluate                   # 계획만 출력 (API 없음)
   ... --run                                  # 답변 실행 (유료)
   ... --run --ragas                          # 정상 답변에 RAGAS Faithfulness·Answer Relevancy 추가 (유료)
   ... --scope supported --questions A01 D01  # 일부 문항만
@@ -33,17 +33,18 @@ from decimal import Decimal                                                     
 from datetime import datetime                                                                                             # 실행별 결과 폴더 이름과 평가 기준 시각 구성
 from pathlib import Path                                                                                                  # 질문·소스·로그 경로를 운영체제 독립적으로 결합
 from time import perf_counter                                                                                             # 문항별 프로그램 경과 시간 측정
+from urllib.parse import urlsplit                                                                                         # 로컬 채점 서버 주소 비교 (임시 고정, 설정 파일화 예정(2026-12-23 사용자 결정))
 
 import openai                                                                                                             # SDK의 실제 HTTP 클라이언트 응답을 찾아 사용량을 계측
 
 from common.query_log_config import load_project_environment                                           # --run 실행 시 환경변수를 로드하고 계획 출력에서는 호출하지 않음
 
-from .golden_metrics import METRIC_BASIS, golden_checks                                                                   # 공통 골든셋 규칙 기반 지표(기존 지표와 별개로 추가)
-from ..evaluation import EvaluationConfig, EvaluationController, RagasEvaluator                                           # 검색 지표 집계와 선택적 RAGAS 채점에 쓰는 평가 구성요소
+from ..scoring.golden_metrics import METRIC_BASIS, golden_checks                                                                   # 공통 골든셋 규칙 기반 지표(기존 지표와 별개로 추가)
+from .. import EvaluationConfig, EvaluationController, RagasEvaluator                                           # 검색 지표 집계와 선택적 RAGAS 채점에 쓰는 평가 구성요소
 
-BASE = __package__.rsplit(".", 1)[0]                                                                                      # 상위 업무 패키지를 기준으로 네 독립 프로젝트 모듈 경로 구성
-ROOT = Path(__file__).resolve().parents[3]                                                                                # 저장소 루트에서 Git 명령과 로그 저장 경로 계산
-PACKAGE_ROOT = Path(__file__).resolve().parents[1]                                                                        # 무역 업무 패키지의 문항·프로젝트 소스 위치
+BASE = __package__.rsplit(".", 2)[0]                                                                                      # 상위 업무 패키지를 기준으로 네 독립 프로젝트 모듈 경로 구성
+ROOT = Path(__file__).resolve().parents[4]                                                                                # 저장소 루트에서 Git 명령과 로그 저장 경로 계산
+PACKAGE_ROOT = Path(__file__).resolve().parents[2]                                                                        # 무역 업무 패키지의 문항·프로젝트 소스 위치
 QUESTIONS = PACKAGE_ROOT / "docs" / "QUESTION_SET.json"                                                                   # 고정된 평가 질문·정답·지원 범위 파일
 DOCS = PACKAGE_ROOT / "docs"                                                                                              # 문항 파일을 이름만 주었을 때 찾는 공개 문서 폴더
 OUTPUT = ROOT / "logs" / BASE / "evaluation"                                                                              # 실행별 평가 산출물을 저장하는 Git 제외 경로
@@ -99,6 +100,10 @@ class UsageMeter:
         tokens_in = usage.get("prompt_tokens", usage.get("input_tokens", 0))                                              # SDK 버전에 따라 입력 토큰 키가 달라질 수 있어 대체 키 사용
         tokens_out = usage.get("completion_tokens", usage.get("output_tokens", 0))                                        # 응답 토큰 키 이름 차이를 수용하고 없으면 0
         price_in, price_out = EMBEDDING_PRICE if embedding else LLM_PRICE                                                 # 호출 종류별 단가 쌍 선택
+
+        # 임시 고정, 설정 파일화 예정(2026-12-23 사용자 결정): 로컬 LLM 서버 호출은 비용 0 (호출·토큰 수는 그대로 기록)
+        if request.url.host == urlsplit(os.getenv("HYEMI_BASE_URL", "")).hostname:                                        # 채점 요청이 로컬 서버로 갔는지
+            price_in, price_out = 0.0, 0.0                                                                                # OpenAI 예산 검사에 넣지 않음
         self.calls.append({"kind": "embedding" if embedding else "llm", "model": body.get("model"),                       # 응답에서 식별한 API 종류·모델·상태·토큰·비용을 한 레코드로 누적
                            "status": response.status_code, "input_tokens": tokens_in, "output_tokens": tokens_out,
                            "cost": (tokens_in * price_in + tokens_out * price_out) / 1_000_000})
@@ -473,7 +478,9 @@ def run_metadata(version: str, questions: list[dict], packages: list[str], quest
             "run_options": options or {}, "rule_metric_basis": METRIC_BASIS,
             "rule_navigation": os.getenv("TRADE_RULE_NAVIGATION", "1").strip() != "0",                                    # simple 계열 규정 단계(류 → 주 → 호) 사용 여부
             "question_ids": [question["id"] for question in questions], "projects": projects,
-            "judge_model": EvaluationConfig().judge_model,
+            # 임시 고정, 설정 파일화 예정(2026-12-23 사용자 결정): 채점 LLM 은 로컬 LLM. OpenAI 로 되돌리면 아래 주석 줄로 교체
+            # "judge_model": EvaluationConfig().judge_model,
+            "judge_model": os.getenv("HYEMI_MODEL", ""),                                                                  # 실제 채점에 쓴 로컬 모델 이름
             "judge_embedding_model": EvaluationConfig().embedding_model}
 
 

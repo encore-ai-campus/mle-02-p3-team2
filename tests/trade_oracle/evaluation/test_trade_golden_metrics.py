@@ -3,7 +3,7 @@
 가짜 객체와 모의 응답을 쓰지 않는다. 입력은 평가기가 받는 문항·실행 결과 사전과 같은 모양이다. 유료 API 는 부르지 않는다.
 """
 
-from trade_compliance_assistant.tools import golden_metrics as g  # 규칙 기반 지표
+from trade_compliance_assistant.evaluation.scoring import golden_metrics as g  # 규칙 기반 지표
 
 SINGLE = {"result_type": "SINGLE_HS", "expected_codes": ["851822"], "allowed_codes": [], "hold_expected": "NO", "support_scope": "SUPPORTED"}  # 단일 HS 문항
 MULTI = {"result_type": "MULTI_HS_BY_COMPONENT", "expected_codes": ["610910", "610462", "610891"], "allowed_codes": [], "hold_expected": "NO", "support_scope": "SUPPORTED",
