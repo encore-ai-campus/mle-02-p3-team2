@@ -1,3 +1,4 @@
+# 원본: simple_project_graph, sync_packages.py 로 복사
 """규정 단계 Service: 결정사례가 없어도 관세율표 규정을 따라 류 → 부·류의 주 → 호 순서로 후보를 좁히고 갈림 질문을 만듭니다.
 
     ① 류 고르기: 류 이름 목록(97개, model/hs_chapter_model.py)에서 모델이 2~3개를 이유와 함께 고른다

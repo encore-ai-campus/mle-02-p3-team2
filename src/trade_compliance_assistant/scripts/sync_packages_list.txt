@@ -1,0 +1,27 @@
+# 복사 목록: sync_packages.py 가 simple_project_graph(원본)에서 다른 패키지로 복사하는 파일
+# 형식: 패키지 안의 상대 경로 | 복사할 패키지(쉼표로 여러 개, all 은 나머지 세 패키지)
+# 목록을 정한 근거: docs/04_개발/패키지_공통파일_목록.md
+
+# 네 패키지가 같은 파일
+model/hs_chapter_model.py                      | all
+model/rule_model.py                            | all
+model/tariff_model.py                          | all
+model/graph_model.py                           | all
+service/trade_rule_navigation_service.py       | all
+service/data_usage_service.py                  | all
+view/golden_example_view.py                    | all
+view/question_kind_view.py                     | all
+view/result_view.py                            | all
+
+# simple_project 와 simple_project_graph 만 같은 파일 (기본판 simple·simple_graph 는 일부러 다르거나 파일이 없음)
+tracing.py                                     | simple_project
+service/advanced_search_service.py             | simple_project
+service/trade_guard_service.py                 | simple_project
+service/guardrails_config/chat/config.yml      | simple_project
+service/guardrails_config/documents/config.yml | simple_project
+service/trade_classification_service.py        | simple_project
+service/trade_evidence_grade_service.py        | simple_project
+service/question_analysis_service.py           | simple_project
+service/trade_search_service.py                | simple_project
+model/evidence_model.py                        | simple_project
+model/search_model.py                          | simple_project

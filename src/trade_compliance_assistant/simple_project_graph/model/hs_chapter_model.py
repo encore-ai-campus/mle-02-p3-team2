@@ -1,3 +1,4 @@
+# 원본: simple_project_graph, sync_packages.py 로 복사
 """관세율표 류(2자리) 이름과 부(部) 소속표: 규정 단계(류 → 주 → 호)가 류 후보를 고를 때 보여 주는 고정 목록.
 
 류 이름은 HS2022 국제 6자리 체계의 관세청 "HS부호 단위별 품목명" 자료(research/trade_compliance_assistant/data/processed/hs_codes.csv,

@@ -1,3 +1,4 @@
+# 원본: simple_project_graph, sync_packages.py 로 복사
 """근거 등급 Service: HS 후보마다 근거가 얼마나 강한지 A·B·C 로 붙이고, 답변 전체 배지와 갈림 지점을 만듭니다.
 
 판정 규칙은 docs/02_아키텍처/품목분류_근거등급_설계.md 4절을 따르며 DB·모델을 부르지 않는 순수 함수입니다.

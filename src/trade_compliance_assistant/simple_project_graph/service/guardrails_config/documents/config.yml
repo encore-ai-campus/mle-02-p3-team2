@@ -1,3 +1,4 @@
+# 원본: simple_project_graph, sync_packages.py 로 복사
 # NeMo Guardrails 설정: 검색해 온 무역 자료에 AI 를 조종하는 지시문이 섞였는지 검사.
 # 공식 self check input rail 에 자료 전용 프롬프트를 준다. Yes 면 차단한다.
 # max_length: 프롬프트 글자 수 상한. 기본값(16000)을 넘으면 NeMo 는 모델을 부르지 않고 차단하므로 크게 둔다.

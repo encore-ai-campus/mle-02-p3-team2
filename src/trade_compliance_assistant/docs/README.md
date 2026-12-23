@@ -44,6 +44,8 @@
 | [`simple_graph`](../simple_graph/) | Neo4j | 경량 Multi-Agent | 없음 | 코드 검사, 복구 없음 | 고정 Cypher 4종 |
 | [`simple_project_graph`](../simple_project_graph/) | Neo4j | 실전 Multi-Agent | 있음 | Verification Agent, 복구 1회 | 고정 Cypher 4종 |
 
+네 패키지의 공통 파일은 `simple_project_graph` 가 원본이고 `scripts/sync_packages.py` 로 복사해요. 자세한 내용은 [패키지 공통 파일 목록](04_개발/패키지_공통파일_목록.md)(`docs/04_개발/패키지_공통파일_목록.md`)에 있어요.
+
 네 패키지는 서로 import하지 않아요. 두 그래프 패키지는 실행 중 Oracle에 접속하지 않으며, Oracle 보조 조회는 **미구현인 향후 선택 기능**이에요.
 
 ### 패키지별 설계 문서 바로가기
@@ -247,6 +249,12 @@ src/trade_compliance_assistant/
 | [Oracle 테이블 정의서](03_데이터베이스/Oracle_테이블_정의서.md) | 컬럼·타입·PK·UNIQUE·CHECK·인덱스·시퀀스 |
 | [Oracle 현행 스키마](03_데이터베이스/Oracle_현행_스키마.md) | A-2 전환 이후의 현행 컬럼·제약·인덱스·논리 관계 |
 | [Neo4j 수입 요건 그래프 설계](03_데이터베이스/Neo4j_수입요건_그래프_설계.md) | 수입 요건을 HS 번호 노드에 붙이는 노드·관계·속성 설계와 적재·검증 결과 (2026-12-23) |
+
+### 04. 개발
+
+| 문서 | 내용 |
+|---|---|
+| [패키지 공통 파일 목록](04_개발/패키지_공통파일_목록.md) | 네 패키지의 같은 파일·다른 파일 비교, 복사 목록과 `scripts/sync_packages.py` 사용법 |
 
 ### 04. 실행가이드
 

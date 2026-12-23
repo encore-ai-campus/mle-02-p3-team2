@@ -1,3 +1,4 @@
+# 원본: simple_project_graph, sync_packages.py 로 복사
 """데이터 사용 정책 Service: TCA_DATA_USAGE 의 판정을 읽어 "이 파일의 이 종류를 이 경로에 써도 되는가" 를 정합니다.
 
 판정 규칙은 이 파일 한 곳에만 둡니다. Repository 는 여기서 받은 허용 원천 파일 ID 를 SQL 바인드로 넘겨
@@ -9,7 +10,6 @@
 """
 
 import re                                                                                                       # 조건부 관세율의 적용 연도 형식 확인
-
 from ..model.agent_state_model import DataRestriction                                                           # 데이터 사용 제한 자료형
 from ..model.evidence_model import EvidenceDocument                                                             # 근거 문서 자료형
 
@@ -24,6 +24,7 @@ KR_TARIFF_PUBLISHED_AS_OF = {"2026": "20260211"}                                
 # 사용 경로 = TCA_SOURCE_TERMS 의 허용 컬럼
 SQL_PATH = "sql_allowed"                                                                                        # 정형 SQL 조회에 허용되었는지 확인하는 정책 필드 이름
 RAG_PATH = "rag_allowed"                                                                                        # 검색 근거로 사용할 수 있는지 확인하는 정책 필드 이름
+GRAPH_PATH = "graph_allowed"                                                                                    # Graph Search Service가 RAG_PATH와 함께 요구하는 그래프 이용 허용 플래그
 EMBEDDING_PATH = "embedding_allowed"                                                                            # 임베딩 생성·사용이 허용되었는지 확인하는 정책 필드 이름
 
 # --------------------------------------------------------------
@@ -52,7 +53,6 @@ REASON_TEXT = {"REVIEW": "이용 검토가 필요해 사용을 보류한 자료"
 
 # ==============================================================
 # 요청 하나에서 쓰는 데이터 사용 정책 (읽은 뒤 바뀌지 않는다)
-# Repository의 SELECT 호출 전에 조회에 포함할 자료 ID를 정하고, 답변·화면 단계에는 원천별 사용 조건을 전달한다.
 # ==============================================================
 class DataUsagePolicy:
 
@@ -64,7 +64,7 @@ class DataUsagePolicy:
 
     # rows: trade_repository.select_usage_policy 의 결과 (판정 이력 전체 + 원천 파일 + 최신 이용 조건)
     # ==============================================================
-    # Oracle 조회 행을 원천·종류별 최신 판정 및 캐시 비교용 서명으로 바꿈
+    # DB 조회 행을 원천·종류별 최신 판정 및 캐시 비교용 서명으로 바꿈
     # ==============================================================
     def __init__(self, rows: list[dict]) -> None:
         latest: dict[tuple[str, str], dict] = {}                                                                # 원천 파일과 데이터 종류를 튜플 키로 쓴 대표 판정 표
@@ -100,11 +100,11 @@ class DataUsagePolicy:
         if row["data_usage_cd"] == "CONDITIONAL":                                                               # 코드에 구현된 조건부 규칙만 별도로 검사
 
             if data_kind not in IMPLEMENTED_CONDITIONS:                                                         # 구현 목록에 없는 조건은 안전하게 사용 불가 처리
-                return "CONDITION_NOT_IMPLEMENTED"                                                              # 확인 로직이 없는 조건부 원천을 허용하지 않음
+                return "CONDITION_NOT_IMPLEMENTED"
 
             # 조건부 관세율은 파일의 적용 연도를 알아야 조건을 확인할 수 있다
             if data_kind == TARIFF_RATE and not APPLIED_YEAR.fullmatch(row["release_key"] or ""):               # 조건부 세율의 적용 연도가 네 자리 숫자인지 확인
-                return "CONDITION_NOT_IMPLEMENTED"                                                              # 연도를 판별할 수 없으면 조건 충족 여부를 추측하지 않음
+                return "CONDITION_NOT_IMPLEMENTED"
 
         elif row["data_usage_cd"] != "USE":                                                                     # 조건부가 아닌 상태도 명시적 USE만 허용
             return "NOT_USE"                                                                                    # 모르는 상태 값은 비사용
@@ -196,7 +196,7 @@ def tariff_restriction(name: str, territory: str, reason: str, as_of: str, years
     if territory != "KOR":                                                                                      # 한국 수입 관세율만 다룸 (연도·사유와 관계없이 같은 안내)
         message = foreign_rate_notice([name])
     elif reason == NOT_SECURED:                                                                                 # 기준 연도에 맞는 자료가 확보되지 않은 상황을 별도 안내
-        message = (f"{name}의 {as_of[:4]}년 관세율은 자료 미확보입니다 (보유: {', '.join(years)}년 적용분). "
+        message = (f"{name}의 {as_of[:4]}년 관세율은 자료 미확보입니다 (이 서비스의 조회 기간 밖, 보유: {', '.join(years)}년 적용분). "
                    "유효기간이 남은 일부 행이 있어도 전체 결과로 보여 주지 않습니다.")                                                     # 기준 연도 자료 전체가 없다는 점과 부분 행을 섞지 않는 이유를 함께 설명
     else:                                                                                                       # 그 밖의 사유는 사용 정책상 제한으로 설명
         message = (f"{name}의 관세율은 지원하지 않는 자료입니다: {REASON_TEXT[reason]}입니다. "

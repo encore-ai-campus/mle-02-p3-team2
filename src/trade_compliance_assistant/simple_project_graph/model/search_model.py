@@ -1,10 +1,11 @@
-"""검색 자료형: Neo4j 청크 행, Vector·BM25·RRF 결과, HS 후보."""
+# 원본: simple_project_graph, sync_packages.py 로 복사
+"""검색 자료형: DB 청크 행, Vector·BM25·RRF 결과, HS 후보."""
 
 from typing import NotRequired, TypedDict   # TypedDict 선언과 선택 키
 
 
 # ==============================================================
-# Neo4j 에서 읽은 문서 청크 한 행 (select_chunks 의 열)
+# DB 에서 읽은 문서 청크 한 행 (select_chunks 의 열)
 # ==============================================================
 class ChunkRow(TypedDict):
 

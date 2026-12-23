@@ -1,3 +1,4 @@
+# 원본: simple_project_graph, sync_packages.py 로 복사
 """질문 칸의 예시 질문을 단계별 골든셋 v2(영국 ATaR 기반 90건)에서 읽어 Streamlit 화면에 그립니다.
 
 질문 목록은 docs/05_평가/골든셋/ATaR_단계별_v2/ATaR_단계별_골든셋_v2_90건.csv 에서 읽습니다
