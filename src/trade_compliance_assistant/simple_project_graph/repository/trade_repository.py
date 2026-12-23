@@ -27,7 +27,7 @@ from ..model.search_model import ChunkRow, HsHeadingRow                         
 from ..model.tariff_model import RateSqlRow, TariffRateRow                                                                                                  # 관세율 행 자료형
 from ..tracing import get_client, traced                                                                                                                    # 그래프 탐색 조회를 Langfuse 관측에 연결
 from ..performance import add_cypher                                                                                                                        # 요청별 Cypher 호출 횟수·시간 누적
-from ..config import (CASE_TEXT_LIMIT, MAX_RATE_ROWS, MAX_TARIFF_LINES, NEO4J_KEYS, RRF_C, NEO4J_TIMEOUT, cypher_log_path)                                         # 표시 상한과 Neo4j 접속 설정 이름·대기 제한
+from ..config import (SHOWN_FTA_PREFIXES, CASE_TEXT_LIMIT, MAX_RATE_ROWS, MAX_TARIFF_LINES, NEO4J_KEYS, RRF_C, NEO4J_TIMEOUT, cypher_log_path)                                         # 표시 상한과 Neo4j 접속 설정 이름·대기 제한
 from ..service.data_usage_service import (CLSF_DECISION, EMBEDDING_PATH, HS_CODE, RAG_PATH, RULE_DOC, SQL_PATH,
                                           DataUsagePolicy)                                                                                                  # 데이터 종류·이용 경로 이름과 정책 판정
 
@@ -77,6 +77,15 @@ def component_text(part: RateSqlRow) -> str:
         unit = f" {part['currency_code']}/{part['quantity_unit']}" if part["currency_code"] else " (통화·단위 원천에 없음)"                                          # 통화가 확인될 때만 단위 문자열에 포함
         return f"종량 {number(part['unit_amount'])}{unit}"                                                                                                    # 종량세는 수량 단위당 금액으로 표현
     return "기타 구성"                                                                                                                                          # 수치 또는 종가·종량 구분이 없는 구성 요소 표시
+
+
+# ==============================================================
+# 보여 줄 세율 부호인지. F 뒤에 글자가 더 붙는 것은 FTA 협정세율이라 한미 FTA(FUS)만 남김
+# F(국제협력관세) 한 글자와 그 밖의 부호는 그대로 둠
+# ==============================================================
+def shown_rate_kind(code: str | None) -> bool:
+    code = code or ""
+    return not (len(code) >= 2 and code.startswith("F") and not code.startswith(SHOWN_FTA_PREFIXES))
 
 
 # ==============================================================
@@ -618,6 +627,9 @@ class TradeRepository:
                 korean_or_open = (merged.get("agreement_label") is None or merged.get("origin_country_cd") in (None, "KOR"))                                # 협정 세율은 원산지가 한국이거나 구분 없는 열만
 
                 if not (in_period and korean_or_open):                                                                                                      # 기준일에 쓸 수 없는 세율
+                    continue
+
+                if not shown_rate_kind(merged.get("rate_kind_cd")):                                                               # 한미 FTA 가 아닌 협정세율은 뺌
                     continue
                 base: dict = {
                     "territory_code": territory, "hs6_code": merged["hs6_cd"], "tariff_entry_id": merged["tariff_entry_id"],

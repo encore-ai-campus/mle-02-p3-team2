@@ -22,7 +22,7 @@ warm_up()                                                                       
 # 질문 입력 → Controller 호출 → 결과 저장·표시
 # Streamlit 은 위젯을 조작할 때마다 이 파일을 처음부터 다시 실행한다.
 # ==============================================================
-request = render_question_form("품목분류·관세 지원 (Multi-Agent GraphRAG)")                                                                          # 화면을 그리고 버튼이 눌린 재실행에서만 질문 요청을 받음 (아니면 None)
+request = render_question_form("한국 수입 품목분류·관세율 (Multi-Agent GraphRAG)")                                                                          # 화면을 그리고 버튼이 눌린 재실행에서만 질문 요청을 받음 (아니면 None)
 facts_box = st.sidebar.container()                                                                                                           # 확인된 사실 자리만 먼저 잡음 (내용은 이번 답변을 만든 뒤에 그림)
 typed = followup_request()                                                                                                                   # 맨 아래 입력창에 방금 제출한 사실이나 궁금한 점
 auto = auto_answer_request()                                                                                                                 # 사이드바 자동 답 버튼을 누른 재실행에서만 이어서 답하기 요청 (연속형·실사용 대화 예시)
