@@ -22,8 +22,8 @@ def evidence_contexts(result: dict, dialogue: list[dict], view: ModuleType) -> l
         "관세율표 류": [f"제{int(row['chapter'])}류 {row['name']}" + (f" (주: {row['note_quote']})" if row.get("note_quote") else "")
                    for row in path.get("chapters") or []],
         "관세율표 호": [f"제{row['heading']}호 {row['name']}" for row in path.get("headings") or []],
-        "HS 6자리 품명": [f"{view.dotted(item['hs6'])} {item.get('name', '')}" for item in candidates]
-                     + [f"{view.dotted(code)} {name}" for code, name in (result.get("code_names") or {}).items()
+        "HS 6자리 품명": [f"{view.masked_code(item['hs6'])} {item.get('name', '')}" for item in candidates]
+                     + [f"{view.masked_code(code)} {name}" for code, name in (result.get("code_names") or {}).items()
                         if len(code) == 6 and code not in {item["hs6"] for item in candidates}],
         "한국 10자리 세번": [f"{view.full_code(row['code'])} {row['name']}"
                        for item in candidates for row in national.get(item["hs6"]) or []],

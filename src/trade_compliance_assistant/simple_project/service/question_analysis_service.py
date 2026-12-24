@@ -19,6 +19,7 @@ from pydantic import BaseModel, Field                                           
 
 from ..model.rule_model import drop_accessories
 from ..config import ANSWER_MODEL
+from ..detail_log import DetailLogCallback, log_exception, write  # 상세 로그(TRADE_DETAIL_LOG=1 일 때만 기록)
 from ..performance import PerformanceCallback                                                                                    # LLM 호출 시간·토큰 측정 callback                                                                                                # 질문 분석·근거 검증 모델 이름
 from ..model.agent_state_model import QuestionReference                                                                          # 기준일 정보 자료형
 
@@ -154,7 +155,7 @@ def create_chat_model(client: OpenAI) -> BaseChatModel:
     """OpenAI client 를 쓰는 LangChain 채팅 모델 (재시도 없음)."""
     return init_chat_model(f"openai:{ANSWER_MODEL}", reasoning_effort="none", max_retries=0,
                            client=client.chat.completions, root_client=client,
-                           callbacks=[PerformanceCallback()])                                                                    # 모델 호출마다 시간·토큰을 요청 성능 기록에 남김                                                   # 주입된 SDK Client를 LangChain 요청 객체와 연결
+                           callbacks=[PerformanceCallback(), DetailLogCallback()])                                                                    # 모델 호출마다 시간·토큰을 요청 성능 기록에 남김                                                   # 주입된 SDK Client를 LangChain 요청 객체와 연결
 
 
 # ==============================================================
@@ -170,7 +171,11 @@ def ask_structured(client: OpenAI, schema: type[StructuredAnswer], instruction: 
         result = model.invoke([SystemMessage(content=instruction), HumanMessage(content=content)])                               # 지시문과 질문을 다른 메시지 역할로 전송
     except Exception as error:
         logger.warning("LLM 호출 실패: %s %s", schema.__name__, type(error).__name__)                                                # 응답 원문을 남기지 않고 스키마와 예외 유형만 기록
+        log_exception(error, "ask_structured", schema=schema.__name__)        # 상세 로그: 원인 분류·Stack Trace
         return None                                                                                                              # 호출 실패는 호출자가 규칙 기반 대체를 선택하도록 None 전달
+    if not isinstance(result, schema):
+        write("execution", "structured_output_failed", {"cause": "STRUCTURED_OUTPUT", "schema": schema.__name__,
+                                                        "parsed_type": type(result).__name__})
     return result if isinstance(result, schema) else None                                                                        # 스키마 인스턴스가 아닌 결과도 실패 신호인 None으로 통일
 
 

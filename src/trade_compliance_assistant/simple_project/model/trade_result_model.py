@@ -7,6 +7,7 @@ from .agent_state_model import (AgentLogEntry, DataRestriction, LlmUsage, Questi
 from .evidence_model import EvidenceDocument                                                                                # 근거 문서 자료형
 from .search_model import ChunkHitView, HsCandidate                                                                         # 검색 청크·HS 후보 자료형
 from .rule_model import ChoiceAnswers, RulePath                                                                             # 규정 단계 결과와 사용자 답
+from .classification_state_model import ClassificationCase
 
 
 # ==============================================================
@@ -37,6 +38,7 @@ class TradeResult(TypedDict, total=False):
     requirements: NotRequired[dict | None]                                                                                  # 후보 HS6별 세관장 확인 대상(수입 요건) {checked, items}. 조회 실패면 None
     national_codes: NotRequired[dict[str, list[dict]]]                                                                      # HS6별 한국 10자리 세번·품명 {hs6: [{code, name}]}. 조회 실패면 빈 dict
     branch_points: NotRequired[list[str]]                                                                                   # 분류가 갈리는 지점 문장
+    classification: NotRequired[ClassificationCase | None]
     choices: NotRequired[ChoiceAnswers]                                                                                     # 이번 실행에 넘어온 사용자 답
     blocked_reason: str | None                                                                                              # 차단 사유 코드
     hs_candidates: list[HsCandidate]                                                                                        # 구성품별 HS 후보

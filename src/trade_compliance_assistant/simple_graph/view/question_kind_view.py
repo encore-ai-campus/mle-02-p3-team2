@@ -15,7 +15,7 @@ from pathlib import Path                                                        
 import streamlit as st                                                                                                         # 안내 글·접힌 칸·사이드바 버튼
 
 KINDS_PATH = Path(__file__).resolve().parents[2] / "docs" / "SCREEN_QUESTION_KINDS.json"                                       # 네 패키지가 함께 읽는 예시 질문 파일
-ACTION_LABELS = {"drop_fact": "사이드바에서 이 사실 빼기", "reject_chapter": "류 확인 질문에서 '아니요' 고르기"}                                       # 버튼으로 보내지 않는 차례의 안내 이름
+ACTION_LABELS = {"drop_fact": "사이드바에서 이 사실 빼기", "reject_chapter": "예전 화면의 류 확인 답 (지금은 물품 사실로 답해요)"}                                       # 버튼으로 보내지 않는 차례의 안내 이름
 
 
 # ==============================================================

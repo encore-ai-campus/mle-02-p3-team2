@@ -38,11 +38,18 @@ from .trade_answer_service import (POLICY_WITHHELD_ANSWER, PROCEDURE_SOURCE, WIT
                                    build_notices, direct_answer)                                                          # 답변과 정책 안내 생성
 from .trade_guard_service import BLOCKED_ANSWER, TradeGuardService                                                        # 질문·문서·최종 답변 안전 검사
 from .trade_planner_service import TradePlannerService                                                                    # 질문 분석과 검색 계획 수립
-from .trade_search_service import TradeSearchService, drop_contradicted, pick_sixes                                                          # 문서·HS 코드·관세 자료 검색, 고른 6자리 반영
+from .trade_search_service import TradeSearchService, drop_contradicted                                                          # 문서·HS 코드·관세 자료 검색
+from ..model.classification_state_model import STAGE_LABELS
+from .hs_code_util import masked_code                                                                                     # 화면 번호 표기
+from .trade_classification_stage_service import ClassificationStageService, SixStep, StageJudge, StageResult, current_code, evidence_codes, finish_case, national_picks  # 분류 단계 전환과 완료 판단
 from .trade_verification_service import TradeVerificationService                                                          # 생성 답변의 근거와 정책 검증
 from .trade_evidence_grade_service import ADVANCE_RULING, GRADE_LABELS, GRADE_NOTES, answer_badge, branch_points, final_grades, grade_candidates  # 근거 등급·갈림 지점·사전심사 안내
+from .trade_candidate_tree_service import (TreeRuleNavigator, apply_picks, apply_selection, ask_review, build_nodes, candidate_rows, checked_review,
+                                           checked_tree, is_asking, review_content, review_rows, screen_text)
+from .trade_rule_navigation_service import WHOLE_KINDS, fact_source
 from .trade_rule_navigation_service import RuleNavigator, question_with_facts, tidy_choices, with_said                    # 규정 단계(류 → 주 → 호)와 사용자 답 붙이기
-from ..config import HS_NAME_TOP_K, RULE_NOTE_BUDGET, RULE_NOTE_UNITS                                                     # 품명 검색·규정 문서 상한
+from ..detail_log import write                                                                                           # 후보 트리를 다시 찾은 사유 기록
+from ..config import HS_NAME_TOP_K, RULE_MAX_FOLLOWUPS, RULE_NOTE_BUDGET, RULE_NOTE_UNITS, candidate_tree_enabled                                                     # 품명 검색·규정 문서 상한
 from ..model.rule_model import ChoiceAnswers, RulePath                                                                    # 사용자 답과 규정 단계 결과
 from ..model.evidence_model import RuleDocument                                                                           # 규정 단계가 덧붙이는 부·류의 주 문서
 
@@ -107,14 +114,20 @@ def step_result(node: str, update: dict, before: dict) -> tuple[str, str] | None
         return f"관세청 품목분류 고시 {len(cases)}건{first} · 해석 규정 {rules}건", "gray"                                               # 고시 N건 · 규정 N건
     if node == "rule_agent":                                                                                              # 규정 탐색 노드
         path: dict = update.get("rule_path") or {}                                                                        # 류 → 주 → 호 경로
-        headings: list[str] = [row["heading"] for row in path.get("headings") or []]                                      # 고른 호 4자리 목록
+        case: dict | None = update.get("classification")                                                                  # 분류 상태 (없으면 고른 호만 보임)
+        if case:                                                                                                          # 물품마다 지금 단계와 정한 자리까지의 번호
+            return " / ".join(f"{STAGE_LABELS[item['stage']]} 단계 {masked_code(current_code(item))}" for item in case["items"]
+                              if not item["reference_only"]) + f" · 확인할 질문 {len(case['questions'])}개", "gray"
+        headings: list[str] = [masked_code(row["heading"]) for row in path.get("headings") or []]                                      # 고른 호 4자리 목록
         shown: str = f" ({' · '.join(headings[:3])}{' 외' if len(headings) > 3 else ''})" if headings else ""              # 호는 3개까지 보이고 나머지는 "외"
         return (f"류 {len(path.get('chapters') or [])}개 → 호 {len(headings)}개{shown} · 갈림 질문 {len(path.get('questions') or [])}개"  # 류 수 → 호 수 · 갈림 질문 수 (모델 대신 다른 방법을 썼으면 덧붙임)
                 + (" · 모델 대신 다른 방법 씀" if path.get("fallback") else "")), "gray"
     if node == "data_agent":                                                                                              # HS 후보·관세율 조회 노드
-        candidates: list[str] = list(dict.fromkeys(f"{row['hs6'][:4]}.{row['hs6'][4:]}" for row in update.get("hs_candidates")  # 후보 6자리를 8482.10 꼴로 (이 노드가 안 바꿨으면 앞 State 값)
+        candidates: list[str] = list(dict.fromkeys(masked_code(row['hs6']) for row in update.get("hs_candidates")  # 후보 6자리를 8482.10 꼴로 (이 노드가 안 바꿨으면 앞 State 값)
                                                    or before.get("hs_candidates") or [] if row.get("hs6")))
         tariffs: int = len(update.get("tariffs") or [])                                                                   # 관세율 문서 수
+        if before.get("classification"):                                                                                  # 단계보다 아래 번호를 미리 보이지 않음
+            candidates = [masked_code(code) for item in before["classification"]["items"] if not item["reference_only"] and (code := current_code(item))]
         names: str = f": {' · '.join(candidates[:3])}{' 외' if len(candidates) > 3 else ''}" if candidates else ""         # 후보 번호는 3개까지
         return f"후보 {len(candidates)}개{names} · 관세율 {tariffs}건", "gray"                                                   # 후보 N개: 번호 · 관세율 N건
     if node == "answer_agent":                                                                                            # 답변 작성 노드
@@ -197,13 +210,14 @@ AGENT_STATE = {
                 ("analysis", "reference", "plan", "restrictions", "replan")),
     "retrieval_agent": (("question", "analysis", "plan"),
                         ("evidence", "code_names", "chunk_hits", "target_candidates", "gaps")),
-    "rule_agent": (("question", "analysis", "evidence", "choices", "rule_path"),
-                   ("rule_path", "hs_candidates", "evidence", "badge", "branch_points")),
+    "rule_agent": (("question", "analysis", "evidence", "choices", "rule_path", "reference"),
+                   ("rule_path", "hs_candidates", "evidence", "badge", "branch_points", "classification", "code_lists",
+                    "status", "blocked_reason", "answer")),
     "data_agent": (("question", "analysis", "plan", "reference", "restrictions", "evidence", "code_names", "hs_candidates",
-                    "target_candidates"),
+                    "target_candidates", "classification"),
                    ("hs_candidates", "code_names", "tariffs", "gaps", "target_evidence")),
     "answer_agent": (("question", "analysis", "documents", "hs_candidates", "code_names", "gaps", "restrictions",
-                      "rule_path", "badge", "branch_points", "recovery", "previous_problems", "plan", "target_evidence"),
+                      "rule_path", "badge", "branch_points", "classification", "recovery", "previous_problems", "plan", "target_evidence"),
                      ("answer", "grounds", "status", "blocked_reason", "answer_mode")),
     "verification_agent": (("question", "answer", "grounds", "documents", "hs_candidates", "restrictions",
                             "analysis", "plan", "reference", "target_evidence"),
@@ -294,6 +308,8 @@ class TradeWorkflowService:
     usage: UsageMeter                                                                                                     # LangGraph 실행 콜백으로 등록하는 요청별 토큰 집계
     pool: ThreadPoolExecutor | None                                                                                       # 미리 시작하는 일을 돌리는 스레드 (처음 쓸 때 만들고 run 이 끝날 때 닫음)
     early: list[Future]                                                                                                   # 이번 요청에서 미리 시작한 일 전부 (끝날 때 남은 일을 기다림)
+    said: str                                                                                                             # 이번 차례에 직접 쓴 말의 원문 (입력 검사용)
+    before_said: ChoiceAnswers                                                                                            # 그 말을 더하기 전의 답 (입력 검사에 막히면 되돌림)
     early_plan: Future | None                                                                                             # 입력 검사와 함께 시작한 질문 분석·계획
     early_path: tuple[RuleNavigator, Future] | None                                                                       # 근거 검색과 함께 시작한 규정 단계
     early_output: tuple[str, Future] | None                                                                               # 검증과 함께 시작한 출력 검사 (검사한 답변, 결과)
@@ -324,6 +340,9 @@ class TradeWorkflowService:
         self.pool, self.early = None, []                                                                                  # 스레드는 미리 할 일이 생길 때 만듦
         self.early_plan = self.early_path = self.early_output = None
         self.reuse = self.reused = None
+        self.tree_path = None                                                                                            # 트리를 만들다 만 경우 다시 호출하지 않을 규정 경로
+        self.tree_submit = False                                                                                          # 후보 트리의 답만 제출한 차례인지
+        self.said, self.before_said = "", {}                                                                              # 이번 차례에 직접 쓴 말의 원문, 그 말을 더하기 전의 답
         self.clicked_only = False
         self.marks = {}
 
@@ -345,6 +364,7 @@ class TradeWorkflowService:
 
         if choices and choices.get("said"):                                                                               # 입력창에 직접 쓴 말이 있으면 사실·질문·모름으로 나눔 (모델 1번)
             self.announce("said")
+            self.said, self.before_said = choices["said"], tidy_choices(choices)                                          # 입력 검사에 쓸 원문과, 막혔을 때 되돌릴 사실
             choices = with_said(self.planner.client, choices)
             self.note((f"사실 {len(choices.get('turn_facts') or [])}개 · 질문 {len(choices.get('turn_questions') or [])}개 · "  # 나눈 결과 개수를 입력 말 나누기 단계에 붙임
                        f"모름 {len(choices.get('turn_unknowns') or [])}개", "gray"))
@@ -354,6 +374,7 @@ class TradeWorkflowService:
             logger.info("이어서 답하기: 쌓인 사실 %d · 이번 차례 사실 %d · 물은 것 %d · 모르는 것 %d · 류 맞다 %d · 류 아니다 %d",
                         len(choices["facts"]), len(choices.get("turn_facts") or []), len(choices.get("turn_questions") or []),
                         len(choices.get("turn_unknowns") or []), len(choices["confirmed_chapters"]), len(choices["rejected_chapters"]))
+        self.tree_submit = bool(candidate_tree_enabled() and ((choices.get("case") or {}).get("tree") or {}).get("selected"))   # 고른 번호의 검토 차례 (다시 검색하지 않음)
         question = question_with_facts(question, choices)                                                                 # 사용자가 답한 사실은 질문 뒤에 붙여 질문에 적힌 사실로 읽힘
         compile_started = perf_counter()                                                                                  # StateGraph 조립·compile 시간 측정 시작
         graph: CompiledStateGraph = self.build()                                                                          # 요청마다 새로 조립해 compile(재사용하지 않음)
@@ -520,11 +541,14 @@ class TradeWorkflowService:
     @traced("input_guard", as_type="chain")
     def input_guard_node(self, state: TradeState) -> TradeState:
         self.stage = "input_guard"                                                                                        # 오류 로그의 현재 처리 노드
-        self.early_plan = self.start_early(self.planner.plan, state["question"])                                          # 질문 분석은 입력 검사와 같은 질문만 읽는다
-        result = self.guard.check_input(state["question"])                                                                # 사용자 입력을 안전성·업무 범위 검사에 전달
+        self.early_plan = self.start_early(self.planner.plan, state["question"], *self.known_analysis())                                          # 질문 분석은 입력 검사와 같은 질문만 읽는다
+        checked: str = state["question"] + (f"\n\n[직접 입력 원문]\n{self.said}" if self.said else "")                          # 직접 쓴 말은 나누기 전 원문도 검사
+        result = self.guard.check_input(checked)                                                                          # 사용자 입력을 안전성·업무 범위 검사에 전달
 
         if result.get("withheld_reason") == "out_of_scope":
             result["answer"] = OUT_OF_SCOPE_ANSWER                                                                        # 범위 밖이면 고정 안내문을 결과에 추가
+        if result and self.said:                                                                                          # 막힌 말은 확인된 사실에 쌓지 않고 앞 차례의 사실로 되돌림
+            result["choices"] = self.before_said
         return {**result, "steps": ["input_guard"]}                                                                       # 변경 결과에 첫 Node 실행 기록을 덧붙임
 
     # ==============================================================
@@ -596,23 +620,35 @@ class TradeWorkflowService:
             return {"plan": self.planner.replan(state["question"], state["plan"], state["previous_problems"]),
                     "replan": False}                                                                                      # 기존 계획·실패 이유를 넘기고 다음 Supervisor용 표시를 초기화
         early, self.early_plan = self.early_plan, None                                                                    # 미리 시작한 분석은 한 번만 쓴다
-        result: TradeState = early.result() if early else self.planner.plan(state["question"])                            # 첫 실행은 질문만 전달해 새 계획을 생성
+        result: TradeState = early.result() if early else self.planner.plan(state["question"], *self.known_analysis())                            # 첫 실행은 질문만 전달해 새 계획을 생성
         self.marks["planner"] = {"early": True} if early else {}
         plan: SearchPlan | None = result.get("plan")
 
-        if plan and plan.get("rule_navigation") and state.get("rule_path") is None:                                       # 규정 단계를 근거 검색과 함께 시작
-            navigator: RuleNavigator = self.navigator()
+        if plan and plan.get("rule_navigation") and state.get("rule_path") is None and not self.tree_submit:                                       # 규정 단계를 근거 검색과 함께 시작
+            navigator: RuleNavigator = self.navigator(state, QuestionAnalysis(**result["analysis"]))
             self.early_path = (navigator, self.start_early(navigator.navigate, state["question"],
                                                            QuestionAnalysis(**result["analysis"]), state.get("choices")))
         return result
 
+    def known_analysis(self) -> tuple:
+        """후보 트리 답 제출이면 앞 차례의 질문 분석 (모델을 다시 부르지 않음)."""
+        return (self.reuse["analysis"],) if self.tree_submit and self.reuse and self.reuse.get("analysis") else ()
+
+    def tree_usable(self, state: TradeState, analysis: QuestionAnalysis) -> bool:
+        """의사결정 트리 상담을 쓸 수 있는 물품인지 (세트·결합·비교·검색 전용은 기존 흐름)."""
+        return (candidate_tree_enabled() and judge(analysis)["kind"] not in (*WHOLE_KINDS, "insufficient")
+                and len(analysis.compare_targets) <= 1 and not state.get("search_only"))
+
     # ==============================================================
     # 규정 단계가 쓰는 탐색 객체 (요청이 쓰는 품명 행·청크 색인과 모델 Client)
     # ==============================================================
-    def navigator(self) -> RuleNavigator:
+    def navigator(self, state: TradeState | None = None, analysis: QuestionAnalysis | None = None) -> RuleNavigator:
         corpus = self.search.corpus                                                                                       # 요청이 쓰는 품명 행·청크 색인
-        return RuleNavigator(self.search.client, corpus.headings, corpus.chunks,
-                             lambda query: corpus.search_headings(query, HS_NAME_TOP_K))                                  # 모델 실패 때 쓸 품명 검색(질문 → HS6 목록)
+        arguments = (self.search.client, corpus.headings, corpus.chunks, lambda query: corpus.search_headings(query, HS_NAME_TOP_K))
+
+        if analysis is not None and self.tree_usable(state, analysis):                                                    # 호 고르기와 질문 트리를 한 번에
+            return TreeRuleNavigator(*arguments, self.guard.check_documents)
+        return RuleNavigator(*arguments)                                                                                  # 모델 실패 때 쓸 품명 검색(질문 → HS6 목록)
 
     # ==============================================================
     # 이어서 답하는 차례에 앞 차례의 근거 검색(retrieval) 결과를 다시 쓸 수 있으면 그 결과를 돌려준다
@@ -665,17 +701,33 @@ class TradeWorkflowService:
         cases: list[CaseDocument] = [doc for doc in evidence if doc["kind"] == "case"]                                    # 후보 풀에 붙일 결정 사례
         corpus = self.search.corpus                                                                                       # 요청이 쓰는 품명 행·청크 색인
         early, self.early_path = self.early_path, None                                                                    # 미리 시작한 규정 단계는 한 번만 쓴다
-        navigator: RuleNavigator = early[0] if early else self.navigator()                                                # 미리 시작했으면 그 탐색 객체(모델 호출 수 포함)
+        navigator: RuleNavigator = early[0] if early else self.navigator(state, analysis)                                                # 미리 시작했으면 그 탐색 객체(모델 호출 수 포함)
         path: RulePath | None = state.get("rule_path")                                                                    # 재검색이면 앞의 경로
 
+        if candidate_tree_enabled() and state.get("rule_path") is None:                                                  # 후보 트리 상담
+            self.tree_path = None
+            if (update := self.tree_work(state, analysis, navigator, early)) is not None:
+                return update
+
         if path is None:
-            path = early[1].result() if early else navigator.navigate(state["question"], analysis, state.get("choices"))  # 질문·분석·사용자 답 → 류·호·갈림 질문
+            path = self.tree_path or (early[1].result() if early else navigator.navigate(state["question"], analysis, state.get("choices")))  # 질문·분석·사용자 답 → 류·호·갈림 질문
             self.marks["rule_agent"] = {"early": True} if early else {}
         judgment = judge(analysis)                                                                                        # 확정 상태(등급 판정에 씀)
-        rows = pick_sixes(self.search.hs_candidates(state["question"], analysis, cases, path),
-                          (state.get("choices") or {}).get("six_picks") or {}, corpus.heading_by_code)                    # 규정 호 아래 번호 + 사례 번호 → 후보 (6자리 질문에서 고른 번호 반영)
-        rows = drop_contradicted(rows, state.get("choices"), path)                                                     # 고른 답과 어긋나는 후보는 뺌
-        candidates: list[HsCandidate] = grade_candidates(rows, cases, judgment, set(corpus.heading_by_code))              # 후보 → 등급
+        choices: ChoiceAnswers = state.get("choices") or {}
+        as_of: str | None = (state.get("reference") or {}).get("evaluated_date")
+
+        # 소호 고르기: 규정 호 아래 번호에서 고르고, 고른 답과 어긋나는 후보를 뺀 뒤 근거 등급을 붙임
+        def select_sixes(rule_path: RulePath) -> SixStep:
+            step: SixStep = self.search.select_sixes(state["question"], analysis, cases, rule_path, choices)
+            rows = drop_contradicted(step.rows, choices, rule_path)
+            step.rows = grade_candidates(rows, cases, judgment, set(corpus.heading_by_code))
+            return step
+        stages: ClassificationStageService = ClassificationStageService(
+            self.search.client, corpus.headings, lambda codes: self.search.repository.heading_sixes(self.search.policy, codes, as_of),
+            lambda codes: self.search.repository.national_codes(self.search.policy, codes, as_of))
+        staged: StageResult = stages.run(state["question"], analysis, judgment, choices, path, select_sixes,
+                                         lambda: navigator.navigate(state["question"], analysis, choices, fresh=True), cases)
+        path, candidates = staged.path, staged.rows
         notes: list[RuleDocument] = self.note_documents(evidence, path, navigator)                                        # 답변 근거로 덧붙일 부·류의 주 원문
         logger.info("Agent rule_agent: %s", {"chapters": [f"{row['chapter']}:{row['status']}" for row in path["chapters"]],
                                              "headings": [row["heading"] for row in path["headings"]], "questions": len(path["questions"]),
@@ -683,7 +735,101 @@ class TradeWorkflowService:
                                              "reused": "rule_path" in state and state["rule_path"] is not None,
                                              "fallback": path["fallback"], "candidates": [item["hs6"] for item in candidates]})
         return {"rule_path": path, "hs_candidates": candidates, "evidence": [*evidence, *notes],
-                "badge": answer_badge(candidates, judgment), "branch_points": branch_points(candidates, path)}
+                "badge": answer_badge(candidates, judgment), "branch_points": branch_points(candidates, path),
+                "classification": staged.case, "code_lists": {"sixes": staged.sixes, "nationals": staged.nationals}}
+
+    # ==============================================================
+    # 후보 트리 상담. 답만 제출한 차례는 저장한 트리에 코드로 적용하고(모델·DB 호출 없음),
+    # 최초 상담이거나 트리로 풀 수 없으면 규정 검토 뒤 트리를 새로 만든다. 트리를 쓸 수 없는 물품이면 None (기존 단계 흐름)
+    # ==============================================================
+    def tree_work(self, state: TradeState, analysis: QuestionAnalysis, navigator: RuleNavigator, early: tuple | None) -> dict | None:
+        choices: ChoiceAnswers = state.get("choices") or {}
+        before: dict = choices.get("case") or {}
+        judgment = judge(analysis)
+        can_ask: bool = before.get("turn", 0) < RULE_MAX_FOLLOWUPS
+
+        if not self.tree_usable(state, analysis):
+            return None                                                                                                   # 세트·결합·비교·검색 전용은 기존 흐름
+        reason: str = "최초 상담" if not before else "트리 없음"
+
+        if self.tree_submit:                                                                                              # 고른 번호만 검토
+            return self.review_selection(state, analysis, judgment, before, navigator)
+        if before.get("tree"):
+            reason = "원하는 번호가 없어 새 사실로 다시 찾음"
+        logger.info("후보 트리 구성: %s", reason)
+        write("execution", "candidate_tree_search", {"reason": reason})
+        path: RulePath = early[1].result() if early else navigator.navigate(state["question"], analysis, choices, fresh=bool(before))
+        self.tree_path = path                                                                                             # 아래에서 트리를 못 써도 규정 검토는 다시 하지 않음
+
+        if blocked := getattr(navigator, "blocked", None):                                                                # 모델에 보내기 전 문서 안전 검사에 걸림
+            return {"status": blocked["status"], "blocked_reason": blocked["blocked_reason"], "answer": blocked["answer"]}
+        if path["fallback"] or not path["headings"]:
+            return None
+        corpus = self.search.corpus
+        as_of: str | None = (state.get("reference") or {}).get("evaluated_date")
+        stages = ClassificationStageService(self.search.client, corpus.headings, None, None)
+        builder = StageJudge(stages, fact_source(state["question"]), analysis, judgment, choices, path, SixStep())
+        builder.start_items()
+        owners: dict[str, list[str]] = {item["item_id"]: list(dict.fromkeys(row["heading"] for row in path["headings"]
+                                                                            if builder.owns(item, row["component"]))) for item in builder.items}
+        if not all(owners.values()):
+            self.tree_path = None                                                                                         # 물품별 호가 비면 기존 흐름으로 다시 검토
+            return None
+        headings: list[str] = list(dict.fromkeys(code for codes in owners.values() for code in codes))
+        sixes: dict[str, list[dict]] = self.search.repository.heading_sixes(self.search.policy, headings, as_of)
+        sixes = {code: sixes.get(code) or [{"code": six, "name": name} for six, name in stages.six_names.items() if six.startswith(code)]
+                 for code in headings}
+        nationals: dict[str, list[dict]] = self.search.repository.national_codes(
+            self.search.policy, [row["code"] for rows in sixes.values() for row in rows], as_of)
+        nodes = build_nodes(owners, stages.heading_names, sixes, nationals)
+        cases: list = [doc for doc in state.get("evidence") or [] if doc["kind"] == "case"]
+        chapters: list[str] = list(dict.fromkeys(code[:2] for code in headings))
+        notes: dict[str, str] = {code: "\n".join(navigator.note_text(unit) for unit in navigator.note_units(code)) for code in chapters}
+        tree = checked_tree(getattr(navigator, "plan", None), builder.items, nodes, notes, fact_source(state["question"]), before.get("history"))
+        case = {"turn": before.get("turn", 0) + 1, "kind": judgment["kind"], "facts": [], "unknowns": [], "evidence_codes": evidence_codes(cases),
+                "items": builder.items, "questions": [], "changes": [], "carry": {"path": path | {"questions": []}, "rows": []},
+                "history": [*(before.get("history") or []), *({"turn": before.get("turn", 0), **row} for row in choices.get("turn_answers") or [])]}
+        case, _ = apply_picks(case, tree, {}, can_ask)
+        return self.tree_result(state, analysis, judgment, case, path, navigator) | {"code_lists": {"sixes": sixes, "nationals": nationals}}
+
+    # ==============================================================
+    # 고른 번호 검토: 앞 차례의 트리·근거를 그대로 쓰고 모델 1번. 불일치 근거가 있을 때만 다른 후보를 더함
+    # ==============================================================
+    def review_selection(self, state: TradeState, analysis: QuestionAnalysis, judgment: dict, before: dict, navigator: RuleNavigator) -> dict:
+        tree: dict = before["tree"]
+        source: str = fact_source(state["question"])
+        content: str = review_content(before, tree, tree["selected"], source)
+
+        if blocked := self.guard.check_documents(content):
+            return {"status": blocked["status"], "blocked_reason": blocked["blocked_reason"], "answer": blocked["answer"]}
+        review: list[dict] = checked_review(ask_review(self.search.client, content), tree, tree["selected"], source)
+        choices: ChoiceAnswers = state.get("choices") or {}
+        case: dict = apply_selection(before, tree, review) | {
+            "turn": before["turn"] + 1, "facts": list(choices.get("facts") or []),
+            "history": [*before["history"], *({"turn": before["turn"], **row} for row in choices.get("turn_answers") or [])]}
+        write("execution", "candidate_tree_review", {"verdicts": [(row["code"], row["verdict"]) for row in review]})
+        return self.tree_result(state, analysis, judgment, case, before["carry"]["path"], navigator)
+
+    def tree_result(self, state: TradeState, analysis: QuestionAnalysis, judgment: dict, case: dict, path: RulePath,
+                    navigator: RuleNavigator) -> dict:
+        corpus = self.search.corpus
+        evidence: list = state.get("evidence") or []
+        cases: list = [doc for doc in evidence if doc["kind"] == "case"]
+        path = path | {"questions": []}
+        rows: list[dict] = review_rows(case) if case["tree"].get("review") else candidate_rows(case)
+        candidates = grade_candidates(rows, cases, judgment, set(corpus.heading_by_code))
+        nodes: list[dict] = case["tree"]["nodes"]
+        lists: dict = {"sixes": {}, "nationals": {}}
+
+        for node in nodes:
+            if len(node["code"]) > 4:
+                group: str = "sixes" if len(node["code"]) == 6 else "nationals"
+                lists[group].setdefault(node["parent"], []).append({"code": node["code"], "name": node["name"]})
+            if len(node["code"]) == 6:
+                lists["nationals"].setdefault(node["code"], [])                                                           # 세번이 없는 소호도 다시 조회하지 않음
+        logger.info("분류 단계(후보 트리): %s", [(item["name"], item["stage"], item["status"]) for item in case["items"]])
+        return {"rule_path": path, "hs_candidates": candidates, "evidence": [*evidence, *self.note_documents(evidence, path, navigator)],
+                "badge": answer_badge(candidates, judgment), "branch_points": [], "classification": case, "code_lists": lists}
 
     # ==============================================================
     # 규정 단계가 읽은 부·류의 주를 답변 근거 문서로 덧붙인다 (단위마다 모든 청크)
@@ -743,7 +889,7 @@ class TradeWorkflowService:
         if plan["tariff"]:
             restricted = {item["territory"]: item for item in state.get("restrictions") or [] if item.get("territory")}   # 관세 영역별 제한 정보를 맵으로 구성
             tariffs, gaps = self.search.tariffs(analysis, candidates, state["reference"]["evaluated_date"], restricted,
-                                             (state.get("choices") or {}).get("national_picks"))   # 기준일·후보·제한을 함께 전달
+                                             national_picks(state.get("classification")))   # 기준일·후보·제한을 함께 전달
 
         if notice := missing_decision_notice(analysis.entry_numbers, state.get("evidence") or []):
             gaps = [notice, *gaps]
@@ -757,7 +903,7 @@ class TradeWorkflowService:
     # ==============================================================
     # 답변 생성. 근거가 새로 모였을 때만 문서 안의 지시문을 검사한다
     # 최초 생성과 재검색 후에는 전체 근거 문자열로 문서 안전 검사를 한다. 같은 근거를 쓰는 재생성에서는 앞 판정의 문제를 추가한다.
-    # 문서 검사와 답변 생성은 함께 돌리고, 검사를 통과한 뒤에만 답변을 돌려준다(걸리면 만든 답변을 버리고 차단).
+    # 문서 검사를 통과한 뒤에만 근거를 답변 모델에 보낸다. 걸리거나 검사를 못 하면 답변 모델을 부르지 않는다.
     # ==============================================================
     def answer_work(self, state: TradeState) -> TradeState:
         gaps = [*(item["message"] for item in state.get("restrictions") or []), *(state.get("gaps") or [])]               # 제한·누락 안내를 답변 근거 부족 정보로 합침
@@ -766,31 +912,24 @@ class TradeWorkflowService:
                                                                gaps, {} if concept else state.get("code_names") or {}, concept,
                                                                state.get("target_evidence"), judgment=judge(QuestionAnalysis(**state["analysis"])),
                                                                rule_path=state.get("rule_path"), badge=state.get("badge"),
-                                                               branches=state.get("branch_points"))                       # 질문·문서·대상별 근거 ID를 프롬프트에 전달
+                                                               branches=state.get("branch_points"), case=state.get("classification"))                       # 질문·문서·대상별 근거 ID를 프롬프트에 전달
         grounds = messages[1].content                                                                                     # 사용자 메시지 본문을 Verification에도 동일하게 전달
         direct: str | None = None                                                                                         # 정형 답변이 만들어지면 그 문장
 
         if state["plan"].get("direct_tariff") and state.get("answer_mode") is None:                                       # 첫 시도에서만 정형 답변을 쓰고 전환한 뒤에는 다시 쓰지 않는다
             direct = direct_answer(state["analysis"], state["documents"], state["reference"]["evaluated_date"],
                                    state.get("gaps") or [], state.get("restrictions") or [])                              # 조건이 어긋나면 None 이므로 기존 모델 답변 경로
-        check: Future | None = None                                                                                       # 근거 문서 검사 (답변 생성과 함께 돈다)
 
         if state.get("recovery") not in ("regenerate", "template_fallback"):                                              # 최초·재검색 결과는 자료가 달라질 수 있어 문서 검사를 실행
-            check = self.start_early(self.guard.check_documents, grounds)                                                 # 검사가 끝나기를 기다리지 않고 답변을 함께 만든다
+            blocked: GuardResult | None = self.guard.check_documents(grounds)                                             # 검사를 마치기 전에는 자료를 답변 모델에 보내지 않음 (검사 실패는 예외로 요청 중단)
+
+            if blocked:
+                return {"status": blocked["status"], "blocked_reason": blocked["blocked_reason"],
+                        "answer": blocked["answer"], "grounds": grounds}                                                  # 답변 모델을 부르지 않고 차단
         elif state.get("recovery") == "regenerate":
             messages = self.answer.add_feedback(messages, state["previous_problems"])                                     # 재생성 요청에 이전 검증 문제를 추가
+        answer: str = direct if direct is not None else self.answer.generate(messages)                                    # 정형 답변이 없으면 모델 답변
 
-        try:
-            answer: str = direct if direct is not None else self.answer.generate(messages)                                # 정형 답변이 없으면 모델 답변
-        except Exception:
-            if check is not None and (blocked := check.result()):                                                         # 문서가 검사에 걸렸으면 예전처럼 차단으로 끝냄
-                return {"status": blocked["status"], "blocked_reason": blocked["blocked_reason"],
-                        "answer": blocked["answer"], "grounds": grounds}
-            raise
-
-        if check is not None and (blocked := check.result()):                                                             # 검사를 통과해야 답변을 쓴다. 걸리면 만든 답변은 버림
-            return {"status": blocked["status"], "blocked_reason": blocked["blocked_reason"],
-                    "answer": blocked["answer"], "grounds": grounds}                                                      # 차단 결과만 반환 (만든 답은 어디에도 남기지 않음)
         if direct is not None:
             return {"answer": direct, "grounds": grounds, "answer_mode": "template"}                                      # 모델 호출 없이 정형 답변
         return {"answer": answer, "grounds": grounds, "answer_mode": "llm"}                                               # 기존 모델 답변
@@ -821,13 +960,28 @@ class TradeWorkflowService:
     def output_guard_node(self, state: TradeState) -> TradeState:
         self.stage = "output_guard"                                                                                       # 오류 로그에서 최종 출력 검사를 식별
         finished = {"steps": ["output_guard"]}                                                                            # 이 노드가 실행됐음을 결과에 기록
-
+        verdict: str | None = None                                                                                        # 설명문 검증 판정 (검증이 없는 차례는 None)
         if state.get("rule_path"):                                                                                        # 검증 판정을 반영한 최종 등급(A8)과 배지
             verdict: str | None = ((state.get("verification") or {}).get("verdict") if state.get("status") == "ANSWERED"
                                    else "not_answered")                                                                   # 보류·차단이면 배지도 보류
             candidates: list[HsCandidate] = final_grades(state.get("hs_candidates") or [], verdict)
             finished |= {"hs_candidates": candidates,
                          "badge": answer_badge(candidates, judge(QuestionAnalysis(**state["analysis"])), verdict)}
+
+        case = state.get("classification")                                                                                # 분류 단계 상태 (분류 질문이 아니면 None)
+
+        if is_asking(case) and state.get("status") == "ANSWERED":                                                         # 중간 상담: 화면에 나갈 질문 글을 출력 검사
+            blocked = self.guard.check_output(state["question"], f"{state['answer']}\n{screen_text(case['tree'])}")
+
+            if blocked:
+                return {"steps": ["output_guard"], **blocked, "classification": {**case, "tree": None}, "notices": []}
+            return {"steps": ["output_guard"], "badge": "보류", "notices": state.get("usage_notices", [])}
+
+        if case and state.get("status") != "SEARCH_ONLY":                                                                 # 검증을 통과한 답변에서만 최종 제안으로 올림
+            reviewed: bool = bool((case.get("tree") or {}).get("review"))          # 검토 차례는 '맞음'인 물품만 READY (설명문 검증 없음)
+            finished["classification"] = finish_case(case, state.get("status") == "ANSWERED" and (verdict == "supported" or reviewed), candidates)
+            if reviewed and "badge" in finished and any(row["verdict"] != "맞음" for row in case["tree"]["review"]):
+                finished["badge"] = "보류"
 
         if state.get("status") != "ANSWERED":
             get_client().update_current_span(metadata={"end_reason": state.get("route_reason")})                          # 보류·차단 사유만 trace에 남김
@@ -838,6 +992,7 @@ class TradeWorkflowService:
 
         if blocked and "badge" in finished:                                                                               # 출력 검사에서 막힌 답에는 A 를 남기지 않고 배지는 보류
             finished |= {"hs_candidates": final_grades(finished["hs_candidates"], "output_blocked"), "badge": "보류"}
+            finished["classification"] = finish_case(case, False, finished["hs_candidates"])
         if state["analysis"].get("procedure"):                                                                            # 절차 안내는 근거 문서가 없어 출처 한 줄만 붙임
             get_client().update_current_span(metadata={"end_reason": "output_blocked" if blocked else "procedure"})
             return {**finished, **blocked, "notices": [] if blocked else [PROCEDURE_SOURCE]}

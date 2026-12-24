@@ -5,14 +5,19 @@
 # 네 패키지가 같은 파일
 model/hs_chapter_model.py                      | all
 model/rule_model.py                            | all
+model/classification_state_model.py                            | all
 model/tariff_model.py                          | all
 model/graph_model.py                           | all
 service/trade_rule_navigation_service.py       | all
+service/hs_code_util.py       | all
+service/trade_classification_stage_service.py       | all
 service/data_usage_service.py                  | all
 view/golden_example_view.py                    | all
 view/question_kind_view.py                     | all
 view/result_view.py                            | all
 llm_provider.py                                | all
+detail_log.py                                  | all
+service/trade_classification_lock_service.py   | all
 service/ragas_score_service.py                 | all
 
 # simple_project 와 simple_project_graph 만 같은 파일 (기본판 simple·simple_graph 는 일부러 다르거나 파일이 없음)
@@ -27,3 +32,5 @@ service/question_analysis_service.py           | simple_project
 service/trade_search_service.py                | simple_project
 model/evidence_model.py                        | simple_project
 model/search_model.py                          | simple_project
+model/candidate_tree_model.py                  | simple_project,simple_graph,simple
+service/trade_candidate_tree_service.py        | simple_project,simple_graph,simple

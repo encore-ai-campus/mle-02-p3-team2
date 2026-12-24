@@ -30,9 +30,10 @@ from .data_usage_service import (CLSF_DECISION, HS_CODE, NO_DATA, RAG_PATH, RULE
                                  foreign_rate_notice, tariff_restriction)                                                  # 용도별 사용 정책과 대상 데이터 종류 상수
 from .question_analysis_service import QuestionAnalysis, ask_structured                                                    # 검색 질의와 후보 생성에 필요한 질문 분석 스키마와 모델 호출
 from .trade_classification_service import judge                                                                            # 질문에 적힌 사실로 정한 판단 유형과 근거 통칙
-from .trade_rule_navigation_service import rule_path_text                                                                  # 후보 선택 입력에 붙일 규정 단계 문단
+from .trade_classification_stage_service import STEP_RULE, FactQuestion, SixStep, fact_questions                                 # 번호를 가르는 질문 규칙과 소호 고르기 결과
+from .trade_rule_navigation_service import fact_source, rule_path_text                                                     # 물품 사실 원문, 후보 선택 입력에 붙일 규정 단계 문단
 from ..model.hs_chapter_model import section_of
-from ..model.rule_model import drop_accessories, RulePath                                                                                    # 규정 단계 결과(류·호 경로)
+from ..model.rule_model import WHOLE_NAME, ChoiceAnswers, drop_accessories, is_whole, RulePath                             # 규정 단계 결과(류·호 경로)와 사용자 답
 from ..model.agent_state_model import DataRestriction, TradeState                                                          # Agent State 와 데이터 사용 제한 자료형
 from ..model.evidence_model import CaseDocument, RuleDocument, TariffDocument                                              # 근거 문서 자료형
 from ..model.search_model import ChunkHit, ChunkHitView, ChunkRow, HsCandidate as HsCandidateRow, HsHeadingRow             # 검색 청크·품명 행·HS 후보 자료형(LLM 응답용 HsCandidate 와 구분해 별칭 사용)
@@ -58,7 +59,9 @@ HS_PROMPT = """물품에 해당할 수 있는 HS 6자리 코드를 [후보]에�
 RULE_HS_PROMPT = """
 - [규정 단계]가 고른 호 아래 번호는 관세율표의 류·주·호 이름을 따라 좁힌 후보입니다. 참고 사례가 있으면 그 번호와 함께 비교해 고릅니다.
 - [사용자가 답한 사실]이 질문에 있으면 그 사실에 맞는 호의 번호를 고르세요.
-- [규정 단계]에 "사용자가 고른 답이 가리킨 호"가 있으면 그 호 아래 번호를 먼저 고르세요. 그 호가 맞지 않는다고 보면 reason 에 왜 아닌지 쓰세요."""                              # 규정 단계를 쓴 실행에만 덧붙이는 후보 선택 지시
+- [규정 단계]에 "사용자가 고른 답이 가리킨 호"가 있으면 그 호 아래 번호를 먼저 고르세요. 그 호가 맞지 않는다고 보면 reason 에 왜 아닌지 쓰세요.
+- [규정 단계]에 "물품 전체"의 호가 있으면 같은 물품의 참고 사례가 없어도 component 를 "전체"로 하고 그 호 아래 번호를 고르세요. 구성품마다의 번호도 참고용으로 따로 고릅니다.
+- 참고 사례가 결정한 번호는 물품·재질·용도가 같을 때만 근거로 삼고, 사례에 나왔다는 이유만으로 고르지 마세요.""" + STEP_RULE
 
 
 # 사례 원문이 인용한 해석 규정 (원문은 글자 사이 공백이 없을 수 있어 공백을 지우고 찾는다)
@@ -73,6 +76,7 @@ class HsCandidate(BaseModel):
     component: str = Field(description="구성품 이름")                                                                           # 선택 결과가 어느 물품 구성품에 해당하는지 표시
     hs6: str = Field(description="후보에서 고른 6자리 코드")                                                                         # 전달된 후보 안에서 고른 HS 6자리 번호
     reason: str = Field(default="", description="고른 이유")                                                                   # 선택 근거가 없을 때도 응답 검증을 통과하도록 기본값 제공
+    quote: str = Field(default="", description="근거가 된 물품 사실 원문")
     entries: list[int] = Field(default_factory=list,
                                description="이 구성품과 품명·재질·용도가 같은 종류를 다룬 참고 사례의 연번. "
                                            "번호가 같아도 물품이 다르면 넣지 않는다")                                                       # 선택 이유의 근거가 된 결정 사례 연번만 목록으로 보존
@@ -82,6 +86,8 @@ class HsCandidate(BaseModel):
 # 후보 선택 한 번의 응답에서 여러 구성품의 선택 결과를 담는 스키마
 # ==============================================================
 class HsSelection(BaseModel):
+    questions: list[FactQuestion] = Field(default_factory=list, description="번호를 가르는 물품 사실 질문")
+    recheck: bool = Field(default=False, description="앞 단계에서 정한 호를 다시 봐야 하는지")
     candidates: list[HsCandidate] = Field(default_factory=list)                                                            # 구성품별 선택 결과를 0건 이상 담으며 인스턴스마다 새 목록 생성
 
 
@@ -166,28 +172,6 @@ def heading_label(row: HsHeadingRow) -> str:
 
 
 # ==============================================================
-# 6자리 질문에서 사용자가 고른 6자리를 후보에 반영 (2026-12-22 사용자 시험: 호 안의 6자리를 묻지 않고 하나로 정하던 문제)
-#   고른 호의 후보는 고른 6자리 하나만 남기고, 모델이 그 6자리를 고르지 않았으면 그 자리에 고른 6자리를 넣는다.
-#   모르겠다(빈 문자열)거나 그 호가 이번 후보에 없으면 그대로 둔다.
-# 입력: 후보 행, {호: 고른 6자리}, {6자리: 품명 행}. 반환: 바뀐 후보 행
-# ==============================================================
-def pick_sixes(rows: list[HsCandidateRow], picks: dict[str, str], names: dict[str, HsHeadingRow]) -> list[HsCandidateRow]:
-    for heading, code in picks.items():                                                                                    # 고른 호마다
-        mine: list[HsCandidateRow] = [row for row in rows if row["hs6"][:4] == heading]                                    # 그 호의 후보
-        if not code or not mine:                                                                                           # 모름이거나 그 호가 후보에 없으면
-            continue                                                                                                       # 그대로 둠
-        kept: list[HsCandidateRow] = [row for row in mine if row["hs6"] == code][:1]                                       # 모델도 고른 6자리면 그 행
-        if not kept and (row := names.get(code)):                                                                          # 모델이 안 골랐으면 고른 6자리로 새 행
-            kept = [{"component": mine[0]["component"], "hs6": code, "name": heading_label(row),
-                     "reason": "사용자가 6자리 질문에서 고른 번호입니다.", "basis": f"사용자 답 (제{heading}호 → {code[:4]}.{code[4:]})",
-                     "entries": []}]
-        first: int = rows.index(mine[0])                                                                                   # 그 호 후보가 있던 첫 자리
-        rest: list[HsCandidateRow] = [row for row in rows if row["hs6"][:4] != heading]                                    # 다른 호의 후보
-        rows = rest[:first] + kept + rest[first:]                                                                          # 원래 순서 자리에 고른 6자리
-    return rows                                                                                                            # 바뀐 후보
-
-
-# ==============================================================
 # 사용자가 고른 답과 어긋나는 후보 제외 (2026-12-23 화면 시험: 플라스틱 쪽을 골랐는데 섬유 후보가 남던 문제)
 #   ① 반대 답이 가리킨 호의 부(部)에 속한 후보, "아니다"라고 고른 류의 후보는 뺌
 #   ② 규정 단계가 고른 호에도 없고 고른 답이 가리킨 부에도 속하지 않는 후보(사례 번호로만 들어온 것)는 뺌
@@ -196,8 +180,7 @@ def pick_sixes(rows: list[HsCandidateRow], picks: dict[str, str], names: dict[st
 # ==============================================================
 def drop_contradicted(rows: list[HsCandidateRow], choices: dict | None, path: dict | None) -> list[HsCandidateRow]:
     choices = choices or {}
-    leads: set[str] = set((choices.get("fact_headings") or {}).values()) | {
-        heading for heading, code in (choices.get("six_picks") or {}).items() if code}                     # 고른 답이 가리킨 호
+    leads: set[str] = set((choices.get("fact_headings") or {}).values())                     # 고른 답이 가리킨 호
     wanted: set = {section_of(code[:2]) for code in leads} | {section_of(code) for code in choices.get("confirmed_chapters") or []}
     rejected: set[str] = set(choices.get("rejected_chapters") or [])
     if not wanted and not rejected:
@@ -522,10 +505,23 @@ class TradeSearchService:
     # ==============================================================
     def hs_candidates(self, question: str, analysis: QuestionAnalysis, cases: list[CaseDocument],
                       rule_path: RulePath | None = None) -> list[HsCandidateRow]:
+        return self.select_sixes(question, analysis, cases, rule_path).rows
+
+    # ==============================================================
+    # 소호(6자리) 고르기 한 번: 후보와 근거 문구, 소호를 가르는 물품 사실 질문, 앞 단계를 다시 봐야 하는지
+    # 규정 단계가 고른 호가 있으면 그 호 아래 번호만 고를 수 있다. 검색된 고시의 번호는 그 안에 있을 때 근거 표시로만 붙는다.
+    # ==============================================================
+    def select_sixes(self, question: str, analysis: QuestionAnalysis, cases: list[CaseDocument], rule_path: RulePath | None = None,
+                     choices: ChoiceAnswers | None = None) -> SixStep:
         components = analysis.components or ([analysis.goods] if analysis.goods else [])                                   # 분해 구성품이 없으면 분석된 대표 물품 하나를 후보 탐색 대상으로 사용
 
+        headed: bool = bool((rule_path or {}).get("headings"))                                                               # 규정 단계가 고른 호가 있는지
+
+        if headed and any(is_whole(row["component"]) for row in rule_path["headings"]):                                      # 물품 전체도 함께 고름
+            components = [*components, WHOLE_NAME]
+
         if not components:                                                                                                 # 질문에서 식별한 구성품이 없으면 모델 선택 요청 없이 빈 후보 반환
-            return []
+            return SixStep()
         pool: dict[str, list[str]] = {}                                                                                    # HS6별로 후보 출처와 연결된 사례 연번을 모으는 사전
 
         for case in cases:                                                                                                 # 근거 사례가 결정한 번호를 구성품 후보 풀에 먼저 등록
@@ -538,6 +534,10 @@ class TradeSearchService:
             for row in self.corpus.headings:                                                                               # 품명 행 가운데 이 호로 시작하는 번호
                 if row["hs_code"][:4] == heading["heading"]:
                     pool.setdefault(row["hs_code"], []).append(f"규정 단계 (제{int(heading['chapter'])}류 → {heading['heading']}호)")
+
+        if headed:                                                                                                           # 고시에만 나온 번호는 후보로 넣지 않음
+            under: set[str] = {row["heading"] for row in rule_path["headings"]}
+            pool = {code: basis for code, basis in pool.items() if code[:4] in under}
 
         if not (rule_path or {}).get("headings"):                                                                          # 규정 단계를 안 썼거나 호를 못 고른 경우만 품명 검색
 
@@ -555,7 +555,7 @@ class TradeSearchService:
                                f" ({', '.join(dict.fromkeys(pool[code]))})")
 
         if not listing:                                                                                                    # 모델에게 보여 줄 유효한 후보가 없으면 호출하지 않음
-            return []
+            return SixStep()
         case_text = "\n\n".join(case["text"][:1200] for case in cases)                                                     # 후보 선택 입력에 포함할 원문을 사례별 길이 제한으로 잘라 이어 붙임
         content = (f"구성품: {', '.join(components)}\n\n[후보]\n" + "\n".join(listing)                                          # 구성품·검색 후보·사례 발췌를 선택 LLM 입력으로 결합
                    + f"\n\n[참고 사례]\n{case_text}\n\n질문: {question}")
@@ -579,9 +579,11 @@ class TradeSearchService:
 
             if code in pool and row:                                                                                       # 모델이 고른 번호를 원래 후보와 품명 색인 양쪽에서 확인
                 selected.append({"component": item.component, "hs6": code, "name": heading_label(row),                     # 후보 풀과 현재 품명 자료를 재검증한 코드만 출력 후보로 보존
-                                 "reason": item.reason, "basis": ", ".join(dict.fromkeys(pool[code])),
+                                 "reason": item.reason, "basis": ", ".join(dict.fromkeys(pool[code])), "quote": item.quote.strip(),
                                  "entries": item.entries})
-        return drop_accessories(selected, question, lambda row: row["component"])[:8]                                   # 부속품 후보를 빼고 최대 여덟 건
+        asked, dropped = fact_questions(result.questions if result else [], set(pool), "SUBHEADING", fact_source(question), choices) if rule_path else ([], [])
+        return SixStep(drop_accessories(selected, question, lambda row: row["component"])[:8], [*asked, *({**row, "id": ""} for row in dropped)],
+                       bool(result and result.recheck))                                   # 부속품 후보를 빼고 최대 여덟 건
 
     # ==============================================================
     # 관세율을 낼 수 없는 영역과 이유 (데이터 사용 정책). 자료가 아예 없는 영역은 여기에 넣지 않는다.

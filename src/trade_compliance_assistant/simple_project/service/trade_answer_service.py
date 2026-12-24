@@ -20,6 +20,8 @@ from ..model.search_model import HsCandidate                                    
 from ..repository.trade_repository import date_text                                                                                     # 근거에 포함할 Oracle 날짜·세율 값을 표시 형식으로 변환
 from ..model.rule_model import RulePath                                                                                                 # 규정 단계 결과
 from .trade_rule_navigation_service import TURN_HEADER, rule_path_text                                                                  # 답변 입력에 붙일 [규정 단계] 문단
+from .trade_classification_stage_service import case_text
+from ..model.classification_state_model import ClassificationCase
 
 CITATION = re.compile(r"(?:CASE:\d+|RULE:\d+|TARIFF:[A-Z]+:\d{6})")                                                                     # 답변에서 실제 근거 문서 ID 표기만 식별
 PERCENT = re.compile(r"(\d+(?:\.\d+)?)\s*(?:%|％|퍼센트)")                                                                                  # 숫자 세율 표현을 캡처해 근거와 대조
@@ -125,10 +127,17 @@ RULE_ANSWER_RULE = """
 - 핵심 결론(첫 단락)은 이 순서로 쓰세요.
   1) 첫 문장: 어떤 근거로 좁힌 어떤 후보인지. 예: "관세청 품목분류 고시 없이 관세율표 규정으로 좁힌 후보는 음성 녹음·재생 기기(8519.81)입니다."
   2) 둘째 문장(더 좁히거나 바꿀 사실이 있을 때만): 그 사실과 갈리는 쪽을 한 문장으로. 예: "녹음을 메모리 칩에 저장하면 8519.81 쪽이고, 그렇지 않으면 다른 번호를 봐야 합니다."
-  3) 마지막 문장: "확정하려면 관세청 품목분류 사전심사를 신청해 관세청 판단을 받으세요."
+  3) 마지막 문장: "사전심사는 선택이며, 번호가 애매하면 수입신고 전에 관세청 품목분류 사전심사를 신청해 미리 확인받을 수 있어요."
 - 결론을 "확정할 수 없습니다", "단정할 수 없습니다"처럼 못 하는 것을 말하는 문장으로 끝내지 마세요. 확인되지 않은 점은 "…를 알려 주시면 …로 좁혀집니다"처럼 다음에 할 일로 쓰세요.
 - 관세율(기본세율·WTO협정세율·협정세율 등)은 프로그램이 조회 값으로 결론 아래 줄과 후보 표에 따로 보여 주므로, 답변에는 세율 이야기를 쓰지 마세요.
-- 사용자가 고른 답이 [규정 단계]의 "사용자가 고른 답이 가리킨 호"를 가리키면, 그 호를 먼저 다루고 그 호가 맞지 않으면 관세율표 문구로 왜 아닌지 말하세요. 사용자의 답을 무시하고 앞 후보를 그대로 단정하지 마세요."""        # 규정 단계를 쓴 실행에만 덧붙이는 답변 규칙
+- 사용자가 고른 답이 [규정 단계]의 "사용자가 고른 답이 가리킨 호"를 가리키면, 그 호를 먼저 다루고 그 호가 맞지 않으면 관세율표 문구로 왜 아닌지 말하세요. 사용자의 답을 무시하고 앞 후보를 그대로 단정하지 마세요.
+- [분류 상태]가 있으면 이 규칙을 번호를 쓰는 다른 규칙보다 먼저 지키세요.
+  1) 질문 물품의 번호는 [분류 상태]에서 선정한 자리까지만 말하세요. 호까지만 선정됐으면 호 이름으로 말하고 6자리 후보 번호를 결론에 쓰지 마세요.
+  2) 남은 조건은 "…에 따라 달라집니다"처럼 확인할 물품 사실로만 말하고, 사용자에게 류·호 번호나 법 해석을 고르라고 하지 마세요.
+  3) 구성품 참고 번호는 "구성품 하나로 봤을 때의 참고"라고 밝히고, 실제로 따로 분류하는 물품이라고 단정하지 마세요.
+  4) 고시 항목이 결정한 번호는 그 고시의 결정으로만 인용하고 질문 물품의 번호처럼 쓰지 마세요.
+  5) 번호는 선정한 자리까지만 확인된 것입니다. 그보다 아래 번호와 남은 조건은 정해진 것처럼 쓰지 마세요.
+  6) 남은 조건이 없어도 품목분류 사전심사 전의 제안이라고 쓰세요."""        # 규정 단계를 쓴 실행에만 덧붙이는 답변 규칙
 FOLLOWUP_ANSWER_RULE = """
 
 이어서 답하는 차례 (질문에 [이번 차례]가 있을 때)
@@ -476,7 +485,8 @@ class TradeAnswerService:
                      code_names: dict[str, str] | None = None, concept: bool = False,
                      target_evidence: dict[str, list[str]] | None = None,
                      judgment: ClassificationJudgment | None = None, rule_path: RulePath | None = None,
-                     badge: str | None = None, branches: list[str] | None = None) -> list[BaseMessage]:
+                     badge: str | None = None, branches: list[str] | None = None,
+                     case: ClassificationCase | None = None) -> list[BaseMessage]:
         content: str = "[근거 자료]\n" + "\n\n".join(
                  f"[{doc['id']}] {doc['title']} (출처: {doc['source']['title']}, {doc['locator']})\n{doc['text']}"
                  for doc in documents)                                                                                                  # 검색·정형 조회 결과를 출처와 위치가 포함된 근거 본문으로 연결
@@ -511,6 +521,7 @@ class TradeAnswerService:
         if rule_path:                                                                                                                   # 규정 단계를 쓴 실행이면 경로·등급·갈림 지점과 규칙을 덧붙임
             content += "\n\n" + rule_path_text(rule_path) + f"\n\n[근거 등급]\n- 답변 전체: {badge or '보류'}"
             content += ("\n\n[분류가 갈리는 지점]\n" + "\n".join(f"- {point}" for point in branches)) if branches else ""
+            content += ("\n\n" + case_text(case)) if case else ""
             instructions += RULE_ANSWER_RULE
 
         if TURN_HEADER in question:                                                                                                     # 이어서 답하는 차례: 새 사실·물은 것을 결론 첫 줄에서 다룸

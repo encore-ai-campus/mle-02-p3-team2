@@ -11,6 +11,8 @@ from pathlib import Path
 import pytest
 from streamlit.testing.v1 import AppTest
 
+from classification_case import done_item, stage_case, stage_item
+
 BASE = "trade_compliance_assistant"
 ROOT = Path(__file__).resolve().parents[2] / "src" / "trade_compliance_assistant"
 PACKAGES = ("simple", "simple_graph", "simple_project", "simple_project_graph")
@@ -50,8 +52,11 @@ def test_typed_followup_keeps_unknown_answers(package, monkeypatch):
     assert [row["question"] for row in sent["unknown_facts"]] == ["이 물품이 제18류에 해당하는지"]
 
 
+MUSHROOM = done_item("버섯", "0712391090", "기타")
+
+
 def card_result(**values) -> dict:
-    return {"status": "ANSWERED", "badge": "C", "gaps": [],
+    return {"status": "ANSWERED", "badge": "C", "gaps": [], "classification": stage_case(MUSHROOM),
             "hs_candidates": [{"hs6": "071239", "name": "건조한 채소", "component": "버섯", "grade": "C"}],
             "national_codes": {"071239": [{"code": "0712391090", "name": "기타"}]}} | values
 
@@ -77,7 +82,7 @@ VNM_DOCUMENT = {"id": "TARIFF:VNM:071239", "kind": "tariff", "territory_name": "
 ])
 def test_final_card_says_why_an_asked_rate_is_missing(package, values, expected):
     view = import_module(f"{BASE}.{package}.view.result_view")
-    line: str = next(line for line in view.final_lines(card_result(**values)) if line.startswith("세율"))
+    line: str = next(line for line in view.final_lines(card_result(**values), MUSHROOM) if line.startswith("세율"))
 
     assert expected in line and view.RATE_NOT_ASKED not in line
 
@@ -91,7 +96,7 @@ def test_final_card_says_why_an_asked_rate_is_missing(package, values, expected)
 def test_final_card_keeps_the_notice_when_rate_was_not_asked(package, values):
     view = import_module(f"{BASE}.{package}.view.result_view")
 
-    assert f"세율: {view.RATE_NOT_ASKED}" in view.final_lines(card_result(**values))
+    assert f"세율: {view.RATE_NOT_ASKED}" in view.final_lines(card_result(**values), MUSHROOM)
 
 
 @pytest.mark.parametrize("package", PACKAGES)
@@ -99,7 +104,7 @@ def test_sidebar_and_input_are_drawn_after_the_answer(package):
     source: str = (ROOT / package / "view" / "streamlit_app.py").read_text(encoding="utf-8")
     answered: int = source.index("save_result(request, result)")
 
-    for call in ("\nrender_fact_sidebar(facts_box)", "\nrender_followup_input()"):
+    for call in ("\nrender_fact_sidebar(facts_box)", "render_followup_input()"):
         assert source.rindex(call) > answered, call
 
 
@@ -123,7 +128,7 @@ def rated_result(**choices) -> dict:
     rate = lambda kind: {"territory": "KOR", "hs6": "071239", "national_code": "0712391090", "national_name": "", "rate_kind": kind,
                          "raw": "", "value": "종가 30%", "form": "AD_VALOREM", "agreement": None, "rate_kind_name": "",
                          "validity": "CONFIRMED", "valid_start": "20260101", "valid_end": "20261231", "source_as_of": None, "row": ""}
-    return {"status": "ANSWERED", "badge": "C", "gaps": [], "choices": choices, "reference": {"evaluated_date": "20261223"},
+    return {"status": "ANSWERED", "badge": "C", "gaps": [], "choices": choices, "classification": stage_case(MUSHROOM), "reference": {"evaluated_date": "20261223"},
             "hs_candidates": [{"hs6": "071239", "name": "건조한 채소", "component": "버섯", "grade": "C"}],
             "national_codes": {"071239": [{"code": "0712391090", "name": "기타"}]},
             "documents": [{"id": "TARIFF:KOR:071239", "kind": "tariff", "title": "", "text": "", "rates": [rate("A"), rate("C")]}]}
@@ -133,38 +138,47 @@ def rated_result(**choices) -> dict:
 def test_screen_says_rates_are_for_korean_import(package):
     view = import_module(f"{BASE}.{package}.view.result_view")
 
-    assert any(line.startswith("세율(한국 수입 기준): 기본세율 30%") for line in view.final_lines(rated_result()))
+    assert any(line.startswith("세율(한국 수입 기준): 기본세율 30%") for line in view.final_lines(rated_result(), MUSHROOM))
     assert view.conclusion_rate_line(rated_result()).startswith("관세율(한국 수입 기준, 조회일 2026-12-23)")
 
 
 # ==============================================================
-# ② 모른다고만 했으면 ✓ 카드 대신 후보, 확인된 답·고시 일치·직접 고른 10자리가 있으면 카드
+# ② 모르는 조건이 남으면 ✓ 카드 대신 보류 카드
 # ==============================================================
 UNKNOWN_ONLY = [{"question": "짠 직물인가요?", "yes_fact": "", "no_fact": "", "headings": [], "axes": []}]
 
 
+def card_app(module: str, result: dict):
+    from importlib import import_module
+
+    import_module(module).render_final_card(result)
+
+
+# ==============================================================
+# 모른다고 답한 조건이 남으면 번호가 하나여도 ✓ 카드 대신 보류 카드. 확인할 사실과 자료, 지금까지 좁힌 번호를 보인다
+# ==============================================================
 @pytest.mark.parametrize("package", PACKAGES)
-def test_only_unknown_answers_show_candidate_not_confirmed_card(package):
+def test_unknown_condition_shows_hold_card_not_final_card(package):
     view = import_module(f"{BASE}.{package}.view.result_view")
-    result = rated_result(facts=[], unknown_facts=UNKNOWN_ONLY)
+    condition = {"stage": "SUBHEADING", "text": UNKNOWN_ONLY[0]["question"], "status": "UNKNOWN", "codes": ["071239", "071290"]}
+    item = stage_item("버섯", "SUBHEADING", "HELD", [("07", "채소"), ("0712", "건조한 채소")], [("071239", "건조한 채소")], conditions=[condition],
+                      hold_reason="UNKNOWN_FACT", hold_text="모른다고 답한 사실에 따라 번호가 달라질 수 있어 여기서 판단을 보류했어요.")
+    app = AppTest.from_function(card_app, args=(f"{BASE}.{package}.view.result_view", rated_result() | {"classification": stage_case(item)}),
+                                default_timeout=60).run()
+    shown = "\n".join(line.value for line in app.markdown)
+    assert not app.exception and "최종 제안:" not in shown
+    assert "지금까지 좁힌 번호: 0712.□□-□□□□" in shown and "- 짠 직물인가요?" in shown and "사전심사" in shown
 
-    assert view.final_lines(result) == []
-    closing = view.unknown_closing_lines(result)
-    assert closing[0].startswith("**후보** 0712.39") and "확정한 번호가 아니에요" in closing[0]
-    assert any("짠 직물인가요?" in line for line in closing)
-    assert view.unknown_closing_lines(rated_result(facts=[], turn_unknowns=["6자리 가운데 어느 것인지"]))[0].startswith("**후보**")
 
-
+# ==============================================================
+# 카드는 상태가 최종 제안인 물품에만 나온다. 물품이 여럿이면 물품마다 따로다
+# ==============================================================
 @pytest.mark.parametrize("package", PACKAGES)
-def test_confirmed_answer_keeps_final_card(package):
-    view = import_module(f"{BASE}.{package}.view.result_view")
-    answered = rated_result(facts=["말린 것이다"], unknown_facts=UNKNOWN_ONLY)
-    ruled = rated_result(facts=[], unknown_facts=UNKNOWN_ONLY)
-    ruled["hs_candidates"][0]["grade"] = "A"
-    picked = rated_result(facts=[], unknown_facts=UNKNOWN_ONLY) | {"national_picks": {"071239": "0712391090"}}
-
-    for result in (answered, ruled, picked, rated_result()):
-        assert view.final_lines(result)[0].startswith("✓ **좁힌 번호: 0712.39-1090")
+def test_final_card_is_drawn_only_for_proposed_items(package):
+    waiting = stage_item("보관 상자", "HEADING", codes=[("39", "플라스틱")], candidates=[("3923", "운반용기"), ("3924", "주방용품")])
+    app = AppTest.from_function(card_app, args=(f"{BASE}.{package}.view.result_view", rated_result() | {"classification": stage_case(MUSHROOM, waiting)}),
+                                default_timeout=60).run()
+    assert not app.exception and [line.value.split("  \n")[0] for line in app.markdown] == ["✓ **최종 제안: 0712.39-1090 기타**"]
 
 
 # ==============================================================
@@ -201,7 +215,7 @@ def test_off_topic_keeps_previous_candidates(package):
     assert app.session_state["used"] == 0 and app.session_state["free_abc"] == ""
     assert app.session_state["turns"][-2]["text"] == "오늘 서울 날씨 어때?"
     assert any("관련 없는 말" in item.value for item in app.warning)
-    assert any("후보는 0712.39입니다." in item.value for item in app.info)
+    assert any("후보는 0712.39-□□□□입니다." in item.value for item in app.info)
 
 
 # ==============================================================
@@ -214,7 +228,7 @@ def rate_row(code: str, kind: str, value: str) -> dict:
 
 
 def picked_result(picked: str, hidden: list) -> dict:
-    return {"status": "ANSWERED", "badge": "C", "gaps": [], "choices": {}, "national_picks": {"850440": picked},
+    return {"status": "ANSWERED", "badge": "C", "gaps": [], "choices": {}, "classification": stage_case(done_item("충전기", picked, "나")),
             "reference": {"evaluated_date": "20261223"},
             "hs_candidates": [{"hs6": "850440", "name": "정지형 변환기", "component": "충전기", "grade": "C"}],
             "national_codes": {"850440": [{"code": "8504401010", "name": "가"}, {"code": "8504403090", "name": "나"}]},
@@ -228,9 +242,8 @@ def test_picked_code_beyond_the_shown_limit_uses_its_own_rates(package):
     view = import_module(f"{BASE}.{package}.view.result_view")
     result = picked_result("8504403090", [rate_row("8504403090", "A", "종가 5%"), rate_row("8504403090", "C", "종가 0%")])
 
-    assert "세율(한국 수입 기준): 기본세율 5% · WTO협정세율 0%" in view.final_lines(result)
+    assert "세율(한국 수입 기준): 기본세율 5% · WTO협정세율 0%" in view.final_lines(result, result["classification"]["items"][0])
     assert "기본세율 5% · WTO협정세율 0%" in view.conclusion_rate_line(result)
-    assert "기본세율 5%" in view.national_options(result, "850440")["8504403090"]
 
 
 @pytest.mark.parametrize("package", PACKAGES)
@@ -238,11 +251,9 @@ def test_picked_code_without_rates_does_not_borrow_another_code(package):
     view = import_module(f"{BASE}.{package}.view.result_view")
     result = picked_result("8504403090", [])
 
-    assert f"세율: {view.NO_CODE_RATE}" in view.final_lines(result)
+    assert f"세율: {view.NO_CODE_RATE}" in view.final_lines(result, result["classification"]["items"][0])
     line: str = view.conclusion_rate_line(result)
     assert view.NO_CODE_RATE in line and "8%" not in line
-    single = result | {"national_picks": {}, "national_codes": {"850440": [{"code": "8504403090", "name": "나"}]}}
-    assert f"세율: {view.NO_CODE_RATE}" in view.final_lines(single)
 
 
 # ==============================================================
@@ -262,7 +273,6 @@ def test_korean_tariff_document_keeps_rates_beyond_the_shown_limit(package):
         repository.close()
 
     assert "8504403090" not in {rate["national_code"] for rate in document["rates"]}
-    mine = view.korean_rates({"documents": [document], "national_picks": {"850440": "8504403090"}}, "850440")
+    mine = view.korean_rates({"documents": [document], "classification": stage_case(done_item("충전기", "8504403090", "나"))}, "850440")
     assert {rate["national_code"] for rate in mine} == {"8504403090"}
     assert (view.plain_rate(mine, "A"), view.plain_rate(mine, "C")) == ("8%", "0%")
-

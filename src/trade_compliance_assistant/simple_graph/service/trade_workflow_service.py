@@ -23,7 +23,14 @@ from .trade_graph_search_service import TradeGraphSearchService, relations_of   
 from .trade_planner_service import TradePlannerService                                                                  # 질문 분석과 조회 계획 수립
 from .trade_evidence_grade_service import ADVANCE_RULING, GRADE_LABELS, GRADE_NOTES, answer_badge, branch_points, grade_candidates  # 근거 등급·갈림 지점·사전심사 안내
 from .trade_rule_navigation_service import RuleNavigator, question_with_facts, tidy_choices, with_said                  # 규정 단계(류 → 주 → 호)와 사용자 답 붙이기
-from .trade_search_service import TradeSearchService, drop_contradicted, pick_sixes                                                        # 정책을 적용한 문서 검색과 관세율 조회
+from .trade_search_service import TradeSearchService, drop_contradicted                                                        # 정책을 적용한 문서 검색과 관세율 조회
+from .trade_classification_stage_service import ClassificationStageService, SixStep, StageResult, finish_case, national_picks  # 분류 단계 전환과 완료 판단
+from .trade_candidate_tree_service import (TreeRuleNavigator, apply_picks, apply_selection, ask_review, build_nodes, candidate_rows,
+                                           checked_review, checked_tree, is_asking, review_content, review_rows)
+from .trade_classification_stage_service import StageJudge, evidence_codes
+from .trade_rule_navigation_service import WHOLE_KINDS, fact_source
+from ..config import RULE_MAX_FOLLOWUPS, candidate_tree_enabled
+from ..detail_log import write
 from ..model.agent_state_model import (AgentConditions, AgentLogEntry, AgentNode, AgentWork, DataRestriction, ProgressCallback,
                                         SearchPlan, SupervisorUpdate, TradeState)                                       # Agent 공유 자료형. TradeState 는 Supervisor 와 순환하지 않도록 model 에 둔다
 from ..model.evidence_model import CaseDocument, EvidenceDocument, TariffDocument                                       # 근거 문서 자료형
@@ -107,14 +114,31 @@ class TradeWorkflowService:
     def run(self, question: str, search_only: bool = False, choices: ChoiceAnswers | None = None) -> TradeState:
         if choices and choices.get("said"):                                                                             # 입력창에 직접 쓴 말이 있으면 사실·질문·모름으로 나눔 (모델 1번)
             choices = with_said(self.planner.client, choices)
-        choices = tidy_choices(choices) if choices else {}                                                              # 같은 답 한 번·반대 답 정리·최근 상한
+        choices = tidy_choices(choices) if choices else {}
+        chosen_tree: dict = (choices.get("case") or {}).get("tree") or {}
+        self.tree_submit = bool(candidate_tree_enabled() and chosen_tree.get("selected"))
+        self.known_analysis = chosen_tree.get("analysis") if self.tree_submit else None
+        self.tree_path = None
 
         if choices:                                                                                                     # 이어서 답하는 차례면 무엇이 붙었는지 한 줄 (PC 로그로 입력창 말 나누기가 돌았는지 확인)
             logger.info("이어서 답하기: 쌓인 사실 %d · 이번 차례 사실 %d · 물은 것 %d · 모르는 것 %d · 류 맞다 %d · 류 아니다 %d",
                         len(choices["facts"]), len(choices.get("turn_facts") or []), len(choices.get("turn_questions") or []),
                         len(choices.get("turn_unknowns") or []), len(choices["confirmed_chapters"]), len(choices["rejected_chapters"]))
         asked: str = question_with_facts(question, choices)                                                             # 사용자가 답한 사실은 질문 뒤에 붙여 질문에 적힌 사실로 읽힘
-        return self.build().invoke({"question": asked, "search_only": search_only, "choices": choices})                 # 질문·실행 모드·사용자 답이 들어 있는 초기 State로 그래프 실행
+        state: TradeState = self.build().invoke({"question": asked, "search_only": search_only, "choices": choices})  # 질문 하나를 끝까지 실행
+
+        case: dict | None = state.get("classification")
+        if is_asking(case) and state.get("status") == "ANSWERED":
+            return state | {"badge": "보류", "notices": state.get("usage_notices", [])}
+        if ((case or {}).get("tree") or {}).get("review") and state.get("status") == "ANSWERED":
+            if any(row["verdict"] != "맞음" for row in case["tree"]["review"]):
+                state["badge"] = "보류"
+            state["notices"] = [*state["usage_notices"],
+                                *build_notices(state["documents"], state.get("hs_candidates") or [], state["reference"]),
+                                *graph_notices(state.get("graph")), *rule_notices(state)]
+        if state.get("classification") and state.get("status") != "SEARCH_ONLY":
+            state["classification"] = finish_case(state["classification"], state.get("status") == "ANSWERED", state.get("hs_candidates"))
+        return state
 
     # ==============================================================
     # Planner부터 코드 검사까지의 노드를 등록하고 Supervisor의 선택을 Edge로 연결
@@ -206,7 +230,7 @@ class TradeWorkflowService:
     # ==============================================================
     def plan_work(self, state: TradeState) -> tuple[TradeState, AgentConditions]:
         self.progress("질문 분석 중")                                                                                        # 화면에 분석 단계 진행 상황을 알림
-        planned: TradeState = self.planner.plan(state["question"])                                                      # Planner가 질문에서 분석·검색 계획·기준일을 만들도록 위임
+        planned: TradeState = self.planner.plan(state["question"], *((self.known_analysis,) if self.known_analysis else ()))                                                      # Planner가 질문에서 분석·검색 계획·기준일을 만들도록 위임
         return planned, {"analysis": planned["analysis"], "plan": planned["plan"],                                      # 업무 State 변경과 실행 추적용 요약을 각각 반환
                          "evaluated_date": planned["reference"]["evaluated_date"]}
 
@@ -263,19 +287,32 @@ class TradeWorkflowService:
         evidence: list = state.get("evidence") or []                                                                    # Oracle 근거 검색 결과(사례·규정)
         found = [doc for doc in [*evidence, *(state.get("graph_documents") or [])] if doc["kind"] == "case"]            # 검색 사례 + 그래프 탐색으로 새로 찾은 결정
         cases: list[CaseDocument] = list({doc["id"]: doc for doc in found}.values())                                    # 같은 결정은 한 번만
-        corpus = self.search.corpus                                                                                     # 요청이 쓰는 품명 행·청크 색인
-        navigator = RuleNavigator(self.search.client, corpus.headings, corpus.chunks,
-                                  lambda query: corpus.search_headings(query, HS_NAME_TOP_K))                           # 모델 실패 때 쓸 품명 검색(질문 → HS6 목록)
-        path: RulePath = navigator.navigate(state["question"], analysis, state.get("choices"))                          # 질문·분석·사용자 답 → 류·호·갈림 질문
+        corpus = self.search.corpus
+        navigator: RuleNavigator = self.navigator(state, analysis)
+        if candidate_tree_enabled() and (update := self.tree_work(state, analysis, navigator)) is not None:
+            return update, {"tree": True, "candidates": [item["hs6"] for item in update.get("hs_candidates") or []]}
+        path: RulePath = self.tree_path or navigator.navigate(state["question"], analysis, state.get("choices"))
         self.progress("품목번호 후보 확인 중")                                                                                   # 후보 선택 단계 진행 표시
         judgment = judge(analysis)                                                                                      # 확정 상태(등급 판정에 씀)
-        rows = pick_sixes(self.search.hs_candidates(state["question"], analysis, cases, path),
-                          (state.get("choices") or {}).get("six_picks") or {}, corpus.heading_by_code)                  # 규정 호 아래 번호 + 사례 번호 → 후보 (6자리 질문에서 고른 번호 반영)
-        rows = drop_contradicted(rows, state.get("choices"), path)                                                     # 고른 답과 어긋나는 후보는 뺌
-        candidates: list[HsCandidate] = grade_candidates(rows, cases, judgment)                                         # 후보 → 등급
+        choices: ChoiceAnswers = state.get("choices") or {}
+        as_of: str | None = (state.get("reference") or {}).get("evaluated_date")
+
+        # 소호 고르기: 규정 호 아래 번호에서 고르고, 고른 답과 어긋나는 후보를 뺀 뒤 근거 등급을 붙임
+        def select_sixes(rule_path: RulePath) -> SixStep:
+            step: SixStep = self.search.select_sixes(state["question"], analysis, cases, rule_path, choices)
+            rows = drop_contradicted(step.rows, choices, rule_path)
+            step.rows = grade_candidates(rows, cases, judgment)
+            return step
+        stages: ClassificationStageService = ClassificationStageService(
+            self.search.client, corpus.headings, lambda codes: self.search.repository.heading_sixes(self.search.policy, codes, as_of),
+            lambda codes: self.search.repository.national_codes(self.search.policy, codes, as_of))
+        staged: StageResult = stages.run(state["question"], analysis, judgment, choices, path, select_sixes,
+                                         lambda: navigator.navigate(state["question"], analysis, choices, fresh=True), cases)
+        path, candidates = staged.path, staged.rows
         notes: list[RuleDocument] = self.note_documents(evidence, path, navigator)                                      # 답변 근거로 덧붙일 류의 주 원문
         return ({"rule_path": path, "hs_candidates": candidates, "evidence": [*evidence, *notes],
-                 "badge": answer_badge(candidates, judgment), "branch_points": branch_points(candidates, path)},
+                 "badge": answer_badge(candidates, judgment), "branch_points": branch_points(candidates, path),
+                "classification": staged.case, "code_lists": {"sixes": staged.sixes, "nationals": staged.nationals}},
                 {"chapters": [f"{row['chapter']}:{row['status']}" for row in path["chapters"]],
                  "headings": [row["heading"] for row in path["headings"]], "questions": len(path["questions"]),
                  "answered_facts": len(path["answered_facts"]), "llm_calls": path["llm_calls"],
@@ -288,6 +325,101 @@ class TradeWorkflowService:
     # 글자 수 합계가 RULE_NOTE_BUDGET 을 넘는 단위는 통째로 뺀다(첫 단위는 길어도 넣는다). 청크를 반만 넣지 않는다.
     # 이미 근거에 있는 청크는 빼고 글자 수에도 세지 않는다.
     # ==============================================================
+    def tree_usable(self, state: TradeState, analysis: QuestionAnalysis) -> bool:
+        """의사결정 트리 상담을 쓸 수 있는 물품인지 (세트·결합·비교·검색 전용은 기존 흐름)."""
+        return (candidate_tree_enabled() and judge(analysis)["kind"] not in (*WHOLE_KINDS, "insufficient")
+                and len(analysis.compare_targets) <= 1 and not state.get("search_only"))
+
+    def navigator(self, state: TradeState, analysis: QuestionAnalysis) -> RuleNavigator:
+        corpus = self.search.corpus
+        arguments = (self.search.client, corpus.headings, corpus.chunks, lambda query: corpus.search_headings(query, HS_NAME_TOP_K))
+        if self.tree_usable(state, analysis):
+            return TreeRuleNavigator(*arguments, lambda context: None)          # 이 패키지에는 문서 안전 검사 단계가 없음
+        return RuleNavigator(*arguments)
+
+    def tree_work(self, state: TradeState, analysis: QuestionAnalysis, navigator: RuleNavigator) -> dict | None:
+        choices: ChoiceAnswers = state.get("choices") or {}
+        before: dict = choices.get("case") or {}
+        judgment = judge(analysis)
+        can_ask: bool = before.get("turn", 0) < RULE_MAX_FOLLOWUPS
+
+        if not self.tree_submit and not self.tree_usable(state, analysis):
+            return None
+        reason: str = "최초 상담" if not before else "트리 없음"
+
+        if self.tree_submit:
+            return self.review_selection(state, analysis, judgment, before, navigator)
+        if before.get("tree"):
+            reason = "원하는 번호가 없어 새 사실로 다시 찾음"
+        logger.info("후보 트리 구성: %s", reason)
+        write("execution", "candidate_tree_search", {"reason": reason})
+        path: RulePath = navigator.navigate(state["question"], analysis, choices, fresh=bool(before))
+        self.tree_path = path
+
+        if path["fallback"] or not path["headings"]:
+            return None
+        corpus = self.search.corpus
+        as_of: str | None = (state.get("reference") or {}).get("evaluated_date")
+        stages = ClassificationStageService(self.search.client, corpus.headings, None, None)
+        builder = StageJudge(stages, fact_source(state["question"]), analysis, judgment, choices, path, SixStep())
+        builder.start_items()
+        owners: dict[str, list[str]] = {item["item_id"]: list(dict.fromkeys(row["heading"] for row in path["headings"]
+                                                                            if builder.owns(item, row["component"]))) for item in builder.items}
+        if not all(owners.values()):
+            self.tree_path = None
+            return None
+        headings: list[str] = list(dict.fromkeys(code for codes in owners.values() for code in codes))
+        sixes: dict[str, list[dict]] = self.search.repository.heading_sixes(self.search.policy, headings, as_of)
+        sixes = {code: sixes.get(code) or [{"code": six, "name": name} for six, name in stages.six_names.items() if six.startswith(code)]
+                 for code in headings}
+        nationals: dict[str, list[dict]] = self.search.repository.national_codes(
+            self.search.policy, [row["code"] for rows in sixes.values() for row in rows], as_of)
+        nodes = build_nodes(owners, stages.heading_names, sixes, nationals)
+        cases: list = [doc for doc in state.get("evidence") or [] if doc["kind"] == "case"]
+        chapters: list[str] = list(dict.fromkeys(code[:2] for code in headings))
+        notes: dict[str, str] = {code: "\n".join(navigator.note_text(unit) for unit in navigator.note_units(code)) for code in chapters}
+        tree = checked_tree(getattr(navigator, "plan", None), builder.items, nodes, notes, fact_source(state["question"]), before.get("history"))
+        tree["analysis"] = state["analysis"]                              # 답 제출 때 질문 분석을 다시 하지 않음
+        case = {"turn": before.get("turn", 0) + 1, "kind": judgment["kind"], "facts": [], "unknowns": [], "evidence_codes": evidence_codes(cases),
+                "items": builder.items, "questions": [], "changes": [], "carry": {"path": path | {"questions": []}, "rows": []},
+                "history": [*(before.get("history") or []), *({"turn": before.get("turn", 0), **row} for row in choices.get("turn_answers") or [])]}
+        case, _ = apply_picks(case, tree, {}, can_ask)
+        return self.tree_result(state, analysis, judgment, case, path, navigator) | {"code_lists": {"sixes": sixes, "nationals": nationals}}
+
+    def review_selection(self, state: TradeState, analysis: QuestionAnalysis, judgment: dict, before: dict, navigator: RuleNavigator) -> dict:
+        tree: dict = before["tree"]
+        source: str = fact_source(state["question"])
+        content: str = review_content(before, tree, tree["selected"], source)
+
+        review: list[dict] = checked_review(ask_review(self.search.client, content), tree, tree["selected"], source)
+        choices: ChoiceAnswers = state.get("choices") or {}
+        case: dict = apply_selection(before, tree, review) | {
+            "turn": before["turn"] + 1, "facts": list(choices.get("facts") or []),
+            "history": [*before["history"], *({"turn": before["turn"], **row} for row in choices.get("turn_answers") or [])]}
+        write("execution", "candidate_tree_review", {"verdicts": [(row["code"], row["verdict"]) for row in review]})
+        return self.tree_result(state, analysis, judgment, case, before["carry"]["path"], navigator)
+
+    def tree_result(self, state: TradeState, analysis: QuestionAnalysis, judgment: dict, case: dict, path: RulePath,
+                    navigator: RuleNavigator) -> dict:
+        corpus = self.search.corpus
+        evidence: list = state.get("evidence") or []
+        cases: list = [doc for doc in evidence if doc["kind"] == "case"]
+        path = path | {"questions": []}
+        rows: list[dict] = review_rows(case) if case["tree"].get("review") else candidate_rows(case)
+        candidates = grade_candidates(rows, cases, judgment)
+        nodes: list[dict] = case["tree"]["nodes"]
+        lists: dict = {"sixes": {}, "nationals": {}}
+
+        for node in nodes:
+            if len(node["code"]) > 4:
+                group: str = "sixes" if len(node["code"]) == 6 else "nationals"
+                lists[group].setdefault(node["parent"], []).append({"code": node["code"], "name": node["name"]})
+            if len(node["code"]) == 6:
+                lists["nationals"].setdefault(node["code"], [])
+        logger.info("분류 단계(후보 트리): %s", [(item["name"], item["stage"], item["status"]) for item in case["items"]])
+        return {"rule_path": path, "hs_candidates": candidates, "evidence": [*evidence, *self.note_documents(evidence, path, navigator)],
+                "badge": answer_badge(candidates, judgment), "branch_points": [], "classification": case, "code_lists": lists}
+
     def note_documents(self, evidence: list, path: RulePath, navigator: RuleNavigator) -> list[RuleDocument]:
         known: set[str] = {doc["id"] for doc in evidence}                                                               # 이미 근거에 있는 문서 ID
         chapters: list[str] = [row["chapter"] for row in path["chapters"] if row["note_quote"]]                         # 주 인용이 있는 류 먼저
@@ -331,7 +463,7 @@ class TradeWorkflowService:
         self.progress("국가별 관세율 확인 중")                                                                                   # 검색 계획과 무관하게 요청한 관세율 조회 단계 표시
         restricted: dict[str, DataRestriction] = {item["territory"]: item for item in state["restrictions"]}            # 관세 영역 코드를 키로 묶어 해당 영역의 정책 사유를 찾게 함
         tariffs, gaps = self.search.tariffs(analysis, candidates, state["reference"]["evaluated_date"], restricted,
-                                             (state.get("choices") or {}).get("national_picks"))     # 정책 허용 영역과 기준일로 SQL 근거 및 누락 안내 취득
+                                             national_picks(state.get("classification")))     # 정책 허용 영역과 기준일로 SQL 근거 및 누락 안내 취득
         gaps = [*(state.get("gaps") or []), *gaps]                                                                      # 앞 Agent 가 남긴 "확인하지 못한 것" 유지
         return ({"hs_candidates": candidates, "tariffs": tariffs, "gaps": gaps},                                        # 후보·관세율·누락을 State로 전달하고 별도 추적 조건을 반환
                 {"importers": analysis.importers, "hs_codes": analysis.hs_codes,
@@ -350,7 +482,7 @@ class TradeWorkflowService:
         answer: str = self.answer.generate(self.answer.build_prompt(                                                    # 그래프 관계는 확정 근거가 있는 것만 추려 보조 정보로 함께 전달
                  state["question"], state["documents"], state.get("hs_candidates") or [], gaps,
                  state.get("code_names") or {}, relations_of(state.get("graph")), judgment=judge(QuestionAnalysis(**state["analysis"])),
-                 rule_path=state.get("rule_path"), badge=state.get("badge"), branches=state.get("branch_points")))
+                 rule_path=state.get("rule_path"), badge=state.get("badge"), branches=state.get("branch_points"), case=state.get("classification")))
         conditions: AgentConditions = {"document_ids": [doc["id"] for doc in state["documents"]]}                       # 실행 추적에 모델에게 전달한 근거 문서 ID 기록
 
         if answer.startswith(WITHHOLD_MARK):                                                                            # 근거가 질문에 맞지 않는다고 판단한 경우

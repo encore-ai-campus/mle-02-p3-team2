@@ -460,7 +460,9 @@ class TradeRepository:
             return found                                                                                                                                    # Neo4j 를 부르지 않고 반환
         for row in self.select("select_national_codes", {"artifact_ids": policy.allowed(HS_CODE, SQL_PATH, RAG_PATH), "hs6_codes": codes,                   # 정책 허용 품명 파일·6자리 목록
                                                          "as_of_date": as_of or today_text()}):
-            found.setdefault(row["hs6"], []).append({"code": row["hs_code"], "name": row["name_ko"] or ""})                                                 # 6자리별로 {10자리, 품명} 누적
+            groups: list[str] = [name for name in row.get("group_names") or [] if name]                                        # 6자리와 10자리 사이의 묶음
+            found.setdefault(row["hs6"], []).append({"code": row["hs_code"], "name": row["name_ko"] or ""}
+                                                    | ({"groups": groups} if groups else {}))                                                 # 6자리별로 {10자리, 품명} 누적
         return found                                                                                                                                        # {hs6: [{code, name}]}
 
     # ==============================================================

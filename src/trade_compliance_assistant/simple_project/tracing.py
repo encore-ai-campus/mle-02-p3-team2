@@ -19,6 +19,7 @@ from langfuse.types import MaskOtelSpansParams, MaskOtelSpansResult, OtelSpanPat
 
 from common.query_logger import QueryLogger                                                    # 쿼리 로그와 같은 민감 키 목록
 
+from .detail_log import begin as detail_begin, end as detail_end                                                    # 상세 로그의 실행 경계 기록
 from .config import PROJECT_ROOT                                                                                  # .env 위치 계산
 
 logger = logging.getLogger(__name__)                                                                              # 추적 설정 문제를 알리는 로거
@@ -86,6 +87,13 @@ else:
 
 
 # ==============================================================
+# 상세 로그가 요청을 이을 때 쓰는 현재 Trace ID (추적이 꺼져 있으면 None)
+# ==============================================================
+def current_trace_id() -> str | None:
+    return get_client().get_current_trace_id()
+
+
+# ==============================================================
 # 함수 실행을 Langfuse Observation 으로 기록하는 decorator (요청 전체와 단계 모두에 사용)
 # 입력: Observation 이름과 종류 / 반환: 원래 함수와 같은 입력·반환을 가진 함수
 # 기록: 정수 인자(검색 개수 등), 문서 목록이면 건수와 근거 ID. 질문·벡터·본문은 기록하지 않는다.
@@ -109,6 +117,8 @@ def traced(name: str, as_type: str = "span") -> Callable[[Callable[..., TracedRe
         @functools.wraps(function)
         def run(*args: object, **kwargs: object) -> TracedResult:
             failure = None                                                                                        # 함수에서 발생한 예외
+            result = None
+            detail = detail_begin(name, as_type, function)                                                        # 상세 로그를 켠 경우에만 상태 반환
 
             with get_client().start_as_current_observation(name=name, as_type=as_type) as span:                   # 컨텍스트에 관측을 등록해 하위 호출을 연결하고 블록을 나갈 때 종료
 
@@ -125,6 +135,8 @@ def traced(name: str, as_type: str = "span") -> Callable[[Callable[..., TracedRe
                         info["result_count"] = len(result)                                                        # 문서형 목록은 원문 대신 결과 건수만 요약
                         info["document_ids"] = [item["id"] for item in result if "id" in item]                    # 실제 근거 식별자만 필요한 추적 메타데이터에 추가
                     span.update(metadata=info)                                                                    # 호출 입력 본문 대신 허용된 집계 메타데이터를 기록
+
+            detail_end(detail, result, failure)                                                                   # 시간·결과·예외 위치 기록
 
             if failure is not None:                                                                               # 관측을 닫은 뒤 예외를 던져 SDK가 원문 예외를 자동 수집하지 않게 함
                 raise failure                                                                                     # RAG 실행 오류는 그대로 호출자에게 전달
