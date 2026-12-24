@@ -176,10 +176,17 @@ def route_of(result: dict, procedure_answer: str) -> str:
 
 
 # ==============================================================
+# 상태가 최종 제안으로 표시한 물품. 분류 질문이 아니면 빈 목록
+# ==============================================================
+def proposals_of(result: dict) -> list[dict]:
+    return [item for item in (result.get("classification") or {}).get("items") or [] if item["status"] == "DONE" and item["proposal"]]
+
+
+# ==============================================================
 # 화면의 세율 줄 문구: 마무리 카드 → 결론 아래 세율 줄 → 세율이 없는 까닭 순서. 색 표시는 지움
 # ==============================================================
 def rate_text_of(view, result: dict) -> str:
-    text: str = next((line for line in view.final_lines(result) if line.startswith("세율")), "")
+    text: str = next((line for item in proposals_of(result) for line in view.final_lines(result, item) if line.startswith("세율")), "")
     text = text or view.conclusion_rate_line(result) or view.missing_rate_text(result)
     text = re.sub(r":[a-z]+(?:-badge)?\[([^\]]*)\]", r"\1", text)
     return " / ".join(line.strip() for line in text.splitlines() if line.strip())
@@ -230,8 +237,8 @@ def run_question(screen: SimpleNamespace, procedure_answer: str, item: dict) -> 
 
         if row["갈래"] in (CLASSIFIED, WITHHELD):                                            # 차단·안내 화면에는 번호와 세율이 없음
             sixes: list[str] = list(dict.fromkeys(entry["hs6"] for entry in result.get("hs_candidates") or [] if entry.get("hs6")))
-            final = screen.view.final_code(result)
-            tens: list[str] = [final[1]] if final else [entry["code"] for six in sixes for entry in screen.view.national_list(result, six)]
+            final: list[str] = [item["proposal"]["hsk10"] for item in proposals_of(result)]
+            tens: list[str] = final or [entry["code"] for six in sixes for entry in (result.get("national_codes") or {}).get(six) or []]
             row |= {"6자리": ", ".join(f"{six[:4]}.{six[4:]}" for six in sixes),
                     "10자리": ", ".join(screen.view.full_code(ten) for ten in tens),
                     "세율 줄": rate_text_of(screen.view, result),

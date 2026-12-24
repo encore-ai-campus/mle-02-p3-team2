@@ -6,6 +6,7 @@ from .agent_state_model import AgentLogEntry, DataRestriction, QuestionReference
 from .evidence_model import CaseDocument, EvidenceDocument                        # 근거 문서 자료형
 from .search_model import ChunkHitView, HsCandidate                               # 검색 청크·HS 후보 자료형
 from .rule_model import ChoiceAnswers, RulePath                                   # 규정 단계 결과와 사용자 답
+from .classification_state_model import ClassificationCase
 from .graph_model import GraphTrace                                               # 그래프 탐색 결과 자료형
 
 
@@ -35,10 +36,10 @@ class TradeResult(TypedDict):
     rule_path: NotRequired[RulePath | None]                                       # 규정 단계 경로(류·주·호·갈림 질문). 규정 단계를 안 쓰면 None
     badge: NotRequired[str | None]                                                # 답변 전체 근거 등급(A·B·C·보류)
     branch_points: NotRequired[list[str]]                                         # 분류가 갈리는 지점 문장
+    classification: NotRequired[ClassificationCase | None]
     choices: NotRequired[ChoiceAnswers]                                           # 이번 실행에 넘어온 사용자 답
     requirements: NotRequired[dict | None]                                        # 후보 HS6별 세관장 확인 대상(수입 요건) 조회 결과 (화면용)
     national_codes: NotRequired[dict[str, list[dict]]]                            # HS6별 한국 10자리 세번·품명 (화면용)
-    heading_sixes: NotRequired[dict[str, list[dict]]]                             # 호별 6자리·품명·5자리 묶음 이름 (6자리 질문 보기)
     graph_documents: list[CaseDocument]                                           # 그래프로 찾아 Oracle 에서 다시 읽은 결정 원문
     graph: GraphTrace | None                                                      # 그래프 탐색 결과
     request_id: NotRequired[str]                                                  # SQL·Cypher 로그와 trace.jsonl 을 잇는 요청 ID

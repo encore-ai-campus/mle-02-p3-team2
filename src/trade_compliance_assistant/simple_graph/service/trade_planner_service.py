@@ -109,8 +109,8 @@ class TradePlannerService:
     # 분석만 구조화 모델에 맡기고 탐색 종류는 질문 원문을 본 코드 규칙으로 결정한다.
     # 범위 밖 질문은 계획 대신 종료 사유를 반환해 Supervisor가 검색 없이 처리하도록 한다.
     # ==============================================================
-    def plan(self, question: str) -> TradeState:
-        analysis = self.direct_analysis(question)                                                                             # L1 경량 경로(코드로 한국 수입 관세율만 묻는 질문): 분석 LLM 없이 규칙으로 분석
+    def plan(self, question: str, known: dict | None = None) -> TradeState:
+        analysis = QuestionAnalysis(**known) if known else self.direct_analysis(question)                                                                             # L1 경량 경로(코드로 한국 수입 관세율만 묻는 질문): 분석 LLM 없이 규칙으로 분석
 
         if analysis is None:                                                                                                  # L1 조건이 아니거나 불명확하면 기존 질문 분석 LLM 경로
             analysis = QuestionAnalysisService(self.client, self.search.repository.territories).analyze(question)             # Oracle이 제공한 최신 관세 영역 코드·이름을 분석 입력에 사용

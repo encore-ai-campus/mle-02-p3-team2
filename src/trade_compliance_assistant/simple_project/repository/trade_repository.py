@@ -489,7 +489,8 @@ class TradeRepository:
             return found                                                                                                                   # DB 를 부르지 않고 반환
         for row in self.select("select_national_codes", {"ARTIFACT_IDS_JSON": id_list(policy.allowed(HS_CODE, SQL_PATH, RAG_PATH)),        # HS_CODE 정책 허용 원천·6자리 목록·기준일 바인드 -> 10자리 행
                                                          "HS6_JSON": json.dumps(codes), "AS_OF_DATE": as_of or today_text()}):
-            found.setdefault(row["hs6"], []).append({"code": row["hs_code"], "name": row["name_ko"] or ""})                                # 6자리별로 {10자리, 품명} 누적
+            found.setdefault(row["hs6"], []).append({"code": row["hs_code"], "name": row["name_ko"] or ""}
+                                                    | ({"groups": json.loads(row["group_names"])} if row.get("group_names") else {}))                                # 6자리별로 {10자리, 품명} 누적
         return found                                                                                                                       # {hs6: [{code, name}]}
 
     # ==============================================================

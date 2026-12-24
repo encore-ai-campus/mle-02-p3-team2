@@ -9,6 +9,8 @@ from importlib import import_module
 import pytest
 from streamlit.testing.v1 import AppTest
 
+from classification_case import done_item, stage_case, stage_item
+
 BASE = "trade_compliance_assistant"
 PACKAGES = ("simple", "simple_graph", "simple_project", "simple_project_graph")
 QUESTION = ("TPU로 만든 공기 주입식 매트리스입니다. 운반용 천 조임끈 보관 가방과 수리 패치가 함께 제공됩니다. "
@@ -24,15 +26,16 @@ def module(package: str, name: str):
     return import_module(f"{BASE}.{package}.{name}")
 
 
+# ==============================================================
+# 어떤 질문이든 보기는 예·아니요가 아니라 물품 사실 문장이다
+# ==============================================================
 @pytest.mark.parametrize("package", PACKAGES)
-def test_either_or_question_offers_the_two_facts(package):
+def test_question_offers_the_two_facts(package):
     view = module(package, "view.result_view")
-    labels = view.fact_labels(SPLIT, {})
-
-    assert (labels["예"], labels["아니요"]) == ("플라스틱이 주된 구조예요.", "섬유가 주된 구조예요.")
-    assert view.UNKNOWN in labels
-    plain = SPLIT | {"question": "매트리스가 플라스틱으로 된 완제품인가요?"}
-    assert (view.fact_labels(plain, {})["예"], view.fact_labels(plain, {})["아니요"]) == ("예", "아니요")
+    for question in (SPLIT["question"], "매트리스가 플라스틱으로 된 완제품인가요?"):
+        labels = view.fact_labels({}, SPLIT | {"question": question})
+        assert [labels["0"].split(" → ")[0], labels["1"].split(" → ")[0]] == ["플라스틱이 주된 구조예요.", "섬유가 주된 구조예요."]
+        assert view.UNKNOWN in labels and view.DIRECT_INPUT in labels
 
 
 @pytest.mark.parametrize("package", PACKAGES)
@@ -72,37 +75,31 @@ def test_accessories_are_not_separate_goods(package):
     assert model.drop_accessories(mixed, "드릴, 손전등, 여행 가방 세트입니다.") == mixed
 
 
-def mattress_result(candidates: list) -> dict:
-    return {"status": "ANSWERED", "badge": "B", "gaps": [], "hs_candidates": candidates,
-            "national_codes": {"392690": [{"code": "3926901000", "name": "기계용품"}, {"code": "3926902000", "name": "사무용품"},
-                                          {"code": "3926909000", "name": "기타"}]}}
+HSK_392690 = [("3926909000", "기타"), ("3926901000", "기계용품"), ("3926902000", "사무용품")]
 
 
+# ==============================================================
+# 세번 후보 표는 '기타' 를 마지막에 둔다. 근거 고시가 있는 번호는 맨 앞에 온다
+# ==============================================================
 @pytest.mark.parametrize("package", PACKAGES)
-def test_single_six_asks_the_ten_digit_with_other_last(package):
+def test_other_comes_last_unless_a_notice_backs_it(package):
     view = module(package, "view.result_view")
-    result = mattress_result([{"component": "매트리스", "hs6": "392690", "name": "기타", "grade": "B"}])
+    item = stage_item("매트리스", "NATIONAL", candidates=HSK_392690)
+    assert [row["code"] for row in view.ordered({}, item["candidates"])] == ["3926901000", "3926902000", "3926909000"]
+    six = stage_item("매트리스", "SUBHEADING", candidates=[("392610", "사무용품"), ("392690", "기타")])
+    notice = {"kind": "case", "id": "CASE:1", "decision": {"entry_no": 1, "status": "유효", "decided_hs6": ["392690"]}}
+    assert [row["code"] for row in view.ordered({"documents": [notice]}, six["candidates"])] == ["392690", "392610"]
 
-    assert view.single_six(result) == "392690"
-    assert list(view.national_options(result, "392690"))[:3] == ["3926901000", "3926902000", "3926909000"]
 
-
+# ==============================================================
+# 선정한 세번은 상태에 남아 다음 차례로 넘어가고, 관세율 조회도 그 번호를 쓴다
+# ==============================================================
 @pytest.mark.parametrize("package", PACKAGES)
-def test_without_a_notice_other_comes_last(package):
-    view = module(package, "view.result_view")
-    result = mattress_result([{"component": "매트리스", "hs6": "392690", "name": "기타", "grade": "C"}])
-    result["national_codes"]["392690"].insert(0, result["national_codes"]["392690"].pop())      # "기타"를 목록 맨 앞에 둠
-
-    assert view.notice_national(result, "392690") is None
-    assert list(view.national_options(result, "392690"))[:3] == ["3926901000", "3926902000", "3926909000"]
-
-
-@pytest.mark.parametrize("package", PACKAGES)
-def test_picked_ten_digit_is_kept_for_the_next_answer(package):
-    navigation = module(package, "service.trade_rule_navigation_service")
-
-    kept = navigation.tidy_choices({"national_picks": {"850440": "8504403090", "392690": "8504403090", "1": "x"}})
-    assert kept["national_picks"] == {"850440": "8504403090"}
+def test_selected_national_code_is_kept_for_the_next_answer(package):
+    stage = module(package, "service.trade_classification_stage_service")
+    case = stage_case(done_item("충전기", "8504403090", "나"), stage_item("케이블", "HEADING"))
+    choices = stage.answer_choices(case, {"facts": ["교류를 직류로 바꾼다"]}, said="세율도 알려 주세요")
+    assert stage.national_picks(choices["case"]) == {"850440": "8504403090"} and choices["facts"] == ["교류를 직류로 바꾼다"]
 
 
 @pytest.mark.skipif(os.environ.get("TRADE_TCA_INTEGRATION") != "1"
@@ -125,22 +122,21 @@ def test_answer_text_includes_the_picked_code_beyond_the_limit(package):
     assert "세번 8504409999 (사용자가 고른 번호): 이 번호의 세율 자료 없음" in missing["text"]
 
 
-def picked_followup_app(module_name: str):
+def picked_followup_app(module_name: str, case: dict):
     from importlib import import_module
 
     import streamlit as st
 
     view = import_module(module_name)
-    st.session_state.setdefault("result", {"question": "공기 매트리스", "status": "ANSWERED", "seconds": 1.0, "choices": {}})
-    st.session_state.setdefault(view.NATIONAL_PICKS, {"392690": "3926909000"})
+    st.session_state.setdefault("result", {"question": "공기 매트리스", "status": "ANSWERED", "seconds": 1.0, "choices": {}, "classification": case})
     request = view.said_request("세율도 알려 주세요")
-
     if request is not None:
         st.session_state["sent"] = request.choices
 
 
 @pytest.mark.parametrize("package", PACKAGES)
-def test_picked_ten_digit_goes_with_the_next_question(package):
-    app = AppTest.from_function(picked_followup_app, args=(f"{BASE}.{package}.view.result_view",), default_timeout=60).run()
+def test_selected_national_code_goes_with_the_next_question(package):
+    case = stage_case(done_item("공기 매트리스", "3926909000", "기타"))
+    app = AppTest.from_function(picked_followup_app, args=(f"{BASE}.{package}.view.result_view", case), default_timeout=60).run()
 
-    assert app.session_state["sent"]["national_picks"] == {"392690": "3926909000"}
+    assert app.session_state["sent"]["case"] == case and app.session_state["sent"]["said"] == "세율도 알려 주세요"

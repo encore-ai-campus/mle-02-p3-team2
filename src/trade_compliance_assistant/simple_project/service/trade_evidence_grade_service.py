@@ -27,7 +27,7 @@ GRADE_NOTES: dict[str, str] = {"A": "관세청이 같은 물품을 이 번호로
                                "C": "관세율표 문구로 좁힌 번호예요. 같은 번호의 고시는 아직 없어요.",
                                "보류": "사실이 부족하거나 후보가 없거나 답변 검증을 통과하지 못해 다시 봐야 해요."}                           # 배지 아래 한 줄 설명
 GRADE_COLORS: dict[str, str] = {"A": "green", "B": "blue", "C": "gray", "보류": "orange"}                      # 배지 색
-ADVANCE_RULING = "이 결과는 후보이며 확정 분류가 아닙니다. 분류를 확정하려면 관세청 품목분류 사전심사(관세법 제86조)를 받으세요."                          # 모든 답변에 붙는 안내
+ADVANCE_RULING = "이 결과는 후보이며 확정 분류가 아닙니다. 사전심사는 필수가 아니며, 번호가 애매하면 수입신고 전에 관세청 품목분류 사전심사(관세법 제86조)를 신청해 미리 확인받을 수 있습니다."                          # 모든 답변에 붙는 안내
 NEEDS_REVIEW = "NEEDS_REVIEW"                                                                                # 사례 검토 상태 중 A 를 막는 값 (TCA_CLSF_DCSN.REVIEW_STATE)
 RECHANGED = "다시 변경되었다"                                                                                       # 사례 본문에서 후속 변경을 알리는 문구 (trade_repository.case_document)
 UNVERIFIED = " 답변이 근거와 맞다는 검증을 통과하지 못해 A 로 보지 않았습니다."                                                        # 검증 실패로 A 를 내릴 때 붙이는 이유

@@ -7,6 +7,7 @@ from typing import Annotated, Literal, NotRequired, TypedDict                   
 from .evidence_model import CaseDocument, EvidenceDocument, RagDocument, TariffDocument  # 근거 문서 자료형
 from .search_model import ChunkHitView, HsCandidate                                      # 검색 청크·HS 후보 자료형
 from .rule_model import ChoiceAnswers, RulePath                                          # 규정 단계 결과와 사용자 답
+from .classification_state_model import ClassificationCase
 from .graph_model import GraphTrace                                                      # 그래프 탐색 결과 자료형
 
 
@@ -106,6 +107,8 @@ class TradeState(TypedDict, total=False):
     rule_path: RulePath                                                                  # 류 → 주 → 호 경로와 갈림 질문
     badge: str                                                                           # 답변 전체 근거 등급(A·B·C·보류)
     branch_points: list[str]                                                             # 분류가 갈리는 지점 문장
+    classification: ClassificationCase | None
+    code_lists: dict[str, dict[str, list[dict]]]
     # Data Agent
     hs_candidates: list[HsCandidate]                                                     # 관세율 조회에 사용할 구성품별 HS 후보
     tariffs: list[TariffDocument]                                                        # Oracle에서 정확 조회해 만든 관세율 근거

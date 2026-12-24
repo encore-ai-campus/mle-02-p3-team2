@@ -16,8 +16,22 @@ class UnknownFact(TypedDict):
     question: str                                                  # 모른다고 한 질문 문장 (화면에 그대로 보임)
     yes_fact: str                                                  # 그 질문의 "예" 사실. 류 질문이면 빈 문자열
     no_fact: str                                                   # 그 질문의 "아니요" 사실. 류 질문이면 빈 문자열
-    headings: list[str]                                            # 그 질문이 가르던 호 4자리
+    headings: list[str]                                            # 그 질문이 가르던 번호 (호 4·소호 6·세번 10자리)
     axes: list[str]                                                # 사실 축(재질·용도 등). 류 질문이면 빈 목록
+    open_ended: NotRequired[bool]                                  # 어떤 답은 이어지는 번호를 모르는 질문이었는지
+
+
+# ==============================================================
+# 사용자에게 한 질문과 답 한 건
+# ==============================================================
+class AnsweredQuestion(TypedDict):
+
+    # ==============================================================
+    # 멤버 변수 (딕셔너리 키)
+    # ==============================================================
+    turn: NotRequired[int]                                         # 물은 답변 차례
+    question: str                                                  # 질문 문장
+    answer: str                                                    # 답 (물품 사실 문장, 직접 쓴 말, 잘 모르겠음)
 
 
 # ==============================================================
@@ -30,6 +44,29 @@ EITHER_OR = re.compile(rf"아니면|중\s*(?:어느|어떤|무엇)|{ENDING}\s*[,
 
 def either_or(question: str) -> bool:
     return bool(EITHER_OR.search(question or ""))
+
+
+# ==============================================================
+# 물품 사실이 아니라 품목분류 판단을 묻거나 말하는 문장인지: 류·호·HS 번호, "해당하는지", 주·통칙 해석, 본질적 특성
+# 사용자에게 번호나 법 해석을 고르게 하지 않으려고 질문을 거르고, 사실 목록에 번호 판단이 들어가지 않게 한다.
+# 표현을 보는 규칙이라 돌려 말한 판단까지 모두 찾지는 못한다.
+# ==============================================================
+LEGAL_JUDGMENT = re.compile(r"제\s*\d{1,4}(?:\.\d{2})?\s*(?:류|호|부|절)|(?<!\d)\d{4}(?:\.\d{2})?\s*호|(?<!\d)\d{4}\.\d{2}(?!\d)|HS\s*(?:코드|번호|\d)"
+                            r"|소호|세번|품목\s*번호|통칙|본질적|주\s*제\s*\d+\s*호|해당(?:하|되|합|됩|할|될)", re.I)
+
+
+def asks_legal_judgment(text: str) -> bool:
+    return bool(LEGAL_JUDGMENT.search(text or ""))
+
+
+# ==============================================================
+# 구성품 이름이 세트·결합 물품 전체를 가리키는지
+# ==============================================================
+WHOLE_NAME = "전체"
+
+
+def is_whole(component: str) -> bool:
+    return re.sub(r"\s+", "", component or "") in ("전체", "세트전체", "물품전체", "제품전체")
 
 
 # ==============================================================
@@ -65,12 +102,12 @@ class ChoiceAnswers(TypedDict, total=False):
     turn_unknowns: list[str]                                       # 이번 차례에 사용자가 모른다고 한 것
     unknown_facts: list[UnknownFact]                               # 모른다고 답한 질문 (차례를 넘겨 유지)
     facts: list[str]                                               # 갈림 질문에 예/아니요로 답해 정해진 사실 문장
-    fact_headings: dict[str, str]                                  # {사실 문장: 그 답이 가리킨 호 4자리}. 다음 차례 후보에서 이 호를 빼지 않는다
+    fact_headings: dict[str, str]                                  # {사실 문장: 그 답이 가리킨 번호(4·6·10자리)}. 다음 차례 후보에서 빼지 않는다
+    fact_branches: dict[str, list[str]]                            # {사실 문장: 그 질문의 답들이 가리킨 번호 전부}. 어느 갈래를 정한 사실인지 알 수 있다
     fact_against: dict[str, str]                                   # {사실 문장: 반대 답이 가리킨 호 4자리}. 두 답이 서로 다른 류로 갈 때만 (그 류는 다시 묻지 않음)
-    six_picks: dict[str, str]                                      # {호 4자리: 사용자가 고른 6자리}. 잘 모르겠다고 했으면 빈 문자열 (다시 묻지 않음)
-    national_picks: dict[str, str]                                  # {6자리: 사용자가 고른 10자리}. 답변에 넘길 관세율 글에 씀
-    split_asked: list[str]                                         # 호 질문에서 이미 물은 호 4자리 (같은 호들을 다시 묻지 않음)
     turn_changes: list[str]                                        # 이번 답이 앞 답과 달라 앞 답을 지운 안내 문장 (화면에 보임)
+    turn_answers: list[AnsweredQuestion]                           # 이번 차례의 질문과 답 (상태의 이력에 쌓음)
+    case: dict                                                     # 앞 차례의 분류 상태 (ClassificationCase)
 
 
 # ==============================================================
@@ -105,10 +142,23 @@ class RuleHeading(TypedDict):
     reason: str                                                    # 고른 이유(쉬운 말)
     quote: str                                                     # 호 이름에서 인용한 말
     quote_found: bool                                              # 인용이 실제 호 이름에 있는지 코드가 확인한 값
+    fact_quote: NotRequired[str]                                   # 모델이 근거로 옮긴 물품 사실 문구 (질문·답에 있는지는 단계 Service 가 확인)
 
 
 # ==============================================================
-# 후보 호끼리 가르는 예/아니요 사실 질문 하나
+# 물품 사실 질문의 답 하나
+# ==============================================================
+class FactOption(TypedDict):
+
+    # ==============================================================
+    # 멤버 변수 (딕셔너리 키)
+    # ==============================================================
+    fact: str                                                      # 이 답을 물품 사실로 적은 문장
+    code: str                                                      # 이 답이면 가까운 번호 (참고용). 모르면 빈 문자열
+
+
+# ==============================================================
+# 번호를 가르는 물품 사실 질문 하나. 답이 셋 이상이면 options 를 쓰고, 예/아니요 질문은 yes_*·no_* 와 같은 값이다
 # ==============================================================
 class SplitQuestion(TypedDict):
 
@@ -122,6 +172,34 @@ class SplitQuestion(TypedDict):
     yes_heading: str                                               # "예"일 때 가까운 호 4자리. 모르면 빈 문자열
     no_heading: str                                                # "아니요"일 때 가까운 호 4자리. 모르면 빈 문자열
     axis: NotRequired[str]                                         # 모델이 적은 사실 축
+    component: NotRequired[str]                                    # 어느 구성품의 질문인지
+    stage: NotRequired[str]                                        # 이 질문이 가르는 분류 단계
+    options: NotRequired[list[FactOption]]                         # 고를 수 있는 답
+
+
+# ==============================================================
+# 질문의 답 목록. options 가 없는 예/아니요 질문은 두 사실 문장으로 만든다
+# ==============================================================
+def question_options(row: SplitQuestion) -> list[FactOption]:
+    if row.get("options") is not None:
+        return row["options"]
+    return [{"fact": " ".join(row[f"{side}_fact"].split()), "code": row.get(f"{side}_heading") or ""} for side in ("yes", "no")]
+
+
+# ==============================================================
+# 세트·결합·미조립 물품 전체를 한 번호로 볼 수 있는지에 대한 규정 판단
+# ==============================================================
+class WholeJudgment(TypedDict):
+
+    # ==============================================================
+    # 멤버 변수 (딕셔너리 키)
+    # ==============================================================
+    valid: bool                                                    # 통칙 원문 인용과 물품 사실 인용을 코드가 모두 확인했는지
+    unit: str                                                      # 적용한 통칙 이름
+    quote: str                                                     # 통칙 원문 인용 (원문에서 확인한 것만)
+    facts: list[str]                                               # 적용 근거가 된 물품 사실 문구 (질문·답에서 확인한 것만)
+    facts_missing: bool                                            # 규정은 찾았지만 적용할 사실이 모자란지
+    reason: str                                                    # 판단 이유
 
 
 # ==============================================================
@@ -140,5 +218,8 @@ class RulePath(TypedDict):
     rejected_chapters: list[str]                                   # 사용자가 아니라고 고른 류
     lead_headings: NotRequired[list[str]]                          # 사용자가 고른 답이 가리킨 호 4자리(류·호 후보에 꼭 남김)
     settled_chapters: NotRequired[list[str]]                       # 이미 답한 사실이 가른 류(류 확인을 다시 묻지 않음)
+    dropped_questions: NotRequired[list[SplitQuestion]]            # 법적 판단을 물어 화면에 내보내지 않은 질문 (확인할 조건으로는 남음)
+    notes_cut: NotRequired[list[str]]                              # 원문이 길어 일부만 읽은 주 단위 이름
+    whole: NotRequired[WholeJudgment | None]                       # 물품 전체를 한 번호로 볼 수 있는지 (세트·결합·미조립 물품만)
     fallback: str                                                  # 모델 실패 등으로 대신 쓴 방법. 없으면 빈 문자열
     llm_calls: int                                                 # 규정 단계에서 부른 모델 횟수

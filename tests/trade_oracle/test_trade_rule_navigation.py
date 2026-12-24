@@ -18,6 +18,8 @@ from types import SimpleNamespace
 
 import pytest
 
+from classification_case import done_item, fact_question, stage_case, stage_item
+
 BASE = "trade_compliance_assistant"
 PACKAGES = ["simple", "simple_graph", "simple_project", "simple_project_graph"]
 PROJECTS = ("simple_project", "simple_project_graph")
@@ -143,7 +145,7 @@ def test_out_of_list_codes_and_unquoted_exclusions_are_dropped(package, monkeypa
     assert all(row["status"] == "kept" for row in path["chapters"])                                          # 원문에 없는 제외 근거는 무시
     assert [row["heading"] for row in path["headings"]] == ["3924", "3926"]                                  # 8516 은 고른 류 밖이라 버림
     assert [row["quote_found"] for row in path["headings"]] == [True, False]
-    assert len(path["questions"]) == 1 and path["questions"][0]["no_heading"] == ""                          # 7323 은 고른 호가 아니라 빈 값
+    assert len(path["questions"]) == 1 and path["questions"][0]["no_heading"] == "7323"                       # 실제로 있는 호라 고르지 않았어도 참고 번호로 남김
     assert path["llm_calls"] == 2 and [name for name, _ in fake.calls] == ["ChapterSelection", "RuleStep"]
     assert "제39류 주" in path["notes_used"] and "제7부 주" in path["notes_used"]
     assert "(가) 제94류의 물품" in fake.calls[1][1]                                                                # 주 원문이 모델 입력에 들어감
@@ -579,17 +581,17 @@ if request:
     st.session_state["sent"] = request.choices
     st.session_state["note"] = request.note
     st.session_state["answers"] = getattr(request, "answers", None)
-rv.render_choice_form(st.session_state["result"], st.session_state["result"]["rule_path"])
+rv.render_choice_form(st.session_state["result"])
 '''
 
 
 def screen_result(question: str, facts: list[str], previous: dict, yes: str = "예 사실", no: str = "아니요 사실") -> dict:
     path = {"chapters": [{"chapter": "39", "name": "플라스틱", "section": 7, "reason": "", "status": "kept", "note_quote": "",
                           "moved_to": ""}],
-            "headings": [], "questions": [{"id": "Q1", "question": question, "yes_fact": yes, "no_fact": no,
-                                           "yes_heading": "", "no_heading": ""}],
-            "notes_used": [], "answered_facts": facts, "rejected_chapters": [], "fallback": "", "llm_calls": 2}
-    return {"question": "밀폐용기?", "rule_path": path, "badge": "C", "branch_points": [], "choices": previous}
+            "headings": [], "questions": [], "notes_used": [], "answered_facts": facts, "rejected_chapters": [], "fallback": "", "llm_calls": 2}
+    case = stage_case(stage_item("밀폐용기", "HEADING", codes=[("39", "플라스틱과 그 제품")], candidates=[("3924", "주방용품"), ("3926", "그 밖의 제품")]),
+                      questions=[fact_question(1, question, (yes, "3924"), (no, "3926"))])
+    return {"question": "밀폐용기?", "rule_path": path, "badge": "C", "branch_points": [], "choices": previous, "classification": case}
 
 
 def press(app, label: str):
@@ -714,11 +716,11 @@ QUESTION = {"id": "Q1", "question": "바탕이 편물인가요?", "yes_fact": "�
 def test_answers_replace_the_same_question_and_chapter(package):
     service = module(package, "trade_rule_navigation_service")
     first = service.merged_choices({}, {"61": "예"}, [QUESTION], {"Q1": "예"})
-    lead = {k: v for k, v in first.items() if k not in ("fact_headings", "fact_against")}                    # simple_project_graph 는 답이 가리킨 호도, simple_project 는 반대쪽 호도 함께 남김
+    lead = {k: v for k, v in first.items() if k not in ("fact_headings", "fact_against", "fact_branches")}                    # simple_project_graph 는 답이 가리킨 호도, simple_project 는 반대쪽 호도 함께 남김
     assert first.get("fact_headings") in (None, {"바탕이 편물이다": "6110"})
     assert lead == {"confirmed_chapters": ["61"], "rejected_chapters": [], "facts": ["바탕이 편물이다"], "turn_facts": ["바탕이 편물이다"]}
     again = service.merged_choices(first, {"61": "아니요", "62": "모름"}, [QUESTION | {"id": "Q9"}], {"Q9": "아니요"})
-    assert {k: v for k, v in again.items() if k not in ("fact_headings", "fact_against")} == {"confirmed_chapters": [], "rejected_chapters": ["61"], "facts": ["바탕이 편물이 아니다"],
+    assert {k: v for k, v in again.items() if k not in ("fact_headings", "fact_against", "fact_branches")} == {"confirmed_chapters": [], "rejected_chapters": ["61"], "facts": ["바탕이 편물이 아니다"],
                      "turn_facts": ["바탕이 편물이 아니다"]}   # 반대 답이 같이 남지 않음
     flipped = service.merged_choices(again, {"61": "예"}, [], {})
     assert flipped["confirmed_chapters"] == ["61"] and flipped["rejected_chapters"] == []                    # 류도 이번 답으로 바뀜
@@ -737,16 +739,6 @@ def test_facts_keep_only_the_latest_ten(package):
     assert len(kept) == config.RULE_MAX_FACTS == 10 and kept[-1] == "사실 3" and kept[0] == "사실 6"              # 최근 답 순서로 10개
     question = service.question_with_facts("조끼?", {"facts": facts})
     assert question.count("\n- ") == 10 and "- 사실 0" not in question
-
-
-@pytest.mark.parametrize("package", PACKAGES)
-def test_chapter_checks_skip_chapters_a_fact_question_already_splits(package):
-    service = module(package, "trade_rule_navigation_service")
-    rows = [{"chapter": code, "name": "", "section": 11, "reason": "", "status": status, "note_quote": "", "moved_to": ""}
-            for code, status in [("61", "kept"), ("62", "kept"), ("63", "kept"), ("39", "excluded"), ("96", "confirmed")]]
-    path = {"chapters": rows, "questions": [QUESTION]}
-    assert [row["chapter"] for row in service.chapter_checks(path)] == ["63"]                                  # 61·62 는 편물 질문이 가름
-    assert [row["chapter"] for row in service.chapter_checks(path | {"questions": []})] == ["61", "62", "63"]
 
 
 SIDE_APP = '''
@@ -774,10 +766,12 @@ def test_sidebar_lists_answers_drops_one_and_starts_over(package, tmp_path):
     app = AppTest.from_file(str(script), default_timeout=30).run()
     assert [item.value for item in app.sidebar.markdown] == ["예 사실", "뚜껑이 실리콘이다", "제94류는 아님"]
     press(app, "✕")                                                                                          # 첫 항목만 뺌
-    assert app.session_state["sent"] == {"confirmed_chapters": [], "rejected_chapters": ["94"], "facts": ["뚜껑이 실리콘이다"]}
+    sent = dict(app.session_state["sent"])
+    assert sent.pop("case")["turn"] == 1                                                                     # 앞 판단을 이어받게 상태를 함께 넘김
+    assert sent == {"confirmed_chapters": [], "rejected_chapters": ["94"], "facts": ["뚜껑이 실리콘이다"]}
     assert app.session_state["note"] == "뺀 답: 예 사실"
     press(app, "답 모두 비우고 다시 답변")
-    assert app.session_state["sent"] == {}                                                                    # 빈 답으로 같은 질문을 다시
+    assert not app.session_state["sent"].get("facts") and not app.session_state["sent"].get("rejected_chapters")                                                                    # 빈 답으로 같은 질문을 다시
     press(app, "새 상담")
     assert "result" not in app.session_state and app.session_state["question_text"] == ""                       # 대화·결과·질문 칸을 비움
 
@@ -834,7 +828,9 @@ rv.render_followup_input()
 
 def full_result() -> dict:
     result = screen_result("겉감이 편물인가요?", [], {})
-    return result | {"status": "ANSWERED", "answer": "이 조끼는 제61류 후보입니다.\n\n자세한 이유는 이렇습니다.", "documents": [],
+    case = stage_case(stage_item("조끼", "CHAPTER", candidates=[("61", "편물 의류"), ("62", "직물 의류")]),
+                      questions=[fact_question(1, "겉감이 편물인가요?", ("겉감이 편물이다", "6110"), ("겉감이 직물이다", "6211"))])
+    return result | {"status": "ANSWERED", "answer": "이 조끼는 제61류 후보입니다.\n\n자세한 이유는 이렇습니다.", "documents": [], "classification": case,
                      "hs_candidates": [{"component": "조끼", "hs6": "611020", "name": "면 조끼", "reason": "편물", "basis": "규정 단계",
                                         "grade": "C"},
                                        {"component": "조끼", "hs6": "621132", "name": "면 의류", "reason": "직물", "basis": "규정 단계",
@@ -854,29 +850,24 @@ def test_conversation_stacks_turns_with_short_previous_answers(package, tmp_path
     assert [item.name for item in app.chat_message] == ["user", "assistant", "user", "assistant"]
     assert not app.success                                                                                     # 정상 응답 표시는 보이지 않음
     assert app.chat_message[2].text[0].value == "고른 답: 사실 0"                                                       # 고른 답이 사용자 말풍선으로
-    named: str = "면 조끼(6110.20)" if package in SCREENS else "6110.20"                         # 글자 트리 패키지는 이름(번호)
-    tag: str = " [관세율표]" if package in SCREENS else ""                                         # (simple_project) 근거 표시
-    assert app.chat_message[1].markdown[0].value == f"1차: {named} 후보{tag} 외 1개 · 관세율표 기준"                         # 지난 답변은 한 줄 요약
+    assert app.chat_message[1].markdown[0].value == "1차: 조끼(□□□□.□□-□□□□) · 류 선정 단계 · 확인할 사실이 있어요 · 관세율표 기준"
     latest = app.chat_message[3]
-    assert "제61류 후보" in latest.info[0].value and latest.radio[1].label.endswith("겉감이 편물인가요?")                       # 결론 → 갈림 질문
+    assert "제61류 후보" in latest.info[0].value and latest.radio[0].label.endswith("겉감이 편물인가요?")                       # 결론 → 갈림 질문
     assert not any("자세한 이유" in item.value for item in latest.markdown)                                         # 나머지 본문은 자세히 보기 안
     latest.toggle[0].set_value(True).run()
     assert any("자세한 이유" in item.value for item in app.chat_message[3].markdown)
 
-    expected = {"confirmed_chapters": [], "rejected_chapters": [], "facts": ["사실 0"], "said": "겉감은 폴리에스터예요"}  # 사실로 붙일지는 Workflow 가 정함
+    said = {"facts": ["사실 0"], "said": "겉감은 폴리에스터예요"}                                                     # 사실로 붙일지는 Workflow 가 정함
     assert app.chat_message[2].text[0].value == "고른 답: 사실 0"
 
-    if True:                                                                                                       # 질문 칸이 떠 있으면 입력창 대신 칸 맨 아래 자유 칸
-        assert not app.chat_input
-        app.chat_message[3].text_area[0].input("겉감은 폴리에스터예요").run()
-        send = next(item for item in app.chat_message[3].button if item.key.startswith("rule_choices_send_"))
-        assert send.label == "덧붙인 말로 이어서 답변" and not send.disabled
-        send.click().run()
-        assert app.session_state["pending_choices"] == expected
-        assert app.session_state["pending_answers"] == [{"answer": "덧붙인 말", "color": "blue", "question": "", "text": "겉감은 폴리에스터예요"}]
-        return
-    app.chat_input[0].set_value("겉감은 폴리에스터예요").run()                                                          # 직접 쓴 사실
-    assert app.session_state["sent"] == {"choices": expected, "note": "겉감은 폴리에스터예요"}
+    assert not app.chat_input
+    app.chat_message[3].text_area[0].input("겉감은 폴리에스터예요").run()
+    send = next(item for item in app.chat_message[3].button if item.key.startswith("rule_choices_send_"))
+    assert send.label == "덧붙인 말로 이어서 답변" and not send.disabled
+    send.click().run()
+    sent = app.session_state["pending_choices"]
+    assert {key: sent[key] for key in said} == said and sent["case"]["turn"] == 1
+    assert app.session_state["pending_answers"] == [{"answer": "덧붙인 말", "color": "blue", "question": "", "text": "겉감은 폴리에스터예요"}]
 
 
 @pytest.mark.parametrize("package", PACKAGES)
@@ -950,11 +941,11 @@ def test_workflow_splits_typed_words_once_and_answer_rule_follows_the_turn(packa
 @pytest.mark.parametrize("package", PACKAGES)
 def test_choice_form_is_hidden_when_nothing_is_left_to_ask(package, tmp_path):
     import json
+
     from streamlit.testing.v1 import AppTest
 
     result = screen_result("몸체?", [], {})
-    result["rule_path"]["questions"] = []
-    result["rule_path"]["chapters"][0]["status"] = "confirmed"
+    result["classification"]["questions"] = []
     script = tmp_path / "app.py"
     script.write_text(APP.format(package=package, result=json.dumps(result, ensure_ascii=False)), encoding="utf-8")
     app = AppTest.from_file(str(script), default_timeout=30).run()
@@ -989,15 +980,15 @@ def test_followup_input_and_sidebar_hide_when_navigation_is_off(package, tmp_pat
     assert not app.chat_input and not app.sidebar.markdown and not app.sidebar.button
 
 
-# ==============================================================
-# (화면 검사 의견 반영, 네 패키지) 더 좁히려면 답해 주세요 칸
-#   처음엔 아무것도 안 고름, 류는 한 질문에 하나만, 사실 질문마다 번호·직접 입력, 잘 모르겠음도 답으로 셈
-# ==============================================================
 def two_chapter_result(question: str) -> dict:
     result = screen_result(question, [], {})
     result["rule_path"]["chapters"] = [
         {"chapter": "19", "name": "곡물 조제품", "section": 4, "reason": "", "status": "kept", "note_quote": "", "moved_to": ""},
         {"chapter": "21", "name": "각종 조제 식료품", "section": 4, "reason": "", "status": "kept", "note_quote": "", "moved_to": ""}]
+    result["classification"] = stage_case(
+        stage_item("귀리 플레이크", "CHAPTER", candidates=[("19", "곡물 조제품"), ("21", "각종 조제 식료품")]),
+        questions=[fact_question(1, question, ("압착 뒤 가열·조리했다", "1904"), ("가열·조리하지 않았다", "2106")),
+                   fact_question(2, "다른 재료를 섞었나요?", ("설탕을 섞었다", "2106"), ("귀리만 들어 있다", "1104"))])
     return result
 
 
@@ -1014,82 +1005,81 @@ def send_button(app):
     return next(item for item in app.button if item.key and item.key.startswith("rule_choices_send_"))      # 이어서 답변 버튼
 
 
+# ==============================================================
+# 질문 칸은 물품 사실만 묻고, 보기에는 그 답이면 가까운 번호를 참고 후보로만 붙인다
+# ==============================================================
 @pytest.mark.parametrize("package", PACKAGES)
 def test_clear_form_starts_empty_numbers_questions_and_counts_answers(package, tmp_path):
     app = clear_app(tmp_path, screen_result("몸체가 플라스틱인가요?", [], {}), package)
-    tree: bool = package in SCREENS                                                           # 글자 트리 패키지는 보기 글에 이어지는 곳을 붙임
-    chapter: str = "플라스틱(제39류)" if tree else "제39류 「플라스틱」"
-    assert app.radio[0].label == f"질문 1 / 2 · 이 물품이 {chapter}에 해당하나요?" and app.radio[0].value is None
-    assert plain(app.radio[0].options) == (["예", "아니요 → 다른 류를 다시 찾아요", "잘 모르겠음 → 확인할 자료를 알려 드려요"] if tree
-                                    else ["예", "아니요", "잘 모르겠음"])
-    assert app.radio[1].label == "질문 2 / 2 · 몸체가 플라스틱인가요?" and app.radio[1].value is None              # 미리 선택 없음
-    assert plain(app.radio[1].options) == (["예", "아니요", "직접 입력 (아래 칸에 써 주세요)", "잘 모르겠음 → 확인할 자료를 알려 드려요"] if tree
-                                    else ["예", "아니요", "직접 입력", "잘 모르겠음"])
-    assert send_button(app).disabled and send_button(app).label == "답한 질문이 없어요"                           # 하나도 안 고르면 꺼짐
-    assert len(app.text_input) == 1 and app.text_input[0].value == ""                                         # 직접 입력 칸은 처음부터 보임(비어 있음)
-    assert app.text_area[0].label == "그 밖에 알려 줄 사실이나 궁금한 점 (선택)"                                     # 칸 맨 아래 자유 칸
-    app.radio[1].set_value("예").run()
+    assert [item.label for item in app.radio] == ["질문 1 / 1 · 몸체가 플라스틱인가요?"] and app.radio[0].value is None
+    assert plain(app.radio[0].options) == ["예 사실 → 주방용품 3924.□□-□□□□ 쪽 후보", "아니요 사실 → 그 밖의 제품 3926.□□-□□□□ 쪽 후보",
+                                           "직접 입력 (아래 칸에 써 주세요)", "잘 모르겠음 → 확인할 자료를 알려 드려요"]
+    assert any("번호가 정해지는 것은 아니에요" in item.value for item in app.caption)
+    assert send_button(app).disabled and send_button(app).label == "답한 질문이 없어요"
+    assert len(app.text_input) == 1 and app.text_input[0].value == ""
+    assert app.text_area[0].label == "그 밖에 알려 줄 사실이나 궁금한 점 (선택)"
+    app.radio[0].set_value("0").run()
     assert send_button(app).label == "답 1개로 이어서 답변" and not send_button(app).disabled
     send_button(app).click().run()
-    assert app.session_state["sent"]["facts"] == ["예 사실"] and app.session_state["note"] == "고른 답: 예 사실"
-    app.session_state["result"] = screen_result("뚜껑이 실리콘인가요?", ["예 사실"], {"facts": ["예 사실"]}, "실리콘 사실", "실리콘 아님")
-    app.run()                                                                                                # 결과가 바뀌면 앞에서 고른 값이 옮겨 붙지 않음
-    assert app.radio[1].label.endswith("뚜껑이 실리콘인가요?") and app.radio[1].value is None
-
-
-@pytest.mark.parametrize("package", PACKAGES)
-def test_clear_form_asks_one_chapter_question_with_both_and_unknown(package, tmp_path):
-    app = clear_app(tmp_path, two_chapter_result("압착 귀리 플레이크가 가공됐나요?"), package)
-    assert app.radio[0].label == "질문 1 / 2 · 이 물품은 어느 류에 더 가까운가요? (하나만 고르세요)"
-    assert plain(app.radio[0].options) == (["곡물 조제품(제19류)", "각종 조제 식료품(제21류)", "둘 다 해당될 것 같음 → 어느 쪽이 주된지 따져 봐요",
-                                     "잘 모르겠음 → 확인할 자료를 알려 드려요"] if package in SCREENS
-                                    else ["제19류 「곡물 조제품」", "제21류 「각종 조제 식료품」", "둘 다 해당될 것 같음", "잘 모르겠음"])
-    app.radio[0].set_value("제21류 「각종 조제 식료품」").run()
-    send_button(app).click().run()
-    assert app.session_state["sent"]["confirmed_chapters"] == ["21"] and app.session_state["sent"]["rejected_chapters"] == []
-    assert app.session_state["note"] == "고른 답: 제21류에 더 가까움"
-
-    app = clear_app(tmp_path, two_chapter_result("압착 귀리 플레이크가 가공됐나요?"), package)
-    app.radio[0].set_value("둘 다 해당될 것 같음").run()
-    send_button(app).click().run()
     sent = app.session_state["sent"]
-    assert sent["confirmed_chapters"] == [] and sent["facts"] == ["이 물품은 제19류·제21류 설명에 모두 맞아 보인다"]  # 통칙 3으로 따지도록 사실로 넘김
+    assert sent["facts"] == ["예 사실"] and sent["confirmed_chapters"] == []                                    # 번호가 아니라 물품 사실만 쌓임
+    assert app.session_state["note"] == "고른 답: 몸체가 플라스틱인가요? → 예 사실"
+    app.session_state["result"] = screen_result("뚜껑이 실리콘인가요?", ["예 사실"], {"facts": ["예 사실"]}, "실리콘 사실", "실리콘 아님")
+    app.run()
+    assert app.radio[0].label.endswith("뚜껑이 실리콘인가요?") and app.radio[0].value is None
+
+
+# ==============================================================
+# 류가 둘로 갈려도 어느 류인지 묻지 않고 물품 사실만 묻는다
+# ==============================================================
+@pytest.mark.parametrize("package", PACKAGES)
+def test_clear_form_never_asks_the_user_to_pick_a_number(package, tmp_path):
+    app = clear_app(tmp_path, two_chapter_result("압착한 뒤 조리했나요?"), package)
+    assert [item.label for item in app.radio] == ["질문 1 / 2 · 압착한 뒤 조리했나요?", "질문 2 / 2 · 다른 재료를 섞었나요?"]
+    assert all(option.split(" → ")[0] in ("압착 뒤 가열·조리했다", "가열·조리하지 않았다", "설탕을 섞었다", "귀리만 들어 있다", "직접 입력 (아래 칸에 써 주세요)", "잘 모르겠음")
+               for item in app.radio for option in item.options)
+    app.radio[1].set_value("0").run()
+    send_button(app).click().run()
+    assert app.session_state["sent"]["facts"] == ["설탕을 섞었다"] and app.session_state["sent"]["confirmed_chapters"] == []
 
 
 @pytest.mark.parametrize("package", PACKAGES)
 def test_clear_form_opens_direct_input_under_its_question(package, tmp_path):
     app = clear_app(tmp_path, screen_result("겉감이 편물인가요?", [], {}), package)
-    app.radio[1].set_value("직접 입력").run()
+    app.radio[0].set_value("직접 입력").run()
     assert len(app.text_input) == 1 and send_button(app).disabled                                           # 보기만 고르고 아직 안 씀
     app = clear_app(tmp_path, screen_result("겉감이 편물인가요?", [], {}), package)
     app.text_input[0].input("겉감만 편물").run()                                                              # 보기를 안 골라도 칸에 쓰면
-    assert app.radio[1].value == "직접 입력"                                                                  # 직접 입력이 저절로 골라짐
+    assert app.radio[0].value == "직접 입력"                                                                  # 직접 입력이 저절로 골라짐
     assert send_button(app).label == "답 1개로 이어서 답변"
     send_button(app).click().run()
     assert app.session_state["sent"]["said"] == "(겉감이 편물인가요?) 겉감만 편물"
     assert app.session_state["note"] == "고른 답: 겉감이 편물인가요? → 겉감만 편물"
 
 
+# ==============================================================
+# 모름은 번호를 지우지 않고 '모른다고 한 사실'로만 넘긴다
+# ==============================================================
 @pytest.mark.parametrize("package", PACKAGES)
 def test_clear_form_sends_unknowns_as_this_turn_without_facts(package, tmp_path):
-    app = clear_app(tmp_path, two_chapter_result("압착 귀리 플레이크가 가공됐나요?"), package)
+    app = clear_app(tmp_path, two_chapter_result("압착한 뒤 조리했나요?"), package)
     app.radio[0].set_value("잘 모르겠음").run()
     app.radio[1].set_value("잘 모르겠음").run()
-    assert send_button(app).label == "답 2개(모름 2개 포함)로 이어서 답변"                                         # 모름도 답으로 셈
+    assert send_button(app).label == "답 2개(모름 2개 포함)로 이어서 답변"
     send_button(app).click().run()
     sent = app.session_state["sent"]
-    assert sent["facts"] == [] and sent["confirmed_chapters"] == [] and not any("새로 고른 답이 없어" in item.value for item in app.info)
-    assert sent["turn_unknowns"] == ["이 물품이 제19류 「곡물 조제품」·제21류 「각종 조제 식료품」 중 어느 류에 더 가까운지",
-                                     "압착 귀리 플레이크가 가공됐나요?"]
+    assert sent["facts"] == [] and sent["rejected_chapters"] == [] and not any("새로 고른 답이 없어" in item.value for item in app.info)
+    assert sent["turn_unknowns"] == ["압착한 뒤 조리했나요?", "다른 재료를 섞었나요?"]
+    assert [row["headings"] for row in sent["unknown_facts"]] == [["1904", "2106"], ["2106", "1104"]]        # 남은 번호를 함께 기억
     nav = module(package, "trade_rule_navigation_service")
     question = nav.question_with_facts("귀리 플레이크?", nav.tidy_choices(sent))
-    assert "[이번 차례]" in question and "- 사용자가 모른다고 한 것: 압착 귀리 플레이크가 가공됐나요?" in question  # 기존 이번 차례 경로를 그대로 씀
+    assert "[이번 차례]" in question and "- 사용자가 모른다고 한 것: 압착한 뒤 조리했나요?" in question                             # 기존 이번 차례 경로를 그대로 씀
 
 
 @pytest.mark.parametrize("package", PACKAGES)
 def test_typed_words_keep_unknowns_chosen_on_screen(package, monkeypatch):
     nav = module(package, "trade_rule_navigation_service")
-    monkeypatch.setattr(nav, "split_said", lambda client, said: {"facts": ["새 사실"], "questions": [], "unknowns": ["무게"]})
+    monkeypatch.setattr(nav, "split_said", lambda client, said, facts, unknowns: {"facts": ["새 사실"], "questions": [], "unknowns": ["무게"]})
     merged = nav.with_said(None, {"facts": [], "said": "(질문) 답", "turn_unknowns": ["재질"]})
     assert merged["turn_unknowns"] == ["재질", "무게"] and merged["facts"] == ["새 사실"]                           # 화면의 모름과 입력창 모름을 함께
 
@@ -1157,23 +1147,24 @@ def test_all_unknown_answer_shows_documents_under_the_conclusion(package, tmp_pa
 
 @pytest.mark.parametrize("package", PACKAGES)
 def test_free_box_alone_sends_said_and_bubble_lists_each_answer(package, tmp_path):
-    app = clear_app(tmp_path, two_chapter_result("압착 귀리 플레이크가 가공됐나요?"), package)
+    app = clear_app(tmp_path, two_chapter_result("압착한 뒤 조리했나요?"), package)
     app.text_area[0].input("설탕을 10% 넣었어요. 사전심사는 오래 걸리나요?").run()
     assert send_button(app).label == "덧붙인 말로 이어서 답변" and not send_button(app).disabled                  # 자유 칸만 써도 보냄
-    app.radio[0].set_value("제21류 「각종 조제 식료품」").run()
-    app.radio[1].set_value("잘 모르겠음").run()
+    app.radio[1].set_value("0").run()
+    app.radio[0].set_value("잘 모르겠음").run()
     assert send_button(app).label == "답 2개(모름 1개 포함) + 덧붙인 말로 이어서 답변"
     send_button(app).click().run()
     sent = app.session_state["sent"]
-    assert sent["said"] == "설탕을 10% 넣었어요. 사전심사는 오래 걸리나요?" and sent["confirmed_chapters"] == ["21"]
-    assert sent["turn_unknowns"] == ["압착 귀리 플레이크가 가공됐나요?"]
+    assert sent["said"] == "설탕을 10% 넣었어요. 사전심사는 오래 걸리나요?" and sent["facts"] == ["설탕을 섞었다"]
+    assert sent["turn_unknowns"] == ["압착한 뒤 조리했나요?"]
     view = importlib.import_module(f"{BASE}.{package}.view.result_view")
-    assert [row["answer"] for row in app.session_state["answers"]] == ["제21류 「각종 조제 식료품」", "잘 모르겠음", "덧붙인 말"]  # 말풍선 답 줄(류는 짧은 이름)
-    assert app.session_state["note"] == "고른 답: 제21류에 더 가까움 · 모름: 압착 귀리 플레이크가 가공됐나요? · 덧붙인 말: 설탕을 10% 넣었어요. 사전심사는 오래 걸리나요?"
+    assert [row["answer"] for row in app.session_state["answers"]] == ["잘 모르겠음", "설탕을 섞었다", "덧붙인 말"]
+    assert app.session_state["note"] == ("고른 답: 압착한 뒤 조리했나요? → 잘 모르겠음 · 다른 재료를 섞었나요? → 설탕을 섞었다"
+                                         " · 직접 입력 → 설탕을 10% 넣었어요. 사전심사는 오래 걸리나요?")
     assert [line.split("\n")[-1].split("[")[0] for line in map(view.answer_line, [
-        {"answer": "제21류 「각종 조제 식료품」", "color": "violet", "question": "어느 류에 더 가까운가요?"},
+        {"answer": "설탕을 섞었다", "color": "green", "question": "다른 재료를 섞었나요?"},
         view.answer_row("잘 모르겠음", "압착 귀리 플레이크가 가공됐나요?"),
-        view.answer_row("덧붙인 말", "", "설탕을 10% 넣었어요.")])] == [":violet-badge", ":gray-badge", ":blue-badge"]
+        view.answer_row("덧붙인 말", "", "설탕을 10% 넣었어요.")])] == [":green-badge", ":gray-badge", ":blue-badge"]
 
 
 BUBBLE_APP = '''
@@ -1249,22 +1240,7 @@ def test_grade_line_keeps_each_candidate_grade(package, tmp_path):
     script.write_text(MIXED_GRADE_APP.format(package=package), encoding="utf-8")
     app = AppTest.from_file(str(script), default_timeout=30).run()
     line = app.markdown[0].value
-    assert "8715.00 :blue-badge[고시 유사]" in line and "9503.00 :gray-badge[관세율표 기준]" in line
-
-
-# ==============================================================
-# (PC 시험 반영) 답마다 이어지는 호 후보와 답 조합 요약, 이미 답한 사실을 말만 바꿔 다시 묻지 않기
-# ==============================================================
-def split_result() -> dict:
-    result = screen_result("이 기기는 통신망으로 송수신하나요?", [], {})
-    path = result["rule_path"]
-    path["chapters"] = []
-    path["headings"] = [{"heading": "8517", "name": "전화기(셀룰러 통신망용)와 음성ㆍ영상 송수신 기기", "chapter": "85"},
-                        {"heading": "8521", "name": "영상기록용이나 재생용 기기(비디오튜너를 결합한 것인지에 상관없다)", "chapter": "85"}]
-    path["questions"] = [dict(path["questions"][0], yes_heading="8517", no_heading="8521"),
-                         {"id": "Q2", "question": "동영상을 기록하나요?", "yes_fact": "동영상을 기록한다", "no_fact": "동영상을 기록하지 않는다",
-                          "yes_heading": "8521", "no_heading": ""}]
-    return result
+    assert "8715.00-□□□□ :blue-badge[고시 유사]" in line and "9503.00-□□□□ :gray-badge[관세율표 기준]" in line
 
 
 @pytest.mark.parametrize("package", PACKAGES)
@@ -1279,58 +1255,56 @@ def test_reworded_answered_question_is_not_asked_again(package):
         nav.QuestionPick(question="주로 통신용으로 쓰나요?", yes_fact="주된 기능은 통신이다", no_fact="주된 기능은 영상 재생이다",
                          yes_heading="8517", no_heading="8521")])
     navigator = nav.RuleNavigator.__new__(nav.RuleNavigator)
+    navigator.headings = [{"hs_code": code} for code in ("851713", "852190")]
     kept = navigator.pick_questions(step, [{"heading": "8517"}, {"heading": "8521"}], facts)
     assert [row["question"] for row in kept] == ["주로 통신용으로 쓰나요?"]                                  # 말만 바꾼 재질문은 빠지고 주된 기능 질문만
-    assert "주된 기능(본질적 특성)" in nav.STEP_PROMPT
+    assert "주로 어떤 기능으로 쓰는지 묻는 질문" in nav.STEP_PROMPT and "본질적 특성이 무엇인지도 사용자에게 묻지 마세요" in nav.STEP_PROMPT
 
 
-# ==============================================================
-# (simple_project_graph 먼저) 글자 트리: 보기마다 "→ 이름(번호) 쪽 후보", 답한 뒤 말풍선에 같은 가지, 결론 번호는 이름(번호)
-# ==============================================================
 def tree_result() -> dict:
-    result = split_result()
-    result["hs_candidates"] = [{"component": "기기", "hs6": "852190", "name": "영상기록용이나 재생용 기기 > 기타", "basis": "", "reason": ""}]
+    result = screen_result("이 기기는 통신망으로 송수신하나요?", [], {})
+    names = [("8517", "전화기(셀룰러 통신망용)와 음성ㆍ영상 송수신 기기"), ("8521", "영상기록용이나 재생용 기기(비디오튜너를 결합한 것인지에 상관없다)")]
+    result["classification"] = stage_case(
+        stage_item("기기", "HEADING", codes=[("85", "전기기기")], candidates=names),
+        questions=[fact_question(1, "이 기기는 통신망으로 송수신하나요?", ("통신망으로 송수신한다", "8517"), ("저장한 영상만 재생한다", "8521")),
+                   fact_question(2, "동영상을 기록하나요?", ("동영상을 기록한다", "8521"), ("동영상을 기록하지 않는다", ""))])
     return result
 
 
+# ==============================================================
+# 보기 글은 '물품 사실 → 이름 번호 쪽 후보'이고, 번호는 현재 단계 자릿수까지만 보인다. 답한 뒤 말풍선에 같은 가지가 남는다
+# ==============================================================
 @pytest.mark.parametrize("project", SCREENS)
 def test_text_tree_shows_where_each_answer_leads(project, tmp_path):
     view = importlib.import_module(f"{BASE}.{project}.view.result_view")
     result = tree_result()
-    path = result["rule_path"]
-    targets = view.target_names(result, path)
-    assert targets == {"8517": "전화기(제8517호)", "8521": "영상기록용이나 재생용 기기(8521.90)"}                             # 6자리 후보가 하나면 그 번호, 없으면 호
+    first, second = result["classification"]["questions"]
     assert view.short_name("자동자료처리기계와 그 단위기기, 자기식 > 휴대용 자동자료처리기계(중량이 10킬로그램 이하)") == "휴대용 자동자료처리기계"
-    tag: str = " [관세율표]" if project in SCREENS else ""                                          # (simple_project) 고시 없는 후보 표시
-    assert view.fact_labels(path["questions"][0], targets) == {
-        "예": f"예 → 전화기(제8517호) 쪽 후보{tag}", "아니요": f"아니요 → 영상기록용이나 재생용 기기(8521.90) 쪽 후보{tag}",
+    assert view.fact_labels(result, first) == {
+        "0": "통신망으로 송수신한다 → 전화기 8517.□□-□□□□ 쪽 후보 [관세율표]", "1": "저장한 영상만 재생한다 → 영상기록용이나 재생용 기기 8521.□□-□□□□ 쪽 후보 [관세율표]",
         "직접 입력": "직접 입력 (아래 칸에 써 주세요)", "잘 모르겠음": "잘 모르겠음 → 확인할 자료를 알려 드려요"}
-    assert view.combination_lines(path, 1, targets) == ["- 전화기(제8517호) 쪽 후보: 질문 1 예",
-                                                        "- 영상기록용이나 재생용 기기(8521.90) 쪽 후보: 질문 1 아니요 · 질문 2 예"]
-    assert view.combination_lines(dict(path, questions=path["questions"][:1]), 1, targets) == []             # 갈리는 질문이 하나면 보기 글로 충분
+    assert view.fact_labels(result, second)["1"] == "동영상을 기록하지 않는다"                                          # 가리키는 번호가 없으면 사실만
     assert view.name_first("후보는 8471.30(휴대용 자동자료처리기계)입니다. 1904.20(곡물 플레이크(볶지 않은 것))") == \
-        "후보는 휴대용 자동자료처리기계(8471.30)입니다. 1904.20(곡물 플레이크(볶지 않은 것))"                                            # 괄호가 겹친 것은 그대로
-
+        "후보는 휴대용 자동자료처리기계(8471.30)입니다. 1904.20(곡물 플레이크(볶지 않은 것))"
     app = clear_app(tmp_path, result, project)
-    assert plain(app.radio[0].options) == ["예 → 전화기(제8517호) 쪽 후보", "아니요 → 영상기록용이나 재생용 기기(8521.90) 쪽 후보",
-                                    "직접 입력 (아래 칸에 써 주세요)", "잘 모르겠음 → 확인할 자료를 알려 드려요"]
-    if project in SCREENS:                                                                          # 이어지는 후보 이름(번호)은 색·굵게
-        assert app.radio[0].options[0] == "예 → :blue[**전화기(제8517호)**] 쪽 후보 :gray[**\\[관세율표\\]**]"
-        assert view.short_name("음성 녹음용이나 재생용 기기 > 자기식ㆍ광학식이나 그 밖의 반도체 매체를 이용하는 기기") == \
-            "자기식·광학식이나 그 밖의 반도체 매체를 이용하는 기기"                                                         # 긴 이름도 줄이지 않음
-    assert "제8521호 영상기록용이나 재생용 기기" in app.radio[0].help                                                      # 긴 이름 전체는 ? 표시에
-    assert not app.get("graphviz_chart")                                                                     # 그림은 뺌
-    assert any("st-key-choice_tree" in item.value for item in app.markdown)                                  # 가지 선 CSS
-    app.radio[0].set_value("아니요").run()
+    assert app.radio[0].options[0] == "통신망으로 송수신한다 → :blue[**전화기 8517.□□-□□□□**] 쪽 후보 :gray[**\\[관세율표\\]**]"
+    assert view.short_name("음성 녹음용이나 재생용 기기 > 자기식ㆍ광학식이나 그 밖의 반도체 매체를 이용하는 기기") == \
+        "자기식·광학식이나 그 밖의 반도체 매체를 이용하는 기기"
+    assert "8521.□□-□□□□ 영상기록용이나 재생용 기기" in app.radio[0].help
+    assert not app.get("graphviz_chart")
+    assert any("st-key-choice_tree" in item.value for item in app.markdown)
+    app.radio[0].set_value("1").run()
     send_button(app).click().run()
-    row = app.session_state["answers"][0]                                                                    # 말풍선에 남길 답 줄
-    assert row["picked"] == f"아니요 → 영상기록용이나 재생용 기기(8521.90) 쪽 후보{tag}" and len(row["options"]) == 4 and row["color"] == "red"
+    row = app.session_state["answers"][0]
+    assert row["picked"] == "저장한 영상만 재생한다 → 영상기록용이나 재생용 기기 8521.□□-□□□□ 쪽 후보 [관세율표]" and len(row["options"]) == 4
+    assert row["answer"] == "저장한 영상만 재생한다"
 
 
 # (simple_project, 2026-12-22 사용자 결정) 후보마다 근거 출처 한 줄: 관세청 품목분류 고시면 초록(고시 번호·연번·물품), 아니면 관세율표 규정 회색.
 # 질문 칸 보기에는 고시가 있는 후보 뒤에 초록 [관세청 품목분류 고시], 없으면 회색 [관세율표]. 고시 값은 검색된 사례 문서에서만 가져온다
-def test_candidate_basis_line_and_notice_tag():
-    view = importlib.import_module(f"{BASE}.simple_project.view.result_view")
+@pytest.mark.parametrize("project", SCREENS)
+def test_candidate_basis_line_and_notice_tag(project):
+    view = importlib.import_module(f"{BASE}.{project}.view.result_view")
     case = {"kind": "case", "id": "CASE:57", "text": "품목분류 변경고시 연번 57: 볼 스플라인\n고시 품목분류2과-123 · 공표일 2026-09-14",
             "decision": {"entry_no": 57, "item_name": "볼 스플라인", "status": "유효", "decided_hs6": ["848210"]}}
     gone = {"kind": "case", "id": "CASE:58", "text": "", "decision": {"entry_no": 58, "item_name": "축", "status": "삭제", "decided_hs6": ["848310"]}}
@@ -1338,16 +1312,18 @@ def test_candidate_basis_line_and_notice_tag():
               "hs_candidates": [{"component": "기기", "hs6": "848210", "name": "볼베어링", "entries": [57], "grade": "B", "basis": "", "reason": ""},
                                 {"component": "기기", "hs6": "848310", "name": "전동축", "entries": [], "grade": "C", "basis": "", "reason": ""}]}
     notice, schedule = (view.basis_line(result, item) for item in result["hs_candidates"])
-    assert notice.startswith(":green[8482.10 근거\\: 관세청 품목분류 고시 연번 57 ") and "품목분류2과-123" in notice and "비슷한 물품" in notice
-    assert schedule == ":gray[8483.10 근거: 관세율표 제8483호 규정 \\(관세청 품목분류 고시 없음\\)]"                              # 삭제된 고시는 근거로 치지 않음
+    assert notice.startswith(":green[8482.10-□□□□ 근거\\: 관세청 품목분류 고시 연번 57 ") and "품목분류2과-123" in notice and "비슷한 물품" in notice
+    assert schedule == ":gray[8483.10-□□□□ 근거: 관세율표 제8483호 규정 \\(관세청 품목분류 고시 없음\\)]"                              # 삭제된 고시는 근거로 치지 않음
     case["decision"]["ref_no"] = "품목분류1과-9"                                                                 # 새 결과는 고시 번호를 따로 받음
     assert "품목분류1과-9" in view.basis_line(result, result["hs_candidates"][0] | {"grade": "A"}) and \
         "같은 물품" in view.basis_line(result, result["hs_candidates"][0] | {"grade": "A"})
-    path = {"headings": [{"heading": "8482", "name": "구름베어링", "chapter": "84"}, {"heading": "8483", "name": "전동축", "chapter": "84"}]}
-    labels = view.fact_labels({"yes_heading": "8482", "no_heading": "8483"}, view.target_names(result, path), view.backed_headings(result, path))
-    assert labels["예"] == "예 → 볼베어링(8482.10) 쪽 후보 [관세청 품목분류 고시]" and labels["아니요"] == "아니요 → 전동축(8483.10) 쪽 후보 [관세율표]"
-    assert view.lead_label(labels["예"]) == "예 → :blue[**볼베어링(8482.10)**] 쪽 후보 :green[**\\[관세청 품목분류 고시\\]**]"
-    assert view.lead_label(labels["아니요"]) == "아니요 → :blue[**전동축(8483.10)**] 쪽 후보 :gray[**\\[관세율표\\]**]"
+    result["classification"] = stage_case(stage_item("기기", "HEADING", codes=[("84", "기계류")], candidates=[("8482", "구름베어링"), ("8483", "전동축")]))
+    question = fact_question(1, "볼이 들어 있나요?", ("볼이 들어 있다", "8482"), ("볼이 없다", "8483"))
+    labels = view.fact_labels(result, question)
+    assert labels["0"] == "볼이 들어 있다 → 구름베어링 8482.□□-□□□□ 쪽 후보 [관세청 품목분류 고시]"
+    assert labels["1"] == "볼이 없다 → 전동축 8483.□□-□□□□ 쪽 후보 [관세율표]"
+    assert view.lead_label(labels["0"]) == "볼이 들어 있다 → :blue[**구름베어링 8482.□□-□□□□**] 쪽 후보 :green[**\\[관세청 품목분류 고시\\]**]"
+    assert view.lead_label(labels["1"]).endswith(":gray[**\\[관세율표\\]**]")
 
 
 @pytest.mark.parametrize("project", SCREENS)
@@ -1371,18 +1347,13 @@ def test_answer_bubble_keeps_the_branch_with_picked_line(project):
 @pytest.mark.parametrize("project", SCREENS)
 def test_settled_chapter_is_not_asked_again(project):
     service = module(project, "trade_rule_navigation_service")
-    rows = [{"chapter": code, "name": "", "section": 16, "reason": "", "status": "kept", "note_quote": "", "moved_to": ""} for code in ("84", "85")]
     headings = [{"heading": "8471", "chapter": "84"}, {"heading": "8521", "chapter": "85"}]
-    path = {"chapters": rows, "headings": headings, "questions": [], "answered_facts": []}
-    assert [row["chapter"] for row in service.chapter_checks(path)] == ["84", "85"]                          # 처음엔 류를 물음
-    assert service.chapter_checks(path | {"settled_chapters": ["84", "85"]}) == []                           # 답한 사실이 이미 가른 류
-    assert service.chapter_checks(path | {"answered_facts": ["주된 기능은 전자사전"], "headings": headings[:1]}) == []  # 호가 한 류에만 남음
-    assert [row["chapter"] for row in service.chapter_checks(path | {"headings": headings[:1]})] == ["84"]   # 호가 없는 류는 묻지 않음
 
     step = service.RuleStep(notes=[], headings=[], questions=[
         service.QuestionPick(question="주로 전자사전으로 쓰나요?", yes_fact="주된 기능은 전자사전이다", no_fact="주된 기능은 영상 재생이다",
                              yes_heading="8471", no_heading="8521")])
     navigator = service.RuleNavigator.__new__(service.RuleNavigator)
+    navigator.headings = [{"hs_code": code} for code in ("847130", "852190")]
     settled: list[str] = []
     assert navigator.pick_questions(step, headings, ["주된 기능은 전자사전이다"], settled) == [] and settled == ["84", "85"]
 
@@ -1402,17 +1373,19 @@ def test_withheld_answer_still_shows_where_it_narrowed_and_next_step(project, tm
         "verification": {"verdict": "unsupported", "problems": ["근거에 없는 HS 번호가 있습니다: 8521.90"], "source": "code"},
         "hs_candidates": [{"component": "기기", "hs6": "851981", "name": "음성 녹음용이나 재생용 기기 > 반도체 매체를 이용하는 기기",
                            "basis": "", "reason": ""}]}
-    result["rule_path"]["questions"] = []
+    result["classification"] = stage_case(stage_item("기기", "NATIONAL", "HELD", [("85", "전기기기"), ("8519", "음성 기기"), ("851981", "반도체 매체를 이용하는 기기")],
+                                                     hold_reason="VERIFY_FAILED", hold_text="답변 검증을 통과하지 못했어요."))
     script = tmp_path / "withheld.py"
     script.write_text(RESULT_APP.format(package=project, result=json.dumps(result, ensure_ascii=False)), encoding="utf-8")
     app = AppTest.from_file(str(script), default_timeout=30).run()
-    conclusion = [item.body for item in app.info if "관세율표 기준으로 좁힌 후보는" in item.body]
-    assert conclusion and "반도체 매체를 이용하는 기기(8519.81)예요." in conclusion[0] and "사전심사를 신청" in conclusion[0]   # 결론은 후보와 사전심사 안내만
+    conclusion = [item.body for item in app.info if "관세율표 기준으로 지금까지 좁힌 번호는" in item.body]
+    assert conclusion and "반도체 매체를 이용하는 기기(8519.81-□□□□)예요." in conclusion[0] and "사전심사를 신청" in conclusion[0]   # 결론은 후보와 사전심사 안내만
     assert not any("WITHHELD" in item.body or "근거에 없는 주장" in item.body for item in app.warning)                     # 내부 용어 노란 띠 없음
     assert [item.label for item in app.expander] .count("주의사항") == 1                                                     # 걸린 점은 접힌 주의사항 칸
     assert any("근거에 없는 HS 번호가 있습니다: 8521.90" in item.value for item in app.markdown)                          # 걸린 점
     assert any(item.label == "같은 답으로 설명 다시 받기" for item in app.button)
     assert not any("이 결과는 후보이며 확정 분류가 아닙니다" in item.value for item in app.caption)                         # 사전심사 안내는 한 번만
+    assert any("판단 보류" in item.value for item in app.markdown) and not any("최종 제안:" in item.value for item in app.markdown)
 
 
 @pytest.mark.parametrize("project", PROJECTS)
@@ -1442,7 +1415,7 @@ def test_conclusion_rule_leads_with_candidate_and_ends_with_advance_ruling(proje
     for text, shown in (("후보는 음성 녹음·재생 기기(8519.81)입니다. 확정하려면 관세청 품목분류 사전심사를 신청해 관세청 판단을 받으세요. [RULE:1]", 0),
                         ("후보는 음성 녹음·재생 기기(8519.81)입니다. [RULE:1]", 1)):
         result = answered_result(text, [])
-        result["rule_path"]["questions"] = []
+        result["classification"]["questions"] = []
         script = tmp_path / "ruling.py"
         script.write_text(RESULT_APP.format(package=project, result=json.dumps(result, ensure_ascii=False)), encoding="utf-8")
         app = AppTest.from_file(str(script), default_timeout=30).run()
@@ -1460,7 +1433,7 @@ def kor_rate(code: str, value: str) -> dict:
 
 def rated_result() -> dict:
     result = answered_result("관세율표 규정으로 좁힌 후보는 음성 녹음·재생 기기(8519.81)입니다. [RULE:1]", [])
-    result["rule_path"]["questions"] = []
+    del result["classification"]                                                                             # 번호를 직접 물었거나 규정 단계를 끈 결과
     result["reference"] = {"mode": "AS_OF", "requested_date": "20261218", "evaluated_date": "20261218"}
     result["hs_candidates"] = [{"component": "기기", "hs6": "851981", "name": "음성 녹음용이나 재생용 기기 > 반도체 매체를 이용하는 기기",
                                 "basis": "", "reason": ""}, {"component": "기기", "hs6": "852713", "name": "라디오 > 그 밖의 기기",
@@ -1478,7 +1451,7 @@ def test_conclusion_rates_one_line_per_national_code():
     result["documents"][0]["rates"] = [dict(kor_rate(kind, f"종가 {value}"), national_code=code)
                                        for code, basic, wto in codes for kind, value in (("A", basic), ("C", wto))]
     assert view.conclusion_rate_line(result) == ("관세율(한국 수입 기준, 조회일 2026-12-18)\n"
-                                                 "- 반도체 매체를 이용하는 기기(8519.81): 10자리 번호마다 달라요\n"
+                                                 "- 반도체 매체를 이용하는 기기(8519.81-□□□□): 10자리 번호마다 달라요\n"
                                                  "    - 8519.81-1000: 기본세율 3% · WTO협정세율 5%\n"
                                                  "    - 8519.81-9010: 기본세율 8% · WTO협정세율 13%\n"
                                                  "    - 8519.81-9090: 기본세율 8% · WTO협정세율 13%\n\n"
@@ -1486,26 +1459,18 @@ def test_conclusion_rates_one_line_per_national_code():
     assert view.wto_higher(result["documents"][0]["rates"]) and not view.wto_higher(rated_result()["documents"][0]["rates"])
     result["national_codes"] = {"851981": [{"code": code, "name": name} for code, name in
                                            (("8519811000", "음성 기록용"), ("8519819010", "디지털 기기"), ("8519819090", "기타"))]}
-    assert view.conclusion_rate_line(result).split("\n")[1] == "- 반도체 매체를 이용하는 기기(8519.81-□□□□ · 세번 3개): 10자리 번호마다 달라요"
+    assert view.conclusion_rate_line(result).split("\n")[1] == "- 반도체 매체를 이용하는 기기(8519.81-□□□□): 10자리 번호마다 달라요"
 
 
-def test_six_digit_candidates_show_blank_last_four():
-    view = importlib.import_module(f"{BASE}.simple_project.view.result_view")
-    three = [{"code": "8482101000", "name": "볼베어링 > 지름 30mm 이하"}, {"code": "8482102000", "name": "볼베어링 > 그 밖의 것"},
-             {"code": "8482109000", "name": "기타"}]
-    result = {"national_codes": {"848210": three, "848310": [{"code": "8483100000", "name": "전동축"}], "852713": []}}
-    assert view.six_label(result, "848210") == "8482.10-□□□□ · 세번 3개"                                       # 6자리까지만 정해짐
-    assert view.six_label(result, "848310") == "8483.10-0000"                                                  # 세번이 하나면 바로 10자리
-    assert view.six_label(result, "852713") == "8527.13" and view.six_label({}, "852713") == "8527.13"         # 조회 결과가 없으면 6자리
-    assert view.ten_digit_names(result, "848210") == "8482.10-1000 지름 30mm 이하 · 8482.10-2000 볼베어링 · 8482.10-9000 기타"
-    tip = view.ten_digit_tip(result, ["848210", "848310"])
-    assert tip.startswith("8482.10 아래 10자리 3개") and "- 8482.10-2000 볼베어링 > 그 밖의 것" in tip and "8483.10" not in tip
-    path = {"headings": [{"heading": "8482", "chapter": "84", "name": "구름베어링"}, {"heading": "8483", "chapter": "84", "name": "전동축"}]}
-    result |= {"hs_candidates": [{"hs6": "848210", "name": "구름베어링 > 볼베어링"}, {"hs6": "848310", "name": "전동축 > 전동축"}],
-               "code_names": {}}
-    assert view.target_names(result, path) == {"8482": "볼베어링(8482.10-□□□□ · 세번 3개)", "8483": "전동축(8483.10-0000)"}
-    assert view.lead_label("예 → 볼베어링(8482.10-□□□□ · 세번 3개) 쪽 후보") == "예 → :blue[**볼베어링(8482.10-□□□□ · 세번 3개)**] 쪽 후보"
-    assert view.question_tip(result, path, ["8482", "8483"]).startswith("제8482호 구름베어링 → 볼베어링(8482.10-□□□□ · 세번 3개)  \n8482.10 아래")
+@pytest.mark.parametrize("project", SCREENS)
+def test_six_digit_candidates_show_blank_last_four(project):
+    view = importlib.import_module(f"{BASE}.{project}.view.result_view")
+    result = {"national_codes": {"848210": [{"code": "8482101000", "name": "지름 30mm 이하"}, {"code": "8482109000", "name": "기타"}],
+                                 "848310": [{"code": "8483100000", "name": "전동축"}]}}
+    assert view.six_label(result, "848210") == "8482.10-□□□□"
+    assert view.six_label(result, "848310") == "8483.10-□□□□"                                                # 세번이 하나뿐이어도 선정하기 전에는 채우지 않음
+    chosen = result | {"classification": stage_case(done_item("베어링", "8482101000", "지름 30mm 이하"))}
+    assert view.six_label(chosen, "848210") == "8482.10-1000"
 
 
 @pytest.mark.parametrize("project", SCREENS)
@@ -1521,12 +1486,10 @@ def test_candidate_table_shows_plain_rates_and_other_kinds(project, tmp_path):
     two = [kor_rate("A", "종가 8%"), dict(kor_rate("A", "종가 6.5%"), national_code="8519812000", national_name="그 밖의 것")]
     if project in SCREENS:                                                                           # 10자리 번호 전체(끝 4자리만 쓰면 -1000 이 세율처럼 읽힘)
         assert view.plain_rate(two, "A") == "8519.81-1000: 8% · 8519.81-2000: 6.5%"
-        assert view.national_names([dict(two[0], national_name="귀리로 만든 것"), two[1]]) == "8519.81-1000 귀리로 만든 것 · 8519.81-2000 그 밖의 것"
         assert view.conclusion_rate_line(result) == ("관세율(한국 수입 기준, 조회일 2026-12-18)\n"
-                                                     "- 반도체 매체를 이용하는 기기(8519.81): 기본세율 8% · WTO협정세율 0%")
+                                                     "- 반도체 매체를 이용하는 기기(8519.81-□□□□): 기본세율 8% · WTO협정세율 0%")
     else:
         assert view.plain_rate(two, "A") == "-1000 8% · -2000 6.5%"                                          # 10자리 세번마다 끝 4자리와 함께
-        assert view.national_names([dict(two[0], national_name="귀리로 만든 것"), two[1]]) == "-1000 귀리로 만든 것 · -2000 그 밖의 것"
         assert view.conclusion_rate_line(result) == ("관세율(한국 수입 기준, 조회일 2026-12-18): 반도체 매체를 이용하는 기기(8519.81) 기본세율 8% · WTO협정세율 0%")
     assert view.other_rate_kinds(rates) == ["한미 FTA 협정세율 · 미국산 물품, 원산지 증명이 있어야 적용", "할당관세 · 기간·물량 한정"]               # 선택 세율·북한산은 뺌
 
@@ -1535,12 +1498,12 @@ def test_candidate_table_shows_plain_rates_and_other_kinds(project, tmp_path):
     app = AppTest.from_file(str(script), default_timeout=30).run()
     frame = app.dataframe[0].value
     assert list(frame["기본세율"]) == ["8%", "확인 필요"] and list(frame["WTO협정세율"]) == ["0%", "확인 필요"]              # 조회 결과가 없는 번호는 확인 필요
-    assert any("8519.81 다른 세율: 한미 FTA 협정세율" in item.value for item in app.caption)
+    assert any("8519.81-□□□□ 다른 세율: 한미 FTA 협정세율" in item.value for item in app.caption)
     assert "기본세율 8% · WTO협정세율 0%" in app.info[0].value                                                       # 결론 카드에 후보 세율 한 줄
-    assert any(item.value.startswith("8519.81 수입 요건: 확인 필요") for item in app.caption)                        # 요건 자료가 없으면 지어내지 않고 확인 필요
+    assert any(item.value.startswith("8519.81-□□□□ 수입 요건: 확인 필요") for item in app.caption)                        # 요건 자료가 없으면 지어내지 않고 확인 필요
 
     plain = answered_result("후보는 음성 녹음·재생 기기(8519.81)입니다. [RULE:1]", []) | {"hs_candidates": rated_result()["hs_candidates"]}
-    plain["rule_path"]["questions"] = []
+    del plain["classification"]
     script.write_text(RESULT_APP.format(package=project, result=json.dumps(plain, ensure_ascii=False)), encoding="utf-8")
     app = AppTest.from_file(str(script), default_timeout=30).run()
     assert "기본세율" not in list(app.dataframe[0].value.columns)                                                # 관세율을 조회하지 않은 질문은 칸 없음
@@ -1578,12 +1541,12 @@ def test_requirement_line_says_found_none_or_unknown(tmp_path, package):
 
     result = rated_result() | {"requirements": {"851981": {"checked": 2, "items": items}, "852713": {"checked": 4, "items": []}}}
     assert view.requirement_lines(result) == [
-        "8519.81 수입 요건: 2개 · 전기용품 및 생활용품 안전관리법 「안전확인신고증명서」(한국제품안전관리원) · 전파법 「적합성평가확인서」(국립전파연구원)",
-        "8527.13 수입 요건: 없음 (DB 기준, 세관장 확인 대상이 아님)"]
+        "8519.81-□□□□ 수입 요건: 2개 · 전기용품 및 생활용품 안전관리법 「안전확인신고증명서」(한국제품안전관리원) · 전파법 「적합성평가확인서」(국립전파연구원)",
+        "8527.13-□□□□ 수입 요건: 없음 (DB 기준, 세관장 확인 대상이 아님)"]
     script = tmp_path / "req.py"
     script.write_text(RESULT_APP.format(package=package, result=json.dumps(result, ensure_ascii=False)), encoding="utf-8")
     app = AppTest.from_file(str(script), default_timeout=30).run()
-    assert any(item.value.startswith("8519.81 수입 요건: 2개") for item in app.caption)
+    assert any(item.value.startswith("8519.81-□□□□ 수입 요건: 2개") for item in app.caption)
 
 
 @pytest.mark.parametrize("package", ["simple_project", "simple_project_graph"])
@@ -1838,7 +1801,7 @@ RADIO_QUESTION = {"id": "Q1", "question": "기기의 주된 기능은 라디오 
 
 
 @pytest.mark.parametrize("project", SCREENS)
-def test_radio_no_answer_keeps_the_sound_heading(project, tmp_path):
+def test_radio_no_answer_keeps_the_sound_heading(project):
     nav = module(project, "trade_rule_navigation_service")
     choices = nav.merged_choices({}, {}, [RADIO_QUESTION], {"Q1": "아니요"})
     assert nav.lead_headings(choices) == ["8519"]
@@ -1848,13 +1811,6 @@ def test_radio_no_answer_keeps_the_sound_heading(project, tmp_path):
     step = nav.RuleStep(notes=[], headings=[nav.HeadingPick(heading="8521", component="휴대용 기기", quote="", reason="")], questions=[])
     picked = navigator.pick_headings([nav.chapter_row("85", "", "kept")], step, nav.lead_headings(choices))
     assert [row["heading"] for row in picked] == ["8519", "8521"]                                            # 모델이 8521 만 골라도 8519 를 남김
-
-    view = importlib.import_module(f"{BASE}.{project}.view.result_view")
-    result = {"rule_path": {"chapters": [], "headings": [{"heading": "8519", "name": "음성 기록용이나 재생용 기기", "chapter": "85"},
-                                                         {"heading": "8521", "name": "영상기록용이나 재생용 기기", "chapter": "85"}],
-                            "questions": [], "lead_headings": ["8519"]},
-              "hs_candidates": [{"component": "휴대용 기기", "hs6": "852190", "name": "영상기록용이나 재생용 기기 > 기타"}]}
-    assert view.missed_leads(result) == "음성 기록용이나 재생용 기기(제8519호)"                                        # 화면 알림 줄에 들어갈 이름(번호)
 
 
 @pytest.mark.parametrize("project", SCREENS)
@@ -1872,7 +1828,7 @@ def test_navigate_puts_back_the_chapter_of_the_picked_answer(project, monkeypatc
     monkeypatch.setattr(navigator, "note_units", lambda chapter: [], raising=False)
     monkeypatch.setattr(navigator, "heading_names", lambda chapter: {}, raising=False)
     choices = nav.merged_choices({}, {}, [OAT_QUESTION], {"Q1": "아니요"})
-    path = navigator.navigate("오트밀?", None, choices)
+    path = navigator.navigate("오트밀?", analysis(project, goods="오트밀", components=["오트밀"]), choices)
     assert seen == {"chapters": ["19", "21"], "leads": ["2106"]}                                             # 모델이 빠뜨린 21류를 다시 넣음
     assert path["lead_headings"] == []                                                                       # 호를 못 고른 실행(모델 응답 없음)은 남길 호가 없음
 
@@ -1899,17 +1855,6 @@ def test_verifier_accepts_fixed_advance_ruling_and_answer_leaves_rates_out(proje
     assert "사용자의 답을 무시하고 앞 후보를 그대로 단정하지 마세요" in answer.RULE_ANSWER_RULE
 
 
-@pytest.mark.parametrize("project", SCREENS)
-def test_missed_lead_heading_is_explained_on_screen(project):
-    view = importlib.import_module(f"{BASE}.{project}.view.result_view")
-    result = rated_result()
-    result["rule_path"]["headings"] = [{"heading": "2106", "name": "따로 분류되지 않은 조제 식료품", "chapter": "21"}]
-    result["rule_path"]["lead_headings"] = ["2106"]
-    assert view.missed_leads(result) == "따로 분류되지 않은 조제 식료품(제2106호)"
-    result["hs_candidates"].append({"component": "기", "hs6": "210690", "name": "기타", "basis": "", "reason": ""})
-    assert view.missed_leads(result) == ""
-
-
 # ==============================================================
 # (simple_project) 6자리 하나로 좁혀졌는데 10자리가 여럿이면 10자리 보기 질문. 고르면 □□□□ 가 채워지고 세율은 그 번호 한 줄
 # ==============================================================
@@ -1929,45 +1874,45 @@ def oatmeal_result() -> dict:
             "reference": {"evaluated_date": "20261218"}}
 
 
-def test_ten_digit_question_lists_every_code_and_fills_the_blank():
-    view = importlib.import_module(f"{BASE}.simple_project.view.result_view")
-    result = oatmeal_result()
-    assert view.single_six(result) == "190420"
-    options = view.national_options(result, "190420")
-    assert list(options) == ["1904209000", "1904201000", view.NATIONAL_UNKNOWN]                                # 고시가 정한 번호는 '기타'여도 맨 앞 (2026-12-23 사용자 결정)
-    assert options["1904209000"] == "기타 (다른 번호의 조건에 해당하지 않는 것) → 1904.20-9000 쪽 · 기본세율 5.4% [관세청 품목분류 고시]"
-    assert options["1904201000"] == "볶지 않은 곡물 플레이크를 주로 한 것 → 1904.20-1000 쪽 · 기본세율 45% [관세율표]"
-    assert view.national_label(options["1904209000"]).endswith("→ :blue[**1904.20-9000**] 쪽 · 기본세율 5.4% :green[**\\[관세청 품목분류 고시\\]**]")
-    assert view.notice_national(result, "190420")[0] == "1904209000"
-    assert view.six_label(result, "190420") == "1904.20-□□□□ · 세번 2개"
-    assert view.conclusion_rate_line(result).split("\n")[1].endswith("10자리 번호마다 달라요")
-
-    picked = result | {"national_picks": {"190420": "1904201000"}}                                            # 1904.20-1000 을 고름
-    assert view.six_label(picked, "190420") == "1904.20-1000"
-    assert view.plain_rate(view.korean_rates(picked, "190420"), "A") == "45%"
-    assert view.conclusion_rate_line(picked) == ("관세율(한국 수입 기준, 조회일 2026-12-18)\n"
+# ==============================================================
+# 세번 단계의 사실 질문: 고시가 정한 번호 먼저, '기타' 는 마지막. 세번을 선정하면 빈칸이 채워지고 세율은 그 번호 한 줄
+# ==============================================================
+@pytest.mark.parametrize("project", SCREENS)
+def test_national_question_orders_options_and_fills_the_blank(project):
+    view = importlib.import_module(f"{BASE}.{project}.view.result_view")
+    codes = [("19", "곡물 조제품"), ("1904", "곡물 조제품"), ("190420", "볶지 않은 곡물 플레이크")]
+    names = [("1904201000", "볶지 않은 곡물 플레이크를 주로 한 것"), ("1904209000", "기타")]
+    question = fact_question(1, "볶지 않은 곡물 플레이크가 가장 많이 들어 있나요?", ("다른 재료가 더 많다", "1904209000"), ("플레이크가 가장 많다", "1904201000"), stage="NATIONAL")
+    asking = oatmeal_result() | {"classification": stage_case(stage_item("오트밀", "NATIONAL", codes=codes, candidates=names), questions=[question])}
+    labels = view.fact_labels(asking | {"documents": asking["documents"][1:]}, question)
+    assert list(labels)[:2] == ["1", "0"]                                                                    # 보기 순서가 바뀌어도 값은 원래 답 순서
+    assert labels["1"] == "플레이크가 가장 많다 → 볶지 않은 곡물 플레이크를 주로 한 것 1904.20-1000 쪽 후보 [관세율표]"
+    assert view.fact_labels(asking, question)["0"] == "다른 재료가 더 많다 → 기타 1904.20-9000 쪽 후보 [관세청 품목분류 고시]"
+    assert view.six_label(asking, "190420") == "1904.20-□□□□"
+    line = view.conclusion_rate_line(asking).split("\n")
+    assert "잠정 번호 기준" in line[0] and line[1].endswith("10자리 번호마다 달라요")
+    chosen = oatmeal_result() | {"classification": stage_case(done_item("오트밀", "1904201000", names[0][1]))}
+    assert view.six_label(chosen, "190420") == "1904.20-1000"
+    assert view.plain_rate(view.korean_rates(chosen, "190420"), "A") == "45%"
+    assert view.conclusion_rate_line(chosen) == ("관세율(한국 수입 기준, 조회일 2026-12-18)\n"
                                                  "- 볶지 않은 곡물 플레이크(1904.20-1000): 기본세율 45% · WTO협정세율 45%")
-    assert view.ten_digit_names(picked, "190420") == ""
-    unknown = result | {"national_picks": {"190420": view.NATIONAL_UNKNOWN}}                                  # 잘 모르겠음이면 빈칸 그대로
-    assert view.six_label(unknown, "190420") == "1904.20-□□□□ · 세번 2개"
-    assert view.single_six(result | {"hs_candidates": result["hs_candidates"] * 2}) == "190420"
-    assert view.single_six(result | {"national_codes": {"190420": result["national_codes"]["190420"][:1]}}) == ""
 
 
-def test_ten_digit_question_on_screen_changes_the_rate_line(tmp_path):
-    result = oatmeal_result()
-    result |= {"status": "ANSWERED", "answer": "후보는 곡물 플레이크(1904.20)입니다. [고시 연번 148]", "seconds": 1.0, "steps": [],
-               "problems": [], "gaps": [], "notices": [], "restrictions": [], "choices": {}, "rule_path": None}
-    app = result_app(tmp_path, result, "simple_project")
-    assert not app.exception
-    radio = next(item for item in app.radio if "아래 10자리 2개 중 어느 쪽인가요?" in item.label)
-    assert radio.value is None and len(radio.options) == 3
-    radio.set_value("1904201000").run()
+# ==============================================================
+# 검증 전(READY)이나 보류면 카드가 없고, 상태가 최종 제안일 때만 ✓ 카드가 그 번호의 세율로 나온다
+# ==============================================================
+@pytest.mark.parametrize("project", SCREENS)
+def test_final_card_follows_the_state_on_screen(project, tmp_path):
+    result = oatmeal_result() | {"status": "ANSWERED", "answer": "후보는 곡물 플레이크(1904.20)입니다. [고시 연번 148]", "seconds": 1.0, "steps": [],
+                                 "problems": [], "gaps": [], "notices": [], "restrictions": [], "choices": {}, "rule_path": None}
+    done = done_item("오트밀", "1904201000", "볶지 않은 곡물 플레이크를 주로 한 것")
+    app = result_app(tmp_path, result | {"classification": stage_case(done)}, project)
     assert not app.exception
     shown = " ".join(block.value for block in app.markdown) + " ".join(block.body for block in app.info)
-    assert "1904.20-1000: 기본세율" not in shown and "볶지 않은 곡물 플레이크(1904.20-1000): 기본세율 45%" in shown
-    assert any("1904.20-1000으로 골랐어요" in block.value for block in app.caption)
-    assert any("좁힌 번호: 1904.20-1000" in block.value for block in app.markdown)                                 # 마무리 카드 (질문이 없는 결과)
+    assert "최종 제안: 1904.20-1000" in shown and "볶지 않은 곡물 플레이크(1904.20-1000): 기본세율 45%" in shown and "5.4%" not in shown
+    ready = done | {"stage": "NATIONAL", "status": "READY", "proposal": None, "verified": False}
+    app = result_app(tmp_path, result | {"classification": stage_case(ready)}, project)
+    assert not app.exception and not any("최종 제안:" in block.value for block in app.markdown)
 
 
 def test_blank_last_four_shows_codes_on_hover():
@@ -1982,66 +1927,52 @@ def test_blank_last_four_shows_codes_on_hover():
     assert tree.count("<span") == 1                                                                                   # 회색 줄에는 넣지 않음
 
 
-def test_chapter_question_shows_the_same_notice_tag_as_fact_questions():
-    view = importlib.import_module(f"{BASE}.simple_project.view.result_view")
-    path = {"headings": [{"heading": "1904", "chapter": "19", "name": "곡물 조제품"}, {"heading": "1901", "chapter": "19", "name": "맥아 추출물"}]}
-    targets = {"1904": "볶지 않은 곡물 플레이크(1904.20-□□□□ · 세번 2개)", "1901": "맥아 추출물(제1901호)"}
-    assert view.chapter_targets("19", path, targets, {"1904"}) == (
-        " → 볶지 않은 곡물 플레이크(1904.20-□□□□ · 세번 2개) · 맥아 추출물(제1901호) 쪽 후보 [관세청 품목분류 고시]")
-    one = {"headings": path["headings"][:1]}
-    lead = view.chapter_targets("19", one, targets, {"1904"})
-    assert view.lead_label(f"예{lead}").endswith(":green[**\\[관세청 품목분류 고시\\]**]")                             # 사실 질문 보기와 같은 초록 표시
-    assert view.chapter_targets("19", one, targets) == " → 볶지 않은 곡물 플레이크(1904.20-□□□□ · 세번 2개) 쪽 후보 [관세율표]"
-    assert view.lead_label(f"예{view.chapter_targets('19', one, targets)}").endswith(":gray[**\\[관세율표\\]**]")
-
-
-def test_ten_digit_box_waits_for_open_questions_then_final_card(tmp_path):
-    view = importlib.import_module(f"{BASE}.simple_project.view.result_view")
+# ==============================================================
+# 최종 제안 카드의 줄과, 질문이 남았을 때의 화면: 6자리·10자리가 하나여도 질문이 있으면 카드가 없다
+# ==============================================================
+@pytest.mark.parametrize("project", SCREENS)
+def test_final_card_lines_and_open_question_keeps_the_card_away(project, tmp_path):
+    view = importlib.import_module(f"{BASE}.{project}.view.result_view")
     result = oatmeal_result()
     result["hs_candidates"][0] |= {"grade": "B", "entries": [148]}
     result["requirements"] = {"190420": {"checked": 2, "total": 2, "items": [{"hs_cd": "1904201000", "law_nm": "식품위생법", "agency_nm": "식약처"}]}}
-    assert view.final_lines(result) == []                                                                     # 10자리를 아직 안 고름
-    picked = result | {"national_picks": {"190420": "1904209000"}}
-    assert view.final_lines(picked) == [
-        "✓ **좁힌 번호: 1904.20-9000 기타**", "근거: :green[**\\[관세청 품목분류 고시\\]**] 연번 148 · 비슷한 물품",
-        "세율(한국 수입 기준): 기본세율 5.4% · WTO협정세율 5.4%", "수입 요건: 없음 (DB 기준, 세관장 확인 대상이 아님)", f"다음 단계: {view.FINAL_NEXT}"]
-    other = result | {"national_picks": {"190420": "1904201000"}}
-    assert view.final_lines(other)[3] == "수입 요건: 1개 · 식품위생법(식약처)"                                       # 고른 10자리의 요건 줄만
-    single = result | {"national_codes": {"190420": result["national_codes"]["190420"][:1]}}                    # 세번이 하나면 바로 카드
-    assert view.final_lines(single)[0] == "✓ **좁힌 번호: 1904.20-1000 볶지 않은 곡물 플레이크를 주로 한 것**"
-
-    path = {"chapters": [], "headings": [{"heading": "1904", "chapter": "19", "name": "곡물 조제품"}, {"heading": "1901", "chapter": "19", "name": "맥아 추출물"}],
-            "questions": [{"id": "q1", "question": "인스턴트 제품인가요?", "yes_heading": "1904", "no_heading": "1901"}],
-            "notes_used": [], "answered_facts": [], "rejected_chapters": [], "fallback": "", "llm_calls": 0}
-    waiting = picked | {"status": "ANSWERED", "answer": "후보는 1904.20입니다.", "seconds": 1.0, "steps": [], "problems": [], "gaps": [],
-                        "notices": [], "restrictions": [], "choices": {}, "rule_path": path, "badge": "B", "branch_points": []}
-    app = result_app(tmp_path, waiting | {"national_picks": {}}, "simple_project")
-    assert not app.exception
-    assert not any("아래 10자리" in item.label for item in app.radio)                                             # 남은 질문이 있으면 10자리 상자는 닫힘
-    assert any("아래 질문에 먼저 답하면 10자리를 고를 수 있어요" in item.value for item in app.caption)
-    assert view.final_lines(waiting) == []                                                                     # 질문이 남으면 카드도 없음
+    picked = done_item("오트밀", "1904209000", "기타")
+    assert view.final_lines(result | {"classification": stage_case(picked)}, picked) == [
+        "✓ **최종 제안: 1904.20-9000 기타**", "물품: 오트밀", "근거: :green[**\\[관세청 품목분류 고시\\]**] 연번 148 · 비슷한 물품",
+        "세율(한국 수입 기준): 기본세율 5.4% · WTO협정세율 5.4%", "수입 요건: 없음 (DB 기준, 세관장 확인 대상이 아님)", f"다음 단계{view.FINAL_NEXT}"]
+    other = done_item("오트밀", "1904201000", "볶지 않은 곡물 플레이크를 주로 한 것")
+    assert view.final_lines(result | {"classification": stage_case(other)}, other)[4] == "수입 요건: 1개 · 식품위생법(식약처)"
+    question = fact_question(1, "볶은 곡물인가요?", ("볶은 곡물이다", "190410"), ("볶지 않은 곡물이다", "190420"), stage="SUBHEADING")
+    item = stage_item("오트밀", "SUBHEADING", codes=[("19", "곡물 조제품"), ("1904", "곡물 조제품")], candidates=[("190420", "볶지 않은 곡물 플레이크")])
+    waiting = result | {"national_codes": {"190420": result["national_codes"]["190420"][:1]}, "status": "ANSWERED", "answer": "후보는 1904.20입니다.",
+                        "seconds": 1.0, "steps": [], "problems": [], "gaps": [], "notices": [], "restrictions": [], "choices": {}, "rule_path": None,
+                        "badge": "B", "classification": stage_case(item, questions=[question])}
+    app = result_app(tmp_path, waiting, project)
+    assert not app.exception and [radio.label for radio in app.radio] == ["질문 1 / 1 · 볶은 곡물인가요?"]
+    assert not any("최종 제안:" in block.value for block in app.markdown)
+    assert any("1904.□□-□□□□ · 확인할 사실이 있어요" in block.value for block in app.markdown)
+    assert "1904.20-□□□□" in app.info[0].body                                                                # 답변 글도 지금 살펴보는 단계의 자리까지만
 
 
-def test_question_tips_list_candidate_numbers_and_ten_digit_codes():
-    view = importlib.import_module(f"{BASE}.simple_project.view.result_view")
-    result = oatmeal_result() | {"code_names": {"210690": "따로 분류되지 않은 조제 식료품"}}
-    result["national_codes"]["210690"] = [{"code": f"21069090{n:02d}", "name": f"조제품 {n}"} for n in range(20)]
-    path = {"headings": [{"heading": "1904", "chapter": "19", "name": "곡물 조제품"}, {"heading": "2106", "chapter": "21", "name": "조제 식료품"}]}
-    tip = view.chapter_tip(result, path, {"19": "제19류 「곡물 조제품」", "21": "제21류 「각종 조제 식료품」"})
-    first, second = tip.split("  \n\n")
-    assert first.startswith("제19류 「곡물 조제품」  \n제1904호 곡물 조제품 → 볶지 않은 곡물 플레이크(1904.20-□□□□ · 세번 2개)  \n1904.20 아래 10자리 2개")
-    assert "- 1904.20-9000 기타" in first
-    assert second.startswith("제21류 「각종 조제 식료품」  \n제2106호 조제 식료품 → 따로 분류되지 않은 조제 식료품(2106.90-□□□□ · 세번 20개)")
-    assert "- 2106.90-9007 조제품 7" in second and "- 2106.90-9008" not in second and second.endswith("- 외 12개")   # 8개까지 + 외 N개
-    assert view.question_tip(result, path, ["1904"]).startswith("제1904호 곡물 조제품 → 볶지 않은 곡물 플레이크(1904.20-□□□□ · 세번 2개)")
+# ==============================================================
+# 질문의 ? 풍선은 보기가 가리키는 번호와 품목명 전체
+# ==============================================================
+@pytest.mark.parametrize("project", SCREENS)
+def test_question_tip_lists_candidate_numbers(project):
+    view = importlib.import_module(f"{BASE}.{project}.view.result_view")
+    result = tree_result()
+    first, second = result["classification"]["questions"]
+    assert view.question_tip(result, first).startswith("8517.□□-□□□□ 전화기(셀룰러 통신망용)와 음성ㆍ영상 송수신 기기  \n8521.□□-□□□□ 영상기록용")
+    assert view.question_tip(result, second).count("\n") == 0
 
 
 def test_question_whose_answers_lead_to_the_same_heading_is_dropped():
     nav = importlib.import_module(f"{BASE}.simple_project.service.trade_rule_navigation_service")
     from types import SimpleNamespace as Item
-    step = Item(questions=[Item(question="즉석식품인가요?", yes_fact="즉석식품이다", no_fact="즉석식품이 아니다", yes_heading="1904", no_heading="1904", axis=""),
-                           Item(question="인스턴트인가요?", yes_fact="인스턴트다", no_fact="인스턴트가 아니다", yes_heading="1904", no_heading="1901", axis="")])
+    step = Item(questions=[Item(question="즉석식품인가요?", yes_fact="즉석식품이다", no_fact="즉석식품이 아니다", yes_heading="1904", no_heading="1904", axis="", component=""),
+                           Item(question="인스턴트인가요?", yes_fact="인스턴트다", no_fact="인스턴트가 아니다", yes_heading="1904", no_heading="1901", axis="", component="")])
     navigator = nav.RuleNavigator.__new__(nav.RuleNavigator)
+    navigator.headings = [{"hs_code": code} for code in ("190410", "190190")]
     found = navigator.pick_questions(step, [{"heading": "1904"}, {"heading": "1901"}])
     assert [row["question"] for row in found] == ["인스턴트인가요?"] and found[0]["id"] == "Q1"
 
@@ -2058,11 +1989,6 @@ LADDER_HEADINGS = [{"hs_code": code, "name_ko": name, "name_en": "", "heading_na
                     "edition_end_date": None}
                    for code, name, heading in (("870829", "기타", "부분품과 부속품"), ("870899", "기타", "부분품과 부속품"),
                                                ("761699", "기타", "알루미늄으로 만든 그 밖의 제품"))]
-LADDER_SIXES = {"8708": [{"code": "870829", "name": "기타", "group": "차체(운전실을 포함한다)의 그 밖의 부분품과 부속품"},
-                         {"code": "870899", "name": "기타", "group": "그 밖의 부분품과 부속품"},
-                         {"code": "870810", "name": "완충기와 그 부분품", "group": ""}]}
-
-
 @pytest.mark.parametrize("package", PACKAGES)
 def test_m04_answered_chapter_is_not_asked_again(package, monkeypatch):
     nav = module(package, "trade_rule_navigation_service")
@@ -2079,7 +2005,7 @@ def test_m04_answered_chapter_is_not_asked_again(package, monkeypatch):
     path = navigator.navigate(question, analysis(package, goods="알루미늄 사다리", components=["알루미늄 사다리"]), choices)
     assert "76" not in {row["chapter"] for row in path["chapters"]}                                            # 빠진 류는 류 고르기에서 뺌
     assert [row["heading"] for row in path["headings"]] == ["8708"]                                            # 모델이 7616 을 다시 골라도 남지 않음
-    assert {"76", "87"} <= set(path["settled_chapters"]) and nav.chapter_checks(path) == []                    # "어느 류에 더 가까운가요?"를 다시 묻지 않음
+    assert {"76", "87"} <= set(path["settled_chapters"])                    # "어느 류에 더 가까운가요?"를 다시 묻지 않음
     assert "76" not in fake.calls[0][1].split("[류 목록]")[1].split("\n\n")[0].split(":")[0::2]                   # 류 목록에도 76 없음
 
 
@@ -2109,7 +2035,7 @@ def test_m04_contradiction_note_is_shown_on_screen(package, tmp_path):
     assert app.warning[0].value.startswith("앞에서 고른 「자동차 전용」 답이")                                          # 맨 위에 노란 안내
 
 
-def ladder_result(**more) -> dict:
+def ladder_result(item: dict, questions=(), **more) -> dict:
     path = {"chapters": [{"chapter": "87", "name": "차량", "reason": "", "status": "kept", "note_quote": ""}],
             "headings": [{"heading": "8708", "chapter": "87", "name": "부분품과 부속품", "component": "", "reason": "", "quote": "",
                           "quote_found": False}],
@@ -2118,71 +2044,49 @@ def ladder_result(**more) -> dict:
     return {"status": "ANSWERED", "answer": "후보는 8708.29 입니다.", "seconds": 1.0, "steps": [], "problems": [], "gaps": [],
             "notices": [], "restrictions": [], "documents": [], "rule_path": path, "badge": "C", "branch_points": [],
             "hs_candidates": [{"component": "사다리", "hs6": "870829", "name": "부분품과 부속품 > 기타", "basis": "", "reason": "", "grade": "C"}],
-            "national_codes": {"870829": [{"code": "8708290000", "name": "기타"}]}, "heading_sixes": LADDER_SIXES,
+            "national_codes": {"870829": [{"code": "8708290000", "name": "기타"}]},
             "choices": {"facts": ["자동차 전용으로 설계됐다"], "confirmed_chapters": [], "rejected_chapters": []},
-            "reference": {"evaluated_date": "20261222"}} | more
+            "reference": {"evaluated_date": "20261222"}, "classification": stage_case(item, questions=questions)} | more
 
 
 @pytest.mark.parametrize("package", SCREENS)
-def test_m04_six_digit_question_is_asked_before_the_final_card(package, tmp_path):
+def test_m04_fact_question_for_the_six_digit_comes_before_the_final_card(package, tmp_path):
     view = importlib.import_module(f"{BASE}.{package}.view.result_view")
-    result = ladder_result()
-    assert view.six_heading(result) == "8708" and view.choice_form_open(result)                                # 호 안의 6자리를 아직 안 물음
-    assert view.final_lines(result) == []                                                                      # 6자리 질문이 남으면 마무리 카드 없음
-    options = view.six_options(result, "8708")
-    assert options["870829"] == "차체(운전실을 포함한다)의 그 밖의 부분품과 부속품 중 기타(8708.29) [관세율표]"           # "기타"는 묶음 이름과 함께
-    assert options["870810"] == "완충기와 그 부분품(8708.10) [관세율표]" and list(options)[-1] == view.SIX_UNKNOWN
-    assert view.six_option_label(options["870899"]).startswith(":blue[**그 밖의 부분품과 부속품 중 기타(8708.99)**]")
-    picked = view.six_choices(result["choices"], "8708", "870899", options["870899"])
-    assert picked["six_picks"] == {"8708": "870899"}
-    assert picked["turn_facts"] == ["이 물품은 제8708호 안에서 「그 밖의 부분품과 부속품 중 기타」(8708.99)에 해당한다"]
-    assert view.six_heading(result | {"choices": picked}) == ""                                                # 한 번 답하면 다시 묻지 않음
-    unknown = view.six_choices(result["choices"], "8708", view.SIX_UNKNOWN, view.UNKNOWN_LEAD)
-    assert unknown["six_picks"] == {"8708": ""} and unknown["turn_unknowns"] and unknown["facts"] == ["자동차 전용으로 설계됐다"]
-    assert view.six_heading(result | {"hs_candidates": [result["hs_candidates"][0] | {"grade": "A"}]}) == ""    # 같은 물품 고시가 정했으면 묻지 않음
+    names = [("870829", "기타"), ("870810", "완충기와 그 부분품"), ("870899", "기타")]
+    item = stage_item("사다리", "SUBHEADING", codes=[("87", "차량"), ("8708", "부분품과 부속품")], candidates=names)
+    question = fact_question(1, "차체에 붙여 쓰나요, 충격을 줄이는 데 쓰나요?", ("차체에 붙여 쓴다", "870829"), ("충격을 줄인다", "870810"), stage="SUBHEADING")
+    result = ladder_result(item, [question])
+    assert view.choice_form_open(result)
+    labels = view.fact_labels(result, question)
+    assert list(labels) == ["1", "0", "직접 입력", "잘 모르겠음"]                                                     # 이름이 '기타'인 번호는 뒤로
+    assert labels["1"] == "충격을 줄인다 → 완충기와 그 부분품 8708.10-□□□□ 쪽 후보 [관세율표]"
     app = result_app(tmp_path, result, package)
     assert not app.exception
-    radio = next(item for item in app.radio if "제8708호 안에서 어느 것에 더 가까운가요?" in item.label)
-    assert len(radio.options) == 4 and radio.value is None
-    assert not any("좁힌 번호:" in block.value for block in app.markdown)
+    assert [radio.label for radio in app.radio] == ["질문 1 / 1 · 차체에 붙여 쓰나요, 충격을 줄이는 데 쓰나요?"] and app.radio[0].value is None
+    assert not any("최종 제안:" in block.value for block in app.markdown)
 
 
 @pytest.mark.parametrize("package", SCREENS)
-def test_m04_picked_six_replaces_the_model_six(package):
-    search = module(package, "trade_search_service")
-    names = {row["hs_code"]: row for row in LADDER_HEADINGS}
-    rows = [{"component": "사다리", "hs6": "870829", "name": "x", "basis": "", "reason": "", "entries": []},
-            {"component": "고정쇠", "hs6": "761699", "name": "y", "basis": "", "reason": "", "entries": []}]
-    picked = search.pick_sixes(rows, {"8708": "870899"}, names)
-    assert [row["hs6"] for row in picked] == ["870899", "761699"]                                              # 같은 자리에 고른 6자리
-    assert picked[0]["name"] == "부분품과 부속품 > 기타" and picked[0]["component"] == "사다리"
-    assert search.pick_sixes(rows, {"8708": ""}, names) == rows                                                # 모름이면 그대로
-    assert search.pick_sixes(rows, {"8708": "870829"}, names) == rows                                          # 모델과 같으면 그대로
-
-
-@pytest.mark.parametrize("package", SCREENS)
-def test_m04_final_card_uses_only_codes_in_the_hsk_table_and_says_when_rates_were_not_asked(package):
+def test_m04_final_card_says_when_rates_were_not_asked(package):
     view = importlib.import_module(f"{BASE}.{package}.view.result_view")
-    result = ladder_result(choices={"facts": [], "confirmed_chapters": [], "rejected_chapters": [], "six_picks": {"8708": "870829"}})
-    lines = view.final_lines(result)
-    assert lines[0] == "✓ **좁힌 번호: 8708.29-0000 기타**"                                                     # HSK 2026 표에 있는 10자리 (세번 하나)
-    assert lines[2] == f"세율: {view.RATE_NOT_ASKED}"                                                           # 세율을 안 물어 조회하지 않았음
-    missing = result | {"national_codes": {"870829": []}}                                                      # 표에서 못 찾은 6자리
-    assert view.final_lines(missing) == [] and view.six_label(missing, "870829") == "8708.29"                 # 10자리를 지어내지 않고 6자리 표기
-    queried = result | {"documents": [{"id": "TARIFF:KOR:999999", "kind": "tariff", "rates": []}]}
-    assert view.final_lines(queried)[2] == "세율: 이 번호의 세율 자료 없음"                                     # 조회했는데 이 번호가 없으면 확인 필요
+    item = done_item("사다리", "8708290000", "기타")
+    result = ladder_result(item)
+    lines = view.final_lines(result, item)
+    assert lines[0] == "✓ **최종 제안: 8708.29-0000 기타**" and f"세율: {view.RATE_NOT_ASKED}" in lines
+    queried = result | {"documents": [{"id": "TARIFF:KOR:999999", "kind": "tariff", "rates": []}]}           # 세율을 조회했지만 이 번호는 없음
+    assert "세율: 이 번호의 세율 자료 없음" in view.final_lines(queried, item)
 
 
 @pytest.mark.parametrize("package", SCREENS)
-def test_m04_blocked_verification_shows_a_warning_instead_of_the_final_card(package, tmp_path):
-    view = importlib.import_module(f"{BASE}.{package}.view.result_view")
-    result = ladder_result(badge="보류", choices={"facts": [], "confirmed_chapters": [], "rejected_chapters": [], "six_picks": {"8708": "870829"}})
-    assert view.final_lines(result) == [] and view.final_code(result, ignore_hold=True)                        # 번호는 좁혀졌지만 카드는 안 띄움
-    assert view.final_lines(result | {"badge": "C"})                                                            # 검증이 끝났으면 카드
-    app = result_app(tmp_path, result, package)
+def test_m04_blocked_verification_shows_a_hold_card_instead_of_the_final_card(package, tmp_path):
+    stage = module(package, "trade_classification_stage_service")
+    ready = done_item("사다리", "8708290000", "기타") | {"stage": "NATIONAL", "status": "READY", "proposal": None}
+    held, passed = (stage.finish_case(stage_case(ready), verified)["items"][0] for verified in (False, True))
+    assert held["proposal"] is None and passed["proposal"]["hsk10"] == "8708290000"
+    app = result_app(tmp_path, ladder_result(held, badge="보류"), package)
     assert not app.exception
-    assert not any("좁힌 번호:" in block.value for block in app.markdown)
-    assert any(block.value == view.HELD_NOTE for block in app.warning)
+    assert not any("최종 제안:" in block.value for block in app.markdown)
+    assert any("판단 보류" in block.value and stage.HOLD_TEXTS["VERIFY_FAILED"] in block.value for block in app.markdown)
 
 
 @pytest.mark.parametrize("package", SCREENS)

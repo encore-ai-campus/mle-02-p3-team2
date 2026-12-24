@@ -109,9 +109,9 @@ class TradePlannerService:
     # 질문을 분석하고 기준일·자료 제한·필요 작업을 State 갱신값으로 조립
     # Oracle Repository에서 조회한 관세 영역을 질문 분석에 공급하고 정책상 제한된 영역은 계획에 반영한다.
     # ==============================================================
-    def plan(self, question: str) -> TradeState:
-        analysis = self.direct_analysis(question)                                                                         # L1 경량 경로(코드로 한국 수입 관세율만 묻는 질문): 분석 LLM 없이 규칙으로 분석
-        from_l1 = analysis is not None                                                                                    # L1 규칙 경로로 분석했는지 기억해 정형 답변(L2) 대상 판정에 사용
+    def plan(self, question: str, known: dict | None = None) -> TradeState:
+        analysis = QuestionAnalysis(**known) if known else self.direct_analysis(question)      # known: 후보 트리 답 제출은 앞 분석을 그대로 씀                                                                         # L1 경량 경로(코드로 한국 수입 관세율만 묻는 질문): 분석 LLM 없이 규칙으로 분석
+        from_l1 = not known and analysis is not None                                                                                    # L1 규칙 경로로 분석했는지 기억해 정형 답변(L2) 대상 판정에 사용
 
         if analysis is None:                                                                                              # L1 조건이 아니거나 불명확하면 기존 질문 분석 LLM 경로
             analysis = QuestionAnalysisService(self.client, self.search.repository.territories).analyze(question)         # Oracle에 등록된 영역을 주입해 질의 속 국가 이름을 코드와 연결

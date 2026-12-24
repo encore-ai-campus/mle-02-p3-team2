@@ -26,6 +26,7 @@ from ..service.trade_workflow_service import TradeWorkflowService, ignore_progre
 from ..model.agent_state_model import ProgressCallback, TradeState                                                                           # Workflow 최종 State 와 진행 콜백 자료형
 from ..model.trade_result_model import TradeResult                                                                                           # 화면·CLI 에 돌려주는 결과 자료형
 from ..model.rule_model import ChoiceAnswers                                                                                                 # 결과 화면에서 사용자가 고른 답
+from ..service.trade_candidate_tree_service import ask_branch, branch_context, is_asking, unknown_numbers
 from ..performance import add_stage, finish_performance, log_request_start, new_work_id, prepare_log_files, start_performance                # 날짜별 로그 파일 준비와 요청 성능 기록
 
 logger = logging.getLogger(__name__)                                                                                                         # 요청 단계와 실패 사유를 기록하는 모듈 Logger
@@ -110,7 +111,7 @@ def policy_changed(result: TradeResult) -> TradeResult:
     """처리 중에 정책이 바뀐 요청은 이전 정책으로 모은 자료와 답을 모두 버린다."""
     cleared = {"documents": [], "chunk_hits": [], "hs_candidates": [], "code_names": {}, "gaps": [],                                         # 이전 정책으로 수집한 원문·검색·그래프·답변 보조 자료를 모두 비움
                "restrictions": [], "graph_documents": [], "graph": None, "usage_notices": [], "notices": [], "problems": [],
-               "rule_path": None, "badge": None, "branch_points": []}
+               "rule_path": None, "badge": None, "branch_points": [], "classification": None}
     return withheld(result | cleared, "POLICY_CHANGED", POLICY_CHANGED_ANSWER)                                                               # 복사한 결과에서 민감 결과를 비우고 변경 사유를 표시
 
 
@@ -148,41 +149,29 @@ def customs_requirements(repository: TradeRepository, candidates: list) -> dict 
 # ==============================================================
 # 후보·답변에 나온 HS6 아래 한국 10자리 세번(화면에서 "8482.10-□□□□ · 세번 3개" 표기용). 실패해도 답변은 그대로 두고 빈 dict
 # ==============================================================
-def national_codes(repository: TradeRepository, policy, result: dict) -> dict:
+def national_codes(repository: TradeRepository, policy, result: dict, known: dict | None = None) -> dict:
     codes: list[str] = [item["hs6"] for item in result.get("hs_candidates") or [] if item.get("hs6")]                                        # 선정 후보의 HS 6자리 목록
     codes += [code for code in (result.get("code_names") or {}) if len(code) == 6]                                                           # 답변·질문 칸에 이름이 나온 6자리도 함께 조회
-    if not codes:                                                                                                                            # 조회할 번호가 없으면
-        return {}                                                                                                                            # 빈 dict (화면은 6자리 표기 그대로)
+    found: dict = dict(known or {})                                                                                        # 분류 단계에서 이미 조회한 목록은 다시 조회하지 않음
+    codes = [code for code in codes if code not in found]
+
+    if not codes or is_asking(result.get("classification")):
+        return found
     try:
-        return repository.national_codes(policy, codes, (result.get("reference") or {}).get("evaluated_date"))                               # 정책·6자리 목록·질문 기준일 -> {hs6: [{code, name}]}
+        return found | repository.national_codes(policy, codes, (result.get("reference") or {}).get("evaluated_date"))                               # 정책·6자리 목록·질문 기준일 -> {hs6: [{code, name}]}
     except Exception as error:                                                                                                               # 조회가 실패하면 6자리 표기 그대로
         logger.warning("10자리 세번 조회 실패: type=%s", type(error).__name__)                                                                       # 예외 종류만 기록
-        return {}                                                                                                                            # 빈 dict 로 6자리 표기 유지
+        return found                                                                                                                            # 빈 dict 로 6자리 표기 유지
 
 # ==============================================================
-# 후보 HS6 의 호(4자리) 아래 6자리 목록 (화면의 6자리 질문 보기용). 실패해도 답변은 그대로 두고 빈 dict
-# ==============================================================
-def heading_sixes(repository: TradeRepository, policy, result: dict) -> dict:
-    headings: list[str] = [item["hs6"][:4] for item in result.get("hs_candidates") or [] if item.get("hs6")]                                 # 후보의 호 4자리
-    if not headings:                                                                                                                         # 후보가 없으면
-        return {}                                                                                                                            # 빈 dict (6자리 질문 없음)
-    try:
-        return repository.heading_sixes(policy, headings, (result.get("reference") or {}).get("evaluated_date"))                             # 정책·호 목록·질문 기준일 -> {호: [{code, name, group}]}
-    except Exception as error:                                                                                                               # 조회가 실패하면 6자리 질문을 띄우지 않음
-        logger.warning("호 아래 6자리 조회 실패: type=%s", type(error).__name__)                                                                      # 예외 종류만 기록
-        return {}                                                                                                                            # 빈 dict
-
-
-# ==============================================================
-# 화면용 조회 묶음: 수입 요건·10자리 세번·호 아래 6자리 (답변과 별개라 실패해도 답변은 그대로). 범위 밖·차단이면 비움
+# 화면용 조회 묶음: 수입 요건·10자리 세번 (답변과 별개라 실패해도 답변은 그대로). 범위 밖·차단이면 비움
 #   입력: Repository, 사용 정책, 조립한 결과. 반환: 결과에 더할 dict
 # ==============================================================
-def screen_lookups(repository: TradeRepository, policy, result: dict) -> dict:
+def screen_lookups(repository: TradeRepository, policy, result: dict, known: dict | None = None) -> dict:
     if result.get("status") == "BLOCKED" or (result.get("withheld_reason") or "").lower() == "out_of_scope":                                 # 차단·범위 밖이면 조회하지 않음
-        return {"requirements": None, "national_codes": {}, "heading_sixes": {}}                                                             # 빈 값
+        return {"requirements": None, "national_codes": {}}                                                             # 빈 값
     return {"requirements": customs_requirements(repository, result.get("hs_candidates") or []),                                             # 후보의 수입 요건(DB 값)
-            "national_codes": national_codes(repository, policy, result),                                                                    # 후보 6자리 아래 10자리 세번
-            "heading_sixes": heading_sixes(repository, policy, result)}                                                                      # 후보 호 아래 6자리 (6자리 질문 보기)
+            "national_codes": national_codes(repository, policy, result, known)}                                                                    # 후보 6자리 아래 10자리 세번
 
 # ==============================================================
 class TradeGraphController:
@@ -233,8 +222,9 @@ class TradeGraphController:
         result: TradeResult = {key: state.get(key) or empty() for key, empty in RESULT_LISTS.items()}                                        # 키가 없거나 값이 비어 있으면 함수로 새 기본 목록이나 사전을 생성
         result |= {key: state.get(key) for key in ("analysis", "reference", "withheld_reason", "graph", "rule_path", "badge")}               # 옵션 상태 및 그래프 추적 정보를 결과에 병합
         result |= {"branch_points": state.get("branch_points") or [], "choices": state.get("choices") or {}}                                 # 갈림 지점과 이번 실행에 받은 사용자 답
+        result["classification"] = state.get("classification")                                                              # 분류 단계 상태
         result["status"] = state["status"]                                                                                                   # 화면 분기에서 반드시 필요한 상태를 복사
-        result |= screen_lookups(search.repository, search.policy, result)                                                                   # 화면용 조회: 수입 요건·10자리 세번·호 아래 6자리
+        result |= screen_lookups(search.repository, search.policy, result, (state.get("code_lists") or {}).get("nationals"))                                                                   # 화면용 조회: 수입 요건·10자리 세번·호 아래 6자리
 
         if state["status"] != "SEARCH_ONLY":                                                                                                 # 검색만 실행한 결과는 answer 키를 만들지 않음
             result["answer"] = state["answer"]                                                                                               # 검색 전용 결과에는 답변 키를 만들지 않음
@@ -249,6 +239,45 @@ class TradeGraphController:
 # @logged_request가 요청 로그의 시작과 종료를 관리하며 with 블록은 기존 요청 정보를 읽는다.
 # 검색 전용과 보류에는 인용 ID를 비우고 정상 답변에서는 정규식으로 추출한다.
 # ==============================================================
+# 의사결정 트리의 가지별 자유 질문: 모델 1번, 자료에 없는 번호는 보여 주지 않음. 분류 상태는 바꾸지 않음
+BRANCH_FAILED = "지금은 답하지 못했어요. 잠시 뒤 다시 물어봐 주세요."
+BRANCH_UNKNOWN_NUMBER = "자료에서 확인되지 않는 번호가 섞여 있어 답을 보여 드리지 않았어요. 사전심사나 전문가 확인을 권해요."
+
+
+def answer_tree_question(question: str, case: dict, picks: dict, key: str, asked: str = "") -> str:
+    load_project_environment()
+    started = perf_counter()
+
+    with log_request(LOG_PROJECT, LOG_MODULE, "GraphRAG", question) as request:
+        prepare_log_files(request)
+        performance = start_performance(request.request_id)
+        log_request_start(request.request_id, "GraphRAG", question)
+        status: str | None = None
+        failure: BaseException | None = None
+
+        try:
+            _, client = shared_resources()
+            context: str = branch_context(case, case["tree"], picks, key)
+
+            found = ask_branch(client, f"{context}\n\n질문: {question}")
+
+            if found is None:
+                status = "WITHHELD"
+                return BRANCH_FAILED
+            if unknown_numbers(found.answer, context):
+                status = "WITHHELD"
+                return BRANCH_UNKNOWN_NUMBER
+            status = "ANSWERED"
+            return found.answer
+        except Exception as error:
+            logger.error("가지 질문 실패: type=%s", type(error).__name__)
+            failure = error
+            return BRANCH_FAILED
+        finally:
+            finish_performance(performance, status, failure)
+            logger.info("가지 질문 실행: %.3fs", perf_counter() - started)
+
+
 @logged_request(LOG_PROJECT, LOG_MODULE, "GraphRAG")
 def answer_trade_graph_question(question: str, *, search_only: bool = False, progress: ProgressCallback = ignore_progress,
                                 choices: ChoiceAnswers | None = None) -> TradeResult:
