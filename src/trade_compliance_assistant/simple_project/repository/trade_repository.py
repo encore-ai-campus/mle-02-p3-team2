@@ -6,6 +6,7 @@
 """
 
 import json                                                                                                                                # 목록 바인드를 JSON 배열 문자열로 전달
+import logging
 import re                                                                                                                                  # 고시 원문의 ①·② 품목과 번호 대응 읽기
 from array import array                                                                                                                    # Oracle VECTOR 바인드
 from datetime import datetime, time, timedelta, timezone                                                                                   # Oracle DATE 를 날짜로 변환, 한국 시간 기준 당일
@@ -27,6 +28,8 @@ from ..config import (SHOWN_FTA_PREFIXES, CASE_TEXT_LIMIT, DB_SCHEMA, DENIED_DB_
                      sql_log_path)                                                                                                         # 스키마·허용되지 않는 계정·근거 발췌 및 관세 행 수 제한
 from ..service.data_usage_service import (CLSF_DECISION, EMBEDDING_PATH, HS_CODE, RAG_PATH, RULE_DOC, SQL_PATH,
                                  DataUsagePolicy)                                                                                          # 데이터 사용 정책 판정
+
+logger = logging.getLogger(__name__)
 
 STATUS_NAMES = {"ACTIVE": "유효", "REPLACED": "삭제 후 재변경", "DELETED": "삭제"}                                                                   # 결정 상태 코드를 근거 문서의 표시 이름으로 변환
 MATCH_NAMES = {"EXACT": "현행 HSK 에 있음", "HS6_ONLY": "현행 HSK 에는 6자리만 있음", "NOT_FOUND": "현행 HSK 에 없음",
@@ -247,6 +250,17 @@ def table_names(body: str) -> list[str]:
         while position < len(lines) and DATE_LINE.match(lines[position].replace(" ", "")):
             position += 1                                                                                                                  # 표 행 사이의 날짜만 건너뛰고 다음 품명 번호를 찾음
     return [] if str(len(names) + 1) in lines[position:] else names                                                                        # 다음 번호가 남았으면 표를 끝까지 읽지 못한 것으로 처리
+
+
+# ==============================================================
+# 결정 행에 원문 본문이 있는지 판정
+# 고시 원문을 연번으로 나누지 못한 결정은 그래프 위치 노드에 본문이 없다. 그런 행은 근거 문서를 만들지 않는다.
+# ==============================================================
+def has_body(row: dict) -> bool:
+    if (row["location_body"] or "").strip():
+        return True
+    logger.warning("결정 원문 본문 없음: 연번 %s 은 근거에서 제외", row["notice_entry_no"])                                               # 내용을 만들지 않고 근거 부족으로 처리
+    return False
 
 
 # ==============================================================
@@ -593,14 +607,14 @@ class TradeRepository:
         # --------------------------------------------------------------
         # 2단계: 결정 ID 순서대로 근거 문서 조립 (허용되지 않았거나 없는 결정은 빠진다)
         # --------------------------------------------------------------
-        return {decision_id: self.case_document(rows[decision_id]) for decision_id in ids if decision_id in rows}                          # 요청 순서를 지킨 사례 근거 문서 사전 반환
+        return {decision_id: self.case_document(rows[decision_id]) for decision_id in ids if decision_id in rows and has_body(rows[decision_id])}                          # 요청 순서를 지킨 사례 근거 문서 사전 반환
 
     # ==============================================================
     # 묶음 B 가 돌려준 결정 행(고른 순서)을 근거 문서 목록으로 변환
     # ==============================================================
     def decision_cases(self, rows: list[dict]) -> list[CaseDocument]:
         by_id = {row["classification_decision_id"]: row for row in rows}                                                                   # select_decisions 처럼 결정 ID 당 한 행(같은 ID 가 겹치면 마지막 행)
-        return [self.case_document(row) for row in by_id.values()]                                                                         # 행 순서(PICK_ORDER)를 그대로 유지
+        return [self.case_document(row) for row in by_id.values() if has_body(row)]                                                                         # 행 순서(PICK_ORDER)를 그대로 유지
 
     # ==============================================================
     # 결정 한 행(select_decisions 의 한 행 또는 select_search_bundle 의 DECISION 행)을 근거 문서로 조립

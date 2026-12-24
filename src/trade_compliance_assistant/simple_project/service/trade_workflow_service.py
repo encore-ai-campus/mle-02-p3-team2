@@ -47,6 +47,13 @@ from ..model.rule_model import ChoiceAnswers, RulePath                          
 from ..model.evidence_model import RuleDocument                                                                           # 규정 단계가 덧붙이는 부·류의 주 문서
 
 logger = logging.getLogger(__name__)                                                                                      # Supervisor 배정과 단계 오류를 기록
+MISSING_DECISION = "고시 연번 {} 결정은 원문을 근거로 가져오지 못해 내용을 확인하지 못했습니다."                        # 연번을 적은 질문의 근거 부족 안내
+
+
+def missing_decision_notice(entry_numbers: list[int], documents: list) -> str | None:
+    shown = {doc["decision"]["entry_no"] for doc in documents if doc["kind"] == "case"}                                  # 근거로 가져온 결정 연번
+    missing = [str(number) for number in dict.fromkeys(entry_numbers) if number not in shown]                              # 중복 없이 빠진 연번
+    return MISSING_DECISION.format(", ".join(missing)) if missing else None
 
 OUT_OF_SCOPE_ANSWER = "품목분류, 관세율표 해석 규정, 관세율에 대한 질문에만 답할 수 있습니다."                                                         # 업무 범위 밖 질문을 안전하게 종료할 때 사용하는 안내
 STEP_LIMIT_ANSWER = "처리 단계가 상한을 넘어 답변을 보류합니다."                                                                            # Supervisor 배정 횟수 제한을 넘었을 때 반환할 문구
@@ -189,7 +196,7 @@ AGENT_STATE = {
     "planner": (("question", "plan", "previous_problems", "replan"),
                 ("analysis", "reference", "plan", "restrictions", "replan")),
     "retrieval_agent": (("question", "analysis", "plan"),
-                        ("evidence", "code_names", "chunk_hits", "target_candidates")),
+                        ("evidence", "code_names", "chunk_hits", "target_candidates", "gaps")),
     "rule_agent": (("question", "analysis", "evidence", "choices", "rule_path"),
                    ("rule_path", "hs_candidates", "evidence", "badge", "branch_points")),
     "data_agent": (("question", "analysis", "plan", "reference", "restrictions", "evidence", "code_names", "hs_candidates",
@@ -639,6 +646,9 @@ class TradeWorkflowService:
             return dict(carried)
         found: TradeState = self.search.find_evidence(state["question"], QuestionAnalysis(**state["analysis"]), plan["queries"],
                                                       plan["rule_first"], plan["wider"], plan["targets"])                 # **는 분석 dict 키를 QuestionAnalysis 생성자 인자로 전달
+
+        if notice := missing_decision_notice(QuestionAnalysis(**state["analysis"]).entry_numbers, found["evidence"]):
+            found["gaps"] = [notice]
         self.reused = {"signature": self.search.policy.signature, "analysis": state["analysis"],
                        "plan": {key: plan.get(key) for key in REUSE_PLAN_KEYS}, "retrieval": dict(found), "graph": None}
         return found
@@ -734,6 +744,9 @@ class TradeWorkflowService:
             restricted = {item["territory"]: item for item in state.get("restrictions") or [] if item.get("territory")}   # 관세 영역별 제한 정보를 맵으로 구성
             tariffs, gaps = self.search.tariffs(analysis, candidates, state["reference"]["evaluated_date"], restricted,
                                              (state.get("choices") or {}).get("national_picks"))   # 기준일·후보·제한을 함께 전달
+
+        if notice := missing_decision_notice(analysis.entry_numbers, state.get("evidence") or []):
+            gaps = [notice, *gaps]
         update: TradeState = {"hs_candidates": candidates, "code_names": names, "tariffs": tariffs, "gaps": gaps}         # Data Agent의 후보·품명·세율·검색 누락 결과를 하나의 State 조각으로 묶음
 
         if plan["targets"]:

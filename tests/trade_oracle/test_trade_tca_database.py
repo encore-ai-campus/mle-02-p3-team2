@@ -48,8 +48,8 @@ def corpus(repository, policy):
 def test_chunks_are_loaded_with_their_units(corpus):
     cases = [chunk for chunk in corpus.chunks if chunk["document_kind"] == CASE_KIND]                                         # 결정 사례 청크만 별도 목록으로 추출
     rules = [chunk for chunk in corpus.chunks if chunk["document_kind"] == RULE_KIND]                                         # 규칙 문서 청크만 별도 목록으로 추출
-    assert (len(cases), len(rules)) == (704, 183)                                                                             # 적재된 두 문서 종류의 기대 행 수 비교
-    assert len(corpus.by_id) == 887                                                                                           # 조인 때문에 같은 청크가 두 번 나오지 않는다
+    assert (len(cases), len(rules)) == (707, 183)                                                                             # 적재된 두 문서 종류의 기대 행 수 비교
+    assert len(corpus.by_id) == 890                                                                                           # 조인 때문에 같은 청크가 두 번 나오지 않는다
     assert all(chunk["classification_decision_id"] and chunk["unit_locator"] for chunk in cases)                              # 사례 청크가 원문 결정 ID와 내부 위치를 모두 보유
     assert all(chunk["unit_locator"] for chunk in rules)                                                                      # 규칙 청크도 원문 단위를 찾을 위치를 보유
 
