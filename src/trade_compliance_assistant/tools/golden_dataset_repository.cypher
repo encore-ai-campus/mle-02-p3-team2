@@ -9,7 +9,7 @@ RETURN count(d) AS decisions
 // name: select_prior_links
 // 결정과 인용 종전공문 키 (재변경 후보 탐색의 입력 관계)
 MATCH (d:TCA_DECISION)-[:TCA_CITES_PRIOR]->(p:TCA_PRIOR_REF)
-RETURN d.notice_entry_no AS entry_no, p.ref_key AS ref_key
+RETURN d.notice_entry_no AS entry_no, coalesce(p.ref_no, p.ref_key) AS ref_key
 ORDER BY entry_no, ref_key
 
 // name: select_replaced

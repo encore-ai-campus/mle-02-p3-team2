@@ -14,7 +14,7 @@ EVIDENCE_LACKING = "근거부족"                                               
 CSV_FIELDS = ("package", "id", "유형", "expected_10", "final_code", "final_level", "ok4", "ok6", "ok10", "needs_check",
               "grade", "evidence", "turns", "unknowns", "repeated", "stopped", "rate_expected", "rate_shown", "rate_ok",
               "seconds", "llm_calls", "embedding_calls", "input_tokens", "output_tokens", "cost_usd", *RAGAS_NAMES,
-              "ragas_error", "error", "dialogue")
+              "judge_model", "ragas_truncated", "ragas_error", "error", "dialogue")
 
 
 # ==============================================================
@@ -70,6 +70,7 @@ def summary_markdown(package: str, records: list[dict], options: dict) -> str:
     lines: list[str] = [
         f"# 여러 단계 평가 요약 · {package}", "",
         f"실행 {options.get('started', '')} · 문항 {len(records)}개 · 근거부족 문항의 답 방식 `{options.get('evidence_lacking', 'unknown')}`", "",
+        f"RAGAS 채점 모델: {options.get('judge_model') or '-'}", "",
         "## 정확도", "", "근거부족 문항을 모름으로 답한 실행에서는 그 문항을 번호 채점에서 빼고 아래 '확인 필요' 줄로 채점해요.", "", "| 대상 | 문항 | 4자리 | 6자리 | 10자리 |", "|---|---|---|---|---|"]
     for name, group in (("전체", records), *((kind, [r for r in records if r["유형"] == kind]) for kind in ("일반", "Multi-hop", EVIDENCE_LACKING))):
         if group:
@@ -86,7 +87,9 @@ def summary_markdown(package: str, records: list[dict], options: dict) -> str:
               f"- 호출 수: LLM {sum(r['llm_calls'] for r in records)}, 임베딩 {sum(r['embedding_calls'] for r in records)}"
               f" · 추정 비용 ${sum(r['cost_usd'] for r in records):.4f} (RAGAS 채점 호출 제외)", "",
               "## RAGAS", "", "| 지표 | 평균 |", "|---|---|",
-              *(f"| {name} | {mean([r.get(name) for r in records])} |" for name in RAGAS_NAMES), ""]
+              *(f"| {name} | {mean([r.get(name) for r in records])} |" for name in RAGAS_NAMES), "",
+              f"- 채점 실패 문항: {sum(bool(r.get('ragas_error')) for r in records)}",
+              f"- 출력이 잘린 문항(로컬 채점): {sum(bool(r.get('ragas_truncated')) for r in records)}", ""]
     stopped: list[str] = [f"- {r['id']}: {r['stopped'] or r['error']}" for r in records if r["stopped"] or r["error"]]
     if stopped:
         lines += ["## 멈추거나 오류가 난 문항", "", *stopped, ""]

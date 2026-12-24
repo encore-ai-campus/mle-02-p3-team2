@@ -20,12 +20,12 @@ from pathlib import Path                                                        
 
 from .tca_graph_relations import CODE_COLUMNS, RELATIONS                                                         # 논리 관계 처리표
 from .verify_tca_tariff_graph import verify_territory                                                            # 관세율 독립 검증 (세율·구성 요소 전 컬럼)
+from .document_parsers import prior_citations                                                                     # 적재 도구와 같은 종전공문 식별 규칙
 
 HERE = Path(__file__).parent                                                                                     # 이 파일과 같은 폴더의 SQL Mapper
 AUDIT_SQL = HERE.parents[3] / "database" / "oracle" / "trade_compliance_assistant" / "123_oracle_logical_relationship_audit.sql"  # 논리 관계 88개 고아 검사 스크립트
 AUDIT_PREFIXES = ("CREATE_", "UPDATE_")                                                                          # 그래프에 싣지 않는 감사 컬럼 접두사
 DOC_KINDS = {"CLASSIFICATION_DECISION": "CLSF_DECISION", "CLASSIFICATION_RULE": "RULE_DOC"}                      # 문서 종류 -> 데이터 종류
-PRIOR_REF = re.compile(r"^[가-힣]+\d*[가-힣]*\d*-\d+$")                                                              # 종전공문 번호 조각 형식
 
 # 원본 테이블 -> 그래프 라벨 (공통코드 이름 속성 검증용)
 TABLE_LABEL = {"TERRITORY": "TCA_TERRITORY", "HS_EDITION": "TCA_HS_EDITION", "HS_CD_EVD": "TCA_HS_CODE", "CLSF_DCSN": "TCA_DECISION",
@@ -123,16 +123,10 @@ def verify_graph(cursor, graph: dict, title: str = "메모리 변환 결과 검�
     hs6 = {row["HS_CD"][:6] for row in hs_rows if len(row["HS_CD"]) >= 6} | {row["HS6_CD"] for row in item_rows if row["HS6_CD"]}
     hs6 |= {link["HS6_CD"] for links in tariff_links.values() for link in links if link["HS6_CD"]}
     expected["TCA_HS6"] = hs6
-    prior = set()                                                                                                # 종전공문 번호 (독립 파싱)
-
-    for row in decision_rows.values():
-
-        for part in (row["PRIOR_REF_NO"] or "").split(","):
-            token = part.replace(" ", "").removesuffix("호")
-
-            if token and "고시" not in token and PRIOR_REF.match(token):
-                prior.add(token)
-    expected["TCA_PRIOR_REF"] = prior
+    bodies = {row["DECISION_ID"]: row["BODY"] for row in _rows(cursor, sql["k_decision_body"])}
+    cited = {(key, citation["ref_key"]) for key, row in decision_rows.items()
+             for citation in prior_citations(key, bodies.get(key) or "", row["PRIOR_REF_NO"])}
+    expected["TCA_PRIOR_REF"] = {ref_key for _, ref_key in cited}
 
     # ---------- X1. 노드 건수·식별키 누락·중복·Null ----------
     for label in nodes:
@@ -375,9 +369,9 @@ def _expected_relations(cursor, sql, allowed, hs_rows, decision_rows, item_rows,
     by_entry = {row["NOTICE_ENTRY_NO"]: key for key, row in decision_rows.items()}                               # 공고 연번 -> 결정 ID
     exp["replaced_by"] = {(key, by_entry[int(part)]) for key, row in decision_rows.items()
                           for part in (row["SUCCESSOR_ENTRY_RAW"] or "").replace(" ", "").split(",") if part.isdigit() and int(part) in by_entry}
-    exp["cites_prior"] = {(key, token) for key, row in decision_rows.items() for token in
-                          (part.replace(" ", "").removesuffix("호") for part in (row["PRIOR_REF_NO"] or "").split(","))
-                          if token and "고시" not in token and PRIOR_REF.match(token)}
+    bodies = {row["DECISION_ID"]: row["BODY"] for row in _rows(cursor, sql["k_decision_body"])}
+    exp["cites_prior"] = {(key, citation["ref_key"]) for key, row in decision_rows.items()
+                          for citation in prior_citations(key, bodies.get(key) or "", row["PRIOR_REF_NO"])}
     exp["in_tariff_set"] = {(f"{set_key}:{link['HS_CD']}", set_key) for set_key, links in tariff_links.items() for link in links}
     exp["tariff_in_hs6"] = {(f"{set_key}:{link['HS_CD']}", link["HS6_CD"]) for set_key, links in tariff_links.items() for link in links if link["HS6_CD"]}
     exp["rate_for"] = {(f"{set_key}:{link['HS_CD']}", link["HS_CODE_KEY"]) for set_key, links in tariff_links.items() for link in links

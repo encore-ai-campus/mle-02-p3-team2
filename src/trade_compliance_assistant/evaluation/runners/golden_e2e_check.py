@@ -30,7 +30,8 @@ from types import SimpleNamespace                                               
 from ...simple_project.view.golden_example_view import golden_rows                                               # 골든셋 CSV 읽기 (네 패키지가 같은 파일)
 from .golden_dialogue_report import (RUN_LOG, append_run_log, code_scores, next_run_number, rate_ok,
                                      write_reports)                                                             # 채점·회차·결과 파일
-from ..judge_llm import JUDGE_LABEL                                                                             # 결과 폴더 이름에 쓰는 채점 모델 이름
+from .. import judge_llm                                                                                        # 잘린 채점 응답 수
+from ..judge_llm import judge_info                                                                              # 결과에 남길 채점 모델 이름
 from ..scoring.golden_evidence import evidence_contexts                                                         # 화면에 보여 준 DB·원문 근거를 채점 문맥으로 모음
 
 BASE = __package__.rsplit(".", 2)[0]                                                                            # 무역 업무 패키지
@@ -372,11 +373,13 @@ async def score_ragas(records: list[dict], rows: dict, evaluator) -> None:
     for record in records:
         if not record["answer"]:
             continue
+        cut_before: int = judge_llm.truncated_responses
         try:
             scores: dict = (await evaluator.evaluate([ragas_record(record, rows[record["id"]])]))[0]
             record |= {name: value for name, value in scores.items() if name not in ("sample_id", "pipeline")}
         except Exception as error:
             record["ragas_error"] = f"{type(error).__name__}: {str(error)[:200]}"
+        record["ragas_truncated"] = judge_llm.truncated_responses - cut_before                         # 로컬 채점의 잘린 응답 수
 
 
 # ==============================================================
@@ -421,7 +424,7 @@ def evaluate_dialogues(args: argparse.Namespace) -> None:
         print("미리보기만 했어요. 실제로 돌리려면 --execute 를 붙이세요 (유료).")
         return
 
-    from .. import RagasEvaluator                                                                     # 실행할 때만 불러옴
+    from .. import EvaluationConfig, RagasEvaluator                                                                     # 실행할 때만 불러옴
     from .evaluate import UsageMeter                                                                            # OpenAI 응답의 호출 수·토큰 계측
     from common.query_log_config import load_project_environment
 
@@ -443,14 +446,15 @@ def evaluate_dialogues(args: argparse.Namespace) -> None:
                 print(json.dumps({key: record[key] for key in ("package", "id", "turns", "final_code", "ok6", "needs_check",
                                                                "stopped", "error", "llm_calls", "seconds")}, ensure_ascii=False), flush=True)
     if not args.no_ragas:
-        # 임시 고정, 설정 파일화 예정(2026-12-23 사용자 결정): RagasEvaluator 의 채점 LLM 은 로컬 LLM(evaluation/judge_llm.py)
+        # 채점 LLM 은 TRADE_JUDGE_LLM 으로 고름 (evaluation/judge_llm.py)
         asyncio.run(score_ragas(records, {row["ID"]: row for row in rows}, RagasEvaluator(include_context_precision=True)))
         with raw.with_name(f"{stamp}_ragas.jsonl").open("x", encoding="utf-8") as handle:
             handle.writelines(json.dumps(record, ensure_ascii=False, default=str) + "\n" for record in records)
     for record in records:
         record["dialogue"] = json.dumps(record["dialogue"], ensure_ascii=False)
-    judge: str = "no_ragas" if args.no_ragas else JUDGE_LABEL                                                   # 결과 폴더 이름의 채점 모델 자리
-    options: dict = {"started": started.isoformat(timespec="seconds"), "evidence_lacking": args.evidence_lacking}
+    judge, judge_model = ("no_ragas", "") if args.no_ragas else judge_info(EvaluationConfig().judge_model)        # 폴더 이름표와 모델 이름
+    options: dict = {"started": started.isoformat(timespec="seconds"), "evidence_lacking": args.evidence_lacking,
+                     "judge_model": judge_model}
     made: list[Path] = []
     run: int = next_run_number(RESULTS, stamp[:8])                                                              # 한 번 실행한 패키지들은 같은 회차
 
@@ -458,7 +462,8 @@ def evaluate_dialogues(args: argparse.Namespace) -> None:
         folder: str = f"{stamp[:8]}_{run}차_{package}_{judge}"
         group: list[dict] = [record for record in records if record["package"] == package]
         made += write_reports(RESULTS / folder, stamp, group, options)
-        append_run_log(RESULTS / RUN_LOG, run, f"{started:%Y-%m-%d %H:%M}", judge, folder, group)
+        append_run_log(RESULTS / RUN_LOG, run, f"{started:%Y-%m-%d %H:%M}",
+                       f"{judge} ({judge_model})" if judge_model else judge, folder, group)
     print("결과:", *[str(path.relative_to(ROOT)) for path in made], f"원본: {raw.relative_to(ROOT)}", sep="\n  ")
 
 

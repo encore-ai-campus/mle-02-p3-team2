@@ -209,6 +209,8 @@ def test_execute_path_writes_results(tmp_path, monkeypatch: pytest.MonkeyPatch) 
         async def evaluate(self, records):
             return [{"sample_id": records[0]["sample_id"], "pipeline": records[0]["pipeline"], "context_recall": 1.0}]
 
+    monkeypatch.setenv("TRADE_JUDGE_LLM", "local")                                                             # 폴더 이름이 PC 의 .env 에 따라 바뀌지 않게
+    monkeypatch.setenv("HYEMI_MODEL", "gemma-test")
     monkeypatch.setattr(runner, "load_screen", lambda package: screen)
     monkeypatch.setattr("trade_compliance_assistant.evaluation.RagasEvaluator", Scorer)
     monkeypatch.setattr(runner, "ROOT", tmp_path)

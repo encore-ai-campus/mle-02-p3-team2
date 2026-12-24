@@ -138,7 +138,7 @@ WHERE a.notice_entry_no IN $entries AND la.source_artifact_id IN $decision_sourc
 CALL (a) {
     MATCH (a)-[:TCA_CITES_PRIOR]->(p:TCA_PRIOR_REF)<-[:TCA_CITES_PRIOR]-(b:TCA_DECISION)
     WHERE b <> a
-    RETURN b, 'TCA_CITES_PRIOR' AS via, collect(DISTINCT p.ref_key) AS shared
+    RETURN b, 'TCA_CITES_PRIOR' AS via, collect(DISTINCT coalesce(p.ref_label, p.ref_key)) AS shared
     UNION
     MATCH (a)-[r:TCA_REPLACED_BY]-(b:TCA_DECISION)
     RETURN b, CASE WHEN startNode(r) = a THEN 'TCA_REPLACED_BY' ELSE 'TCA_REPLACES' END AS via, [] AS shared

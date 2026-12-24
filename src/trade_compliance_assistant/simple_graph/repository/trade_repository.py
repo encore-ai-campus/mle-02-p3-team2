@@ -6,6 +6,7 @@
 """
 
 import json                                                                                                                               # 세율·목록 JSON 해석
+import logging                                                                                                                            # 원문 본문이 없는 결정을 로그에 남김
 import os                                                                                                                                 # 공통 또는 무역 전용 Neo4j 설정을 환경 변수에서 읽음
 from datetime import datetime, timedelta, timezone                                                                                        # 기준일(한국 시간) 계산
 from decimal import Decimal                                                                                                               # 세율 숫자를 부동소수점 오차 없이 표현
@@ -27,6 +28,8 @@ from ..performance import add_cypher                                            
 from ..config import (SHOWN_FTA_PREFIXES, CASE_TEXT_LIMIT, MAX_RATE_ROWS, MAX_TARIFF_LINES, NEO4J_KEYS, NEO4J_TIMEOUT, cypher_log_path)                       # 표시 상한과 Neo4j 접속 설정 이름·대기 제한
 from ..service.data_usage_service import (CLSF_DECISION, EMBEDDING_PATH, HS_CODE, RAG_PATH, RULE_DOC, SQL_PATH,
                                           DataUsagePolicy)                                                                                # 데이터 종류·이용 경로 이름과 정책 판정
+
+logger = logging.getLogger(__name__)                                                                                                      # 근거에서 제외한 결정을 남기는 로거
 
 STATUS_NAMES = {"ACTIVE": "유효", "REPLACED": "삭제 후 재변경", "DELETED": "삭제"}                                                                  # 결정 상태 코드를 근거 문서의 표시 이름으로 변환
 MATCH_NAMES = {"EXACT": "현행 HSK 에 있음", "HS6_ONLY": "현행 HSK 에는 6자리만 있음", "NOT_FOUND": "현행 HSK 에 없음",                                       # Oracle 일치 코드 값을 근거 문서에서 읽기 쉬운 표시 문구로 대응
@@ -379,6 +382,9 @@ class TradeRepository:
 
             if row is None:                                                                                                               # 제한되거나 찾지 못한 결정 ID는 본문 구성 대상에서 제외
                 continue                                                                                                                  # 사용 정책이나 조회 조건으로 빠진 결정은 건너뜀
+            if not (row["location_body"] or "").strip():                                                                                  # 그래프에 원문 본문이 없는 결정
+                logger.warning("결정 원문 본문 없음: 연번 %s 은 근거에서 제외", row["notice_entry_no"])                                              # 내용을 만들지 않고 근거 부족으로 처리
+                continue
             codes = items.get(decision_id, [])                                                                                            # 추출 번호가 없는 결정도 원문은 유지
             status = STATUS_NAMES.get(row["decision_status_code"], row["decision_status_code"])                                           # 번호와 함께 표시할 결정 상태 이름을 조회
             lines: list[str] = [f"품목분류 변경고시 연번 {row['notice_entry_no']}: {row['item_name']}",                                             # 결정 고시 원문과 메타데이터를 LLM 입력용 근거 문장으로 구성

@@ -36,6 +36,9 @@ def build_decisions(notice: dict) -> list[dict]:
         entry = notice["entries"].get(entry_no)                                                                       # 본문 분리 성공 여부에 따라 결정 원문과 연결 위치 선택
         reference, published = notice_number_and_date(listed["notice"])                                               # 고시 번호와 공개일을 확인된 원문에서 추출
         status, changed, successors = deletion_status(listed["title"])                                                # 제목 표기만으로 삭제·재변경 상태와 날짜를 판단
+
+        if status == "ACTIVE" and entry and entry["deleted_in_body"]:                                                 # 본문이 삭제(폐지) 고시인데 목차 제목에 표시가 없는 경우
+            status = "DELETED"                                                                                        # 삭제일은 원문에 따로 없어 비워 둔다
         decisions.append({                                                                                            # 연번 하나를 단일 미분리 결정으로 저장할 필드 구성
             "entry_no": entry_no,
             "location_no": entry["section_no"] if entry else listed["page"],

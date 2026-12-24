@@ -6,6 +6,7 @@
 """
 
 import json                                                                                                                                                 # 세율·목록 JSON 해석
+import logging                                                                                                                            # 원문 본문이 없는 결정을 로그에 남김
 import os                                                                                                                                                   # 공통 또는 무역 전용 Neo4j 설정을 환경 변수에서 읽음
 from datetime import datetime, timedelta, timezone                                                                                                          # 기준일(한국 시간) 계산
 from decimal import Decimal                                                                                                                                 # 세율 숫자를 부동소수점 오차 없이 표현
@@ -30,6 +31,8 @@ from ..performance import add_cypher                                            
 from ..config import (SHOWN_FTA_PREFIXES, CASE_TEXT_LIMIT, MAX_RATE_ROWS, MAX_TARIFF_LINES, NEO4J_KEYS, RRF_C, NEO4J_TIMEOUT, cypher_log_path)                                         # 표시 상한과 Neo4j 접속 설정 이름·대기 제한
 from ..service.data_usage_service import (CLSF_DECISION, EMBEDDING_PATH, HS_CODE, RAG_PATH, RULE_DOC, SQL_PATH,
                                           DataUsagePolicy)                                                                                                  # 데이터 종류·이용 경로 이름과 정책 판정
+
+logger = logging.getLogger(__name__)                                                                                                      # 근거에서 제외한 결정을 남기는 로거
 
 STATUS_NAMES = {"ACTIVE": "유효", "REPLACED": "삭제 후 재변경", "DELETED": "삭제"}                                                                                    # 결정 상태 코드를 근거 문서의 표시 이름으로 변환
 MATCH_NAMES = {"EXACT": "현행 HSK 에 있음", "HS6_ONLY": "현행 HSK 에는 6자리만 있음", "NOT_FOUND": "현행 HSK 에 없음",                                                         # 그래프의 일치 코드 값을 근거 문서에서 읽기 쉬운 표시 문구로 대응
@@ -206,6 +209,17 @@ def table_names(body: str) -> list[str]:
         while position < len(lines) and DATE_LINE.match(lines[position].replace(" ", "")):
             position += 1                                                                                                                                   # 표 행 사이의 날짜만 건너뛰고 다음 품명 번호를 찾음
     return [] if str(len(names) + 1) in lines[position:] else names                                                                                         # 다음 번호가 남았으면 표를 끝까지 읽지 못한 것으로 처리
+
+
+# ==============================================================
+# 결정 행에 원문 본문이 있는지 판정
+# 고시 원문을 연번으로 나누지 못한 결정은 그래프 위치 노드에 본문이 없다. 그런 행은 근거 문서를 만들지 않는다.
+# ==============================================================
+def has_body(row: dict) -> bool:
+    if (row["location_body"] or "").strip():
+        return True
+    logger.warning("결정 원문 본문 없음: 연번 %s 은 근거에서 제외", row["notice_entry_no"])                                               # 내용을 만들지 않고 근거 부족으로 처리
+    return False
 
 
 # ==============================================================
@@ -535,14 +549,15 @@ class TradeRepository:
         # --------------------------------------------------------------
         # 2단계: 결정 ID 순서대로 근거 문서 조립 (허용되지 않았거나 없는 결정은 빠진다)
         # --------------------------------------------------------------
-        return {decision_id: self.case_document(rows[decision_id]) for decision_id in ids if decision_id in rows}                        # 요청 순서를 지킨 사례 근거 문서 사전 반환
+        return {decision_id: self.case_document(rows[decision_id]) for decision_id in ids                                               # 요청 순서를 지킨 사례 근거 문서 사전 반환
+                if decision_id in rows and has_body(rows[decision_id])}                                                          # 원문 본문이 없는 결정은 근거에서 제외
 
     # ==============================================================
     # 묶음 B·D 가 돌려준 결정 행(고른 순서)을 근거 문서 목록으로 변환
     # ==============================================================
     def decision_cases(self, rows: list[dict]) -> list[CaseDocument]:
         by_id = {row["classification_decision_id"]: row for row in rows}                                       # select_decisions 처럼 결정 ID 당 한 행(같은 ID 가 겹치면 마지막 행)
-        return [self.case_document(row) for row in by_id.values()]                                             # 행 순서(pick_order)를 그대로 유지
+        return [self.case_document(row) for row in by_id.values() if has_body(row)]                            # 행 순서(pick_order)를 그대로 유지, 본문 없는 결정은 제외
 
     # ==============================================================
     # 결정 한 행(select_decisions 의 한 행 또는 묶음의 decisions 한 행)을 근거 문서로 조립

@@ -21,6 +21,8 @@ import streamlit as st                                                          
 from ..service.trade_answer_service import readable_answer                                                                  # 근거 ID를 읽을 수 있는 표시용 인용으로 변환
 from ..service.data_usage_service import KOREA_ONLY_NOTICE, foreign_rate_notice
 from ..repository.trade_repository import date_text                                                                         # DB 기준일 문자열을 날짜 표시 형식으로 변환
+from ..llm_provider import LLM_LABELS                                                                                       # RAGAS 채점 LLM 선택지
+from ..service.ragas_score_service import score_answer                                                                      # 답변 하나의 RAGAS 채점
 from ..model.evidence_model import EvidenceDocument                                                                         # 근거 문서 자료형
 from ..model.graph_model import GraphTrace                                                                                  # 그래프 탐색 결과 자료형
 from ..model.search_model import HsCandidate                                                                                # 구성품별 HS 후보 자료형
@@ -203,6 +205,35 @@ def markdown_text(text: str) -> str:
 
 
 # ==============================================================
+# 최신 답변 아래의 RAGAS 채점 LLM 선택과 버튼. 누를 때만 고른 LLM 으로 채점하고, 점수와 채점 모델을 답변·LLM 별로 보관
+# ==============================================================
+def render_ragas(result: ScreenResult) -> None:
+    answer: str = result.get("answer") or ""
+    contexts: list[str] = [str(doc["text"]) for doc in result.get("documents") or [] if doc.get("text")]
+
+    if result.get("status") != "ANSWERED" or not answer or not contexts:                                                    # 채점할 답변·근거가 없으면 버튼을 두지 않음
+        return
+    llm: str = st.radio("RAGAS 채점 LLM", list(LLM_LABELS), format_func=LLM_LABELS.get, key="ragas_llm", horizontal=True,
+                        help="채점에만 쓰고 답변에는 영향이 없어요. 임베딩은 항상 OpenAI API 예요.")
+    key: str = hashlib.sha256(f"{llm}\n{result.get('question', '')}\n{answer}".encode()).hexdigest()[:16]
+    scores: dict[str, dict] = st.session_state.setdefault("ragas_scores", {})
+
+    if st.button(f"RAGAS 채점 ({LLM_LABELS[llm]})", key=f"ragas_{key}"):
+        try:
+            with st.spinner("채점하고 있어요."):
+                scores[key] = score_answer(result.get("question", ""), answer, contexts, llm)
+        except Exception as error:                                                                                          # 채점 실패는 답변 화면에 영향을 주지 않음
+            logging.getLogger(__name__).warning("RAGAS 채점 실패: type=%s", type(error).__name__)
+            st.warning(f"채점하지 못했어요. ({type(error).__name__})")
+
+    if key in scores:
+        left, right = st.columns(2)
+        left.metric("근거 충실도", f"{scores[key]['faithfulness']:.2f}")
+        right.metric("질문 관련성", f"{scores[key]['answer_relevancy']:.2f}")
+        st.caption(f"채점 모델: {LLM_LABELS[llm]} · {scores[key]['judge_model']}")
+
+
+# ==============================================================
 # 이번 상담의 대화를 말풍선으로 그린다. 마지막 답변만 전체 결과(갈림 질문·후보·근거)를, 지난 답변은 본문만 보인다
 # ==============================================================
 def show_saved_result() -> None:
@@ -218,6 +249,7 @@ def show_saved_result() -> None:
                 render_user_turn(turn)
             elif index == len(turns) - 1 and result:                                                                        # 최신 답변은 전체 결과
                 render_result(result)
+                render_ragas(result)
             else:
                 render_previous_answer(turn)
 

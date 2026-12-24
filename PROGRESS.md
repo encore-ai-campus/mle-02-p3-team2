@@ -35,7 +35,7 @@
 - [x] M3 규정 류→주→호 선택식 품목분류 흐름 (네 패키지) | 12/21
 - [x] M3 규정 단계 고침: 정해진 류 다시 묻지 않기, 앞 답과 다른 답은 이번 답 따르기, 6자리 질문 (네 패키지) | 12/22
 - [x] M3 손난로 질문: 후보가 두 호로 갈렸는데 갈림 질문이 안 나오는 문제 | 12/22
-- [ ] M3 그래프 두 패키지의 새 Neo4j 조회(10자리 세번·호 아래 6자리) 실제 그래프에서 확인 | 미정
+- [x] M3 그래프 두 패키지의 새 Neo4j 조회(10자리 세번·호 아래 6자리) 실제 그래프에서 확인 | 12/24
 - [x] M3 수입 요건 Neo4j 적재와 그래프 두 패키지 조회 수정·확인 | 12/23
 
 **M4 근거 검증 · 보류**
@@ -49,6 +49,7 @@
 
 - [x] M5 평가 모듈 RAGAS 연결 (Faithfulness·Answer Relevancy 호출 확인) | 12/10
 - [ ] M5 골든셋으로 네 패키지 RAGAS 평가와 보고서 | 미정
+  - 기존 0차·1차 결과는 실행기가 정답을 보고 추가 질문의 답을 골라, 첫 질문 뒤의 정확도를 실제 상담 정확도로 읽지 않아요([정답 노출 검증](src/trade_compliance_assistant/docs/05_평가/골든셋/골든셋_정답노출_검증.md))
 
 **M6 Guardrails**
 
@@ -58,7 +59,7 @@
 **M7 Supervisor · Langfuse**
 
 - [x] M7 규칙 기반 Supervisor 다중 Agent와 Langfuse 추적 | 12/16
-- [ ] M7 Langfuse 추적 화면 캡처 확보 | 미정
+- [x] M7 Langfuse 추적 화면 캡처 확보 (기존 Trace 사용, 근거: [실행 증빙](src/trade_compliance_assistant/docs/05_평가/M7_Langfuse_실행증빙.md)) | 12/24
 
 **M8 Streamlit · README**
 
@@ -72,6 +73,18 @@
 - [ ] M8 README 최종 발표 자료 정리 | 미정
 
 ## 일지
+
+### 12/24
+- 서비스용 로컬 LLM 선택을 되돌려 서비스는 OpenAI API 만 사용, RAGAS 채점 LLM 선택은 유지(로컬 채점 max_tokens 4096, `fe5e2a0`)
+- M3 검증: 그래프 두 패키지의 10자리·6자리 조회를 실제 Neo4j 에서 실행해 Oracle 과 전수 대조, GraphRAG 시연 질문 3개 정리([M3 검증](src/trade_compliance_assistant/docs/05_평가/M3_경로판단_Multi-hop_검증.md))
+- 검증에서 결함 2건 발견: 본문 없는 결정 5건의 저장소 호출 실패, 재변경 후보에 해가 다른 같은 번호 공문 혼입
+- M3 후속: 그래프 두 패키지의 본문 없는 결정 오류 수정과 회귀 시험, 종전공문 식별 개선 설계(미적용) ([후속 결함 개선](src/trade_compliance_assistant/docs/05_평가/M3_후속_결함개선.md))
+- M7 증빙: 기존 Langfuse Trace 5건을 조회해 Supervisor 경로·Agent 시간·Guardrails·Verification 기록을 확인하고 화면 3장 저장 (새 실행·소스 수정 없음, Graph Agent 경로는 증빙 없음)
+- 변경고시 파서 수정: 685건 모두 연번별로 분리(본문이 없던 5건 538·546·567·601·658 복원, 앞 연번에 섞인 내용 제거), 종전공문을 번호와 일자로 구분
+- 원문 정정을 Oracle·Neo4j 에 부분 적용(전체 재적재 아님): 검색 청크 887 → 890, 청크–쪽 연결 865 → 864, 임베딩 10청크만 새로 생성. 백업·검증·복구 도구 포함([정정 계획과 결과](src/trade_compliance_assistant/docs/03_데이터베이스/변경고시_원문_정정_재적재_계획.md))
+- 정정에 맞춰 시험 기대값 갱신, 원문 누락 방어는 모의 데이터로 계속 검증. 남은 기존 실패는 [원인과 해결 계획](src/trade_compliance_assistant/docs/05_평가/그래프_통합시험_실패_원인.md)
+- 새로 확인한 원천 문제(고치지 않음): 연번 93·94 목차와 본문 제목 뒤바뀜, 357 품목명 누락, 11건 변경 사유에 종전공문 표 혼입([개선안](src/trade_compliance_assistant/docs/03_데이터베이스/변경고시_원천_품목명_불일치_개선안.md))
+- 골든셋 v2 정답 누출 검증: 평가 실행기가 정답을 보고 답을 고르는 경로 확인, 0차·1차 RAGAS 결과의 한계 기록([검증](src/trade_compliance_assistant/docs/05_평가/골든셋/골든셋_정답노출_검증.md)). 골든셋과 기존 점수는 바꾸지 않았어요
 
 ### 12/23
 - PR #81 네 패키지 공통 파일을 `simple_project_graph` 기준으로 맞추고 복사 스크립트(`scripts/sync_packages.py`)·확인 시험·회귀 실행기(`regression_check`, 실제 모델 실행 전)·CLAUDE.md·AGENTS.md 규칙 추가

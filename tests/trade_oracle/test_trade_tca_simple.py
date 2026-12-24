@@ -125,11 +125,12 @@ def test_notice_parser_keeps_multiple_headings_and_deletion_marks():
     from trade_compliance_assistant.tools.data_pipeline.load_documents import build_decisions                             # 파싱된 고시 행을 결정 단위 데이터로 구성하는 함수
 
     notice = parse_notice(catalog.NOTICE_FILE)                                                                                               # 승인된 원천 고시 파일을 실제 parser에 전달
-    assert len(notice["index"]) == 685 and len(notice["entries"]) == 680                                                                     # 색인과 결정 행 개수가 기준 데이터와 일치하는지 확인
+    assert len(notice["index"]) == 685 and len(notice["entries"]) == 685                                                                     # 색인과 결정 행 개수가 기준 데이터와 일치하는지 확인
     assert notice["entries"][193]["decided_codes"] == ["8704.31-1020", "8708.99-9000"]                                                       # 사례 193번의 복수 결정 세번을 보존하는지 확인
     decisions = {item["entry_no"]: item["row"] for item in build_decisions(notice)}                                                          # 연번으로 바로 조회하도록 파싱 결과를 사전화
     assert decisions[2]["DECISION_STATUS_CODE"] == "REPLACED" and decisions[2]["SUCCESSOR_ENTRY_RAW"] == "231"                               # 대체된 결정과 후속 연번이 연결되는지 확인
     assert decisions[546]["DECISION_STATUS_CODE"] == "DELETED"                                                                               # 삭제 표기가 상태 코드로 유지되는지 확인
+    assert {decisions[no]["DECISION_STATUS_CODE"] for no in (567, 601, 658)} == {"DELETED"}                                         # 삭제·폐지 고시 형식의 결정도 삭제 상태
     # 사람이 확인하기 전에는 단일·복수를 확정하지 않는다
     assert {row["HEADING_RESULT_CODE"] for row in decisions.values()} == {"UNVERIFIED"}                                                      # 사람이 확인하기 전 분류 결과를 미검증 상태로 보존
 
