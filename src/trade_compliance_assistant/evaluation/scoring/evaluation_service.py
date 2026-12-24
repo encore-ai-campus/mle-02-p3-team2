@@ -159,7 +159,8 @@ class RagasEvaluator:
 
     metrics: dict[str, Any] | None                                                                          # 첫 평가 때 구성 (테스트에서는 주입)
     client: Any | None                                                                                      # 비동기 OpenAI client
-    judge_model: str                                                                                        # 채점 모델
+    judge_model: str                                                                                        # OpenAI 를 골랐을 때의 채점 모델
+    used_judge_model: str | None = None                                                                     # 직접 구성한 지표가 실제로 쓰는 채점 모델
     embedding_model: str                                                                                    # 임베딩 모델
     metric_needs: dict[str, tuple[str, ...]]                                                                # 지표별 필수 입력
 
@@ -203,20 +204,21 @@ class RagasEvaluator:
             return self.metrics
         from openai import AsyncOpenAI
         from ragas.embeddings.base import embedding_factory
-        from ragas.llms import llm_factory                                                                  # OpenAI 채점으로 되돌릴 때 씀 (지금은 임시 고정으로 미사용)
+        from ragas.llms import llm_factory                                                                  # OpenAI 채점 LLM
         from ragas.metrics.collections import (
             AnswerCorrectness, AnswerRelevancy, ContextPrecision, ContextRecall, Faithfulness,
         )
 
         if self.client is None:
             self.client = AsyncOpenAI(max_retries=0)
-        # 임시 고정, 설정 파일화 예정(2026-12-23 사용자 결정): 채점 LLM 은 로컬 LLM(HYEMI_*, Mode.MD_JSON).
-        # 임베딩은 위 self.client(OpenAI) 그대로. self.judge_model 은 되돌렸을 때만 씀.
-        # OpenAI 채점으로 되돌리려면 create_local_judge 두 줄을 지우고 아래 주석 줄을 살림
-        # judge = llm_factory(self.judge_model, client=self.client, max_tokens=4096, max_retries=0)
-        from ..judge_llm import create_local_judge                                                         # 로컬 채점 LLM 생성 (임시 고정)
+        # 채점 LLM 은 TRADE_JUDGE_LLM 으로 고름: local(기본, HYEMI_*·Mode.JSON_SCHEMA·추론 끔) 또는 openai. 임베딩은 항상 OpenAI
+        from ..judge_llm import create_local_judge, judge_backend, judge_info                                # 채점 LLM 선택·생성
 
-        judge = create_local_judge(max_tokens=8192)                                                         # 모든 지표가 함께 쓰는 로컬 채점 LLM
+        if judge_backend() == "openai":
+            judge = llm_factory(self.judge_model, client=self.client, max_tokens=4096, max_retries=0)
+        else:
+            judge = create_local_judge()                                                                    # 모든 지표가 함께 쓰는 로컬 채점 LLM
+        self.used_judge_model = judge_info(self.judge_model)[1]                                             # 결과 행에 남길 모델 이름
         embeddings = embedding_factory("openai", model=self.embedding_model, client=self.client)
         available = {
             "answer_relevancy": AnswerRelevancy(llm=judge, embeddings=embeddings),
@@ -263,6 +265,9 @@ class RagasEvaluator:
 
                 if on_metric_result is not None:
                     on_metric_result(record, name, score.value)
+
+            if self.used_judge_model:                                                                       # 주입한 지표는 모델을 알 수 없어 넣지 않음
+                row["judge_model"] = self.used_judge_model
             results.append(row)
         return results
 

@@ -31,6 +31,7 @@ from ...simple.service.trade_search_service import cited_rules                  
 from .build_tca_tariff_graph import build_nodes as build_tariff_nodes                                        # 관세율 세번별 JSON(M3) 변환
 from .build_tca_tariff_graph import fetch_rows, load_mapper                                                  # SQL Mapper 읽기와 조회
 from .build_tca_tariff_graph import open_cursor as open_tariff_cursor                                        # 숫자를 문자열로 읽는 읽기 전용 커서
+from .document_parsers import prior_citations                                                                     # 종전공문 번호·발급일 식별
 from .oracle_connection import connect                                                                       # ADMIN 차단이 적용된 공통 Oracle 연결
 from .tca_graph_relations import CODE_COLUMNS                                                                # 공통코드 컬럼 표
 
@@ -42,7 +43,6 @@ CHUNK_BATCH_SIZE = 100                                                          
 AUDIT_PREFIXES = ("CREATE_", "UPDATE_")                                                                      # 그래프에 싣지 않는 감사 컬럼 접두사
 DROP_COLUMNS = {"STORAGE_URI"}                                                                               # 로컬 파일 경로라 싣지 않는 컬럼 (Oracle 에 보존)
 FREE_LIMITS = {"nodes": 200_000, "relationships": 400_000}                                                   # AuraDB Free 한도 가정 (콘솔 확인 필요)
-PRIOR_REF = re.compile(r"^[가-힣]+\d*[가-힣]*\d*-\d+$")                                                          # 종전공문 번호 조각의 보수적 형식
 
 # 노드 라벨 -> 식별키 속성
 NODE_KEYS = {
@@ -236,14 +236,15 @@ def allowed_pairs(usage_rows: list[dict], terms_rows: list[dict], artifacts: lis
 # ==============================================================
 # Oracle 읽기 -> 노드 속성 목록과 관계 행 목록
 # ==============================================================
-def build_graph(cursor: oracledb.Cursor) -> dict:
+def build_graph(cursor: oracledb.Cursor, overlay=None) -> dict:
     """Oracle 의 업무 데이터를 라벨별 노드 속성과 관계별 (시작 키, 끝 키, 속성) 행으로 바꾼다.
 
     관세율은 build_tca_tariff_graph 의 세번별 JSON 노드(M3)를 쓰고, 나머지는 노드·관계로 만든다.
     메모리에서만 처리하며 Neo4j 쓰기는 load() 에서만 한다.
     """
     sql = load_mapper("build_tca_graph.sql")                                                                 # 변환용 SQL 문장 사전
-    get = lambda name: fetch_rows(cursor, sql[name])                                                         # Mapper ID 로 전체 행 조회
+    # overlay(이름, 행) 은 Oracle 을 바꾸지 않고 정정 후 그래프를 미리 만들 때 쓴다 (reload_notice_entries).
+    get = lambda name: (overlay or (lambda _, rows: rows))(name, fetch_rows(cursor, sql[name]))                     # Mapper 이름으로 원천 행을 읽는다
     sources, terms, artifacts, usages = get("source"), get("terms"), get("artifact"), get("usage")           # 출처·약관·원천 파일·이용 판정
     names = {(row["CMN_CD_GRP_ID"], row["CMN_CD"]): row["CMN_CD_NM"] for row in get("common_code")}          # (그룹, 코드) -> 공통코드 이름
     allowed = allowed_pairs(usages, terms, artifacts)                                                        # 정책 허용 (원천 파일, 종류)
@@ -481,7 +482,7 @@ def build_graph(cursor: oracledb.Cursor) -> dict:
 
         if loc["KEY"] in rule_set and loc["PARENT_LOC_NO"] is None:
             units.setdefault(loc["SOURCE_LOCATOR"], loc["KEY"])
-    cites, refs = set(), set()                                                                               # (결정, 인용 규정 위치), (결정, 종전공문 번호)
+    cites, refs, prior_nodes = set(), set(), {}
 
     for row in decisions.values():
         body = loc_body.get(text_of[row["CLSF_DCSN_ID"]]["KEY"], "")                                         # 결정 원문 본문
@@ -491,14 +492,12 @@ def build_graph(cursor: oracledb.Cursor) -> dict:
             if unit in units:
                 cites.add((row["CLSF_DCSN_ID"], units[unit]))
 
-        for part in (row["PRIOR_REF_NO"] or "").split(","):
-            token = part.replace(" ", "").removesuffix("호")                                                  # 공백과 마지막 호 표지를 정리
-
-            if token and "고시" not in token and PRIOR_REF.match(token):
-                refs.add((row["CLSF_DCSN_ID"], token))
+        for citation in prior_citations(row["CLSF_DCSN_ID"], body, row["PRIOR_REF_NO"]):
+            refs.add((row["CLSF_DCSN_ID"], citation["ref_key"]))
+            prior_nodes[citation["ref_key"]] = citation
     rels["cites_rule"] = [{"start": s, "end": e, "props": {}} for s, e in sorted(cites)]
     rels["cites_prior"] = [{"start": s, "end": e, "props": {}} for s, e in sorted(refs)]
-    nodes["TCA_PRIOR_REF"] = [{"ref_key": token} for token in sorted({token for _, token in refs})]
+    nodes["TCA_PRIOR_REF"] = [prior_nodes[key] for key in sorted(prior_nodes)]
 
     # ---------- 7. 관세율 (정책이 허용하는 영역만, 세번별 JSON) ----------
     tariff_cursor = open_tariff_cursor()                                                                     # 숫자를 문자열로 읽는 읽기 전용 커서

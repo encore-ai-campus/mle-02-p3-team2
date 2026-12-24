@@ -4,7 +4,7 @@
 - 검증 대상은 simple_graph 의 실제 실행 경로(TradeRepository → TradeSearchService)다. 이 경로는 Neo4j 만 쓴다.
 - 정답은 Oracle 원본이다: simple 패키지의 Oracle TradeRepository(기존 동작 기준)와 직접 쓴 읽기 전용 SQL 로 읽는다.
 - 임베딩은 Oracle 에 저장된 기존 벡터만 질문 벡터로 쓰고 OpenAI 를 호출하지 않는다. Mock·Stub 을 쓰지 않는다.
-- 표본: 세율은 HS 6자리 전수(품명 5,613건)를 일괄 조회해 대조하고, 결정 사례는 680건 전수를 대조한다.
+- 표본: 세율은 HS 6자리 전수(품명 5,613건)를 일괄 조회해 대조하고, 결정 사례는 685건 전수를 대조한다.
   표본 추출은 벡터 검색(정렬된 청크에서 일정 간격 30건)과 세율 표시 문서(정렬된 HS6 에서 일정 간격 200건),
   같은 HS6 결정 탐색(정렬된 연번에서 60건)뿐이며 실행마다 같다.
 """
@@ -86,12 +86,12 @@ def test_policy_territories_sources_match_oracle(graph, oracle):
 
 
 # ==============================================================
-# 검색 대상 청크 887건과 HS 6자리 품명 5,613건: 전수 같다
+# 검색 대상 청크 890건과 HS 6자리 품명 5,613건: 전수 같다
 # ==============================================================
 @needs_db
 def test_chunks_and_headings_match_oracle(graph, oracle):
     chunks_graph, chunks_oracle = graph.load_chunks(graph.load_policy()), oracle.load_chunks(oracle.load_policy())
-    assert len(chunks_oracle) == 887 and chunks_graph == chunks_oracle
+    assert len(chunks_oracle) == 890 and chunks_graph == chunks_oracle
     headings_graph = graph.load_hs_headings(graph.load_policy())
     headings_oracle = oracle.load_hs_headings(oracle.load_policy())
     assert len(headings_oracle) == 5613 and headings_graph == headings_oracle
@@ -128,13 +128,13 @@ def test_tariff_documents_match_oracle(graph, oracle):
 
 
 # ==============================================================
-# 결정 사례 680건 전수와 연번 조회가 Oracle 과 같다
+# 결정 사례 685건 전수와 연번 조회가 Oracle 과 같다
 # ==============================================================
 @needs_db
 def test_decisions_match_oracle(graph, oracle):
     ids = sorted({row["classification_decision_id"] for row in graph.load_chunks(graph.load_policy())
                   if row["classification_decision_id"]})
-    assert len(ids) == 680
+    assert len(ids) == 685
     assert graph.decision_documents(graph.load_policy(), ids) == oracle.decision_documents(oracle.load_policy(), ids)
     entries = [1, 57, 473, 660, 9999]
     assert (graph.decision_ids_by_entry(graph.load_policy(), entries)
@@ -148,7 +148,7 @@ def test_decisions_match_oracle(graph, oracle):
 def test_vector_search_matches_oracle(graph, cursor):
     vectors = rows(cursor, f"SELECT C.DOC_ID || ':' || C.SEM_CHUNK_NO, D.DOC_KIND, C.EMBEDDING FROM {S}TCA_DOC_SEM_CHUNK C "
                            f"JOIN {S}TCA_DOC D ON D.DOC_ID = C.DOC_ID WHERE C.EMBEDDING IS NOT NULL ORDER BY C.DOC_ID, C.SEM_CHUNK_NO")
-    assert len(vectors) == 887
+    assert len(vectors) == 890
     policy, overlaps, first_hits = graph.load_policy(), [], 0
 
     for chunk_id, kind, vector in sample(vectors, 30):

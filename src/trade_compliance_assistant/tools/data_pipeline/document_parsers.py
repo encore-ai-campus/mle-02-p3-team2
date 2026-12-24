@@ -14,19 +14,33 @@ import pymupdf                                                                  
 from .hwp_reader import read_paragraphs                                                                            # HWP 5의 저수준 스트림을 읽어 본문 문단을 얻음
 
 # 연번 본문의 첫머리인지 확인하는 표현 (쪽 번호·목록 번호와 구분)
-ENTRY_HEAD = re.compile(r"품목분류.{0,6}고시|고시제?\d{4}-\d+호")                                                            # 연번 본문 첫머리에서 고시 표지 확인
+ENTRY_HEAD = re.compile(r"품목분류.{0,6}(?:고시|삭제|폐지)|고시제?\d{4}-\d+호")                                             # 연번 본문 첫머리 (삭제·폐지 고시 포함)
+# 번호 뒤 마침표가 없는 첫머리는 본문의 숫자와 헷갈리므로 제목 바로 뒤에 고시 번호까지 있어야 인정한다.
+STRICT_HEAD = re.compile(r"품목분류(?:변경고시|삭제\(폐지\)).{0,6}\d{4}-\d+호")                                            # 마침표 없는 첫머리의 조건
+DELETION_HEAD = re.compile(r"품목분류삭제\(폐지\)|품목분류.{0,6}폐지고시")                                                      # 첫머리가 삭제·폐지 고시임을 알리는 표현
 # 연번 본문 안의 구역 표지. 원문은 글자 사이에 공백·줄바꿈이 섞여 있다.
 MARKERS = {                                                                                                        # 변경고시 본문을 의미 구역으로 나누는 원문 표지 패턴
     "description": r"물\s*품\s*(?:설\s*명|개\s*요)",
     "previous": r"변\s*경\s*전",
     "decided": r"변\s*경\s*후",
-    "reason": r"(?:변\s*경|분\s*류|결\s*정)\s*사\s*유",
+    "reason": r"(?:변\s*경|분\s*류|결\s*정|삭\s*제)\s*사\s*유",
     "apply": r"\(\s*(?:시\s*행\s*일|적\s*용\s*일)\s*\)",
     "goods_table": r"번\s*호\s*\n\s*품\s*\n?\s*명",
 }
 HS_CODE = re.compile(r"(?<![\d.\-])(\d{4})\.(\d{2})(?:-(\d{4}))?(?!\d)")                                           # 6자리·10자리 품목 번호 표기 패턴
 PRIOR_REF = re.compile(r"(?:품목분류|검사분류|분류\d*과|세원\d*과)[가-힣\d]*-\d+호?")                                               # 선행 공문 번호 표기 후보
 MEETING = re.compile(r"\d{4}년(?:도)?제\d+(?:차|회)(?:관세)?품목분류(?:위원회|협의회|실무위원회)")                                       # 회의 연도·회차·종류 표기
+# 종전공문 칸·표지에 적힌 공문 번호. 부서 앞머리가 다양해 이 구간에서만 넓게 읽는다(본문 전체에 쓰면 다른 인용까지 잡힌다).
+AGENCY_REF = (r"(?:서울|부산|인천공항|인천|안산|안양|수원|대구|광주|평택|마산|울산|창원|구미|천안|청주|대전|김해|양산|군산|목포|여수|제주)?(?:세관)?"                                              # 세관 부서는 세관 이름까지가 번호의 일부
+              r"(?:품목분류|품목뷴류|품목품류|품목(?=\d+과)|검사분류|평가분류|분류(?=\d*과)|분석실|분석관|분석|감정|고충처리|"
+              r"(?:납세|세원|조사)?심사(?:총괄|정책)?(?=과))(?:과?\d*과)?-?\d*-\d+호?")                                        # 원문의 표기 흔들림은 고치지 않고 읽는다
+COLUMN_REF = re.compile(AGENCY_REF)                                                                                # 종전공문 구간 안의 번호
+COLUMN_START = re.compile(r"번호품명종전공문|종전공문[:：]|폐지공문-|삭제조치[:：]")                                               # 공백 제거 본문의 종전공문 구간 시작
+COLUMN_END = re.compile(r"ㅇ물품|물품설명|※상세|변경전HS|ㅇ변경")                                                             # 종전공문 구간이 끝나는 표지
+# 번호 뒤 발급일: 괄호 또는 "번호호,일자)" 형식. 가운뎃점으로 이은 번호는 뒤의 일자를 함께 쓴다.
+REF_DATE = (r"호?(?:·[가-힣]*\d*[가-힣]*-?\d+-?\d*호?)*"
+            r"[(,](?:[A-Z]-\d\d-\d+,)?[’'‘`]?(\d{4}|\d\d)[.\-]+(\d{1,2})[.\-]+(\d{1,2})\.?\)")
+PRIOR_REF_LIMIT = 500                                                                                              # TCA_CLSF_DCSN.PRIOR_REF_NO 의 글자 수 한도
 
 
 # ==============================================================
@@ -141,6 +155,90 @@ def hs_codes_in(text: str) -> list[str]:
 
 
 # ==============================================================
+# 종전공문 번호를 원문 출현 순서로 수집
+# 종전공문 표·표지 구간은 부서 앞머리를 넓게 읽고, 그 밖의 본문은 기존 규칙(PRIOR_REF)만 쓴다.
+# 구간이 없는 옛 형식은 본문 전체를 넓게 읽는다. 고시 자신의 번호는 종전공문이 아니다.
+# ==============================================================
+def prior_references(text: str) -> list[str]:
+    flat = squeeze(text)
+    blocks = []
+
+    for start in COLUMN_START.finditer(flat):
+        end = COLUMN_END.search(flat, start.end())
+        blocks.append((start.end(), end.start() if end else len(flat)))
+    found = [match for begin, end in blocks for match in COLUMN_REF.finditer(flat, begin, end)]
+
+    if not found:
+        found = list(COLUMN_REF.finditer(flat))
+    found += list(PRIOR_REF.finditer(flat))
+    references = {}
+
+    for match in sorted(found, key=lambda item: (item.start(), -item.end())):
+        name = match[0].removesuffix("호")
+
+        # 같은 자리의 짧은 표기(부서 앞머리가 잘린 것)는 긴 표기에 이미 들어 있다.
+        if "고시" not in name and not any(begin <= match.start() < end for begin, end, _ in references.values()):
+            references.setdefault(name, (match.start(), match.end(), match[0]))
+    return [value[2] for value in references.values()]
+
+
+# ==============================================================
+# 종전공문 번호 뒤에 적힌 발급일을 수집 (원문에 날짜가 없으면 빈 집합)
+# 번호의 부서 일련번호는 해마다 다시 시작하므로 날짜까지 있어야 같은 공문으로 판단할 수 있다.
+# ==============================================================
+def reference_dates(text: str, reference: str) -> set[date]:
+    flat, dates = squeeze(text), set()
+    name = re.escape(reference.removesuffix("호"))
+
+    for match in re.finditer(rf"{name}(?!\d){REF_DATE}", flat):
+        year = int(match[1]) if len(match[1]) == 4 else (1900 if int(match[1]) > 60 else 2000) + int(match[1])
+
+        try:
+            dates.add(date(year, int(match[2]), int(match[3])))
+        except ValueError:                                                                                         # 달력에 없는 날짜는 임의 보정하지 않는다
+            continue
+    return dates
+
+
+# ==============================================================
+# 결정 하나가 인용한 종전공문을 그래프 노드 속성으로 변환
+# 번호와 전체 발급일이 모두 같아야 같은 공문이다. 날짜를 모르면 다른 결정의 공문과 합치지 않는다.
+# ==============================================================
+def prior_citations(decision_id: str, body: str, stored: str | None) -> list[dict]:
+    references = prior_references(body) if body else [part.replace(" ", "") for part in (stored or "").split(",") if part.strip()]
+    citations = {}
+
+    for reference in references:
+        number = reference.removesuffix("호")
+
+        if not number or "고시" in number:
+            continue
+        issuer = re.sub(r"-\d+$", "", number).rstrip("0123456789-")
+
+        for issued in sorted(reference_dates(body, number)) or [None]:
+            key = f"{number}|{issued:%Y%m%d}" if issued else f"{number}|?|{decision_id}"
+            citations[key] = {"ref_key": key, "ref_no": number, "issuer_dept": issuer,
+                              "ref_label": f"{number} ({issued.isoformat() if issued else '날짜 미확인'})",
+                              **({"issued_on": f"{issued:%Y%m%d}"} if issued else {})}
+    return list(citations.values())
+
+
+# ==============================================================
+# 컬럼 한도를 넘으면 번호 중간을 자르지 않고 온전한 번호까지만 잇는다
+# ==============================================================
+def join_references(references: list[str]) -> str | None:
+    joined = ""
+
+    for reference in references:
+        candidate = f"{joined}, {reference}" if joined else reference
+
+        if len(candidate) > PRIOR_REF_LIMIT:
+            break
+        joined = candidate
+    return joined or None
+
+
+# ==============================================================
 # 연번 전문에서 물품 설명·변경 전후 번호·이유·종전 공문을 각각 추출
 # ==============================================================
 def parse_entry(text: str) -> dict:
@@ -148,7 +246,6 @@ def parse_entry(text: str) -> dict:
     part = {name: text[start:end] for name, (start, end) in sections.items()}                                      # 구간 오프셋으로 각 항목의 원문 부분을 잘라 맵 구성
     flat = squeeze(text)                                                                                           # 회의명과 종전 문서 번호 검색용 공백 제거 사본
     meeting = MEETING.search(flat)                                                                                 # 본문에서 첫 관세 품목분류 회의 명칭 검색
-    prior = list(dict.fromkeys(PRIOR_REF.findall(flat)))                                                           # 종전 문서 참조를 출현 순서대로 중복 제거
     return {
         "sections": sections,
         "description": clean_block(part.get("description", "")),
@@ -159,7 +256,7 @@ def parse_entry(text: str) -> dict:
         "reason": clean_block(part.get("reason", "")),
         "apply_rule": clean_block(part.get("apply", "")),
         "meeting": meeting[0] if meeting else None,
-        "prior_refs": ", ".join(prior)[:500] or None,
+        "prior_refs": join_references(prior_references(text)),
     }
 
 
@@ -186,11 +283,11 @@ def parse_notice(path: str | Path) -> dict:
 
     for entry_no in sorted(index):                                                                                 # 목차의 연번 오름차순으로 본문 시작 위치를 찾음
 
-        for match in re.finditer(rf"\n[ \t]*{entry_no}[ \t]*\.", body[cursor - 1:]):                               # 전문의 현재 검색 구간에서 연번 표기 후보 탐색
+        for match in re.finditer(rf"\n[ \t]*{entry_no}(?:[ \t]*\.|(?P<bare>[ \t]+))", body[cursor - 1:]):              # 마침표가 있거나 빈칸만 있는 연번 표기
             begin = cursor - 1 + match.start() + 1                                                                 # 검색 부분 문자열 위치를 PDF 전체 전문 오프셋으로 환산
             head = squeeze(body[cursor - 1 + match.end():cursor - 1 + match.end() + 400])[:260]                    # 후보 뒤 400자에서 공백 제거 후 앞 260자로 고시 표지 확인
 
-            if ENTRY_HEAD.search(head):                                                                            # 숫자 목록이 아닌 해당 연번의 고시 본문 시작인지 확인
+            if (STRICT_HEAD if match["bare"] else ENTRY_HEAD).search(head):                                        # 숫자 목록이 아닌 해당 연번의 고시 본문만 인정
                 starts.append((entry_no, begin))                                                                   # 확인된 연번과 시작 오프셋만 본문 경계 목록에 추가
                 cursor = cursor - 1 + match.end()                                                                  # 다음 연번은 현재 제목 뒤에서 검색하도록 기준 이동
                 break                                                                                              # 연번별 첫 유효 본문 위치만 채택
@@ -212,6 +309,7 @@ def parse_notice(path: str | Path) -> dict:
         locations.append({"no": section_no, "kind": "SECTION", "locator": f"연번 {entry_no} ({pages})",              # 연번 본문 범위와 페이지 표기를 위치 목록에 추가
                           "start": begin, "end": end, "parent": None, "page": None})
         parsed = parse_entry(text)                                                                                 # 구간 본문에서 분류 코드와 항목별 설명을 구조화
+        parsed["deleted_in_body"] = bool(DELETION_HEAD.search(squeeze(text)[:200]))                                # 목차 제목에 없어도 본문 첫머리의 삭제를 남긴다
 
         if "goods_table" in parsed["sections"]:                                                                    # 품명 표지 구간이 검출된 연번에만 별도 위치 구성
             table_start = begin + parsed["sections"]["goods_table"][0]                                             # 연번 상대 오프셋을 PDF 전체 전문 위치로 변환

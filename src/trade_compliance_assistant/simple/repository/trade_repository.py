@@ -6,6 +6,7 @@
 """
 
 import json                                                                                                                               # 목록 바인드를 JSON 배열 문자열로 전달
+import logging
 from array import array                                                                                                                   # Oracle VECTOR 바인드
 from datetime import datetime, time, timedelta, timezone                                                                                  # Oracle DATE 를 날짜로 변환, 한국 시간 기준 당일
 from decimal import Decimal                                                                                                               # 세율 숫자의 정확한 표기
@@ -25,6 +26,8 @@ from ..config import (SHOWN_FTA_PREFIXES, CASE_TEXT_LIMIT, DB_SCHEMA, DENIED_DB_
                      sql_log_path)                                                                                                        # 읽기 정책과 화면에 표시할 원문·세율 행 한도
 from ..service.data_usage_service import (CLSF_DECISION, EMBEDDING_PATH, HS_CODE, RAG_PATH, RULE_DOC, SQL_PATH,                           # 원천 자료별 검색·조회 허용 ID를 판정하는 정책 상수와 객체
                                  DataUsagePolicy)                                                                                         # 데이터 사용 정책 판정
+
+logger = logging.getLogger(__name__)
 
 STATUS_NAMES = {"ACTIVE": "유효", "REPLACED": "삭제 후 재변경", "DELETED": "삭제"}                                                                  # 결정 상태 코드를 근거 문서의 표시 이름으로 변환
 MATCH_NAMES = {"EXACT": "현행 HSK 에 있음", "HS6_ONLY": "현행 HSK 에는 6자리만 있음", "NOT_FOUND": "현행 HSK 에 없음",                                       # 코드 검증 결과를 근거 화면용 한국어 상태로 표시
@@ -439,6 +442,9 @@ class TradeRepository:
 
             if row is None:                                                                                                               # 제한되거나 찾지 못한 결정 ID는 본문 구성 대상에서 제외
                 continue                                                                                                                  # 사용 정책이나 조회 조건으로 빠진 결정은 건너뜀
+            if not (row["location_body"] or "").strip():   # 원문 본문이 없는 결정 (목차 글로 대신하지 않는다)
+                logger.warning("결정 원문 본문 없음: 연번 %s 은 근거에서 제외", row["notice_entry_no"])
+                continue
             codes = items.get(decision_id, [])                                                                                            # 추출 번호가 없는 결정도 원문은 유지
             status = STATUS_NAMES.get(row["decision_status_code"], row["decision_status_code"])                                           # 번호와 함께 표시할 결정 상태 이름을 조회
             lines: list[str] = [f"품목분류 변경고시 연번 {row['notice_entry_no']}: {row['item_name']}",                                             # 결정 근거 본문 첫 줄에 고시 연번과 원문 품명을 표시
