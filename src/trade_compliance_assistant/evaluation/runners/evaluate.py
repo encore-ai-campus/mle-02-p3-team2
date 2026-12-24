@@ -39,6 +39,8 @@ import openai                                                                   
 
 from common.query_log_config import load_project_environment                                           # --run 실행 시 환경변수를 로드하고 계획 출력에서는 호출하지 않음
 
+from .. import judge_llm                                                                                                  # 잘린 채점 응답 수
+from ..judge_llm import judge_backend, judge_info                                                                        # 채점 LLM 선택과 실제 채점 모델 이름
 from ..scoring.golden_metrics import METRIC_BASIS, golden_checks                                                                   # 공통 골든셋 규칙 기반 지표(기존 지표와 별개로 추가)
 from .. import EvaluationConfig, EvaluationController, RagasEvaluator                                           # 검색 지표 집계와 선택적 RAGAS 채점에 쓰는 평가 구성요소
 
@@ -478,9 +480,8 @@ def run_metadata(version: str, questions: list[dict], packages: list[str], quest
             "run_options": options or {}, "rule_metric_basis": METRIC_BASIS,
             "rule_navigation": os.getenv("TRADE_RULE_NAVIGATION", "1").strip() != "0",                                    # simple 계열 규정 단계(류 → 주 → 호) 사용 여부
             "question_ids": [question["id"] for question in questions], "projects": projects,
-            # 임시 고정, 설정 파일화 예정(2026-12-23 사용자 결정): 채점 LLM 은 로컬 LLM. OpenAI 로 되돌리면 아래 주석 줄로 교체
-            # "judge_model": EvaluationConfig().judge_model,
-            "judge_model": os.getenv("HYEMI_MODEL", ""),                                                                  # 실제 채점에 쓴 로컬 모델 이름
+            "judge_llm": judge_backend(),                                                                                 # local 또는 openai
+            "judge_model": judge_info(EvaluationConfig().judge_model)[1],                                                 # 채점에 쓰는 모델 이름
             "judge_embedding_model": EvaluationConfig().embedding_model}
 
 
@@ -591,7 +592,10 @@ async def score_ragas(records: list[dict], run_directory: Path, meter: UsageMete
     scores: dict[str, list[float]] = {}                                                                                   # 프로젝트·지원범위·지표별 점수를 누적할 사전
     guard.largest = 0.0                                                                                                   # 채점 한 건의 비용은 답변 실행과 다르다
 
+    failed, truncated_records, truncated_before = 0, 0, judge_llm.truncated_responses                                     # 실패·잘림은 점수와 따로 셈
+
     for record in records:                                                                                                # 정상 답변 레코드별로 비동기 RAGAS 채점 수행
+        cut_before = judge_llm.truncated_responses
         guard.check()                                                                                                     # 다음 RAGAS 호출의 예산 초과 가능성을 사전에 확인
         first_call = len(meter.calls)                                                                                     # 현재 문항 채점에서 발생할 토큰 사용량의 시작점
         scope = "supported" if record["support_scope"] == SUPPORTED else "unsupported"                                    # 점수를 프로젝트와 지원 범위별로 분류
@@ -599,21 +603,30 @@ async def score_ragas(records: list[dict], run_directory: Path, meter: UsageMete
         def save(item: dict, name: str, score: float) -> None:
             print(f"  {item['sample_id']} {name}={score:.3f}", flush=True)                                                # callback으로 도착한 점수를 즉시 표시
             append_line(run_directory / "ragas.jsonl",                                                                    # 결과를 누적 파일에 한 줄씩 바로 기록
-                        {"sample_id": item["sample_id"], "metric": name, "score": score})
+                        {"sample_id": item["sample_id"], "metric": name, "score": score, "judge_model": ragas.used_judge_model})
             scores.setdefault(f"{item['pipeline']}:{scope}:{name}", []).append(score)                                     # 프로젝트·범위·지표별 점수 목록에 누적
 
         try:                                                                                                              # 문항 채점 오류를 기록하고 다음 문항 처리는 계속
             await ragas.evaluate([record], on_metric_result=save)                                                         # 비동기 채점 완료마다 callback이 점수 파일에 기록
         except Exception as error:
+            failed += 1
             append_line(run_directory / "errors.jsonl",
                         {"sample_id": record["sample_id"], "stage": "ragas", **describe_error(error)})
+        truncated_records += judge_llm.truncated_responses > cut_before
         usage = meter.since(first_call)                                                                                   # 해당 RAGAS 레코드 실행 중 발생한 사용량만 계산
         guard.add(usage["cost_usd"])                                                                                      # 관측 비용을 이후 문항의 보수적 예산 검사에 반영
-        append_line(run_directory / "ragas_usage.jsonl", {"sample_id": record["sample_id"], **usage})                     # 각 문항의 채점 API 사용량을 별도 JSONL로 저장
+        append_line(run_directory / "ragas_usage.jsonl",                                                                  # 각 문항의 채점 API 사용량을 별도 JSONL로 저장
+                    {"sample_id": record["sample_id"], "judge_model": ragas.used_judge_model, **usage})
     summary = {name: (round(sum(values) / len(values), 3), len(values)) for name, values in scores.items()}               # 지표별 점수 평균과 포함 문항 수 계산
     (run_directory / "ragas_summary.json").write_text(json.dumps(summary, ensure_ascii=False, indent=2),
                                                       encoding="utf-8")                                                   # 질문별 점수 callback 집계를 평균·대상 수 JSON으로 저장
-    print(f"[RAGAS: (평균, 대상 수)] {summary}")                                                                               # 저장된 요약을 CLI에도 표시
+    counts = {"judge_model": ragas.used_judge_model, "attempted": len(records), "failed": failed,
+              # 잘림은 로컬 채점만 셈. OpenAI 채점은 측정하지 않아 None
+              "truncated_records": truncated_records if judge_backend() == "local" else None,
+              "truncated_responses": judge_llm.truncated_responses - truncated_before if judge_backend() == "local" else None}
+    (run_directory / "ragas_run_counts.json").write_text(json.dumps(counts, ensure_ascii=False, indent=2), encoding="utf-8")
+    print(f"[RAGAS 채점 실패·잘림] {counts}")
+    print(f"[RAGAS 채점 모델: {ragas.used_judge_model} (평균, 대상 수)] {summary}")                                                   # 저장된 요약을 CLI에도 표시
 
 
 def main() -> None:

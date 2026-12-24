@@ -31,6 +31,13 @@ from ..model.rule_model import ChoiceAnswers, RulePath                          
 from ..model.evidence_model import RuleDocument                                                                           # 규정 단계가 덧붙이는 류의 주 문서
 
 logger = logging.getLogger(__name__)                                                                                      # Agent 배정·시간 및 검증 실패를 기록하는 현재 모듈 로거
+MISSING_DECISION = "고시 연번 {} 결정은 원문을 근거로 가져오지 못해 내용을 확인하지 못했습니다."                        # 연번을 적은 질문의 근거 부족 안내
+
+
+def missing_decision_notice(entry_numbers: list[int], documents: list) -> str | None:
+    shown = {doc["decision"]["entry_no"] for doc in documents if doc["kind"] == "case"}                                  # 근거로 가져온 결정 연번
+    missing = [str(number) for number in dict.fromkeys(entry_numbers) if number not in shown]                              # 중복 없이 빠진 연번
+    return MISSING_DECISION.format(", ".join(missing)) if missing else None
 
 
 # ==============================================================
@@ -189,6 +196,9 @@ class TradeWorkflowService:
         self.progress("관세청 품목분류 고시 검색 중")                                                                                 # 공식 분류 사례 검색 단계를 UI에 알림
         analysis: QuestionAnalysis = QuestionAnalysis(**state["analysis"])                                                # 분석 dict의 키를 이름 있는 인자로 펼쳐 검증된 모델로 복원
         found: TradeState = self.search.find_evidence(state["question"], analysis)                                        # 정규화된 질문 분석을 검색 Service에 전달해 원문 근거 취득
+
+        if notice := missing_decision_notice(analysis.entry_numbers, found["evidence"]):
+            found["gaps"] = [notice]
         return found, {"search_query": analysis.search_query, "vector_top_k": SEARCH_TOP_K,                               # 검색 결과와 사용한 쿼리·순위 제한·문서 ID를 추적에 반환
                        "keyword_top_k": SEARCH_TOP_K, "fused_top_k": FUSED_TOP_K,
                        "document_ids": [doc["id"] for doc in found["evidence"]]}
@@ -271,6 +281,9 @@ class TradeWorkflowService:
         restricted: dict[str, DataRestriction] = {item["territory"]: item for item in state["restrictions"]}              # 관세 영역 코드를 키로 묶어 해당 영역의 정책 사유를 찾게 함
         tariffs, gaps = self.search.tariffs(analysis, candidates, state["reference"]["evaluated_date"], restricted,
                                              (state.get("choices") or {}).get("national_picks"))       # 정책 허용 영역과 기준일로 SQL 근거 및 누락 안내 취득
+
+        if notice := missing_decision_notice(analysis.entry_numbers, state.get("evidence") or []):
+            gaps = [notice, *gaps]
         return ({"hs_candidates": candidates, "tariffs": tariffs, "gaps": gaps},                                          # 후보·SQL 근거·미조회 사유를 State 갱신값으로 반환
                 {"importers": analysis.importers, "hs_codes": analysis.hs_codes,
                  "candidates": [item["hs6"] for item in candidates],

@@ -44,12 +44,21 @@ uv run python -m trade_compliance_assistant.evaluation.runners.regression_check
 - 결과는 `results/<YYYYMMDD>_회귀_<N>차_<패키지>/` 에 쌓여요. 여러 패키지를 돌리면 다른 줄만 모은 `..._패키지비교/` 도 생겨요. 회차는 골든셋 평가와 따로 세요.
 - 아직 실제 모델로 돌린 적은 없어요. 가짜 응답으로 동작만 확인했어요(2026-12-23).
 
-## 채점 모델: 로컬 LLM(Gemma) 임시 고정
+## 채점 모델 선택
 
-- RAGAS 채점 LLM 은 `judge_llm.py` 에서 로컬 LLM(Gemma)으로 **임시 고정**했어요. 설정 파일로 바꿀 예정이에요(2026-12-23 사용자 결정).
-- `.env` 의 `HYEMI_API_KEY`·`HYEMI_BASE_URL`·`HYEMI_MODEL` 을 써요. 값은 Git·로그에 남기지 않아요.
-- 서비스 답변 모델과 임베딩(OpenAI)은 그대로예요.
-- OpenAI 채점으로 되돌리려면 `scoring/evaluation_service.py` 의 주석 줄을 살려요. 결과 폴더 이름의 `JUDGE_LABEL` 도 함께 바꿔요.
+RAGAS 채점 LLM 만 고를 수 있어요. 서비스 답변과 임베딩은 항상 OpenAI API 예요.
+
+| 채점하는 곳 | 고르는 방법 | 기본값 |
+|---|---|---|
+| 화면의 답변 아래 **RAGAS 채점** | 버튼 위 **RAGAS 채점 LLM** (`OpenAI API`·`LOCAL LLM`) | OpenAI API |
+| `evaluate.py`·`golden_e2e_check.py` | 환경변수 `TRADE_JUDGE_LLM=local` 또는 `openai` (그 밖의 값은 오류) | local |
+
+- LOCAL LLM 은 `.env` 의 `HYEMI_API_KEY`·`HYEMI_BASE_URL`·`HYEMI_MODEL` 을 써요. 접속 값은 Git·로그에 남기지 않고 모델 이름만 결과에 남겨요.
+- LOCAL LLM 조건: JSON_SCHEMA, 추론(Thinking) 끔, `temperature=0`, 동시 요청 최대 2건(프로세스 하나 기준), 요청 제한 시간 180초, 재질문 없음.
+- 출력 한도(`max_tokens`)는 `.env` 의 `TRADE_LOCAL_JUDGE_MAX_TOKENS` 로 정해요. 비우면 4096이에요. 화면과 일괄 평가가 같은 값을 읽어요. 지금 서버는 1~4096만 받고 넘으면 400 을 돌려줘요(2026-12-24 확인). 서버 상한을 올린 뒤에 8192 로 바꾸세요. OpenAI 채점 설정(4096)은 따로예요.
+- 채점 실패와 출력 잘림(`finish_reason=length`, 로컬 채점만)은 점수와 따로 세요. `ragas_run_counts.json`(`evaluate.py`), 결과 CSV 의 `ragas_error`·`ragas_truncated` 와 요약 md(`golden_e2e_check.py`), 화면 채점은 터미널 로그에 남아요.
+- 다시 보내기: 일괄 평가는 429·503·연결 끊김에서 2번까지, 화면 채점은 OpenAI SDK 의 `max_retries=2` 를 써요.
+- 채점 모델은 화면 점수 아래와 터미널 로그, `ragas*.jsonl`, `metadata.json`, 결과 CSV·요약 md·실행 기록에 남아요. 모델이 다른 점수끼리는 바로 비교하지 않아요.
 
 ## 결과 폴더
 

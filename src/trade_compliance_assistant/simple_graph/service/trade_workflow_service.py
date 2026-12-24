@@ -33,6 +33,18 @@ from ..model.evidence_model import RuleDocument                                 
 from ..model.graph_model import GraphTrace                                                                              # 그래프 탐색 결과 자료형
 
 logger = logging.getLogger(__name__)                                                                                    # Agent 배정·시간 및 검증 실패를 기록하는 현재 모듈 로거
+MISSING_DECISION = "고시 연번 {} 결정은 원문을 근거로 가져오지 못해 내용을 확인하지 못했습니다."                        # 연번을 적은 질문의 근거 부족 안내
+
+
+# ==============================================================
+# 질문에 적은 고시 연번 가운데 근거 문서가 없는 것을 안내 문장으로 만든다
+# 원문 본문이 없거나 사용할 수 없는 결정은 Repository 가 근거에서 빼므로, 답변이 그 내용을 채우지 않게 알린다.
+# 모두 근거가 있으면 None 이다.
+# ==============================================================
+def missing_decision_notice(entry_numbers: list[int], documents: list) -> str | None:
+    shown = {doc["decision"]["entry_no"] for doc in documents if doc["kind"] == "case"}                                  # 근거로 가져온 결정 연번
+    missing = [str(number) for number in dict.fromkeys(entry_numbers) if number not in shown]                              # 중복 없이 빠진 연번
+    return MISSING_DECISION.format(", ".join(missing)) if missing else None
 
 
 # 재변경 후보를 확정 이력으로 읽지 않도록 프로그램이 직접 알린다 (LLM 문장에 맡기지 않음)
@@ -205,6 +217,8 @@ class TradeWorkflowService:
         self.progress("관세청 품목분류 고시 검색 중")                                                                               # 공식 분류 사례 검색 단계를 UI에 알림
         analysis: QuestionAnalysis = QuestionAnalysis(**state["analysis"])                                              # 분석 dict의 키를 이름 있는 인자로 펼쳐 검증된 모델로 복원
         found: TradeState = self.search.find_evidence(state["question"], analysis)                                      # 정규화된 질문 분석을 검색 Service에 전달해 원문 근거 취득
+        if notice := missing_decision_notice(analysis.entry_numbers, found["evidence"]):
+            found["gaps"] = [*(state.get("gaps") or []), notice]                                                       # 답변이 없는 원문을 채우지 않게 알림
         return found, {"search_query": analysis.search_query, "vector_top_k": SEARCH_TOP_K,                             # 실행 조건 로그에 검색 문장과 각 검색 후보 상한을 기록
                        "keyword_top_k": SEARCH_TOP_K, "fused_top_k": FUSED_TOP_K,
                        "document_ids": [doc["id"] for doc in found["evidence"]]}

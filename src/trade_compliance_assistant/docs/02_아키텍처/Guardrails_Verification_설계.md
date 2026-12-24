@@ -143,6 +143,7 @@ flowchart TD
 ## 6. 추적과 개인정보
 
 - project 계열은 Langfuse로 요청 한 건을 Trace 하나로 남겨요. 설정이 없으면 추적만 건너뛰어요. 원문(질문·답변·근거)과 관계 설명은 전송하지 않고 Agent 이름·배정 이유·판정 코드·문서 ID·탐색 상태 같은 메타데이터만 남기도록 설계했어요(`tracing.py`의 span 마스킹).
+- 실제 Trace 의 기록 내용과 화면은 [M7 Langfuse 실행 증빙](../05_평가/M7_Langfuse_실행증빙.md)에서 확인해요.
 - `TradeGuardService`는 Guardrails 내부 LLM 호출 수·시간·토큰을 성능 로그(`performance.log`)에 `guardrails_detail`로 기록해요.
 
 ## 7. 제한과 미검증

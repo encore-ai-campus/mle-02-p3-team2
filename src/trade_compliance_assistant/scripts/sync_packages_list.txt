@@ -12,6 +12,8 @@ service/data_usage_service.py                  | all
 view/golden_example_view.py                    | all
 view/question_kind_view.py                     | all
 view/result_view.py                            | all
+llm_provider.py                                | all
+service/ragas_score_service.py                 | all
 
 # simple_project 와 simple_project_graph 만 같은 파일 (기본판 simple·simple_graph 는 일부러 다르거나 파일이 없음)
 tracing.py                                     | simple_project
