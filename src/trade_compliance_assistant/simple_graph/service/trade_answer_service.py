@@ -20,6 +20,8 @@ from ..model.search_model import HsCandidate                                    
 from ..repository.trade_repository import date_text                                                                                    # 정형 조회 날짜를 사람에게 읽기 쉬운 문자열로 변환
 from ..model.rule_model import RulePath                                                                                                # 규정 단계 결과
 from .trade_rule_navigation_service import TURN_HEADER, rule_path_text                                                                 # 답변 입력에 붙일 [규정 단계] 문단
+from .trade_classification_stage_service import case_text
+from ..model.classification_state_model import ClassificationCase
 
 CITATION = re.compile(r"(?:CASE:\d+|RULE:\d+|TARIFF:[A-Z]+:\d{6})")                                                                    # 답변에서 실제 근거 문서 ID 표기만 식별
 PERCENT = re.compile(r"(\d+(?:\.\d+)?)\s*(?:%|％|퍼센트)")                                                                                 # 숫자 세율 표현을 캡처해 근거와 대조
@@ -124,7 +126,14 @@ RULE_ANSWER_RULE = """
 - [근거 등급]이 C 이면 "관세청 품목분류 고시 없이 관세율표 규정으로 좁힌 후보"라고 분명히 말하고 확정 어조를 쓰지 마세요. B 이면 비슷한 고시 항목이 있지만 같은 물품인지 확인되지 않았다고 말하세요.
 - 근거 자료의 품목분류 결정은 "사례"라고 부르지 말고 "관세청 품목분류 고시"라고 쓰세요(예: 관세청 품목분류 고시 연번 148).
 - [분류가 갈리는 지점]이 있으면 "더 확인할 것"에 그 질문을 쉬운 말로 쓰세요. 번호는 [HS 후보]에 있는 것만 쓰세요.
-- 확정은 관세청 품목분류 사전심사로 받아야 한다는 안내는 프로그램이 붙이므로 반복하지 않아도 됩니다."""                                                                           # 규정 단계를 쓴 실행에만 덧붙이는 답변 규칙
+- 확정은 관세청 품목분류 사전심사로 받아야 한다는 안내는 프로그램이 붙이므로 반복하지 않아도 됩니다.
+- [분류 상태]가 있으면 이 규칙을 번호를 쓰는 다른 규칙보다 먼저 지키세요.
+  1) 질문 물품의 번호는 [분류 상태]에서 선정한 자리까지만 말하세요. 호까지만 선정됐으면 호 이름으로 말하고 6자리 후보 번호를 결론에 쓰지 마세요.
+  2) 남은 조건은 "…에 따라 달라집니다"처럼 확인할 물품 사실로만 말하고, 사용자에게 류·호 번호나 법 해석을 고르라고 하지 마세요.
+  3) 구성품 참고 번호는 "구성품 하나로 봤을 때의 참고"라고 밝히고, 실제로 따로 분류하는 물품이라고 단정하지 마세요.
+  4) 고시 항목이 결정한 번호는 그 고시의 결정으로만 인용하고 질문 물품의 번호처럼 쓰지 마세요.
+  5) 번호는 선정한 자리까지만 확인된 것입니다. 그보다 아래 번호와 남은 조건은 정해진 것처럼 쓰지 마세요.
+  6) 남은 조건이 없어도 품목분류 사전심사 전의 제안이라고 쓰세요."""                                                                           # 규정 단계를 쓴 실행에만 덧붙이는 답변 규칙
 FOLLOWUP_ANSWER_RULE = """
 
 이어서 답하는 차례 (질문에 [이번 차례]가 있을 때)
@@ -413,7 +422,8 @@ class TradeAnswerService:
                      code_names: dict[str, str] | None = None,
                      relations: list[tuple[str, str]] | None = None,
                      judgment: ClassificationJudgment | None = None, rule_path: RulePath | None = None,
-                     badge: str | None = None, branches: list[str] | None = None) -> list[BaseMessage]:
+                     badge: str | None = None, branches: list[str] | None = None,
+                     case: ClassificationCase | None = None) -> list[BaseMessage]:
         content: str = "[근거 자료]\n" + "\n\n".join(                                                                                      # 질문과 답변용 근거 섹션을 만들고 문서별 ID·출처·원문 포함
                  f"[{doc['id']}] {doc['title']} (출처: {doc['source']['title']}, {doc['locator']})\n{doc['text']}"
                  for doc in documents)
@@ -441,6 +451,7 @@ class TradeAnswerService:
         if rule_path:                                                                                                                  # 규정 단계를 쓴 실행이면 경로·등급·갈림 지점과 규칙을 덧붙임
             content += "\n\n" + rule_path_text(rule_path) + f"\n\n[근거 등급]\n- 답변 전체: {badge or '보류'}"
             content += ("\n\n[분류가 갈리는 지점]\n" + "\n".join(f"- {point}" for point in branches)) if branches else ""
+            content += ("\n\n" + case_text(case)) if case else ""
             rule += RULE_ANSWER_RULE
 
         if TURN_HEADER in question:                                                                                                    # 이어서 답하는 차례: 새 사실·물은 것을 결론 첫 줄에서 다룸

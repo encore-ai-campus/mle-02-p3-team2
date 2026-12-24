@@ -10,6 +10,7 @@
 """
 
 from ..model.agent_state_model import SearchPlan, SupervisorUpdate, TradeState, VerificationReport                                                             # State 와 Supervisor 변경값 자료형
+from .trade_candidate_tree_service import intermediate_answer, is_asking, review_answer
 from .trade_answer_service import PROCEDURE_ANSWER                                                                                                             # 물품 없는 FTA·관세 절차 질문의 고정 안내문
 
 MAX_SUPERVISOR_STEPS = 12                                                                                                                                      # Agent에서 되돌아오는 순환에 대한 요청당 업무 상한
@@ -128,12 +129,20 @@ def decide(state: TradeState) -> SupervisorUpdate:
     if not state["analysis"]["in_scope"]:                                                                                                                      # 업무 범위 밖 질문은 검색·LLM 실행 없이 보류 상태로 마감
         return finish("품목분류·관세 질문이 아님", "WITHHELD", withheld_reason="out_of_scope")                                                                            # 범위 밖 질문은 검색·답변 전에 종료
 
+    case = state.get("classification")
+
+    if is_asking(case) and not state["search_only"]:                                                                                                                                      # 물을 것이 남은 중간 상담은 답변 생성·답변 검증 없이 질문 트리를 보여 줌
+        return finish("중간 상담: 후보 트리의 질문을 보여 줌", "ANSWERED", answer=intermediate_answer(case), assemble=True)
+
     if work := pending_work(state):                                                                                                                            # :=가 배정 dict를 저장하고 값이 있을 때 즉시 반환
         return work                                                                                                                                            # 대입 표현식으로 선택 결과를 저장하고 동시에 참 여부를 확인
     documents = [*(state.get("evidence") or []), *(state.get("tariffs") or [])]                                                                                # 검색 근거와 SQL 관세 결과를 하나의 검증·답변 문서 목록으로 결합
 
     if state["search_only"]:                                                                                                                                   # 근거가 없더라도 답변용 복구에 들어가기 전에 검색 결과를 반환
         return finish("검색 전용 요청", assemble=True)                                                                                                               # 답변 생성 없이 모은 근거를 결과에 조립
+
+    if ((case or {}).get("tree") or {}).get("review"):                                  # 고른 번호의 검토 차례: 설명문 작성·검증 없이 검토 결과를 보여 줌
+        return finish("고른 번호 검토 결과를 정해진 형식으로 보여 줌", "ANSWERED", answer=review_answer(case), assemble=True)
     missing = [target for target, ids in (state.get("target_evidence") or {}).items() if not ids]                                                              # 근거가 빠진 비교 대상만 추림
 
     if missing and state.get("answer") is None and state.get("recovery_count", 0) < MAX_RECOVERY:
