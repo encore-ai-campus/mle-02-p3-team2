@@ -11,6 +11,7 @@
 
 from ..model.agent_state_model import SearchPlan, SupervisorUpdate, TradeState                             # State 와 Supervisor 변경값 자료형
 from .trade_answer_service import PROCEDURE_ANSWER, PROCEDURE_SOURCE                                       # 물품 없는 FTA·관세 절차 질문의 고정 안내문
+from .trade_candidate_tree_service import intermediate_answer, is_asking, review_answer
 
 
 # ==============================================================
@@ -54,7 +55,11 @@ def decide(state: TradeState) -> SupervisorUpdate:
         if state["search_only"]:                                                                           # 범위 밖 질문도 검색 전용 호출이면 답변 보류 대신 종료 상태만 반환
             return finish("검색 전용 요청", status="SEARCH_ONLY")                                                # 답변 생성 없이 종료하도록 검색 전용 상태 지정
         return finish("품목분류·관세 질문이 아님", status="WITHHELD", withheld_reason="OUT_OF_SCOPE")                 # 일반 요청은 업무 범위 밖 사유로 보류 처리
-    plan: SearchPlan = state["plan"]                                                                       # Planner가 만든 검색·관세 조회·후보 선택 플래그를 이후 분기에서 재사용
+    plan: SearchPlan = state["plan"]
+    case = state.get("classification")
+    # 후보 트리의 질문이 남으면 답변을 만들지 않고 질문을 보여 줌
+    if is_asking(case) and not state["search_only"]:
+        return finish("중간 상담: 후보 트리의 질문을 보여 줌", status="ANSWERED", answer=intermediate_answer(case), assemble=True)
 
     if plan["search"] and state.get("evidence") is None:                                                   # 검색이 필요할 때 먼저 실행하고 빈 목록은 검색 완료 결과로 인식
         return send("retrieval_agent", "관세청 품목분류 고시·해석 규정 근거가 필요함")                                        # None은 아직 미실행이므로 사례·규정 검색 Agent를 배정
@@ -71,6 +76,9 @@ def decide(state: TradeState) -> SupervisorUpdate:
     if state["search_only"]:                                                                               # 계획된 검색이 끝났으면 답변 생성·검증을 생략
         return finish("검색 전용 요청", status="SEARCH_ONLY", assemble=True)                                     # 모은 검색 결과만 정리하는 종료 경로로 전환
 
+    # 고른 번호의 검토는 정해진 형식으로 보여 줌 (자유 답변을 만들지 않음)
+    if ((case or {}).get("tree") or {}).get("review"):
+        return finish("고른 번호 검토 결과를 정해진 형식으로 보여 줌", status="ANSWERED", answer=review_answer(case), assemble=True)
     if not (state.get("evidence") or state.get("graph_documents") or state.get("tariffs")):                # 새 그래프 연결도 Oracle 원문을 읽은 경우에만 답변 가능 근거에 포함
         restricted = bool(state.get("restrictions") or (plan["search"] and state.get("restricted_data")))  # 관세율 제한 또는 검색 자료 제한이 있는지로 보류 분류를 정함
         return finish("답할 근거가 없음", status="WITHHELD", assemble=True,                                       # 근거가 없으면 최종 안내 문구 생성 노드로 종료

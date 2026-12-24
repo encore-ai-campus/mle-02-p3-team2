@@ -79,8 +79,8 @@ class TradePlannerService:
                                                                                                                     # 질문 분석만 모델에 요청하고, 대상 영역 제한과 Agent 선택 플래그는 코드로 계산한다.
                                                                                                                     # 범위 밖에서는 분석·기준일·사유를 반환해 Supervisor가 종료할 수 있게 한다.
                                                                                                                     # ==============================================================
-    def plan(self, question: str) -> TradeState:
-        analysis = self.direct_analysis(question)                                                                   # L1 경량 경로(코드로 한국 수입 관세율만 묻는 질문): 분석 LLM 없이 규칙으로 분석
+    def plan(self, question: str, known: dict | None = None) -> TradeState:
+        analysis = QuestionAnalysis(**known) if known else self.direct_analysis(question)                                                                   # L1 경량 경로(코드로 한국 수입 관세율만 묻는 질문): 분석 LLM 없이 규칙으로 분석
 
         if analysis is None:                                                                                        # L1 조건이 아니거나 불명확하면 기존 질문 분석 LLM 경로
             analysis = QuestionAnalysisService(self.client, self.search.repository.territories).analyze(question)   # Oracle 기준 정보에 있는 관세 영역만 분석에 제공

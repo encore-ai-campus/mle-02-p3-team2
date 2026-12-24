@@ -1,13 +1,15 @@
 """'모름이면 다시 묻지 않기' 회귀 시험. 질문 문장은 2026-12-22 손난로 실DB 실행에서 실제로 나온 것 (API·DB 없이).
 
 (가) 모름으로 답한 사실은 문장이 달라도 다시 묻지 않는다
-(나) 두 호로 갈리고 사실 질문을 모두 모름으로 답하면 호 질문이 나온다
-(다) 모두 모름이면 마무리 카드에 모른 사실이 보인다
+(나) 모름으로 답해도 갈린 두 호가 남고, 어느 호인지 사용자에게 묻지 않는다 (test_trade_classification_stage.py)
+(다) 모두 모름이면 보류 카드에 모른 사실이 보인다
 """
 
 import importlib
 
 import pytest
+
+from classification_case import fact_question, stage_case, stage_item
 
 PACKAGES = ("simple", "simple_graph", "simple_project", "simple_project_graph")
 BASE = "trade_compliance_assistant"
@@ -52,34 +54,17 @@ def test_same_axis_about_other_headings_is_still_asked(package: str) -> None:
 
 @pytest.mark.parametrize("package", PACKAGES)
 def test_unknown_facts_stay_through_later_answers(package: str) -> None:
-    navigation, view = load(package)
+    navigation, _ = load(package)
+    stage = importlib.import_module(f"{BASE}.{package}.service.trade_classification_stage_service")
     choices = navigation.remember_unknowns({}, [ASKED, "이 물품이 제95류에 해당하는지"])
     choices = navigation.tidy_choices(choices)
     assert [row["question"] for row in choices["unknown_facts"]] == [ASKED["question"], "이 물품이 제95류에 해당하는지"]
     for later in (navigation.merged_choices(choices, {"63": "예"}, [], {}),
                   navigation.without_choices(choices, set(), set(), set()),
-                  view.split_choices(choices, {"9503": "완구", "6307": "그 밖의 제품"}, view.SIX_UNKNOWN),
-                  view.six_choices(choices, "9503", view.SIX_UNKNOWN, "")):
+                  stage.answer_choices(stage_case(stage_item("손난로", "HEADING"), questions=[fact_question(1, OTHER, ("섬유이다", "6307"), ("플라스틱이다", "3926"))]),
+                                       choices, {"Q1": 0}),
+                  stage.answer_choices(None, choices, said="세율도 알려 주세요")):
         assert later["unknown_facts"] == choices["unknown_facts"]
-
-
-def split_result(package: str, choices: dict, grade: str = "C") -> dict:
-    navigation, _ = load(package)
-    chapters = [{"chapter": code, "name": "", "status": "kept"} for code in ("63", "95")]
-    settled = navigation.settled_after([], chapters, choices.get("unknown_facts") or [])
-    return {"status": "ANSWERED", "choices": choices,
-            "rule_path": {"chapters": chapters, "headings": [{"heading": "9503", "chapter": "95"}], "questions": [],
-                          "settled_chapters": settled, "answered_facts": []},
-            "hs_candidates": [{"component": "손난로", "hs6": "630790", "name": "그 밖의 제품 > 기타", "grade": grade},
-                              {"component": "손난로", "hs6": "950300", "name": "완구 > 기타", "grade": grade}]}
-
-
-@pytest.mark.parametrize("package", PACKAGES)
-def test_heading_question_follows_when_every_fact_is_unknown(package: str) -> None:
-    navigation, view = load(package)
-    assert view.split_headings(split_result(package, {})) == {}                              # 모름 전에는 류 질문이 먼저
-    choices = navigation.remember_unknowns({}, [ASKED])
-    assert set(view.split_headings(split_result(package, choices))) == {"6307", "9503"}
 
 
 CARD_APP = '''
@@ -92,17 +77,14 @@ rv.render_final_card({result!r})
 def test_closing_card_lists_unknown_facts(package: str, tmp_path) -> None:
     from streamlit.testing.v1 import AppTest
 
-    navigation, view = load(package)
-    choices = navigation.remember_unknowns({}, [ASKED])
-    choices = view.split_choices(choices, {"9503": "완구", "6307": "그 밖의 제품"}, view.SIX_UNKNOWN)   # 호 질문도 모름
-    result = split_result(package, choices)
-    assert view.split_headings(result) == {}                                                 # 더 물을 것이 없음
+    condition = {"stage": "HEADING", "text": ASKED["question"], "status": "UNKNOWN", "codes": ["6307", "9503"]}
+    item = stage_item("손난로", "CHAPTER", "HELD", candidates=[("63", "그 밖의 섬유제품"), ("95", "완구")], conditions=[condition], hold_reason="UNKNOWN_FACT",
+                      hold_text="모른다고 답한 사실에 따라 번호가 달라질 수 있어 여기서 판단을 보류했어요.")
     script = tmp_path / "card.py"
-    script.write_text(CARD_APP.format(package=package, result=result), encoding="utf-8")
+    script.write_text(CARD_APP.format(package=package, result={"status": "ANSWERED", "classification": stage_case(item)}), encoding="utf-8")
     app = AppTest.from_file(str(script), default_timeout=30).run()
     shown = "\n".join(line.value for line in app.markdown)
     assert not app.exception and "모른다고 답한 사실" in shown and ASKED["question"] in shown and "사전심사" in shown
-    assert view.unknown_closing_lines(split_result(package, {})) == []                       # 모름이 없으면 카드도 없음
 
 
 # 2026-12-22 실DB 실행에서 새었던 재질문: "~로 사용"도 쓰임을 묻는 질문

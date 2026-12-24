@@ -168,7 +168,13 @@ ORDER BY CASE WHEN $as_of_date >= e.valid_start_date AND $as_of_date <= e.valid_
 LIMIT 1
 MATCH (c:TCA_HS_CODE)-[:TCA_IN_EDITION]->(e)
 WHERE c.level = 10 AND c.source_artifact_id IN $artifact_ids AND substring(c.hs_code, 0, 6) IN $hs6_codes
-RETURN substring(c.hs_code, 0, 6) AS hs6, c.hs_code AS hs_code, c.nm_ko AS name_ko
+CALL (c) {
+    // 6자리와 10자리 사이의 묶음 이름 (위에서 아래 순서). 화면에서 중간 단계를 보여 줄 때 씀
+    OPTIONAL MATCH path = (:TCA_HS_CODE {level: 6})-[:TCA_PARENT_OF*1..5]->(c)
+    RETURN [n IN nodes(path)[1..-1] | n.nm_ko] AS group_names
+    LIMIT 1
+}
+RETURN substring(c.hs_code, 0, 6) AS hs6, c.hs_code AS hs_code, c.nm_ko AS name_ko, group_names
 ORDER BY hs_code
 
 // name: select_heading_sixes

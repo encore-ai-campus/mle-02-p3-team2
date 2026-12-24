@@ -9,6 +9,7 @@ import streamlit as st                                                          
 from common.query_log_config import configure_terminal_logging
 
 from trade_compliance_assistant.simple_graph.controller.trade_graph_controller import answer_trade_graph_question, warm_up  # Controller: 질문 한 건 실행 (Ctrl+클릭으로 이동)
+from trade_compliance_assistant.simple_graph.view.candidate_tree_view import render_candidate_tree, render_tree_review
 from trade_compliance_assistant.simple_graph.view.result_view import (PROGRESS_TITLE, StepBoard, render_question_form,
                                                                                 save_error, save_result, show_saved_result,
                                                                                 auto_answer_request, followup_request, pending_request,
@@ -42,5 +43,9 @@ if request is not None:                                                         
         save_error(error, request)                                                                                                           # 예외 종류만 session_state 에 저장
 
 render_fact_sidebar(facts_box)                                                                                                               # 지금까지 확인된 사실·지우기·새 상담 (이번 결과 기준)
-show_saved_result()                                                                                                                          # 이번 또는 이전 재실행의 결과를 화면에 표시
-render_followup_input()                                                                                                                      # 이번 결과에 질문 칸이 없으면 맨 아래 입력창
+tree_screen: bool = render_candidate_tree()                  # 트리 질문이 남으면 대화와 트리만 그림
+if not tree_screen:
+    show_saved_result()
+    tree_screen = render_tree_review()                     # 고른 번호를 검토한 결과
+if not tree_screen:                                          # 채팅 입력창이 있으면 화면이 아래에 붙어 트리 선택 때 튐
+    render_followup_input()

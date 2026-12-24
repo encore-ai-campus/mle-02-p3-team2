@@ -181,9 +181,9 @@ def test_step_results_come_from_real_state():
     evidence = [{"id": "CASE:101", "kind": "case"}, {"id": "CASE:57", "kind": "case"}, {"id": "RULE:3", "kind": "rule"}]
     assert result("retrieval_agent", {"evidence": evidence}, {}) == ("관세청 품목분류 고시 2건 (연번 101 외) · 해석 규정 1건", "gray")
     path = {"chapters": [{}, {}], "headings": [{"heading": "8482"}, {"heading": "8483"}], "questions": [{}], "fallback": ""}
-    assert result("rule_agent", {"rule_path": path}, {}) == ("류 2개 → 호 2개 (8482 · 8483) · 갈림 질문 1개", "gray")
+    assert result("rule_agent", {"rule_path": path}, {}) == ("류 2개 → 호 2개 (8482.□□-□□□□ · 8483.□□-□□□□) · 갈림 질문 1개", "gray")
     assert result("data_agent", {"hs_candidates": [{"hs6": "848210"}, {"hs6": "848310"}], "tariffs": [{}, {}]}, {}) == (
-        "후보 2개: 8482.10 · 8483.10 · 관세율 2건", "gray")
+        "후보 2개: 8482.10-□□□□ · 8483.10-□□□□ · 관세율 2건", "gray")
     assert result("answer_agent", {"answer_mode": "llm"}, {}) == ("모델로 작성 · 근거 자료 가드레일 통과", "gray")
     assert result("answer_agent", {"status": "BLOCKED", "blocked_reason": "unsafe_document"}, {})[1] == "red"
     assert result("verification_agent", {"verification": {"verdict": "supported", "attempts": 1}}, {}) == ("근거와 일치", "green")

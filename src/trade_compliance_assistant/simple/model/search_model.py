@@ -84,5 +84,6 @@ class HsCandidate(TypedDict):
     reason: str                             # 모델이 적은 선택 이유
     basis: str                              # 후보를 만든 근거(연번 결정, 품명 검색)
     entries: NotRequired[list[int]]         # 후보를 뒷받침한다고 지목한 결정 연번. simple 계열 검색은 채우지 않는다
+    quote: NotRequired[str]                 # 번호를 고른 근거로 모델이 옮긴 물품 사실 문구
     grade: NotRequired[str]                 # 근거 등급(A·B·C). 규정 단계를 쓴 실행에서만 붙는다
     grade_reason: NotRequired[str]          # 등급을 붙인 이유(쉬운 말)

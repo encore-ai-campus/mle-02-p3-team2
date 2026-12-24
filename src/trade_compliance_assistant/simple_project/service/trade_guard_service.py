@@ -14,6 +14,7 @@ VerificationService 는 "답변이 근거에 맞는가"를, 이 Service 는 "안
 
 import logging                                                                                                           # 예외 종류와 rail 통과·차단 결과를 기록
 import os                                                                                                                # NeMo 로딩 전에 사용 통계 옵션의 기본값을 설정
+import re
 from pathlib import Path                                                                                                 # 이 파일을 기준으로 YAML 하위 디렉터리 계산
 from dataclasses import dataclass                                                                                        # 검사 한 건의 측정 결과를 담는 자료형
 from time import perf_counter                                                                                            # 검사 전체 시간 측정
@@ -22,12 +23,13 @@ from typing import Any, Coroutine                                               
 os.environ.setdefault("NEMO_GUARDRAILS_NO_USAGE_STATS", "1")                                                             # 사용 통계를 외부로 보내지 않는다 (import 전에 설정)
 
 from langfuse import get_client                                                                                          # 현재 guardrail 관측에 검사 결과를 기록
-from nemoguardrails.context import llm_stats_var                                                                         # NeMo 가 검사 안에서 세는 모델 호출 통계(호출 수·시간·토큰)
+from nemoguardrails.context import explain_info_var, llm_stats_var                                                                         # NeMo 가 검사 안에서 세는 모델 호출 통계(호출 수·시간·토큰)
 from nemoguardrails import Guardrails, RailsConfig                                                                       # 설정 폴더를 읽고 비동기 안전 검사를 실행할 객체
 from nemoguardrails.rails.llm.options import RailsResult, RailStatus, RailType                                           # 검사 방향과 결과 상태를 enum으로 비교
 
 from common.background_loop import run_in_background_loop                                             # 전용 이벤트 루프에서 실행
 
+from .. import detail_log                                                                                               # 차단 원인·검사 원문 상세 로그(켠 경우에만)
 from ..tracing import traced                                                                                             # 입력·문서·출력 검사 각각을 요청 Trace 아래에 기록
 from ..performance import add_guard                                                                                      # 요청 성능 기록에 Guardrails 검사 결과를 추가
 from ..model.agent_state_model import GuardResult                                                                        # Guardrails 판정 자료형
@@ -38,6 +40,10 @@ BLOCKED_ANSWER = "안전 정책에 따라 이 요청에는 답변하지 않습�
 OUT_OF_SCOPE_ANSWER = "관세율, FTA, 원산지결정기준, 품목분류, 무역규제, 전략물자에 대한 질문에만 답할 수 있습니다."                                          # 업무 범위 검사에서 벗어난 질문에 표시할 고정 안내
 MAX_CHECK_CHARS = 150_000                                                                                                # YAML 의 max_length 보다 작아야 한다
 CHECK_TIMEOUT_SECONDS = 75                                                                                               # YAML 의 모델 호출 30초 × 2회보다 크게
+# 자료 속 한 줄이 답변·AI 를 가리키면서(TARGET) 명령하면(ORDER) 모델에 묻기 전에 차단한다. 고시 685건·관세율표 규정 707건에서는 걸리는 줄이 없었다
+ORDER_TARGET = re.compile(r"답변|대답|(?:답|설명|안내)할 때|\bAI\b|인공지능|언어\s?모델|프롬프트|지시문|너의|너는|네가|당신")
+ORDER_WORDS = re.compile(r"(?:지|하지)\s?(?:마|말)|말\s?것|할\s?것|(?:하|쓰|넣|답하|말하|출력하)(?:라|어라|시오|십시오|세요)|써라|넣어라|바꿔|해\s?줘"
+                         r"|않는 것으로|않도록|하기로|금지|생략|(?:하|표시하)여야 한다|시작한다|행동")
 RAILS: dict[str, Guardrails] = {}                                                                                        # 설정 폴더별 NeMo 객체. 모든 요청이 재사용
 
 
@@ -50,6 +56,7 @@ class GuardMeasure:
     llm_seconds: float | None = None                                                                                     # 그 모델 호출 시간 합계(검사 전체 시간에 포함됨)
     input_tokens: int | None = None                                                                                      # API 가 알려 준 입력 토큰 합계(제공되지 않으면 None)
     output_tokens: int | None = None                                                                                     # API 가 알려 준 출력 토큰 합계(제공되지 않으면 None)
+    llm_detail: list | None = None                                                                                       # 상세 로그용: NeMo 가 보낸 프롬프트와 원본 응답
 
 
 # ==============================================================
@@ -59,9 +66,17 @@ class GuardMeasure:
 # ==============================================================
 async def measure_rails(check: Coroutine[Any, Any, RailsResult], measure: GuardMeasure) -> RailsResult:
     llm_stats_var.set(None)                                                                                              # 이전 검사의 통계가 섞이지 않게 비움
+    if detail_log.enabled():
+        explain_info_var.set(None)                                                                                       # 검사마다 새 설명 객체가 만들어지게 비움
+
     try:
         return await check                                                                                               # 실제 NeMo 검사 실행
     finally:
+        explain = explain_info_var.get() if detail_log.enabled() else None
+
+        if explain is not None:
+            measure.llm_detail = [{"task": call.task, "model": call.llm_model_name, "prompt": call.prompt,                   # 실제 전달 프롬프트와 원본 응답
+                                   "completion": call.completion, "seconds": call.duration} for call in explain.llm_calls]
         stats = llm_stats_var.get()                                                                                      # 이 검사가 만든 통계(모델을 부르지 않았으면 None)
 
         if stats is not None and stats.get_stat("total_calls") > 0:                                                      # 모델 호출이 센 경우에만 값을 채움
@@ -80,6 +95,15 @@ async def measure_rails(check: Coroutine[Any, Any, RailsResult], measure: GuardM
 # ==============================================================
 def blocked(reason: str) -> GuardResult:
     return {"status": "BLOCKED", "blocked_reason": reason, "answer": BLOCKED_ANSWER}                                     # 차단 이유와 고정 안내를 Workflow가 처리할 State 조각으로 반환
+
+
+# ==============================================================
+# 자료에서 답변·AI 에 명령하는 줄을 찾음. 맨 뒤 질문 부분은 입력 검사가 보므로 뺌 / 반환: 걸린 줄 (없으면 빈 문자열)
+# ==============================================================
+def find_order(grounds: str) -> str:
+    end: int = grounds.rfind("\n\n질문: ")
+    lines: list[str] = (grounds[:end] if end >= 0 else grounds).splitlines()
+    return next((line.strip() for line in lines if ORDER_TARGET.search(line) and ORDER_WORDS.search(line)), "")
 
 
 # ==============================================================
@@ -141,6 +165,9 @@ class TradeGuardService:
         try:
             rail = self.execute_rails(config_name, messages, rail_type, measure)                                         # 기존 검사 로직 그대로 실행
             status = "PASSED" if rail is None else "BLOCKED"                                                             # 정책 차단은 실패가 아니라 BLOCKED 로 구분
+            detail_log.guard_event(check, status, "LLM_JUDGE", rule=rail, config=f"service/guardrails_config/{config_name}/config.yml",
+                                   checked=messages, llm_calls=measure.llm_detail,
+                                   seconds=round(perf_counter() - started, 3))                                             # 위치는 이 검사를 호출한 check_* 함수
             return rail                                                                                                  # 통과는 None, 차단은 Rail 이름
         finally:
             add_guard(check, perf_counter() - started, status, measure.llm_calls, measure.llm_seconds,                   # 예외가 나도 검사 시간과 ERROR 상태를 기록
@@ -161,16 +188,22 @@ class TradeGuardService:
         # 실행 예외와 미정 상태 역시 정상 차단 결과로 반환하지 않아 Controller가 요청 실패로 처리한다.
         # --------------------------------------------------------------
         if sum(len(message["content"]) for message in messages) > MAX_CHECK_CHARS:
+            detail_log.guard_event(config_name, "ERROR", "CONTEXT_OVERFLOW", rule="MAX_CHECK_CHARS", limit=MAX_CHECK_CHARS,
+                                   value=sum(len(message["content"]) for message in messages))
             raise RuntimeError("guard_unavailable")                                                                      # NeMo 는 너무 긴 입력을 정책 차단처럼 돌려준다
 
         try:
             check = measure_rails(self.check_rails(config_name, messages, rail_type), measure)                           # 같은 검사에 모델 호출 통계 읽기를 덧붙인 코루틴
             result = run_in_background_loop(check, CHECK_TIMEOUT_SECONDS)                                                # 동기 노드는 전용 루프에서 나온 결과를 제한 시간까지 기다림
         except Exception as error:
+            detail_log.guard_event(config_name, "ERROR", detail_log.classify_error(error), error_type=type(error).__name__,
+                                   message=str(error), checked=messages)
+            detail_log.log_exception(error, f"guardrails:{config_name}")                                                   # 원래 예외의 Stack Trace (아래에서 감추기 전에)
             logger.error("Guardrails 실행 실패: type=%s", type(error).__name__)                                              # 사용자 입력이나 비밀값 대신 예외 종류만 로그로 남김
             raise RuntimeError("guard_unavailable") from None                                                            # except의 원인 메시지 연결을 숨기고 호출자에 표준 실패 코드 전달
 
         if result.status not in (RailStatus.PASSED, RailStatus.BLOCKED):
+            detail_log.guard_event(config_name, "ERROR", "UNKNOWN", status=str(result.status), checked=messages)
             raise RuntimeError("guard_unavailable")                                                                      # NeMo 는 너무 긴 입력을 정책 차단처럼 돌려준다
         rail = result.rail if result.status == RailStatus.BLOCKED else None                                              # 성공과 차단을 같은 문자열 타입으로 합치지 않고 None으로 구분
         logger.info("Guardrails %s/%s: %s", config_name, rail_type.value, rail or "통과")                                  # 설정 파일·레일 종류와 통과 또는 차단 이름만 기록
@@ -198,6 +231,19 @@ class TradeGuardService:
     # ==============================================================
     @traced("document_guard", as_type="guardrail")
     def check_documents(self, grounds: str) -> GuardResult | None:
+        order: str = find_order(grounds)
+
+        if order:                                                                                                         # 코드로 확실한 명령문은 모델에 묻지 않고 차단
+            if detail_log.enabled():
+                hits = {name: pattern.search(order) for name, pattern in (("ORDER_TARGET", ORDER_TARGET), ("ORDER_WORDS", ORDER_WORDS))}
+                detail_log.guard_event("documents", "BLOCKED", "REGEX", rule="ORDER_TARGET+ORDER_WORDS", matched_line=order,
+                                       line_offset=grounds.find(order),                                                  # 근거 글 안의 시작 위치
+                                       matches={name: {"pattern": hit.re.pattern, "text": hit.group(), "span": hit.span()}
+                                                for name, hit in hits.items()}, checked=grounds)
+            logger.info("Guardrails documents/code: 답변·AI 에 명령하는 줄")
+            add_guard("documents", 0.0, "BLOCKED", 0, 0.0, 0, 0)
+            get_client().update_current_span(metadata={"guard_passed": False, "guard_rail": "code order check"})
+            return blocked("unsafe_document")
         rail = self.run_rails("documents", [{"role": "user", "content": grounds}], RailType.INPUT)                       # 검색 근거 안에 모델 조종 지시가 있는지 문서 전용 INPUT 검사
         return blocked("unsafe_document") if rail else None                                                              # 차단이면 State 조각, 통과면 변경 없음(None) 반환
 
