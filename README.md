@@ -235,11 +235,11 @@ flowchart TD
 
 ## 설치·실행
 
-**필요한 것:** Python 3.12, [uv](https://docs.astral.sh/uv/), Oracle(Wallet 접속), Neo4j(그래프 두 패키지), OpenAI API 키. Langfuse 키는 실전판 추적에만 쓰고 없어도 실행돼요.
+**필요한 것:** Python 3.12, [uv](https://docs.astral.sh/uv/), Oracle(Wallet 접속), Neo4j(그래프 두 패키지), OpenAI API 키. Langfuse 키와 MLflow 주소는 추적에만 쓰고 없어도 실행돼요.
 
 ```bash
 uv sync --locked
-cp .env.example .env    # ORACLE_*, NEO4J_*, OPENAI_API_KEY, (선택) LANGFUSE_* 를 채워요
+cp .env.example .env    # ORACLE_*, NEO4J_*, OPENAI_API_KEY, (선택) 추적은 아래 '추적 도구 바꾸기'
 ```
 
 화면 실행 (패키지마다 하나씩):
@@ -371,6 +371,21 @@ mle-02-p3-team2/
 - 환경변수를 추가하면 `.env.example` 에 이름만 함께 추가해요.
 - `data/`, `logs/` 의 파일은 기본적으로 Git에서 제외돼요.
 
+### 추적 도구 바꾸기 (Langfuse · MLflow)
+
+Langfuse Cloud 사용량 제한 때문에 개발과 평가의 기본 기록 도구는 MLflow 3.18.1 이에요. Langfuse 코드는 그대로 있고 환경변수로만 꺼 둬요.
+
+| 하고 싶은 것 | `LANGFUSE_TRACING_ENABLED` | `TRADE_MLFLOW_ENABLED` | 더 필요한 값 |
+|---|---|---|---|
+| 개발·평가 (기본 방침) | `false` | `true` | `MLFLOW_TRACKING_URI` |
+| 추적 없이 실행 | `false` | 비움 | 없음 |
+| 발표에서 Langfuse 다시 켜기 | `true` | `false` | `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`, `LANGFUSE_BASE_URL` |
+
+- `.env` 를 고친 뒤 화면이나 평가를 다시 실행해야 적용돼요.
+- MLflow 주소가 없거나 연결되지 않아도 서비스와 평가는 그대로 돌고, `logs/` 의 상세 로그와 SQL·Cypher 재현 로그도 남아요.
+- 서버 주소, 계정, 키는 저장소에 넣지 않아요. 접속 정보는 따로 안내해요.
+- 자세한 설정: [MLflow 추적](src/trade_compliance_assistant/docs/04_개발/MLflow_추적.md). 이전 Langfuse 증빙: [M7 디버깅 보고서](src/trade_compliance_assistant/docs/05_평가/M7_Langfuse_실행증빙.md).
+
 ## 현재 상태
 
 한국 수입 품목분류·관세율 네 패키지를 구현했어요. 그래프 두 패키지는 Neo4j `TCA_` 그래프를 써요.
@@ -386,7 +401,8 @@ mle-02-p3-team2/
 한 요청이 어떤 단계를 거쳤고 어디서 시간이 걸렸는지 세 곳에서 봐요.
 
 - **화면 "자세히 보기":** 실전판(`simple_project`·`simple_project_graph`)은 실행 경로(Agent 순서·사용량), 검증 판정, Langfuse 링크를 보여 줘요. 단계별 진행 상자에는 네 패키지 모두 단계 이름과 단계마다 걸린 시간·결과가 쌓여요.
-- **Langfuse 추적:** `.env`의 `LANGFUSE_*`를 채우면 실전판 요청이 단계별로 기록돼요. 질문·프롬프트·문서 원문은 보내지 않아요.
+- **MLflow 추적 (개발·평가 기본):** 켜면 네 패키지의 요청이 단계별로 기록되고 화면에 Trace 링크가 보여요.
+- **Langfuse 추적 (지금은 꺼 둠):** `.env`의 `LANGFUSE_*`를 채우고 `LANGFUSE_TRACING_ENABLED=true`로 바꾸면 요청이 단계별로 기록돼요. 질문·프롬프트·문서 원문은 보내지 않아요.
 - **성능 로그:** `logs/trade_compliance_assistant/<패키지>/<날짜>/performance.log`에 요청마다 전체 시간, 모델 호출 수, Agent 순서가 JSON 한 줄로 남아요. 읽는 명령은 [선택식 분류 PC 테스트 11절](src/trade_compliance_assistant/docs/04_실행가이드/선택식_분류_PC_테스트.md)에 있어요.
 - **명령행:** `--verbose`는 SQL 로그를 보여 주고, `--fact`로 사용자가 답한 사실을 붙여 화면의 한 차례를 다시 돌려 볼 수 있어요.
 

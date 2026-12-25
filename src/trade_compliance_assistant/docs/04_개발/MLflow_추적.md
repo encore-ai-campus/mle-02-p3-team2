@@ -1,17 +1,18 @@
 # MLflow 추적 (선택 기능)
 
-반복 평가와 병목 확인에 쓰는 내부 도구예요. 제출용 실행 추적은 [Langfuse](../05_평가/M7_Langfuse_실행증빙.md)이고, 두 기록은 서로 달라요. 기본은 꺼져 있어요.
+개발과 평가의 기본 기록 도구예요(Langfuse Cloud 사용량 제한, 2026-12-25). 코드에서는 선택 기능이라 `.env` 에 설정한 PC 에서만 켜져요. 그동안의 [Langfuse 실행 증빙](../05_평가/M7_Langfuse_실행증빙.md)은 그대로 보존해요.
 
 ## 켜고 끄기
 
 | 모드 | `LANGFUSE_TRACING_ENABLED` | `TRADE_MLFLOW_ENABLED` |
 |---|---|---|
-| Langfuse 만 (기본) | true | false |
-| MLflow 만 | false | true |
+| MLflow 만 (개발·평가) | false | true |
+| Langfuse 만 (발표에서 필요할 때) | true | false |
 | 둘 다 | true | true |
 | 모두 끔 | false | false |
 
 - 접속 정보는 `.env` 에만 넣어요: 서버 주소 `MLFLOW_TRACKING_URI`, 필요하면 접속 키 `MLFLOW_TRACKING_TOKEN`. 코드와 문서에는 기본 주소가 없고, 주소가 비면 기록하지 않아요.
+- SSH 터널로 접속하면 터널을 먼저 열고 주소에 `http://localhost:<터널 포트>` 를 적어요.
 - 화면의 Trace 링크는 `MLFLOW_UI_URL` 이 있을 때만 보여요.
 - 기록할 곳은 `MLFLOW_EXPERIMENT_NAME`(기본 `trade-graphrag-dev`)이에요.
 - 모든 기록은 `safe_mlflow.py` 가 마스킹한 뒤 보내요. MLflow 3.18.1 에서만 확인해서, 다른 버전이면 기록을 켜지 않아요.
