@@ -48,8 +48,8 @@
 **M5 RAGAS**
 
 - [x] M5 평가 모듈 RAGAS 연결 (Faithfulness·Answer Relevancy 호출 확인) | 12/10
-- [ ] M5 분류 트리 상담 RAGAS 평가 회차 (`simple_project_graph`, 1~3회차 결과 저장, 4회차부터 진행 중) | 진행 중
-- [ ] M5 골든셋으로 네 패키지 RAGAS 평가와 보고서 | 미정
+- [x] M5 분류 트리 상담 RAGAS 평가 회차 (`simple_project_graph`, 1~4·14·18회차) | 12/25
+- [x] M5 골든셋으로 네 패키지 RAGAS 평가와 보고서 (트리 상담 골든셋 v3 확인용 10문항, 지표 2개, 정답은 사람 검토 전, [보고서](src/trade_compliance_assistant/docs/05_평가/M5_RAGAS_보고서.md)) | 12/25
   - 기존 0차·1차 결과는 실행기가 정답을 보고 추가 질문의 답을 골라, 첫 질문 뒤의 정확도를 실제 상담 정확도로 읽지 않아요([정답 노출 검증](src/trade_compliance_assistant/docs/05_평가/골든셋/골든셋_정답노출_검증.md))
 
 **M6 Guardrails**
@@ -79,6 +79,15 @@
 - 트리 상담 골든셋 v1~v3(AI 초안, 사람 검토 전)과 실행기·채점기 추가, 1~3회차 RAGAS 결과와 답변 네 항목 채점 저장([평가 안내](src/trade_compliance_assistant/docs/05_평가/골든셋/트리상담_골든셋/README.md))
 - 네 패키지 트리 상담: 물품 하나로 유지, 비슷한 결정 사례의 호 참고, 근거 먼저 쓰는 검토, 가지 질문에 앞 대화 전달. 화면에서 답변 LLM 선택(기본 OpenAI)
 - 시험 코드의 가짜 API 키 문자열 삭제, 현재 파일과 전체 이력에 실제 비밀값이 없음을 확인
+- PR #84~#86 분류 트리 상담, 이어 묻기와 되묻기, 물품 의도 분류(여섯 가지, 불명확하면 되묻기), MLflow 추적(선택 기능)을 팀 main 에 반영
+- M5 완료: 네 패키지를 확인용 10문항으로 평가(15~18회차). 네 패키지 모두 첫 질문 8/10, 사실을 알려 준 뒤 9/10에서 정답 호를 찾음. RAGAS 근거 충실도 0.76~0.96, 질문 관련성 0.28~0.44, 실행 오류와 채점 실패 0건([보고서](src/trade_compliance_assistant/docs/05_평가/M5_RAGAS_보고서.md))
+- 문제와 해결: 실전판 두 개가 새 사실을 들은 뒤 정답을 놓침(7/10) → 류부터 다시 찾게 고친 뒤 9/10 (안전 검사 조건도 달라져 이 수정만의 효과로 단정하지 않음)
+- 문제와 해결: 번호를 고른 뒤 이어 묻는 질문이 막힘 → 수정. 앞 대화가 문서 안전 검사에 잘못 막힘 → 이름표를 바꿔 40번 중 15번이 0번으로
+- 남은 문제: 틀린 번호를 "맞음"이라고 하는 판정이 패키지마다 15번 중 4번
+- 개발 후 팀 main 병합 대기: MLflow 원격 서버 연동과 민감정보 마스킹(네 패키지 공통), 신고서에 옮길 물품 설명 정리. 최종 평가는 이 코드가 든 개인 아카이브에서 실행했고, 검색과 답변 방식은 팀 main 과 같음
+- 개발 후 병합 대기(별도 브랜치): 수입신고서·품목분류 사전심사 서식 초안, PDF 미리보기와 내려받기, 관세청 CLIP 해설 화면 바로가기. HWPX 는 한글에서 열리는지 확인 전이라 시험용
+- 조사만 완료: HS 해설서는 이용 조건이 확정되지 않아 원문을 저장하지 않고 공식 화면 링크만 씀. 골든셋 90문항 확대 계획과 두 건 병렬 평가 방식
+- 예정: 트리 상담 골든셋 90문항 확대 작성·검수와 평가(아직 실행하지 않음), 문서 연동 병합, README 최종 발표 자료 정리, 12/28 발표
 
 ### 12/24
 - 서비스용 로컬 LLM 선택을 되돌려 서비스는 OpenAI API 만 사용, RAGAS 채점 LLM 선택은 유지(로컬 채점 max_tokens 4096, `fe5e2a0`)
@@ -182,6 +191,7 @@ main 에는 PR 병합으로 반영해요(12/16 PR #1부터). 실제 값이 든 `
 - 종류별 질문 세트: src/trade_compliance_assistant/docs/05_평가/종류별_질문세트/KIND_QUESTION_SET.json
 - 평가 결과: src/trade_compliance_assistant/docs/05_평가/평가_검증결과.md
 - RAGAS 결과: src/trade_compliance_assistant/evaluation/results/RAGAS_실행기록.md
+- M5 RAGAS 보고서: src/trade_compliance_assistant/docs/05_평가/M5_RAGAS_보고서.md
 - 가드레일 점검 세트: src/trade_compliance_assistant/docs/05_평가/가드레일_점검_세트.md
 - 검색 성능 비교: src/trade_compliance_assistant/docs/05_평가/검색_성능_비교/통합쿼리_전후_비교.md
 - Guardrails: src/trade_compliance_assistant/docs/02_아키텍처/Guardrails_Verification_설계.md
