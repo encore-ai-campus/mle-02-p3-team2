@@ -389,7 +389,7 @@ def selected_app(module: str) -> None:
 # 번호를 고른 뒤의 화면: 카드 하나에 고른 번호·알려 준 정보·번호 설명·확인 부탁만 보이고 판정 이름은 보이지 않음
 @pytest.mark.parametrize("package", ["simple", "simple_graph", "simple_project", "simple_project_graph"])
 @pytest.mark.parametrize("verdict", ["맞음", "확인 필요", "불일치"])
-def test_selected_number_is_shown_as_one_card(package, verdict):
+def test_selected_number_is_shown_as_one_card(package, verdict, without_db):
     from streamlit.testing.v1 import AppTest
     tree, case = group_case()
     selected = {"I1": "6912001020"}

@@ -99,6 +99,19 @@ def block_external_connections(monkeypatch):
 
 
 # ==============================================================
+# DB 설정이 없는 PC 의 화면을 시험함. 빈 값으로 두면 .env 가 다시 채우지 않아 접속을 시도하지 않음
+# ==============================================================
+@pytest.fixture
+def without_db(monkeypatch):
+    for name in ("ORACLE_USER", "ORACLE_PASSWORD", "ORACLE_DSN", "ORACLE_WALLET_LOCATION", "ORACLE_WALLET_PASSWORD"):
+        monkeypatch.setenv(name, "")
+
+    for name in ("URI", "USERNAME", "PASSWORD", "DATABASE"):
+        monkeypatch.setenv(f"NEO4J_{name}", "")
+        monkeypatch.setenv(f"TRADE_NEO4J_{name}", "")
+
+
+# ==============================================================
 # 세션 동안 한 번만 실제 Oracle에서 읽기 전용 임베딩 벡터를 조회하는 Fixture
 # ==============================================================
 @pytest.fixture(scope="session")

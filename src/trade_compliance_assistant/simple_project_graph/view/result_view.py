@@ -13,6 +13,7 @@ import hashlib                                                                  
 import html                                                                                                                 # 마우스 풍선(title) 글 이스케이프
 import logging                                                                                                              # 화면 실행 예외를 종류만 남겨 진단
 import re                                                                                                                   # 확인할 자료 줄의 류 번호·서류 이름 고르기
+from datetime import date                                                                                                   # CLIP 해설 주소에 넣을 적용 연도
 from time import perf_counter                                                                                               # 실행 버튼부터 결과가 돌아올 때까지 시간을 측정
 
 import pandas as pd                                                                                                         # 행 dict 목록을 Streamlit이 표시할 DataFrame으로 변환
@@ -39,6 +40,10 @@ from ..config import DATA_SOURCE_NOTICE, DATA_SOURCE_TITLE, RULE_MAX_FACTS, RULE
 from .golden_example_view import golden_groups, render_golden_hint, render_golden_source                                    # 예시 질문: 단계별 골든셋 초안 20건 (docs/05_평가/골든셋/ATaR_단계별_초안)
 from ..service.trade_candidate_tree_service import DETAIL_FIELDS, NOT_KNOWN, RATIO, RATIO_QUESTION, path_names
 from ..service.question_intent_service import is_unclear                                                    # 되묻는 답인지
+from .form_draft_view import render_form_drafts                                             # 공식 서식 초안 (미리보기·PDF)
+from ..service.trade_form_draft_service import GoodsSource                              # 서식에 넘기는 값
+from ..service.trade_form_basis_service import Basis, basis_sections, build_basis, note_sections, note_units, opinion  # 분류 근거 정리
+from ..service.trade_form_reference_service import clip_links, load_reference           # 문서 설명용 읽기 조회
 from .question_kind_view import render_auto_answers                                                                         # 연속형 대화 자동 답 (docs/SCREEN_QUESTION_KINDS.json)
 
 PROGRESS_TITLE = "답변을 준비하는 중이에요"                                                                                            # 진행 단계 칸 제목 (경과 시간이 뒤에 붙음)
@@ -1199,9 +1204,33 @@ def basis_lines(result: ScreenResult, row: dict) -> list[str]:
 
 
 # ==============================================================
+# 고른 번호의 관세청 CLIP 바로가기 (상세정보·호 해설)
+# ==============================================================
+def render_clip_links(code: str) -> None:
+    links: dict[str, str] = clip_links(code, date.today().year)
+
+    if not links:
+        return
+    st.markdown("**관세청 공식 자료에서 확인**")
+
+    if "detail" in links:
+        st.link_button(f"{masked_code(code)} 상세정보 (세율·품명)", links["detail"])
+    st.link_button(f"제{code[:4]}호 해설 (국문)", links["note"])
+    st.caption("관세법령정보포털(CLIP)이 새 창으로 열려요. 해설이 비어 보이면 상세정보 화면에서 호의 '해설서' 버튼을 누른 뒤 "
+               "'호 해설' 탭을 골라 주세요.")
+
+
+# ==============================================================
 # 복사할 일반 텍스트. 화면에 보이는 두 부분과 같은 재료로 만듦
 # ==============================================================
-def declaration_text(result: ScreenResult, row: dict) -> str:
+def row_basis(result: ScreenResult, row: dict) -> Basis:
+    item, _ = selected_names(result, row)
+    reference: dict | None = load_reference(note_units(row["code"][:2]), row["code"][:6])
+    return build_basis(case_of(result)["tree"], row, item, reference)
+
+
+def declaration_text(result: ScreenResult, row: dict, basis: Basis | None = None) -> str:
+    basis = basis or row_basis(result, row)
     item, _ = selected_names(result, row)
     known, rest = known_details(result, row)
     lines: list[str] = ["[물품 설명 초안: 수입신고·품목분류 사전심사 준비용]", "", "■ 확인된 내용 (사용자가 알려 준 정보)", f"품명: {item}"]
@@ -1211,12 +1240,14 @@ def declaration_text(result: ScreenResult, row: dict) -> str:
     if rest:
         lines += ["그 밖에 알려 준 내용", *(f"  - {fact}" for fact in rest)]
     lines += [f"{len(known) + 1}. 품목번호와 판단 근거", *(f"  - {line}" for line in basis_lines(result, row))]
-    asks: list[str] = open_questions(row)
+    for title, found in basis_sections(basis):
+        lines += ["", f"■ {title}", *(f"  {line}" for line in found)]
+    asks: list[str] = list(dict.fromkeys([*open_questions(row), *basis.questions]))
     lines += ["", "■ 확인이 필요한 내용 (신청 전에 채워 주세요)", *([f"  - {ask}" for ask in asks] or ["  - 없음. 제출 전에 실제 물품과 다시 견주어 주세요."])]
     return "\n".join([*lines, "", f"※ {ADVANCE_RULING}"])
 
 
-def render_details(result: ScreenResult, row: dict) -> None:
+def render_details(result: ScreenResult, row: dict, basis: Basis) -> None:
     known, rest = known_details(result, row)
     filled: list[tuple[str, list[str]]] = [(title, facts) for title, facts in [*known, ("그 밖에 알려 준 내용", rest)] if facts]
     bullets = lambda rows: "\n".join(f"- {markdown_text(text)}" for text in rows)
@@ -1224,10 +1255,35 @@ def render_details(result: ScreenResult, row: dict) -> None:
     with st.expander("수입신고·사전심사에 쓸 물품 설명 (복사)", expanded=True):
         st.success("**확인된 내용**\n\n" + ("\n\n".join(f"**{title}**\n{bullets(facts)}" for title, facts in filled)
                                          or "아직 물품 이름만 알고 있어요."))
-        if asks := open_questions(row):
+        if asks := list(dict.fromkeys([*open_questions(row), *basis.questions])):
             st.warning("**확인 필요** · 신청 자료를 완성하려면 알려 주세요.\n\n" + bullets(asks))
         st.caption("아래 글을 복사해 신고서나 신청서의 초안으로 쓰세요. 적힌 내용이 실제 물품과 같은지 꼭 확인해 주세요.")
-        st.code(declaration_text(result, row), language=None, wrap_lines=True)
+        st.code(declaration_text(result, row, basis), language=None, wrap_lines=True)
+
+
+def form_source(result: ScreenResult, row: dict, basis: Basis) -> GoodsSource:
+    """화면에 보이는 것과 같은 재료를 서식 모듈이 받는 값으로 묶음. 새 판단은 하지 않음."""
+    item, _ = selected_names(result, row)
+    _, rest = known_details(result, row)
+    info: dict | None = (result.get("requirements") or {}).get(row["code"][:6])
+
+    if info and len(row["code"]) == 10:
+        info = info | {"items": [need for need in info.get("items") or [] if need.get("hs_cd") == row["code"]]}
+    return GoodsSource(item=item, code=row["code"], verdict=row["verdict"], details=row.get("details") or {}, others=rest,
+                       opinion=opinion(basis), appendix=[*basis_sections(basis), *note_sections(basis)], english=basis.english,
+                       questions=list(dict.fromkeys([*open_questions(row), *basis.questions])),
+                       requirement=requirement_summary(info) if info else "")
+
+
+def render_basis(basis: Basis) -> None:
+    """단계별 조건과 대조 결과를 표로, 규정·결정·출처를 작은 글로 보임. 판정은 상담의 값을 옮긴 것."""
+    with st.expander("단계별 분류 근거와 출처"):
+        st.dataframe([{"단계": level.label, "대조": level.status, "조건(관세율표 품명)": level.name,
+                       "견준 기록": " ".join([*level.conflicts, *level.confirmed]) or "-",
+                       "같은 자리의 다른 갈래": ", ".join(level.others) or "-"} for level in basis.levels], hide_index=True, width="stretch")
+
+        for title, found in basis_sections(basis)[2:]:                          # 규정·결정·출처·없는 자료 (앞의 두 항목은 위 표)
+            st.caption(f"**{title}**  \n" + "  \n".join(markdown_text(line.strip()) for line in found))
 
 
 def render_selected_card(result: ScreenResult) -> None:
@@ -1258,7 +1314,12 @@ def render_selected_card(result: ScreenResult) -> None:
             st.info("**선택하신 항목이 맞는지 확인해 주세요.**  \n다르면 아래 '다시 고르기'를 눌러 주세요. "
                     "애매하면 수입 전에 관세청 품목분류 사전심사로 번호를 미리 확인받을 수 있어요.")
 
-            render_details(result, row)
+            render_clip_links(row["code"])
+
+            basis: Basis = row_basis(result, row)
+            render_details(result, row, basis)
+            render_basis(basis)
+            render_form_drafts(form_source(result, row, basis), f"{index}_{detail_key(result)}")
 
 
 # ==============================================================
