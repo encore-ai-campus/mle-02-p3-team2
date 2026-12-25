@@ -19,7 +19,9 @@ FILE_NAMES = {RULING: "사전심사_신청서_초안.pdf", DECLARATION: "수입�
 # 고른 번호 하나의 서식 초안. key 는 결과·물품마다 다른 위젯 키
 # ==============================================================
 def render_form_drafts(source: GoodsSource, key: str) -> None:
-    with st.expander("공식 서식 초안 (미리보기·복사·PDF)"):
+    touched: bool = bool(st.session_state.get(f"form_pdf_{key}")) or st.session_state.get(f"form_kind_{key}") == DECLARATION      # 고르는 도중 상자가 닫히지 않게
+
+    with st.expander("공식 서식 초안 (미리보기·복사·PDF)", expanded=touched):
         kind: str = st.radio("서식", [RULING, DECLARATION], format_func=TITLES.get, horizontal=True, key=f"form_kind_{key}")
         draft = build_draft(kind, source)
         rows: list[dict] = [{"칸": row.label, "상태": row.state, "내용": row.value or "-"} for row in draft.entries]
