@@ -547,6 +547,8 @@ def screen(result: dict) -> tuple[list[str], str]:
     from streamlit.testing.v1 import AppTest                                                                                   # 서버를 시작하지 않고 화면 결과를 검증하는 실행기
 
     page = AppTest.from_function(render_page, args=(result,), default_timeout=60).run()                                        # 로컬 실행 컨텍스트에서 Streamlit 위젯 결과 생성
+    for item in [item for item in page.toggle if (item.key or "").startswith("details_")]:                                    # 답변 전문·검증·세율·근거는 "자세히 보기" 안에 있음
+        page = item.set_value(True).run()
     assert not page.exception, page.exception                                                                                  # 화면 실행 예외를 AssertionError의 상세 메시지로 전달
     texts = [item.value for kind in (page.success, page.warning, page.error, page.info, page.markdown, page.caption)           # 표시 가능한 상태별 Streamlit 요소 묶음
              for item in kind]                                                                                                 # 중첩 컴프리헨션으로 각 요소의 문자열 값 평탄화
@@ -559,7 +561,7 @@ def screen(result: dict) -> tuple[list[str], str]:
 @needs_oracle
 def test_screen_shows_the_new_result_structure(mock_llm):
     headers, text = screen(ask(mock_llm, "330499 화장품을 대만에 수출할 때 관세율은?", TAIWAN))                                               # 제한된 해외 관세와 허용 분류 안내의 화면 결과
-    assert {"답변", "Verification Agent 검증", "번호의 품목명", "품목분류·관세 근거 출처"} <= set(headers)                                         # 번호의 품명과 출처 등 결과 화면의 기존 필수 제목 확인
+    assert {"Verification Agent 검증", "번호의 품목명", "품목분류·관세 근거 출처"} <= set(headers)                                         # 번호의 품명과 출처 등 결과 화면의 기존 필수 제목 확인
     assert "사용 제한:" in text and "근거와 일치" in text and "[CASE:" not in text.split("검증")[0]                                       # 제한 고지 및 검증 표시는 보이고 원문 ID는 사용자 본문에서 숨김
     assert "관세율 조회 결과" not in headers                                                                                          # 제한된 외국 세율 표는 화면에서 제공하지 않음
 
@@ -602,19 +604,8 @@ def test_trace_metadata_records_agents_reasons_and_recovery(mock_llm, monkeypatc
     # endregion
     recorded = []                                                                                                              # 테스트용 Langfuse Client가 받은 실행 metadata 목록
 
-    # ==============================================================
-    # 현재 Span에 전달될 메타데이터를 바깥 목록에 모으는 기존 테스트 객체
-    # ==============================================================
-    class Recorder:
-
-        # ==============================================================
-        # 이름 있는 인자에서 메타데이터 dict를 읽어 호출 순서대로 기록
-        # ==============================================================
-        def update_current_span(self, **info):
-            recorded.append(info.get("metadata", {}))                                                                          # Span 갱신 인자에서 metadata만 골라 보관
-
-    monkeypatch.setattr(trade_workflow_service, "get_client", Recorder)                                                        # Workflow가 사용하는 추적 Client를 기록 객체로 대체
-    monkeypatch.setattr(trade_controller, "get_client", Recorder)                                                              # Controller의 추적 Client도 같은 기록 객체로 연결
+    # 추적은 tracing.py 한 곳에서 Langfuse SDK 를 부르므로, SDK 가 받는 메타데이터를 그 자리에서 모음 (전송은 꺼져 있음)
+    monkeypatch.setattr("langfuse.Langfuse.update_current_span", lambda client, **info: recorded.append(info.get("metadata") or {}))
     mock_llm.verdicts = ["insufficient", "supported"]                                                                          # 첫 검증에서 재검색이 발생하도록 판정 순서 설정
     ask(mock_llm, "립스틱은 어떤 HS 코드인가요?", GOODS)                                                                                  # 재검색 복구까지 포함한 실행 기록 생성
 

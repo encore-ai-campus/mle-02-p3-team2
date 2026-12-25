@@ -185,7 +185,7 @@ def test_korean_2026_rates_are_answered_with_conditional_notice(repository):
 # ==============================================================
 @needs_oracle
 @pytest.mark.parametrize(("question", "reason", "word"), [
-    ("330499 를 대만에 수출하면 관세율은?", "NOT_USE", "지원하지 않는 자료"),               # 4개국 중 관세율 사용 판정이 NOT_USE 인 대만(정책 제한 검증 유지)
+    ("330499 를 대만에 수출하면 관세율은?", "NOT_USE", "대만 세율은 다루지 않아요"),               # 4개국 중 관세율 사용 판정이 NOT_USE 인 대만(정책 제한 검증 유지)
     ("2027-01-01 기준으로 330499 를 한국으로 수입하면 관세율은?", NOT_SECURED, "2027년 관세율은 자료 미확보"),
 ])
 def test_restricted_tariff_is_distinguished_from_missing_data(repository, question, reason, word):
@@ -205,7 +205,7 @@ def test_country_outside_the_four_has_no_rate_data_and_no_rate_is_answered(repos
 
     result = retrieve(repository, "330499 를 베트남에 수출하면 관세율은?")                                                       # 검색 전용 경로에서 삭제된 영역 질문 처리
     assert result["documents"] == [] and result["restrictions"] == []                                                            # 세율 근거가 없고 정책 제한(NOT_USE)이 아니라 자료 없음으로 구분되는지 확인
-    assert any("베트남의 HS 330499 현재 관세율 자료가 없습니다" in gap for gap in result["gaps"])                                      # 자료 없음 사유가 사용자 안내에 남는지 확인
+    assert any("베트남 세율은 다루지 않아요" in gap for gap in result["gaps"])                                      # 자료 없음 사유가 사용자 안내에 남는지 확인
     answer = TradeController().run("330499 를 베트남에 수출하면 관세율은?")                                                         # 일반 업무 Controller 경로에서도 같은 질문 처리
     assert (answer["status"], answer["withheld_reason"]) == ("WITHHELD", "NO_EVIDENCE")                                          # 답변 보류와 근거 없음 사유(정책 제한과 다른 코드) 확인
     assert answer["documents"] == [] and "%" not in answer["answer"]                                                             # 미지원 국가의 세율이 답변에 들어가지 않는지 확인
@@ -230,7 +230,7 @@ def test_controller_withholds_foreign_tariff_with_policy_reason(repository):
 
     result = TradeController().run("330499 를 대만에 수출하면 관세율은?")                                                                # 일반 업무 Controller 경로에서 NOT_USE 국가 질문 처리
     assert (result["status"], result["withheld_reason"]) == ("WITHHELD", "POLICY_RESTRICTED")                                # 답변 보류와 정책 제한 상태 코드 확인
-    assert "지원하지 않는 자료" in result["answer"] and result["documents"] == []                                                    # 안내는 주되 허용되지 않은 문서는 반환하지 않음
+    assert "대만 세율은 다루지 않아요" in result["answer"] and result["documents"] == []                                                    # 안내는 주되 허용되지 않은 문서는 반환하지 않음
 
 
 # ==============================================================

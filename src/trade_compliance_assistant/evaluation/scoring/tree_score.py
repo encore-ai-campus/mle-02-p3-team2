@@ -21,12 +21,15 @@ RESULTS = BASE / "evaluation" / "results"
 
 # ==============================================================
 # 트리에 정답이 있는지. 트리가 없으면 화면에 나온 후보 번호로 봄
+#   v4 의 구성품별·정보 부족 문항은 parts(구성품마다의 정답, 또는 갈리는 번호마다의 후보)가 모두 있어야 찾은 것으로 봄
 # ==============================================================
 def coverage(turn: dict | None, gold: dict) -> dict:
     if not turn:
         return {"heading": None, "hs10": None, "headings": None}
     codes: list[str] = [node["code"] for node in turn["nodes"]] or turn["candidates"]
-    return {"heading": any(code[:4] == gold["heading"] for code in codes), "hs10": any(code in gold["hs10"] for code in codes),
+    parts: list[dict] = gold.get("parts") or [gold]
+    return {"heading": all(any(code[:4] == part["heading"] for code in codes) for part in parts),
+            "hs10": all(any(code in part["hs10"] for code in codes) for part in parts),
             "headings": len({code[:4] for code in codes})}
 
 
@@ -50,7 +53,7 @@ def review_rows(record: dict, gold: dict) -> list[dict]:
 
 def score_record(record: dict, gold: dict) -> dict:
     turns: dict = record["turns"]
-    row: dict = {"id": record["id"], "hidden": gold.get("hidden", ""), "group": record["group"], "question": record["question"], "gold": "/".join(gold["hs10"]),
+    row: dict = {"id": record["id"], "hidden": gold.get("hidden", ""), "group": record["group"], "question": record["question"], "gold": gold_text(gold),
                  "error": record["error"], "tree": bool(turns.get("first", {}).get("has_tree"))}
 
     for name in ("first", "unknown", "facts", "reask"):
@@ -64,7 +67,22 @@ def score_record(record: dict, gold: dict) -> dict:
     row["reask_questions"] = sum(bool(turn["next"]) for turn in talk) if talk else None
     row["reask_searched"] = ("reask" in turns) if talk else None
     row["settled"] = any(item["status"] == "READY" for item in turns.get("first", {}).get("items", []))   # 사실이 없는데 확정함
+
+    if "needed" in gold and "facts" in turns:                          # 정보 부족: 끝까지 확정하지 않고 되묻는 상태(ASKING)여야 함
+        statuses: set[str] = {item["status"] for item in turns["facts"]["items"]}
+        row["held"] = "ASKING" in statuses and "READY" not in statuses
+    elif gold.get("parts") and "facts" in turns:                       # 구성품별: 물품을 정답 수만큼 나눠 봐야 함
+        row["split"] = len({node["component"] for node in turns["facts"]["nodes"]}) >= len(gold["parts"])
     return row
+
+
+# ==============================================================
+# 표에 적을 정답. 번호가 많으면(6자리 정답을 펼친 것) 앞의 셋만
+# ==============================================================
+def gold_text(gold: dict) -> str:
+    groups: list[list[str]] = [part["hs10"] for part in gold["parts"]] if gold.get("parts") else [gold["hs10"]]
+    joined: str = " + ".join("/".join(codes) if len(codes) <= 3 else "/".join(codes[:3]) + f" 등 {len(codes)}개" for codes in groups)
+    return f"보류 ({joined})" if "needed" in gold else joined
 
 
 def rate(values: list) -> str:
@@ -112,6 +130,8 @@ def metrics(rows: list[dict], reviews: list[dict], records: list[dict]) -> list[
         ("되묻기 뒤 다시 찾음: 정답 10자리가 후보에 있음", rate([row["reask_hs10"] for row in rows])),
         ("되묻기: 새 사실을 들어 다시 찾은 문항", rate([row["reask_searched"] for row in rows])),
         ("되묻기: 한 문항에 되물은 수 평균", average([row["reask_questions"] for row in rows])),
+        *[(label, rate([row.get(key) for row in rows])) for label, key in (("정보 부족 문항: 확정하지 않고 되물음", "held"), ("구성품별 문항: 물품을 나눠 봄", "split"))
+          if any(key in row for row in rows)],
         ("정답을 고름: '맞음'", rate([row["ok"] for row in right])),
         ("틀린 번호를 고름: '맞음'이 아님", rate([row["ok"] for row in wrong])),
         ("틀린 번호를 고름: '불일치'로 잡음", rate([row["verdict"] == "불일치" for row in wrong])),
@@ -149,7 +169,7 @@ def save(settings: list[dict], groups: dict, rows: list[dict], reviews: list[dic
     (folder / "요약.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
     with (folder / "문항별.csv").open("w", encoding="utf-8-sig", newline="") as handle:
-        writer = csv.DictWriter(handle, fieldnames=list(rows[0]))
+        writer = csv.DictWriter(handle, fieldnames=list(dict.fromkeys(name for row in rows for name in row)))
         writer.writeheader()
         writer.writerows(rows)
     asks: list[dict] = [{"id": record["id"], "사용자": ask["name"], "질문": ask["question"], "답변": ask["answer"], "응답 시간(초)": ask.get("seconds"),
@@ -176,7 +196,7 @@ def asks_text(title: str, records: list[dict], gold: dict[str, dict]) -> str:
 
         if not record["asks"]:
             continue
-        lines += ["", "---", "", f"## {record['id']}. {record['question'].split(' HS')[0]}", "", f"정답: {' / '.join(gold[record['id']]['hs10'])}"]
+        lines += ["", "---", "", f"## {record['id']}. {record['question'].split(' HS')[0]}", "", f"정답: {gold_text(gold[record['id']])}"]
 
         for ask in record["asks"]:
             scores: dict = ask.get("ragas") or {}
