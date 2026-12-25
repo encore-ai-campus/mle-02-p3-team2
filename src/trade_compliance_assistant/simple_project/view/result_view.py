@@ -31,13 +31,13 @@ from ..model.rule_model import ChoiceAnswers, RulePath, SplitQuestion, question_
 from ..model.classification_state_model import STAGE_LABELS, ClassificationCase, ItemState, StageCandidate                  # 분류 단계 상태
 from ..service.hs_code_util import full_code, masked_code, mask_text                                                                   # 번호 표기는 이 함수만 씀
 from ..service.trade_classification_stage_service import (UNKNOWN_ANSWER, answer_choices, condition_text, current_code, current_name,
-                                                          has_new_answer, national_picks, proposals, shown_digits)          # 상태에서 읽는 값과 답 묶음
+                                                          has_new_answer, national_picks, proposals, shown_digits, quote_in)          # 상태에서 읽는 값과 답 묶음
 from ..service.trade_evidence_grade_service import ADVANCE_RULING, GRADE_COLORS, GRADE_LABELS, GRADE_NOTES                  # 근거 등급 이름과 사전심사 안내
 from ..service.trade_rule_navigation_service import rule_navigation_enabled, tidy_choices, without_choices                                                               # 사용자 답 정리와 규정 단계 켜짐 여부
 from ..model.trade_result_model import ScreenResult, TradeResult                                                            # Controller 결과와 화면 저장 결과 자료형
 from ..config import DATA_SOURCE_NOTICE, DATA_SOURCE_TITLE, RULE_MAX_FACTS, RULE_MAX_FOLLOWUPS                              # 화면에 표시할 데이터 출처·이용 조건
 from .golden_example_view import golden_groups, render_golden_hint, render_golden_source                                    # 예시 질문: 단계별 골든셋 초안 20건 (docs/05_평가/골든셋/ATaR_단계별_초안)
-from ..service.trade_candidate_tree_service import path_names
+from ..service.trade_candidate_tree_service import DETAIL_FIELDS, NOT_KNOWN, RATIO, RATIO_QUESTION, path_names
 from ..service.question_intent_service import is_unclear                                                    # 되묻는 답인지
 from .question_kind_view import render_auto_answers                                                                         # 연속형 대화 자동 답 (docs/SCREEN_QUESTION_KINDS.json)
 
@@ -1148,12 +1148,86 @@ def selected_names(result: ScreenResult, row: dict) -> tuple[str, list[str]]:
     return item, path_names(case["tree"], row["item_id"], row["code"]) or ["품명 없음"]
 
 
+# ==============================================================
+# 신고서·신청서에 옮길 물품 설명의 재료: 확인된 내용과 확인이 필요한 내용
+#   확인된 내용은 사용자가 한 말을 글자 그대로 나눈 것뿐이고, 빈 항목은 채우지 않고 물을 것으로 넘김
+# ==============================================================
+def known_details(result: ScreenResult, row: dict) -> tuple[list[tuple[str, list[str]]], list[str]]:
+    details: dict = row.get("details") or {}
+    known: list[tuple[str, list[str]]] = [(title, list(details.get(name) or [])) for name, (title, _) in DETAIL_FIELDS.items()]
+    kept: list[str] = [line for _, lines in known for line in lines]
+    pieces: list[str] = [piece.strip() for fact in told_lines(result) for piece in re.split(r"(?<=[.!?])\s+|\n", fact)]
+    rest: list[str] = [piece for piece in pieces if piece and not NOT_KNOWN.search(piece)
+                       and not any(quote_in(line, piece) or quote_in(piece, line) for line in kept)]
+    return known, rest                                                  # rest: 어느 항목에도 넣지 못한 말 (빠뜨리지 않고 따로 보여 줌)
+
+
+def open_questions(row: dict) -> list[str]:
+    details: dict = row.get("details") or {}
+    asks: list[str] = [f"{title}: {question}" for name, (title, question) in DETAIL_FIELDS.items() if not details.get(name)]
+
+    if details.get("material") and not any(RATIO.search(line) for line in details["material"]):
+        asks.append(f"배합 비율: {RATIO_QUESTION}")
+    if row["verdict"] != "맞음" and row["reason"]:
+        asks.append(f"품목번호: {row['reason']}")
+    if len(row["code"]) < 10:
+        asks.append("품목번호: 아직 10자리까지 고르지 않았어요. 신고에는 10자리 번호가 필요해요.")
+    return asks
+
+
+REVIEW_TEXT = {"맞음": "알려 준 정보와 어긋나는 점을 찾지 못했음", "확인 필요": "판단할 정보가 더 필요함", "불일치": "알려 준 정보와 다른 점이 있음"}
+
+
+def basis_lines(result: ScreenResult, row: dict) -> list[str]:
+    _, names = selected_names(result, row)
+    candidate: HsCandidate | None = next((item for item in result.get("hs_candidates") or [] if item["hs6"] == row["code"][:6]), None)
+    cases: list = deciding_cases(result, candidate) if candidate else []
+    lines: list[str] = [f"검토할 번호: {masked_code(row['code'])} (사용자가 고른 번호, 관세청이 확정한 번호가 아님)", f"관세율표 품명: {' > '.join(names)}"]
+    lines += [f"관세율표의 분류 조건: {row['quote']}"] if row.get("quote") else []
+    lines += [f"조건과 맞춰 본 사실: {row['fact']}"] if row.get("fact") else []
+    lines.append(f"검토 결과: {REVIEW_TEXT[row['verdict']]}")
+    lines += [f"검토 내용: {row['reason']}"] if row["verdict"] == "맞음" and row["reason"] else []
+
+    if cases:
+        first: dict = cases[0]["decision"]
+        same: str = "같은 물품" if candidate.get("grade") == "A" else "비슷한 물품"
+        number: str = f", 고시 {case_ref_no(cases[0])}" if case_ref_no(cases[0]) else ""
+        lines.append(f"참고 결정: 관세청 품목분류 고시 연번 {first['entry_no']}{number} ({same}: {' '.join(str(first.get('item_name') or '').split())})")
+    else:
+        lines.append(f"참고 결정: 이 번호로 정한 관세청 품목분류 고시를 찾지 못함 (관세율표 제{row['code'][:4]}호 품명 기준)")
+    return lines
+
+
+# ==============================================================
+# 복사할 일반 텍스트. 화면에 보이는 두 부분과 같은 재료로 만듦
+# ==============================================================
 def declaration_text(result: ScreenResult, row: dict) -> str:
-    item, names = selected_names(result, row)
-    facts: list[str] = told_lines(result)
-    return "\n".join([f"품명: {item}", "물품 설명:", *([f"- {fact}" for fact in facts] or ["- (아직 알려 준 정보 없음)"]),
-                      f"고른 번호: {masked_code(row['code'])} {names[-1]}",
-                      *([f"더 확인할 것: {row['reason']}"] if row["verdict"] != "맞음" and row["reason"] else [])])
+    item, _ = selected_names(result, row)
+    known, rest = known_details(result, row)
+    lines: list[str] = ["[물품 설명 초안: 수입신고·품목분류 사전심사 준비용]", "", "■ 확인된 내용 (사용자가 알려 준 정보)", f"품명: {item}"]
+
+    for number, (title, facts) in enumerate(known, 1):
+        lines += [f"{number}. {title}", *([f"  - {fact}" for fact in facts] or ["  - 확인 필요"])]
+    if rest:
+        lines += ["그 밖에 알려 준 내용", *(f"  - {fact}" for fact in rest)]
+    lines += [f"{len(known) + 1}. 품목번호와 판단 근거", *(f"  - {line}" for line in basis_lines(result, row))]
+    asks: list[str] = open_questions(row)
+    lines += ["", "■ 확인이 필요한 내용 (신청 전에 채워 주세요)", *([f"  - {ask}" for ask in asks] or ["  - 없음. 제출 전에 실제 물품과 다시 견주어 주세요."])]
+    return "\n".join([*lines, "", f"※ {ADVANCE_RULING}"])
+
+
+def render_details(result: ScreenResult, row: dict) -> None:
+    known, rest = known_details(result, row)
+    filled: list[tuple[str, list[str]]] = [(title, facts) for title, facts in [*known, ("그 밖에 알려 준 내용", rest)] if facts]
+    bullets = lambda rows: "\n".join(f"- {markdown_text(text)}" for text in rows)
+
+    with st.expander("수입신고·사전심사에 쓸 물품 설명 (복사)", expanded=True):
+        st.success("**확인된 내용**\n\n" + ("\n\n".join(f"**{title}**\n{bullets(facts)}" for title, facts in filled)
+                                         or "아직 물품 이름만 알고 있어요."))
+        if asks := open_questions(row):
+            st.warning("**확인 필요** · 신청 자료를 완성하려면 알려 주세요.\n\n" + bullets(asks))
+        st.caption("아래 글을 복사해 신고서나 신청서의 초안으로 쓰세요. 적힌 내용이 실제 물품과 같은지 꼭 확인해 주세요.")
+        st.code(declaration_text(result, row), language=None, wrap_lines=True)
 
 
 def render_selected_card(result: ScreenResult) -> None:
@@ -1184,8 +1258,7 @@ def render_selected_card(result: ScreenResult) -> None:
             st.info("**선택하신 항목이 맞는지 확인해 주세요.**  \n다르면 아래 '다시 고르기'를 눌러 주세요. "
                     "애매하면 수입 전에 관세청 품목분류 사전심사로 번호를 미리 확인받을 수 있어요.")
 
-            with st.expander("수입신고·사전심사에 쓸 물품 설명 (복사)"):
-                st.code(declaration_text(result, row), language=None, wrap_lines=True)
+            render_details(result, row)
 
 
 # ==============================================================
