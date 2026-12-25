@@ -58,7 +58,7 @@ def install(monkeypatch, module) -> MockLLM:
 # ==============================================================
 @pytest.fixture
 def mock(monkeypatch, tmp_path):
-    monkeypatch.setattr(controller, "LOG_DIR", tmp_path)                                                                        # 추적 기록은 임시 폴더에
+    monkeypatch.setattr(controller, "trace_log_path", lambda: tmp_path / "trace.jsonl")                                                                        # 추적 기록은 임시 폴더에
     return install(monkeypatch, controller)                                                                                     # Graph Controller용 모의 Client를 Fixture 값으로 반환
 
 
@@ -123,7 +123,7 @@ def test_each_fixed_traversal_leads_to_oracle_evidence(mock, question, analysis,
     assert result["status"] == "ANSWERED" and set(result["cited_ids"]) <= ids and result["request_id"]                          # 인용 ID는 실제 원문 검색 문서 ID 안에 있어야 함
     prompt = mock.prompts["answer"][-1]                                                                                         # 최종 답변 Agent에 전달한 마지막 프롬프트
     assert "[결정 사이의 관계]" in prompt                                                                                              # 탐색한 관계 정보가 답변 입력에 전달됐는지 확인
-    record = json.loads((controller.LOG_DIR / "trace.jsonl").read_text(encoding="utf-8").splitlines()[-1])                      # 임시 로그의 마지막 요청 추적 행을 JSON으로 복원
+    record = json.loads(controller.trace_log_path().read_text(encoding="utf-8").splitlines()[-1])                      # 임시 로그의 마지막 요청 추적 행을 JSON으로 복원
     assert record["request_id"] == result["request_id"] and record["graph"]["traversals"] and record["agents"]                  # 요청 ID·그래프 단계·Agent 기록이 한 추적에 포함
 
 

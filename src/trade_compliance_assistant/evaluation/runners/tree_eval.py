@@ -29,6 +29,7 @@ DATA = Path(__file__).resolve().parents[2] / "docs" / "05_평가" / "골든셋" 
 RAW = ROOT / "logs" / "trade_compliance_assistant" / "tree_eval"       # 원본 기록 (Git 제외)
 UNKNOWN_SAID = "재질이나 성분 같은 자세한 건 하나도 모르겠어요."       # 모르는 사용자의 말
 PACKAGES = ("simple", "simple_graph", "simple_project", "simple_project_graph")
+GROUPS = ("조정용", "확인용", "전체", "단일", "세트", "복합", "세트+복합", "구성품별", "정보 부족")  # 뒤의 여섯은 v4 의 유형
 STEPS = ("tree", "unknown", "facts", "ask", "dialog", "reask", "review", "ragas")         # 실행 단계
 
 
@@ -300,7 +301,7 @@ def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="트리 상담 평가 (기본은 미리보기)")
     parser.add_argument("--execute", action="store_true", help="실제 모델·DB 를 불러 실행")
     parser.add_argument("--version", default="v3", help="골든셋 버전")
-    parser.add_argument("--group", choices=("조정용", "확인용", "전체"), help="문항 묶음 (없으면 90문항)")
+    parser.add_argument("--group", choices=GROUPS, help="문항 묶음 (없으면 90문항)")
     parser.add_argument("--ids", help="문항 ID (쉼표로 여러 개)")
     parser.add_argument("--steps", default=",".join(STEPS), help=f"실행 단계 (tree 는 항상 실행): {','.join(STEPS)}")
     parser.add_argument("--package", choices=PACKAGES, default="simple_project_graph", help="평가할 패키지")

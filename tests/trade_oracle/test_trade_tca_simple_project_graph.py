@@ -376,19 +376,8 @@ def test_guardrails_block_and_hide_the_graph(llm, rail_key, rail, reason):
 def test_langfuse_metadata_has_graph_steps_without_source_text(llm, monkeypatch):
     recorded = []                                                                                                                     # 가짜 Client가 받은 추적 메타데이터만 모을 테스트 목록
 
-    # ==============================================================
-    # 실제 전송 대신 현재 Span의 메타데이터를 테스트 목록에 전달하는 기록 객체
-    # ==============================================================
-    class Recorder:
-
-        # ==============================================================
-        # update_current_span의 키워드 인자를 받아 메타데이터만 보관
-        # ==============================================================
-        def update_current_span(self, **info):
-            recorded.append(info.get("metadata", {}))                                                                                 # 키워드 인자에서 metadata를 꺼내 원문 대신 요약 정보 보관
-
-    for module in (trade_workflow_service, trade_graph_controller, trade_repository):
-        monkeypatch.setattr(module, "get_client", Recorder)                                                                           # 관련 세 모듈이 추적 Client를 얻는 시점을 테스트 기록기로 교체
+    # 추적은 tracing.py 한 곳에서 Langfuse SDK 를 부르므로, SDK 가 받는 메타데이터를 그 자리에서 모음 (전송은 꺼져 있음)
+    monkeypatch.setattr("langfuse.Langfuse.update_current_span", lambda client, **info: recorded.append(info.get("metadata") or {}))
     result = ask(llm, RECLASS_Q, RECLASS)                                                                                             # 메타데이터가 생성되는 Agent 실행까지 요청 수행
     graph = next(item for item in recorded if item.get("agent") == "graph_agent")                                                     # Agent 식별자로 그래프 실행 기록을 선택
     assert graph["graph_status"] == "DONE" and graph["paths"] and graph["document_ids"]                                               # 그래프 상태·경로·Oracle 문서 ID 요약이 기록됨
@@ -415,5 +404,6 @@ def test_screen_shows_the_graph_paths(llm):
     from streamlit.testing.v1 import AppTest                                                                                          # GraphRAG 결과 화면의 Streamlit 렌더링을 검사할 도구
 
     page = AppTest.from_function(render_page, args=(ask(llm, RECLASS_Q, RECLASS),), default_timeout=60).run()                         # AppTest로 실제 Streamlit 결과 화면을 실행하고 위젯 트리 수집
+    page = next(item for item in page.toggle if item.key.startswith("details_")).set_value(True).run()                                # 관계 표는 "자세히 보기" 안에 있음
     assert not page.exception, page.exception                                                                                         # 렌더링 예외가 있으면 해당 예외 정보를 실패 메시지로 출력
     assert "결정 사이의 관계 (그래프 탐색)" in [item.value for item in page.subheader]                                                            # 그래프 경로 영역의 제목이 화면에 보이는지 확인
