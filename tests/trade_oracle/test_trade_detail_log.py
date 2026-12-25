@@ -65,6 +65,19 @@ def test_writes_readable_and_jsonl_with_source_location(package: str, log_dir: P
     assert "cause: REGEX" in text and "    둘째 줄" in text
 
 
+@pytest.mark.parametrize("package", PACKAGES)
+def test_writes_during_a_request(package: str, log_dir: Path) -> None:
+    performance = module(package, "performance")                     # 요청 기록에 trace_id 가 없는 패키지도 있음
+    before = performance.current_record.get()
+
+    try:
+        performance.start_performance("request-1")
+        module(package).write("prompt", "llm", {"messages": []})
+    finally:
+        performance.current_record.set(before)
+    assert read_lines(log_dir / "prompt.jsonl")[0]["request_id"] == "request-1"
+
+
 def test_exception_has_origin_and_stack_once(log_dir: Path) -> None:
     detail = module("simple_project_graph")
 

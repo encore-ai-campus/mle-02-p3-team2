@@ -24,8 +24,10 @@ import json                                                                     
 from common.query_log_config import load_project_environment, log_request, logged_request              # 프로젝트 환경 설정 로드와 요청 로그 컨텍스트, 진입점 요청 로그 데코레이터
 
 from ..config import LOG_MODULE, LOG_PROJECT, trace_log_path                                                              # 업무·실행 모듈 이름 및 로컬 요청·쿼리 기록 위치
-from ..tracing import OpenAI, describe_request, get_client, record_text, trace_request                                    # 추적 설정별 OpenAI 구현, Trace 메타데이터 기록 함수, 요청 Trace 데코레이터
-from ..service.trade_candidate_tree_service import ask_branch, branch_context, is_asking, unknown_numbers, with_history                                                             # 중간 상담이면 번호를 다시 조회하지 않음
+from .. import mlflow_trace                                             # 가지 질문 전체를 한 Trace 로 묶음
+from ..llm_provider import answer_llm                                      # 이 요청이 쓴 답변 LLM
+from ..tracing import OpenAI, describe_request, note_span, record_text, trace_request                                    # 추적 설정별 OpenAI 구현, Trace 메타데이터 기록 함수, 요청 Trace 데코레이터
+from ..service.trade_candidate_tree_service import BranchReply, ask_branch, branch_context, branch_reply, guard_text, is_asking, plain_reply, reply_text, unknown_numbers, with_history                                                             # 중간 상담이면 번호를 다시 조회하지 않음
 from ..model.rule_model import ChoiceAnswers                                                                              # 결과 화면에서 사용자가 고른 답
 from ..model.agent_state_model import SearchReuse, TradeState                                                             # Workflow 최종 State 자료형과 앞 차례 검색 결과
 from ..performance import finish_performance, log_request_start, new_work_id, prepare_log_files, start_performance        # 날짜별 로그 파일 준비와 요청 성능 기록
@@ -164,6 +166,7 @@ def warm_up() -> None:
             repository, client = shared_resources()
             repository.territories, repository.sources                                                                    # 화면과 검색에서 반복 조회할 기준 정보를 미리 읽음
             TradeSearchService(client, repository).corpus                                                                 # 검색 청크·품명·BM25 색인을 미리 만들어 첫 요청의 대기를 줄임
+            mlflow_trace.client()                                              # 켜져 있으면 첫 질문 전에 연결
         except Exception as error:
             failure = error
             logger.warning("미리 준비 실패: %s", type(error).__name__)
@@ -295,6 +298,10 @@ class TradeGraphController:
                 result |= {"request_id": request.request_id, "trace_id": trace_id,                                        # 파일 로그 요청 ID와 추적이 활성화된 경우의 Trace 조회 정보를 응답에 추가
                            "trace_url": get_trace_client().get_trace_url(trace_id=trace_id) if trace_id else None}
                 record_text(answer=result.get("answer"))                                                                  # 사용자 응답 원문은 현재 추적 설정이 허용할 때만 기록
+                mlflow_trace.describe(result_status=result_status, answer_llm=answer_llm.get())
+                mlflow_trace.note(result_status=result_status, withheld_reason=result.get("withheld_reason"), blocked_reason=result.get("blocked_reason"),
+                                  has_tree=bool((result.get("classification") or {}).get("tree")), recovery=result.get("recovery"),
+                                  candidates=[row["hs6"] for row in result.get("hs_candidates") or []])
                 return result                                                                                             # 결과 변환과 요청 식별자 연결이 끝난 최종 응답 반환
             except Exception as error:
                 logger.error("실행 실패: stage=%s type=%s",                                                                   # 오류 문구에 섞일 수 있는 비밀값 제외
@@ -395,7 +402,7 @@ class TradeGraphController:
                                              "answer": POLICY_CHANGED_ANSWER, "notices": [], "verification": None,
                                              "rule_path": None, "badge": None, "branch_points": [], "classification": None,
                                              "graph": None, "verification_history": [], "search_reuse": None}             # 정책 변경 시 검색 결과·그래프·검증 기록을 모두 폐기
-        get_client().update_current_span(metadata={                                                                       # 상태·종료 사유·복구·사용량을 요청의 외부 추적 메타데이터에 추가
+        note_span({                                                                       # 상태·종료 사유·복구·사용량을 요청의 외부 추적 메타데이터에 추가
             "status": result["status"], "end_reason": result.get("withheld_reason") or result.get("blocked_reason"),
             "recovery": result["recovery"], "llm_usage": result["llm_usage"]})
         return result                                                                                                     # 최종 정책 확인과 trace 메타데이터 기록 후 Controller 응답 반환
@@ -413,7 +420,8 @@ def branch_guard() -> TradeGuardService:
     return TradeGuardService()
 
 
-def answer_tree_question(question: str, case: dict, picks: dict, key: str, asked: str = "", history: list[dict] | None = None) -> str:
+@mlflow_trace.traced_request("trade-branch-question")
+def answer_tree_question(question: str, case: dict, picks: dict, key: str, asked: str = "", history: list[dict] | None = None) -> BranchReply:
     load_project_environment()
     started = perf_counter()
 
@@ -430,26 +438,26 @@ def answer_tree_question(question: str, case: dict, picks: dict, key: str, asked
             guard: TradeGuardService = branch_guard()
             context: str = with_history(branch_context(case, case["tree"], picks, key), history or [])                              # picks: {item_id: 고른 번호}
 
-            checked_input: str = f"{asked}\n\n[직접 입력 원문]\n{question}" if asked else question                                  # 이어 말하기와 같이 처음 질문과 함께 검사
-
-            if blocked := guard.check_input(checked_input) or guard.check_documents(context):
+            if blocked := guard.check_input(guard_text(case, case["tree"], picks, key, question)) or guard.check_documents(context):
                 status = blocked["status"]
-                return blocked["answer"]
+                return plain_reply(blocked["answer"])
             found = ask_branch(client, f"{context}\n\n질문: {question}")
 
             if found is None:
                 status = "WITHHELD"
-                return BRANCH_FAILED
-            if unknown_numbers(found.answer, context):
+                return plain_reply(BRANCH_FAILED)
+            reply: BranchReply = branch_reply(found, history or [])
+
+            if unknown_numbers(reply_text(reply), context):
                 status = "WITHHELD"
-                return BRANCH_UNKNOWN_NUMBER
-            checked = guard.check_output(question, found.answer)
+                return plain_reply(BRANCH_UNKNOWN_NUMBER)
+            checked = guard.check_output(question, reply_text(reply))
             status = checked.get("status", "ANSWERED")
-            return checked.get("answer", found.answer)
+            return plain_reply(checked["answer"]) if "answer" in checked else reply
         except Exception as error:
             logger.error("가지 질문 실패: type=%s", type(error).__name__)
             failure = error
-            return BRANCH_FAILED
+            return plain_reply(BRANCH_FAILED)
         finally:
             finish_performance(performance, status, failure)
             logger.info("가지 질문 실행: %.3fs", perf_counter() - started)

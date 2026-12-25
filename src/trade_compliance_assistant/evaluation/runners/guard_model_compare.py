@@ -41,30 +41,13 @@ def document_cases(path: Path, orders: list[str]) -> list[dict]:
 
 
 def run(rows: list[dict], local: bool) -> list[dict]:
-    from nemoguardrails import Guardrails, RailsConfig
     from nemoguardrails.rails.llm.options import RailType
 
-    from trade_compliance_assistant.simple_project_graph.llm_provider import THINKING_OFF, local_max_tokens, local_settings
+    from trade_compliance_assistant.simple_project_graph.llm_provider import LOCAL, OPENAI, guard_llm
     from trade_compliance_assistant.simple_project_graph.service.trade_guard_service import TradeGuardService
 
-    class LocalGuard(TradeGuardService):
-        """검사 문구는 서비스 설정 그대로, 모델 접속만 로컬 LLM."""
-
-        rails: dict = {}
-
-        async def get_rails(self, config_name: str) -> Guardrails:
-            if config_name not in self.rails:
-                values: dict = local_settings()
-                config = RailsConfig.from_path(str(self.config_root / config_name))
-
-                for model in config.models:
-                    model.model = values["HYEMI_MODEL"]
-                    model.parameters = {"base_url": values["HYEMI_BASE_URL"], "api_key": values["HYEMI_API_KEY"], "temperature": 0, "max_retries": 0,
-                                        "timeout": 120, "max_tokens": local_max_tokens(), "extra_body": {"chat_template_kwargs": THINKING_OFF}}
-                self.rails[config_name] = Guardrails(config, use_iorails=False)
-            return self.rails[config_name]
-
-    guard: TradeGuardService = LocalGuard() if local else TradeGuardService()
+    guard_llm.set(LOCAL if local else OPENAI)
+    guard: TradeGuardService = TradeGuardService()
     done: list[dict] = []
 
     for row in rows:
@@ -111,6 +94,8 @@ def main() -> None:
     from common.query_log_config import load_project_environment
 
     load_project_environment()
+    if run(rows[:1], True)[0]["verdict"] == "검사 실패":                # 접속 설정이 틀리면 전체를 돌리기 전에 멈춤
+        raise SystemExit("로컬 LLM 검사가 되지 않아 비교를 멈춰요.")
     found: dict[str, list[dict]] = {"OpenAI": run(rows, False), "로컬 LLM": run(rows, True)}
     folder: Path = RESULTS / f"{date.today():%Y%m%d}_안전검사_모델비교_{1 + sum('_안전검사_모델비교_' in path.name for path in RESULTS.iterdir())}번째"
     folder.mkdir()

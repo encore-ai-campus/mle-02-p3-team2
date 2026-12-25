@@ -25,7 +25,7 @@ from .trade_rule_navigation_service import RuleNavigator, question_with_facts, t
 from .trade_search_service import TradeSearchService, drop_contradicted                                                          # 정책을 적용한 문서 검색과 관세율 조회
 from .trade_classification_stage_service import ClassificationStageService, SixStep, StageResult, finish_case, national_picks  # 분류 단계 전환과 완료 판단
 from .trade_candidate_tree_service import (TreeRuleNavigator, keep_goods, apply_picks, apply_selection, ask_review, build_nodes, candidate_rows,
-                                           checked_review, checked_tree, is_asking, review_content, review_rows, similar_cases)
+                                           checked_review, closer_checker, checked_tree, is_asking, review_content, review_rows, similar_cases)
 from .trade_classification_stage_service import StageJudge, evidence_codes
 from .trade_rule_navigation_service import WHOLE_KINDS, fact_source
 from ..config import RULE_MAX_FOLLOWUPS, candidate_tree_enabled
@@ -342,7 +342,8 @@ class TradeWorkflowService:
         source: str = fact_source(state["question"])
         content: str = review_content(before, tree, tree["selected"], source)
 
-        review: list[dict] = checked_review(ask_review(self.search.client, content), tree, tree["selected"], source)
+        review: list[dict] = checked_review(ask_review(self.search.client, content), tree, tree["selected"], source,
+                                            closer_checker(self.search.client, tree, source))
         choices: ChoiceAnswers = state.get("choices") or {}
         case: dict = apply_selection(before, tree, review) | {
             "turn": before["turn"] + 1, "facts": list(choices.get("facts") or []),

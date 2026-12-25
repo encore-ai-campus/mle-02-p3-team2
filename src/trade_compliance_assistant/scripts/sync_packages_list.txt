@@ -22,6 +22,7 @@ service/ragas_score_service.py                 | all
 
 # simple_project 와 simple_project_graph 만 같은 파일 (기본판 simple·simple_graph 는 일부러 다르거나 파일이 없음)
 tracing.py                                     | simple_project
+mlflow_trace.py                                | simple_project
 service/advanced_search_service.py             | simple_project
 service/trade_guard_service.py                 | simple_project
 service/guardrails_config/chat/config.yml      | simple_project
@@ -34,3 +35,4 @@ model/evidence_model.py                        | simple_project
 model/search_model.py                          | simple_project
 model/candidate_tree_model.py                  | simple_project,simple_graph,simple
 service/trade_candidate_tree_service.py        | simple_project,simple_graph,simple
+service/question_intent_service.py              | simple_project,simple_graph,simple

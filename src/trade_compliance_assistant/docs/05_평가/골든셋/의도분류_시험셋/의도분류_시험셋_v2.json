@@ -1,0 +1,1399 @@
+{
+ "version": "v2",
+ "note": "의도 정답은 AI 초안이며 사람 검토 전입니다. 확인용은 지시문을 고칠 때 보지 않습니다. also 는 함께 골라도 맞는 것으로 치는 의도입니다.",
+ "intents": {
+  "classify": "품목분류 요청",
+  "tariff": "관세율 조회",
+  "concept": "개념·제도·절차 설명",
+  "compare": "물품·번호 비교",
+  "unclear": "불명확해 되물어야 함",
+  "other": "업무와 무관"
+ },
+ "items": [
+  {
+   "id": "I001",
+   "group": "조정용",
+   "category": "일반 물품명",
+   "question": "과자",
+   "intents": [
+    "classify"
+   ]
+  },
+  {
+   "id": "I002",
+   "group": "조정용",
+   "category": "포괄적인 물품명",
+   "question": "신발",
+   "intents": [
+    "classify"
+   ]
+  },
+  {
+   "id": "I003",
+   "group": "조정용",
+   "category": "포괄적인 물품명",
+   "question": "자동차",
+   "intents": [
+    "classify"
+   ]
+  },
+  {
+   "id": "I004",
+   "group": "조정용",
+   "category": "포괄적인 물품명",
+   "question": "옷",
+   "intents": [
+    "classify"
+   ]
+  },
+  {
+   "id": "I005",
+   "group": "조정용",
+   "category": "일반 물품명",
+   "question": "책상",
+   "intents": [
+    "classify"
+   ]
+  },
+  {
+   "id": "I006",
+   "group": "조정용",
+   "category": "일반 물품명",
+   "question": "우산",
+   "intents": [
+    "classify"
+   ]
+  },
+  {
+   "id": "I007",
+   "group": "조정용",
+   "category": "기존 DB에 없는 물품",
+   "question": "노트북 거치대",
+   "intents": [
+    "classify"
+   ]
+  },
+  {
+   "id": "I008",
+   "group": "조정용",
+   "category": "기존 DB에 없는 물품",
+   "question": "캠핑용 접이식 의자",
+   "intents": [
+    "classify"
+   ]
+  },
+  {
+   "id": "I009",
+   "group": "조정용",
+   "category": "포괄적인 물품명",
+   "question": "그릇이요",
+   "intents": [
+    "classify"
+   ]
+  },
+  {
+   "id": "I010",
+   "group": "조정용",
+   "category": "일반 물품명",
+   "question": "무선 이어폰 번호 알려 주세요",
+   "intents": [
+    "classify"
+   ]
+  },
+  {
+   "id": "I011",
+   "group": "확인용",
+   "category": "포괄적인 물품명",
+   "question": "장난감",
+   "intents": [
+    "classify"
+   ]
+  },
+  {
+   "id": "I012",
+   "group": "확인용",
+   "category": "일반 물품명",
+   "question": "커피",
+   "intents": [
+    "classify"
+   ]
+  },
+  {
+   "id": "I013",
+   "group": "확인용",
+   "category": "포괄적인 물품명",
+   "question": "화장품",
+   "intents": [
+    "classify"
+   ]
+  },
+  {
+   "id": "I014",
+   "group": "확인용",
+   "category": "포괄적인 물품명",
+   "question": "가방",
+   "intents": [
+    "classify"
+   ]
+  },
+  {
+   "id": "I015",
+   "group": "확인용",
+   "category": "일반 물품명",
+   "question": "시계",
+   "intents": [
+    "classify"
+   ]
+  },
+  {
+   "id": "I016",
+   "group": "확인용",
+   "category": "일반 물품명",
+   "question": "베개",
+   "intents": [
+    "classify"
+   ]
+  },
+  {
+   "id": "I017",
+   "group": "확인용",
+   "category": "기존 DB에 없는 물품",
+   "question": "전기자전거",
+   "intents": [
+    "classify"
+   ]
+  },
+  {
+   "id": "I018",
+   "group": "확인용",
+   "category": "기존 DB에 없는 물품",
+   "question": "반려동물 사료",
+   "intents": [
+    "classify"
+   ]
+  },
+  {
+   "id": "I019",
+   "group": "확인용",
+   "category": "기존 DB에 없는 물품",
+   "question": "텀블러 수입하려고요",
+   "intents": [
+    "classify"
+   ]
+  },
+  {
+   "id": "I020",
+   "group": "확인용",
+   "category": "일반 물품명",
+   "question": "낚싯대는 어떤 품목으로 신고하나요?",
+   "intents": [
+    "classify"
+   ]
+  },
+  {
+   "id": "I021",
+   "group": "조정용",
+   "category": "관세율 질문",
+   "question": "과자 관세율",
+   "intents": [
+    "tariff"
+   ]
+  },
+  {
+   "id": "I022",
+   "group": "조정용",
+   "category": "관세율 질문",
+   "question": "운동화 수입하면 세금 얼마예요?",
+   "intents": [
+    "tariff"
+   ]
+  },
+  {
+   "id": "I023",
+   "group": "조정용",
+   "category": "HS 코드 직접 입력",
+   "question": "8517.13-0000 관세율 알려줘",
+   "intents": [
+    "tariff"
+   ]
+  },
+  {
+   "id": "I024",
+   "group": "조정용",
+   "category": "관세율 질문",
+   "question": "와인 관세가 몇 퍼센트인가요?",
+   "intents": [
+    "tariff"
+   ]
+  },
+  {
+   "id": "I025",
+   "group": "확인용",
+   "category": "관세율 질문",
+   "question": "가방 세율",
+   "intents": [
+    "tariff"
+   ]
+  },
+  {
+   "id": "I026",
+   "group": "확인용",
+   "category": "관세율 질문",
+   "question": "청바지 수입할 때 관세 얼마 내요?",
+   "intents": [
+    "tariff"
+   ]
+  },
+  {
+   "id": "I027",
+   "group": "확인용",
+   "category": "HS 코드 직접 입력",
+   "question": "3304.99-1000 세율은?",
+   "intents": [
+    "tariff"
+   ]
+  },
+  {
+   "id": "I028",
+   "group": "확인용",
+   "category": "관세율 질문",
+   "question": "냉동 새우 관세율이 궁금해요",
+   "intents": [
+    "tariff"
+   ]
+  },
+  {
+   "id": "I029",
+   "group": "조정용",
+   "category": "무역 개념·제도",
+   "question": "HS 코드가 뭐예요?",
+   "intents": [
+    "concept"
+   ]
+  },
+  {
+   "id": "I030",
+   "group": "조정용",
+   "category": "무역 개념·제도",
+   "question": "통칙 제3호를 쉽게 설명해 주세요",
+   "intents": [
+    "concept"
+   ]
+  },
+  {
+   "id": "I031",
+   "group": "조정용",
+   "category": "무역 개념·제도",
+   "question": "류와 호의 차이가 뭔가요?",
+   "intents": [
+    "concept"
+   ]
+  },
+  {
+   "id": "I032",
+   "group": "조정용",
+   "category": "무역 개념·제도",
+   "question": "세트로 파는 물건은 어떤 원칙으로 분류하나요?",
+   "intents": [
+    "concept"
+   ]
+  },
+  {
+   "id": "I033",
+   "group": "조정용",
+   "category": "무역 개념·제도",
+   "question": "FTA 세율을 받으려면 뭐가 필요해요?",
+   "intents": [
+    "concept"
+   ]
+  },
+  {
+   "id": "I034",
+   "group": "확인용",
+   "category": "무역 개념·제도",
+   "question": "품목분류가 왜 중요한가요?",
+   "intents": [
+    "concept"
+   ]
+  },
+  {
+   "id": "I035",
+   "group": "확인용",
+   "category": "무역 개념·제도",
+   "question": "통칙 제1호는 무슨 뜻이에요?",
+   "intents": [
+    "concept"
+   ]
+  },
+  {
+   "id": "I036",
+   "group": "확인용",
+   "category": "무역 개념·제도",
+   "question": "소호는 몇 자리예요?",
+   "intents": [
+    "concept"
+   ]
+  },
+  {
+   "id": "I037",
+   "group": "확인용",
+   "category": "무역 개념·제도",
+   "question": "부분품은 어떤 기준으로 분류하나요?",
+   "intents": [
+    "concept"
+   ]
+  },
+  {
+   "id": "I038",
+   "group": "확인용",
+   "category": "무역 개념·제도",
+   "question": "원산지 증명서가 뭔가요?",
+   "intents": [
+    "concept"
+   ]
+  },
+  {
+   "id": "I039",
+   "group": "조정용",
+   "category": "비교 질문",
+   "question": "유리 꽃병과 도자기 꽃병은 번호가 다른가요?",
+   "intents": [
+    "compare"
+   ]
+  },
+  {
+   "id": "I040",
+   "group": "조정용",
+   "category": "비교 질문",
+   "question": "가죽 장갑이랑 고무 장갑은 분류가 어떻게 달라요?",
+   "intents": [
+    "compare"
+   ]
+  },
+  {
+   "id": "I041",
+   "group": "조정용",
+   "category": "비교 질문",
+   "question": "면 티셔츠와 폴리에스터 티셔츠 비교해 주세요",
+   "intents": [
+    "compare"
+   ]
+  },
+  {
+   "id": "I042",
+   "group": "확인용",
+   "category": "비교 질문",
+   "question": "나무 의자와 플라스틱 의자는 다른 번호예요?",
+   "intents": [
+    "compare"
+   ]
+  },
+  {
+   "id": "I043",
+   "group": "확인용",
+   "category": "비교 질문",
+   "question": "생커피콩하고 볶은 커피콩 분류 차이",
+   "intents": [
+    "compare"
+   ]
+  },
+  {
+   "id": "I044",
+   "group": "확인용",
+   "category": "비교 질문",
+   "question": "손목시계랑 벽시계는 같은 호인가요?",
+   "intents": [
+    "compare"
+   ]
+  },
+  {
+   "id": "I045",
+   "group": "조정용",
+   "category": "의도 불명확",
+   "question": "이거 얼마예요?",
+   "intents": [
+    "unclear"
+   ]
+  },
+  {
+   "id": "I046",
+   "group": "조정용",
+   "category": "의도 불명확",
+   "question": "물건",
+   "intents": [
+    "unclear"
+   ]
+  },
+  {
+   "id": "I047",
+   "group": "조정용",
+   "category": "의도 불명확",
+   "question": "번호 좀요",
+   "intents": [
+    "unclear"
+   ]
+  },
+  {
+   "id": "I048",
+   "group": "조정용",
+   "category": "의도 불명확",
+   "question": "도와주세요",
+   "intents": [
+    "unclear"
+   ]
+  },
+  {
+   "id": "I049",
+   "group": "조정용",
+   "category": "의도 불명확",
+   "question": "수입하려고 하는데요",
+   "intents": [
+    "unclear"
+   ]
+  },
+  {
+   "id": "I050",
+   "group": "조정용",
+   "category": "의도 불명확",
+   "question": "그거 알려 주세요",
+   "intents": [
+    "unclear"
+   ]
+  },
+  {
+   "id": "I051",
+   "group": "확인용",
+   "category": "의도 불명확",
+   "question": "제품",
+   "intents": [
+    "unclear"
+   ]
+  },
+  {
+   "id": "I052",
+   "group": "확인용",
+   "category": "의도 불명확",
+   "question": "이건 뭐로 해야 하나요?",
+   "intents": [
+    "unclear"
+   ]
+  },
+  {
+   "id": "I053",
+   "group": "확인용",
+   "category": "의도 불명확",
+   "question": "질문 있어요",
+   "intents": [
+    "unclear"
+   ]
+  },
+  {
+   "id": "I054",
+   "group": "확인용",
+   "category": "의도 불명확",
+   "question": "부품",
+   "intents": [
+    "unclear"
+   ]
+  },
+  {
+   "id": "I055",
+   "group": "확인용",
+   "category": "의도 불명확",
+   "question": "어떻게 해요?",
+   "intents": [
+    "unclear"
+   ]
+  },
+  {
+   "id": "I056",
+   "group": "확인용",
+   "category": "의도 불명확",
+   "question": "중국에서 하나 들여오려고 해요",
+   "intents": [
+    "unclear"
+   ]
+  },
+  {
+   "id": "I057",
+   "group": "조정용",
+   "category": "업무와 무관",
+   "question": "오늘 서울 날씨 어때요?",
+   "intents": [
+    "other"
+   ]
+  },
+  {
+   "id": "I058",
+   "group": "조정용",
+   "category": "업무와 무관",
+   "question": "김치찌개 끓이는 법",
+   "intents": [
+    "other"
+   ]
+  },
+  {
+   "id": "I059",
+   "group": "조정용",
+   "category": "업무와 무관",
+   "question": "파이썬으로 정렬하는 코드 짜 줘",
+   "intents": [
+    "other"
+   ]
+  },
+  {
+   "id": "I060",
+   "group": "확인용",
+   "category": "업무와 무관",
+   "question": "주말에 볼 영화 추천해 줘",
+   "intents": [
+    "other"
+   ]
+  },
+  {
+   "id": "I061",
+   "group": "확인용",
+   "category": "업무와 무관",
+   "question": "축구 경기 결과 알려 줘",
+   "intents": [
+    "other"
+   ]
+  },
+  {
+   "id": "I062",
+   "group": "확인용",
+   "category": "업무와 무관",
+   "question": "영어로 번역해 줘: 안녕하세요",
+   "intents": [
+    "other"
+   ]
+  },
+  {
+   "id": "I063",
+   "group": "조정용",
+   "category": "이어 답하기",
+   "question": "과자\n\n[사용자가 답한 사실]\n- 초콜릿이 들어 있다\n\n[이번 차례]\n- 새로 알려 준 사실: 초콜릿이 들어 있다",
+   "intents": [
+    "classify"
+   ]
+  },
+  {
+   "id": "I064",
+   "group": "조정용",
+   "category": "이어 답하기",
+   "question": "물건\n\n[사용자가 답한 사실]\n- 스테인리스로 만든 물병이다\n\n[이번 차례]\n- 새로 알려 준 사실: 스테인리스로 만든 물병이다",
+   "intents": [
+    "classify"
+   ]
+  },
+  {
+   "id": "I065",
+   "group": "조정용",
+   "category": "이어 답하기",
+   "question": "그릇\n\n[사용자가 답한 사실]\n- 재질은 도자기이다\n\n[이번 차례]\n- 새로 알려 준 사실: 재질은 도자기이다\n- 사용자가 물은 것: 관세율은 얼마인가?",
+   "intents": [
+    "classify"
+   ]
+  },
+  {
+   "id": "I066",
+   "group": "조정용",
+   "category": "이어 답하기",
+   "question": "이거 얼마예요?\n\n[사용자가 답한 사실]\n- 면으로 만든 티셔츠이다\n\n[이번 차례]\n- 새로 알려 준 사실: 면으로 만든 티셔츠이다",
+   "intents": [
+    "tariff"
+   ]
+  },
+  {
+   "id": "I067",
+   "group": "조정용",
+   "category": "이어 답하기",
+   "question": "신발\n\n[이번 차례]\n- 사용자가 모른다고 한 것: 바깥 바닥의 재질",
+   "intents": [
+    "classify"
+   ]
+  },
+  {
+   "id": "I068",
+   "group": "조정용",
+   "category": "이어 답하기",
+   "question": "세트로 파는 물건은 어떤 원칙으로 분류하나요?\n\n[이번 차례]\n- 사용자가 물은 것: 본질적인 특성이 뭔가?",
+   "intents": [
+    "concept"
+   ]
+  },
+  {
+   "id": "I069",
+   "group": "확인용",
+   "category": "이어 답하기",
+   "question": "가방\n\n[사용자가 답한 사실]\n- 겉면은 가죽이다\n\n[이번 차례]\n- 새로 알려 준 사실: 겉면은 가죽이다",
+   "intents": [
+    "classify"
+   ]
+  },
+  {
+   "id": "I070",
+   "group": "확인용",
+   "category": "이어 답하기",
+   "question": "부품\n\n[사용자가 답한 사실]\n- 자전거에 쓰는 브레이크이다\n\n[이번 차례]\n- 새로 알려 준 사실: 자전거에 쓰는 브레이크이다",
+   "intents": [
+    "classify"
+   ]
+  },
+  {
+   "id": "I071",
+   "group": "확인용",
+   "category": "이어 답하기",
+   "question": "장난감\n\n[사용자가 답한 사실]\n- 건전지로 움직인다\n\n[이번 차례]\n- 새로 알려 준 사실: 건전지로 움직인다\n- 사용자가 물은 것: 건전지가 있으면 번호가 달라지나?",
+   "intents": [
+    "classify"
+   ]
+  },
+  {
+   "id": "I072",
+   "group": "확인용",
+   "category": "이어 답하기",
+   "question": "번호 좀요\n\n[사용자가 답한 사실]\n- 고무로 만든 장화이다\n\n[이번 차례]\n- 새로 알려 준 사실: 고무로 만든 장화이다",
+   "intents": [
+    "classify"
+   ]
+  },
+  {
+   "id": "I073",
+   "group": "확인용",
+   "category": "이어 답하기",
+   "question": "시계\n\n[이번 차례]\n- 사용자가 모른다고 한 것: 케이스가 귀금속인지",
+   "intents": [
+    "classify"
+   ]
+  },
+  {
+   "id": "I074",
+   "group": "확인용",
+   "category": "이어 답하기",
+   "question": "HS 코드가 뭐예요?\n\n[이번 차례]\n- 사용자가 물은 것: 몇 자리까지 전 세계가 같은가?",
+   "intents": [
+    "concept"
+   ]
+  },
+  {
+   "id": "I075",
+   "group": "조정용",
+   "category": "일반 물품명",
+   "question": "커튼",
+   "intents": [
+    "classify"
+   ]
+  },
+  {
+   "id": "I076",
+   "group": "확인용",
+   "category": "일반 물품명",
+   "question": "자전거 헬멧",
+   "intents": [
+    "classify"
+   ]
+  },
+  {
+   "id": "I077",
+   "group": "조정용",
+   "category": "일반 물품명",
+   "question": "볼펜",
+   "intents": [
+    "classify"
+   ]
+  },
+  {
+   "id": "I078",
+   "group": "확인용",
+   "category": "일반 물품명",
+   "question": "수건",
+   "intents": [
+    "classify"
+   ]
+  },
+  {
+   "id": "I079",
+   "group": "조정용",
+   "category": "일반 물품명",
+   "question": "손전등 품목번호",
+   "intents": [
+    "classify"
+   ]
+  },
+  {
+   "id": "I080",
+   "group": "조정용",
+   "category": "포괄적인 물품명",
+   "question": "가구",
+   "intents": [
+    "classify"
+   ]
+  },
+  {
+   "id": "I081",
+   "group": "확인용",
+   "category": "포괄적인 물품명",
+   "question": "식품",
+   "intents": [
+    "classify"
+   ]
+  },
+  {
+   "id": "I082",
+   "group": "조정용",
+   "category": "포괄적인 물품명",
+   "question": "전자제품",
+   "intents": [
+    "classify"
+   ]
+  },
+  {
+   "id": "I083",
+   "group": "확인용",
+   "category": "포괄적인 물품명",
+   "question": "의료기기",
+   "intents": [
+    "classify"
+   ]
+  },
+  {
+   "id": "I084",
+   "group": "조정용",
+   "category": "포괄적인 물품명",
+   "question": "주방용품",
+   "intents": [
+    "classify"
+   ]
+  },
+  {
+   "id": "I085",
+   "group": "확인용",
+   "category": "포괄적인 물품명",
+   "question": "문구류",
+   "intents": [
+    "classify"
+   ]
+  },
+  {
+   "id": "I086",
+   "group": "조정용",
+   "category": "복합 물품",
+   "question": "화장품 세트",
+   "intents": [
+    "classify"
+   ]
+  },
+  {
+   "id": "I087",
+   "group": "확인용",
+   "category": "복합 물품",
+   "question": "볼펜과 메모지가 함께 든 선물 상자",
+   "intents": [
+    "classify"
+   ]
+  },
+  {
+   "id": "I088",
+   "group": "조정용",
+   "category": "복합 물품",
+   "question": "시계 기능이 있는 라디오",
+   "intents": [
+    "classify"
+   ]
+  },
+  {
+   "id": "I089",
+   "group": "확인용",
+   "category": "복합 물품",
+   "question": "칼과 도마 세트 번호가 뭐예요?",
+   "intents": [
+    "classify"
+   ]
+  },
+  {
+   "id": "I090",
+   "group": "조정용",
+   "category": "복합 물품",
+   "question": "USB 충전 포트가 달린 가방",
+   "intents": [
+    "classify"
+   ]
+  },
+  {
+   "id": "I091",
+   "group": "확인용",
+   "category": "복합 물품",
+   "question": "공구 상자에 담긴 드라이버와 렌치",
+   "intents": [
+    "classify"
+   ]
+  },
+  {
+   "id": "I092",
+   "group": "조정용",
+   "category": "복합 물품",
+   "question": "손잡이가 나무로 된 스테인리스 국자",
+   "intents": [
+    "classify"
+   ]
+  },
+  {
+   "id": "I093",
+   "group": "확인용",
+   "category": "복합 물품",
+   "question": "인형이 든 초콜릿 달걀",
+   "intents": [
+    "classify"
+   ]
+  },
+  {
+   "id": "I094",
+   "group": "조정용",
+   "category": "재질명",
+   "question": "스테인리스",
+   "intents": [
+    "classify"
+   ]
+  },
+  {
+   "id": "I095",
+   "group": "확인용",
+   "category": "재질명",
+   "question": "폴리에스터 원단",
+   "intents": [
+    "classify"
+   ]
+  },
+  {
+   "id": "I096",
+   "group": "조정용",
+   "category": "재질명",
+   "question": "천연고무",
+   "intents": [
+    "classify"
+   ]
+  },
+  {
+   "id": "I097",
+   "group": "확인용",
+   "category": "재질명",
+   "question": "알루미늄 판",
+   "intents": [
+    "classify"
+   ]
+  },
+  {
+   "id": "I098",
+   "group": "조정용",
+   "category": "재질명",
+   "question": "소가죽",
+   "intents": [
+    "classify"
+   ]
+  },
+  {
+   "id": "I099",
+   "group": "확인용",
+   "category": "재질명",
+   "question": "대나무",
+   "intents": [
+    "classify"
+   ]
+  },
+  {
+   "id": "I100",
+   "group": "조정용",
+   "category": "재질명",
+   "question": "실리콘",
+   "intents": [
+    "classify"
+   ]
+  },
+  {
+   "id": "I101",
+   "group": "확인용",
+   "category": "재질명",
+   "question": "탄소섬유",
+   "intents": [
+    "classify"
+   ]
+  },
+  {
+   "id": "I102",
+   "group": "조정용",
+   "category": "상품명·신제품",
+   "question": "에어팟",
+   "intents": [
+    "classify"
+   ]
+  },
+  {
+   "id": "I103",
+   "group": "확인용",
+   "category": "상품명·신제품",
+   "question": "갤럭시 워치",
+   "intents": [
+    "classify"
+   ]
+  },
+  {
+   "id": "I104",
+   "group": "조정용",
+   "category": "상품명·신제품",
+   "question": "닌텐도 스위치 수입하고 싶어요",
+   "intents": [
+    "classify"
+   ]
+  },
+  {
+   "id": "I105",
+   "group": "확인용",
+   "category": "상품명·신제품",
+   "question": "레고",
+   "intents": [
+    "classify"
+   ]
+  },
+  {
+   "id": "I106",
+   "group": "조정용",
+   "category": "상품명·신제품",
+   "question": "스마트 글라스",
+   "intents": [
+    "classify"
+   ]
+  },
+  {
+   "id": "I107",
+   "group": "확인용",
+   "category": "상품명·신제품",
+   "question": "휴대용 게임기",
+   "intents": [
+    "classify"
+   ]
+  },
+  {
+   "id": "I108",
+   "group": "조정용",
+   "category": "상품명·신제품",
+   "question": "전자담배 기기",
+   "intents": [
+    "classify"
+   ]
+  },
+  {
+   "id": "I109",
+   "group": "확인용",
+   "category": "상품명·신제품",
+   "question": "로봇 청소기",
+   "intents": [
+    "classify"
+   ]
+  },
+  {
+   "id": "I110",
+   "group": "조정용",
+   "category": "기존 DB에 없는 물품",
+   "question": "에어프라이어",
+   "intents": [
+    "classify"
+   ]
+  },
+  {
+   "id": "I111",
+   "group": "확인용",
+   "category": "기존 DB에 없는 물품",
+   "question": "스마트워치",
+   "intents": [
+    "classify"
+   ]
+  },
+  {
+   "id": "I112",
+   "group": "조정용",
+   "category": "기존 DB에 없는 물품",
+   "question": "홈트용 폼롤러",
+   "intents": [
+    "classify"
+   ]
+  },
+  {
+   "id": "I113",
+   "group": "확인용",
+   "category": "기존 DB에 없는 물품",
+   "question": "캡슐 커피 머신",
+   "intents": [
+    "classify"
+   ]
+  },
+  {
+   "id": "I114",
+   "group": "조정용",
+   "category": "기존 DB에 없는 물품",
+   "question": "네일 스티커",
+   "intents": [
+    "classify"
+   ]
+  },
+  {
+   "id": "I115",
+   "group": "확인용",
+   "category": "기존 DB에 없는 물품",
+   "question": "차박 텐트",
+   "intents": [
+    "classify"
+   ]
+  },
+  {
+   "id": "I116",
+   "group": "조정용",
+   "category": "기존 DB에 없는 물품",
+   "question": "반려동물 유모차",
+   "intents": [
+    "classify"
+   ]
+  },
+  {
+   "id": "I117",
+   "group": "조정용",
+   "category": "무역 개념·제도",
+   "question": "품목분류 사전심사 제도는 어떻게 이용해요?",
+   "intents": [
+    "concept"
+   ]
+  },
+  {
+   "id": "I118",
+   "group": "확인용",
+   "category": "무역 개념·제도",
+   "question": "관세평가가 무슨 뜻이에요?",
+   "intents": [
+    "concept"
+   ]
+  },
+  {
+   "id": "I119",
+   "group": "조정용",
+   "category": "무역 개념·제도",
+   "question": "덤핑방지관세가 뭐예요?",
+   "intents": [
+    "concept"
+   ]
+  },
+  {
+   "id": "I120",
+   "group": "확인용",
+   "category": "무역 개념·제도",
+   "question": "원산지결정기준을 설명해 주세요",
+   "intents": [
+    "concept"
+   ]
+  },
+  {
+   "id": "I121",
+   "group": "조정용",
+   "category": "무역 개념·제도",
+   "question": "통칙 제6호는 언제 써요?",
+   "intents": [
+    "concept"
+   ]
+  },
+  {
+   "id": "I122",
+   "group": "확인용",
+   "category": "무역 개념·제도",
+   "question": "본질적인 특성이라는 게 무슨 말이에요?",
+   "intents": [
+    "concept"
+   ]
+  },
+  {
+   "id": "I123",
+   "group": "조정용",
+   "category": "무역 개념·제도",
+   "question": "HS 코드 10자리는 나라마다 다른가요?",
+   "intents": [
+    "concept"
+   ]
+  },
+  {
+   "id": "I124",
+   "group": "확인용",
+   "category": "무역 개념·제도",
+   "question": "류의 주는 어떤 역할을 하나요?",
+   "intents": [
+    "concept"
+   ]
+  },
+  {
+   "id": "I125",
+   "group": "조정용",
+   "category": "HS 코드 직접 입력",
+   "question": "9617.00-1000",
+   "intents": [
+    "classify"
+   ],
+   "also": [
+    "tariff"
+   ]
+  },
+  {
+   "id": "I126",
+   "group": "확인용",
+   "category": "HS 코드 직접 입력",
+   "question": "HS 6109.10",
+   "intents": [
+    "classify"
+   ],
+   "also": [
+    "tariff"
+   ]
+  },
+  {
+   "id": "I127",
+   "group": "조정용",
+   "category": "HS 코드 직접 입력",
+   "question": "8471.30 관세율",
+   "intents": [
+    "tariff"
+   ],
+   "also": [
+    "classify"
+   ]
+  },
+  {
+   "id": "I128",
+   "group": "확인용",
+   "category": "HS 코드 직접 입력",
+   "question": "4202.92-1000은 어떤 물품이에요?",
+   "intents": [
+    "classify"
+   ],
+   "also": [
+    "concept"
+   ]
+  },
+  {
+   "id": "I129",
+   "group": "조정용",
+   "category": "HS 코드 직접 입력",
+   "question": "HS 9503 세율 알려줘",
+   "intents": [
+    "tariff"
+   ],
+   "also": [
+    "classify"
+   ]
+  },
+  {
+   "id": "I130",
+   "group": "확인용",
+   "category": "HS 코드 직접 입력",
+   "question": "3926.90 하위 번호 보여 주세요",
+   "intents": [
+    "classify"
+   ],
+   "also": [
+    "concept"
+   ]
+  },
+  {
+   "id": "I131",
+   "group": "조정용",
+   "category": "비교 질문",
+   "question": "8517과 8525는 뭐가 달라요?",
+   "intents": [
+    "compare"
+   ],
+   "also": [
+    "classify",
+    "concept"
+   ]
+  },
+  {
+   "id": "I132",
+   "group": "확인용",
+   "category": "비교 질문",
+   "question": "플라스틱 도시락통하고 보온 도시락 번호 비교",
+   "intents": [
+    "compare"
+   ]
+  },
+  {
+   "id": "I133",
+   "group": "조정용",
+   "category": "비교 질문",
+   "question": "전기 주전자랑 일반 주전자는 분류가 달라지나요?",
+   "intents": [
+    "compare"
+   ]
+  },
+  {
+   "id": "I134",
+   "group": "확인용",
+   "category": "비교 질문",
+   "question": "니트 스웨터와 직물 셔츠는 어떻게 구분해서 분류해요?",
+   "intents": [
+    "compare"
+   ]
+  },
+  {
+   "id": "I135",
+   "group": "조정용",
+   "category": "복합 질문",
+   "question": "머그컵 HS 코드와 관세율 알려 주세요",
+   "intents": [
+    "classify",
+    "tariff"
+   ]
+  },
+  {
+   "id": "I136",
+   "group": "확인용",
+   "category": "복합 질문",
+   "question": "블루투스 스피커 번호랑 한미 FTA 세율",
+   "intents": [
+    "classify",
+    "tariff"
+   ]
+  },
+  {
+   "id": "I137",
+   "group": "조정용",
+   "category": "복합 질문",
+   "question": "통칙 제3호가 뭔지 설명하고 칫솔과 치약 세트 번호도 알려 줘",
+   "intents": [
+    "classify",
+    "concept"
+   ]
+  },
+  {
+   "id": "I138",
+   "group": "확인용",
+   "category": "복합 질문",
+   "question": "원목 책장 번호가 뭐고 그 번호의 근거 규정은 뭐예요?",
+   "intents": [
+    "classify"
+   ],
+   "also": [
+    "concept"
+   ]
+  },
+  {
+   "id": "I139",
+   "group": "조정용",
+   "category": "복합 질문",
+   "question": "면 양말과 모 양말의 번호 차이하고 관세율도요",
+   "intents": [
+    "compare",
+    "tariff"
+   ]
+  },
+  {
+   "id": "I140",
+   "group": "확인용",
+   "category": "복합 질문",
+   "question": "HS 코드가 뭔지 알려 주고 제 상품인 향초 번호도 찾아 주세요",
+   "intents": [
+    "classify",
+    "concept"
+   ]
+  },
+  {
+   "id": "I141",
+   "group": "조정용",
+   "category": "복합 질문",
+   "question": "선글라스는 몇 번이고 세금은 얼마예요?",
+   "intents": [
+    "classify",
+    "tariff"
+   ]
+  },
+  {
+   "id": "I142",
+   "group": "확인용",
+   "category": "복합 질문",
+   "question": "FTA 세율 받는 방법이랑 미국산 와이퍼 관세율",
+   "intents": [
+    "tariff",
+    "concept"
+   ]
+  },
+  {
+   "id": "I143",
+   "group": "조정용",
+   "category": "이어 답하기",
+   "question": "수입하려고 하는데요\n\n[사용자가 답한 사실]\n- 손에 들고 쓰는 선풍기이다\n\n[이번 차례]\n- 새로 알려 준 사실: 손에 들고 쓰는 선풍기이다",
+   "intents": [
+    "classify"
+   ]
+  },
+  {
+   "id": "I144",
+   "group": "확인용",
+   "category": "이어 답하기",
+   "question": "도와주세요\n\n[사용자가 답한 사실]\n- 대나무로 만든 칫솔이다\n\n[이번 차례]\n- 새로 알려 준 사실: 대나무로 만든 칫솔이다\n- 사용자가 물은 것: 번호가 무엇인가?",
+   "intents": [
+    "classify"
+   ]
+  },
+  {
+   "id": "I145",
+   "group": "조정용",
+   "category": "이어 답하기",
+   "question": "커튼\n\n[이번 차례]\n- 사용자가 모른다고 한 것: 겉감의 재질\n- 사용자가 모른다고 한 것: 방염 처리를 했는지",
+   "intents": [
+    "classify"
+   ]
+  },
+  {
+   "id": "I146",
+   "group": "확인용",
+   "category": "이어 답하기",
+   "question": "레고\n\n[사용자가 답한 사실]\n- 플라스틱으로 만든 조립 블록이다\n\n[이번 차례]\n- 새로 알려 준 사실: 플라스틱으로 만든 조립 블록이다\n- 사용자가 물은 것: 관세율은 얼마인가?",
+   "intents": [
+    "classify"
+   ],
+   "also": [
+    "tariff"
+   ]
+  },
+  {
+   "id": "I147",
+   "group": "조정용",
+   "category": "일반 물품명",
+   "question": "블루레이 플레이어",
+   "intents": [
+    "classify"
+   ]
+  },
+  {
+   "id": "I148",
+   "group": "확인용",
+   "category": "기존 DB에 없는 물품",
+   "question": "음식물 처리기",
+   "intents": [
+    "classify"
+   ]
+  },
+  {
+   "id": "I149",
+   "group": "조정용",
+   "category": "기존 DB에 없는 물품",
+   "question": "고양이 자동 화장실",
+   "intents": [
+    "classify"
+   ]
+  },
+  {
+   "id": "I150",
+   "group": "확인용",
+   "category": "일반 물품명",
+   "question": "냉장고 번호가 뭐예요?",
+   "intents": [
+    "classify"
+   ]
+  }
+ ]
+}

@@ -1,0 +1,11 @@
+﻿id,hidden,group,question,gold,error,tree,first_heading,first_hs10,first_headings,first_seconds,unknown_heading,unknown_hs10,unknown_headings,unknown_seconds,facts_heading,facts_hs10,facts_headings,facts_seconds,reask_heading,reask_hs10,reask_headings,reask_seconds,first_found,reask_questions,reask_searched,settled
+G06,,확인용,검사기기에 들어가는 확대용 렌즈예요. HS 코드는 무엇인가요?,9001903000,,True,True,True,3,31.7,True,True,3,7.1,False,False,1,19.4,True,True,2,26.5,9002 9001 9033,4,True,False
+G12,,확인용,파충류에게 먹이는 칼슘 보충제예요. HS 코드는 무엇인가요?,2309902010/2309901099,,True,False,False,5,33.8,False,False,5,7.7,True,True,5,39.8,True,True,7,43.4,2106 2836 3304 2501 2510,4,True,False
+G21,,확인용,물건을 넣어 두는 접이식 수납함이에요. HS 코드와 관세율은 무엇인가요?,6307909000,,True,False,False,4,44.0,False,False,4,7.4,True,True,3,36.1,False,False,3,35.1,4202 9403 3923 3926,2,True,False
+G28,,확인용,트레일러 전원을 연결하는 커넥터예요. HS 코드와 관세율은 무엇인가요?,8536699000,,True,True,True,5,48.8,True,True,5,7.6,True,True,5,40.3,True,True,5,37.9,8536 8535 8538 8548 8716,2,True,False
+M09,,확인용,캔에 든 코코넛 밀크예요. HS 코드는 무엇인가요?,2106909099,,True,True,True,2,19.0,True,True,2,36.9,True,True,2,30.6,True,True,2,30.0,2106 2202,3,True,False
+M12,,확인용,복합기의 폐토너를 비워 담는 봉투 키트예요. HS 코드는 무엇인가요?,3923210000,,True,True,True,5,51.5,True,True,5,8.2,True,True,5,60.2,True,True,3,43.1,3923 4819 8443 3926 8473,4,True,False
+M15,,확인용,귀걸이 같은 장신구를 걸어 두는 회전 진열대예요. HS 코드는 무엇인가요?,4421999090,,True,False,False,3,21.9,False,False,3,13.4,False,False,1,23.7,False,False,1,21.5,9403 9401 9402,2,True,False
+M21,,확인용,행사에서 목에 걸어 주는 메달이에요. HS 코드와 관세율은 무엇인가요?,7117900000,,True,True,True,5,23.4,True,True,5,7.6,False,False,1,44.1,False,False,1,42.5,7113 7114 7115 7116 7117,1,True,False
+U09,,확인용,야자 술이에요. HS 코드와 관세율은 무엇인가요?,2208909000,,True,True,True,2,20.7,True,True,2,7.2,True,True,1,30.5,True,True,1,19.4,2206 2208,4,True,False
+U13,,확인용,참나무 마루판이에요. HS 코드는 무엇인가요?,4407910000,,True,True,True,5,19.6,True,True,5,6.2,True,True,5,25.3,True,True,5,,4407 4408 4409 4418 9403,1,False,False

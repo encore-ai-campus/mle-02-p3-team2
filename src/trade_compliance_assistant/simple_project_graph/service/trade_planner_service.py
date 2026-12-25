@@ -16,6 +16,7 @@ from ..model.agent_state_model import DataRestriction, SearchPlan, TradeState   
 from .question_analysis_service import QuestionAnalysis, QuestionAnalysisService, direct_tariff_analysis, direct_tariff_query, ask_structured, reference_in_question  # 질문 분석 스키마·호출과 기준일 해석을 사용
 from .trade_rule_navigation_service import rule_navigation_enabled                                                        # 규정 단계 켜기·끄기
 from ..repository.trade_repository import today_text                                                                      # Oracle 조회 기준과 같은 형식의 오늘 날짜 문자열 제공
+from .question_intent_service import is_unclear, needs_names, words_to_find  # 되물을 질문, 품목표 확인 (네 패키지 같음)
 from .trade_search_service import TradeSearchService                                                                      # Planner 가 정책·제한 조회에 쓰는 검색 서비스
 
 logger = logging.getLogger(__name__)                                                                                      # 재검색 계획 실행을 이 Service의 로그 범주로 구분
@@ -137,18 +138,30 @@ class TradePlannerService:
     # 질문을 분석하고 기준일·자료 제한·필요 작업을 State 갱신값으로 조립
     # Oracle Repository에서 조회한 관세 영역을 질문 분석에 공급하고 정책상 제한된 영역은 계획에 반영한다.
     # ==============================================================
+    def analyze(self, question: str) -> QuestionAnalysis:
+        """질문 분석. 의도가 불분명할 때만 품목표에서 이름을 찾아 한 번 더 봄 (이름이 없다고 의도를 바꾸지는 않음)."""
+        service = QuestionAnalysisService(self.client, self.search.repository.territories)
+        analysis: QuestionAnalysis = service.analyze(question)
+
+        if needs_names(analysis.intents):
+            names: list[str] = self.search.repository.item_names(self.search.policy, words_to_find(question, self.search.corpus.keywords(question)))
+
+            if names:
+                return service.analyze(question, names)
+        return analysis
+
     def plan(self, question: str, known: dict | None = None) -> TradeState:
         analysis = QuestionAnalysis(**known) if known else self.direct_analysis(question)      # known: 후보 트리 답 제출은 앞 분석을 그대로 씀                                                                         # L1 경량 경로(코드로 한국 수입 관세율만 묻는 질문): 분석 LLM 없이 규칙으로 분석
         from_l1 = not known and analysis is not None                                                                                    # L1 규칙 경로로 분석했는지 기억해 정형 답변(L2) 대상 판정에 사용
 
         if analysis is None:                                                                                              # L1 조건이 아니거나 불명확하면 기존 질문 분석 LLM 경로
-            analysis = QuestionAnalysisService(self.client, self.search.repository.territories).analyze(question)         # Oracle에 등록된 영역을 주입해 질의 속 국가 이름을 코드와 연결
+            analysis = self.analyze(question)         # Oracle에 등록된 영역을 주입해 질의 속 국가 이름을 코드와 연결
         reference = reference_in_question(question, datetime.strptime(today_text(), "%Y%m%d").date())                     # 자연어 기준일을 당일 기준 날짜와 함께 정형화
         reference["evaluated_date"] = reference["requested_date"] or today_text()                                         # 요청 날짜가 없으면 정책·세율 조회 기준일을 오늘로 보완
         if len(analysis.compare_targets) > 1:                                                                             # 비교 대상마다 HS 후보를 고른다
             analysis = analysis.model_copy(update={"components": analysis.compare_targets})                               # Pydantic 원본을 유지하며 비교 대상 목록을 후보 선택 구성품으로 반영
         requested = analysis.importers[:MAX_COUNTRIES]                                                                    # 계획에서 실제 확인할 수입 영역을 최대 건수로 제한
-        searchable: bool = analysis.in_scope and not analysis.procedure                                                   # 범위 밖 질문과 물품 없는 절차 질문은 검색·세율 조회를 하지 않음
+        searchable: bool = analysis.in_scope and not analysis.procedure and not is_unclear(analysis.model_dump())                                                   # 범위 밖 질문과 물품 없는 절차 질문은 검색·세율 조회를 하지 않음
         self.search.prepare(requested if (searchable and "tariff" in analysis.topics and requested) else [])              # 묶음 A: 정책 + 요청 영역의 관세율 원천을 한 번에 읽는다. 조회에 실패하면 여기서 중단한다
         restricted: dict[str, DataRestriction] = {}                                                                       # 제한 대상이 없는 경우에도 결과 자료형을 dict로 유지
         if searchable and "tariff" in analysis.topics and requested:                                                      # 업무 범위 안이며 관세 주제가 실제 있을 때만 영역별 정책 확인

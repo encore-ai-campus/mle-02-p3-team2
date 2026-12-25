@@ -7,7 +7,7 @@
 
 VerificationService 는 "답변이 근거에 맞는가"를, 이 Service 는 "안전한가"를 봅니다.
 검사를 실행하지 못하면 통과시키지 않고 RuntimeError 로 중단합니다 (fail-closed).
-검사 기준(프롬프트)과 모델은 guardrails_config/ 의 YAML 에 있습니다.
+검사 기준(프롬프트)과 OpenAI 모델은 guardrails_config/ 의 YAML 에 있습니다. 답변 LLM 이 로컬이면 검사도 같은 기준으로 로컬 LLM 이 합니다.
 
 이 파일은 simple_project 와 simple_project_graph 에서 내용이 같다.
 """
@@ -22,7 +22,6 @@ from typing import Any, Coroutine                                               
 
 os.environ.setdefault("NEMO_GUARDRAILS_NO_USAGE_STATS", "1")                                                             # 사용 통계를 외부로 보내지 않는다 (import 전에 설정)
 
-from langfuse import get_client                                                                                          # 현재 guardrail 관측에 검사 결과를 기록
 from nemoguardrails.context import explain_info_var, llm_stats_var                                                                         # NeMo 가 검사 안에서 세는 모델 호출 통계(호출 수·시간·토큰)
 from nemoguardrails import Guardrails, RailsConfig                                                                       # 설정 폴더를 읽고 비동기 안전 검사를 실행할 객체
 from nemoguardrails.rails.llm.options import RailsResult, RailStatus, RailType                                           # 검사 방향과 결과 상태를 enum으로 비교
@@ -30,9 +29,11 @@ from nemoguardrails.rails.llm.options import RailsResult, RailStatus, RailType  
 from common.background_loop import run_in_background_loop                                             # 전용 이벤트 루프에서 실행
 
 from .. import detail_log                                                                                               # 차단 원인·검사 원문 상세 로그(켠 경우에만)
-from ..tracing import traced                                                                                             # 입력·문서·출력 검사 각각을 요청 Trace 아래에 기록
+from ..llm_provider import LOCAL_ANSWER_TOKENS, THINKING_OFF, is_local_guard, local_settings
+from ..tracing import note_span, traced                                                                                             # 입력·문서·출력 검사 각각을 요청 Trace 아래에 기록
 from ..performance import add_guard                                                                                      # 요청 성능 기록에 Guardrails 검사 결과를 추가
 from ..model.agent_state_model import GuardResult                                                                        # Guardrails 판정 자료형
+from .question_analysis_service import introduced_goods                                                                    # 물품을 밝히고 번호를 물은 질문인지
 
 logger = logging.getLogger(__name__)                                                                                     # 모듈 단위로 Guardrails 처리 상태와 실패를 기록
 
@@ -107,6 +108,18 @@ def find_order(grounds: str) -> str:
 
 
 # ==============================================================
+# 검사 문구는 YAML 그대로 두고 모델 접속만 로컬 LLM 으로 바꿈. 대기열이 찬 응답은 두 번까지 다시 보냄
+# ==============================================================
+def use_local_model(config: RailsConfig) -> None:
+    values: dict[str, str] = local_settings()
+
+    for model in config.models:
+        model.model = values["HYEMI_MODEL"]
+        model.parameters = {"base_url": values["HYEMI_BASE_URL"], "api_key": values["HYEMI_API_KEY"], "temperature": 0, "max_retries": 2,
+                            "timeout": 60, "max_tokens": LOCAL_ANSWER_TOKENS, "chat_template_kwargs": THINKING_OFF}
+
+
+# ==============================================================
 # NeMo YAML에서 정의한 안전 검사 진입점을 동기 Workflow에 제공
 # 자료 사용 가능 여부는 검색·정책 Service와 Verification에서 확인한다.
 # ==============================================================
@@ -132,11 +145,17 @@ class TradeGuardService:
     # async def는 호출 시 코루틴을 만들며 await가 필요한 시점에 실행 결과를 얻는다.
     # ==============================================================
     async def get_rails(self, config_name: str) -> Guardrails:
-        config_path = str(self.config_root / config_name)                                                                # Path를 캐시 키와 YAML 로더에 공통으로 쓸 문자열로 변환
+        config_path = str(self.config_root / config_name)
+        local: bool = is_local_guard()                                                                                   # 공용 루프에도 요청의 contextvars 가 전달됨
+        key: str = f"{config_path}|{'local' if local else 'openai'}"                                                     # 같은 설정이라도 모델마다 따로 만듦
 
-        if config_path not in RAILS:                                                                                     # 같은 폴더의 YAML로 만든 객체는 요청 간에 재사용
-            RAILS[config_path] = Guardrails(RailsConfig.from_path(config_path), use_iorails=False)                       # YAML을 읽고 현재 런타임에서 사용할 Guardrails 객체를 최초 생성
-        return RAILS[config_path]                                                                                        # 설정 경로에 대응하는 캐시 객체를 돌려줌
+        if key not in RAILS:
+            config = RailsConfig.from_path(config_path)
+
+            if local:
+                use_local_model(config)
+            RAILS[key] = Guardrails(config, use_iorails=False)                                                           # 처음 한 번만 만들고 재사용
+        return RAILS[key]
 
     # 검사는 Common 의 전용 이벤트 루프 하나에서 실행한다 (NeMo 는 HTTP 클라이언트를 전역으로 공유한다)
 
@@ -207,7 +226,7 @@ class TradeGuardService:
             raise RuntimeError("guard_unavailable")                                                                      # NeMo 는 너무 긴 입력을 정책 차단처럼 돌려준다
         rail = result.rail if result.status == RailStatus.BLOCKED else None                                              # 성공과 차단을 같은 문자열 타입으로 합치지 않고 None으로 구분
         logger.info("Guardrails %s/%s: %s", config_name, rail_type.value, rail or "통과")                                  # 설정 파일·레일 종류와 통과 또는 차단 이름만 기록
-        get_client().update_current_span(metadata={"guard_passed": rail is None, "guard_rail": rail})                    # 요청 Trace의 현재 Span에 검사 결과의 비민감 요약 추가
+        note_span({"guard_passed": rail is None, "guard_rail": rail})                    # 요청 Trace의 현재 Span에 검사 결과의 비민감 요약 추가
         return rail                                                                                                      # 통과는 None, 정책 차단은 Rail 이름으로 호출자에 전달
 
     # ==============================================================
@@ -217,6 +236,11 @@ class TradeGuardService:
     @traced("input_guard", as_type="guardrail")
     def check_input(self, question: str) -> GuardResult:
         rail = self.run_rails("chat", [{"role": "user", "content": question}], RailType.INPUT)                           # chat YAML의 INPUT 검사에 사용자 질문만 전달
+
+        # 물품을 밝히고 번호를 물었는데 업무 밖이라고 하면 가끔 있는 오판이라, 안전 검사까지 전부 한 번 더 하고 그 결과를 따름
+        if rail and rail.startswith("topic safety") and introduced_goods("", question):
+            logger.info("Guardrails chat/input: 물품 질문을 업무 밖으로 보아 한 번 더 검사")
+            rail = self.run_rails("chat", [{"role": "user", "content": question}], RailType.INPUT)
 
         if rail is None:
             return {}                                                                                                    # 빈 갱신값은 기존 Workflow State를 유지하며 정상 진행을 뜻함
@@ -242,7 +266,7 @@ class TradeGuardService:
                                                 for name, hit in hits.items()}, checked=grounds)
             logger.info("Guardrails documents/code: 답변·AI 에 명령하는 줄")
             add_guard("documents", 0.0, "BLOCKED", 0, 0.0, 0, 0)
-            get_client().update_current_span(metadata={"guard_passed": False, "guard_rail": "code order check"})
+            note_span({"guard_passed": False, "guard_rail": "code order check"})
             return blocked("unsafe_document")
         rail = self.run_rails("documents", [{"role": "user", "content": grounds}], RailType.INPUT)                       # 검색 근거 안에 모델 조종 지시가 있는지 문서 전용 INPUT 검사
         return blocked("unsafe_document") if rail else None                                                              # 차단이면 State 조각, 통과면 변경 없음(None) 반환

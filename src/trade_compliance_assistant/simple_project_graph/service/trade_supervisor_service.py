@@ -12,6 +12,7 @@
 
 from ..model.agent_state_model import SearchPlan, SupervisorUpdate, TradeState, VerificationReport                                                                                         # State 와 Supervisor 변경값 자료형
 from .trade_candidate_tree_service import intermediate_answer, is_asking, review_answer                                                                                                                     # 중간 상담 판정과 고정 안내문
+from .question_intent_service import UNCLEAR_ANSWER, is_unclear                                        # 되묻는 문장 (네 패키지 같음)
 from .trade_answer_service import PROCEDURE_ANSWER                                                                                                                                         # 물품 없는 FTA·관세 절차 질문의 고정 안내문
 
 # ==============================================================
@@ -154,6 +155,9 @@ def decide(state: TradeState) -> SupervisorUpdate:
 
     if not state.get("analysis"):                                                                                                                                                          # 분석과 계획이 없으므로 Planner부터 실행
         return send("planner", "질문 분석과 계획이 필요함")                                                                                                                                           # 질문을 분류하고 업무 계획을 만드는 첫 Agent
+
+    if is_unclear(state["analysis"]):                                                                       # 추측하거나 검색을 생략한 채 답하지 않고 되물음
+        return finish("어떤 물품인지, 무엇이 궁금한지 알 수 없어 되물음", "ANSWERED", answer=UNCLEAR_ANSWER, badge="보류")
 
     if state["analysis"].get("procedure"):                                                                                                                                                 # 물품이 없으면 근거 ID 를 붙일 수 없어 답변 생성·검증 없이 고정 안내로 답함
         return finish("물품 없는 FTA·관세 절차 질문", "ANSWERED", answer=PROCEDURE_ANSWER,

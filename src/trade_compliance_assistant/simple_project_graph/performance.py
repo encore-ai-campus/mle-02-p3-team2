@@ -26,6 +26,7 @@ from common.query_log_config import (CYPHER_FILE_LOGGER_NAME, RequestLog,
                                                         attach_cypher_file_handler, format_request_start,
                                                         format_request_summary)
 
+from . import mlflow_trace                                              # 잰 시간을 MLflow 에도 기록 (꺼져 있으면 아무 일도 안 함)
 from .config import LOG_MODULE, cypher_log_path, error_log_path, log_day_dir, performance_log_path
 
 logger = logging.getLogger(__name__)
@@ -199,7 +200,9 @@ def add_sql(seconds: float) -> None:
             record.sql_seconds += seconds
 
 
-def add_cypher(seconds: float) -> None:
+def add_cypher(seconds: float, name: str = "query", rows: int | None = None) -> None:
+    mlflow_trace.done(f"neo4j.{name}", "retriever", seconds, result_count=rows)
+
     if (record := current_record.get()) is not None:
         with record.lock:
             record.cypher_calls += 1
@@ -207,6 +210,8 @@ def add_cypher(seconds: float) -> None:
 
 
 def add_embedding(seconds: float, tokens: int | None) -> None:
+    mlflow_trace.done("embedding", "embedding", seconds, input_tokens=tokens)
+
     if (record := current_record.get()) is not None:
         with record.lock:
             record.embedding_calls += 1
@@ -225,6 +230,8 @@ def add_embedding(seconds: float, tokens: int | None) -> None:
 # ==============================================================
 def add_guard(check: str, seconds: float, status: str, llm_calls: int | None, llm_seconds: float | None,
               input_tokens: int | None, output_tokens: int | None) -> None:
+    mlflow_trace.note(check=check, check_status=status, llm_calls=llm_calls, llm_seconds=llm_seconds, input_tokens=input_tokens, output_tokens=output_tokens)
+
     if (record := current_record.get()) is not None:                                                                    # 요청 밖(기록이 없는 흐름)에서는 아무 일도 하지 않음
         with record.lock:
             record.guard_checks.append({"check": check, "seconds": round(seconds, 3), "status": status,                 # 검사 한 건의 값
@@ -329,6 +336,10 @@ class PerformanceCallback(BaseCallbackHandler):
         message: object | None = getattr(generation, "message", None)                                                   # 채팅 응답 메시지
         usage: dict = getattr(message, "usage_metadata", None) or {}                                                    # API 가 알려 준 토큰 수
         metadata: dict = getattr(message, "response_metadata", None) or {}                                              # 응답에 적힌 모델 이름 등
+
+        if started is not None:
+            mlflow_trace.done(purpose, "llm", perf_counter() - started, (usage.get("input_tokens"), usage.get("output_tokens")),
+                              model=metadata.get("model_name") or requested_model)
         input_details: dict = usage.get("input_token_details") or {}                                                    # 입력 토큰 세부(캐시 사용량 등), 없으면 빈 dict
 
         if (record := current_record.get()) is not None and started is not None:
@@ -354,6 +365,9 @@ class PerformanceCallback(BaseCallbackHandler):
     def on_llm_error(self, error: BaseException, *, run_id: UUID, **kwargs: object) -> None:
         started = self.starts.pop(run_id, None)
         purpose, requested_model = self.targets.pop(run_id, ("unknown", None))
+
+        if started is not None:
+            mlflow_trace.done(purpose, "llm", perf_counter() - started, error=type(error).__name__, model=requested_model)
 
         if (record := current_record.get()) is not None and started is not None:
             with record.lock:

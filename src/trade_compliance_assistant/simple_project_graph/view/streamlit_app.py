@@ -5,9 +5,12 @@
 """
 
 
+from uuid import uuid4                                                                                        # 상담 번호
+
 import streamlit as st                                                                                                                       # 단계별 진행 칸(st.status)
 from common.query_log_config import configure_terminal_logging
 
+from trade_compliance_assistant.simple_project_graph import mlflow_trace
 from trade_compliance_assistant.simple_project_graph.controller.trade_graph_controller import answer_trade_graph_question, warm_up  # Controller: 질문 한 건 실행 (Ctrl+클릭으로 이동)
 from trade_compliance_assistant.simple_project_graph.view.candidate_tree_view import render_candidate_tree, render_tree_review
 from trade_compliance_assistant.simple_project_graph.view.result_view import (PROGRESS_TITLE, StepBoard, render_question_form,
@@ -29,6 +32,10 @@ facts_box = st.sidebar.container()                                              
 typed = followup_request()                                                                                                                   # 맨 아래 입력창에 방금 제출한 사실이나 궁금한 점
 auto = auto_answer_request()                                                                                                                 # 사이드바 자동 답 버튼을 누른 재실행에서만 이어서 답하기 요청 (연속형·실사용 대화 예시)
 request = request or typed or auto or pending_request()                                                                                      # 결과 화면에서 고른 답·뺀 답으로 다시 질문한 경우
+
+if "trade_session" not in st.session_state or (request is not None and request.choices is None):               # 새 질문이면 새 상담 번호
+    st.session_state["trade_session"] = uuid4().hex
+mlflow_trace.session_id.set(st.session_state["trade_session"])                                                 # 이어 묻기·가지 질문을 한 상담으로 묶음 (MLflow 를 켰을 때만 쓰임)
 
 if request is not None:                                                                                                                      # 버튼이 눌린 재실행에서만 Controller 호출 (중복 호출 방지)
 

@@ -1,5 +1,5 @@
 # 원본: simple_project_graph, sync_packages.py 로 복사
-"""답변 LLM(기본 OpenAI API, 화면에서 로컬 LLM 선택)과 RAGAS 채점 LLM 의 선택지, 로컬 접속 설정입니다. 임베딩과 Guardrails 는 항상 OpenAI API 입니다.
+"""답변 LLM(기본 OpenAI API, 화면에서 로컬 LLM 선택)과 RAGAS 채점 LLM 의 선택지, 로컬 접속 설정입니다. 안전 검사(Guardrails)는 답변 LLM 을 따라가고, 임베딩은 항상 OpenAI API 입니다.
 
 로컬 LLM 은 OpenAI 호환 API(.env 의 HYEMI_API_KEY·HYEMI_BASE_URL·HYEMI_MODEL)이며 모델은 HYEMI_MODEL 로 바꿉니다. 추론(Thinking)을 끄고 부릅니다.
 """
@@ -20,6 +20,7 @@ LOCAL_TIMEOUT = 180                                                             
 THINKING_OFF = {"enable_thinking": False}                                                          # 추론 끄기
 LOCAL_ANSWER_TOKENS = 4096                                                                         # 로컬 답변의 출력 한도 (서버가 받는 상한)
 answer_llm: ContextVar[str] = ContextVar("trade_answer_llm", default=OPENAI)                       # 이번 요청의 답변 LLM. 화면이 정하고, copy_context 로 도는 스레드에도 전달됨
+guard_llm: ContextVar[str] = ContextVar("trade_guard_llm", default="")                             # 안전 검사만 따로 정할 때 씀 (평가). 비면 answer_llm 과 같음
 
 
 # ==============================================================
@@ -60,6 +61,13 @@ def local_settings() -> dict[str, str]:                                         
 # ==============================================================
 def is_local_answer() -> bool:
     return answer_llm.get() == LOCAL
+
+
+# ==============================================================
+# 이번 요청의 안전 검사를 로컬 LLM 으로 하는지. guard_llm 을 정하지 않으면 답변 LLM 을 따라감
+# ==============================================================
+def is_local_guard() -> bool:
+    return (guard_llm.get() or answer_llm.get()) == LOCAL
 
 
 # ==============================================================

@@ -19,6 +19,7 @@ from langfuse.types import MaskOtelSpansParams, MaskOtelSpansResult, OtelSpanPat
 
 from common.query_logger import QueryLogger                                                    # 쿼리 로그와 같은 민감 키 목록
 
+from . import mlflow_trace                                              # MLflow 에도 같은 구간을 기록 (따로 켜고 끔)
 from .detail_log import begin as detail_begin, end as detail_end                                                    # 상세 로그의 실행 경계 기록
 from .config import PROJECT_ROOT                                                                                  # .env 위치 계산
 
@@ -120,13 +121,14 @@ def traced(name: str, as_type: str = "span") -> Callable[[Callable[..., TracedRe
             result = None
             detail = detail_begin(name, as_type, function)                                                        # 상세 로그를 켠 경우에만 상태 반환
 
-            with get_client().start_as_current_observation(name=name, as_type=as_type) as span:                   # 컨텍스트에 관측을 등록해 하위 호출을 연결하고 블록을 나갈 때 종료
+            with mlflow_trace.span(name, as_type), get_client().start_as_current_observation(name=name, as_type=as_type) as span:                   # 컨텍스트에 관측을 등록해 하위 호출을 연결하고 블록을 나갈 때 종료
 
                 try:
                     result = function(*args, **kwargs)                                                            # 기존 함수를 같은 위치·키워드 인자로 호출
                 except Exception as error:
                     failure = error                                                                               # 원래 예외 객체는 지역 변수에만 보관해 추적 SDK에 넘기지 않음
                     span.update(level="ERROR", status_message=type(error).__name__)                               # 메시지 없이 종류만 기록
+                    mlflow_trace.fail(type(error).__name__)
                 else:
                     info = {key: value for key, value in signature.bind(*args, **kwargs).arguments.items()        # 실제 전달값 중 이름이 붙은 정수 인자만 추적 대상으로 선택
                             if type(value) is int}                                                                # 정수 인자만 파라미터로 기록
@@ -135,6 +137,7 @@ def traced(name: str, as_type: str = "span") -> Callable[[Callable[..., TracedRe
                         info["result_count"] = len(result)                                                        # 문서형 목록은 원문 대신 결과 건수만 요약
                         info["document_ids"] = [item["id"] for item in result if "id" in item]                    # 실제 근거 식별자만 필요한 추적 메타데이터에 추가
                     span.update(metadata=info)                                                                    # 호출 입력 본문 대신 허용된 집계 메타데이터를 기록
+                    mlflow_trace.note(**info)
 
             detail_end(detail, result, failure)                                                                   # 시간·결과·예외 위치 기록
 
@@ -154,6 +157,14 @@ trace_request = traced(TRACE_NAME)                                              
 
 
 # ==============================================================
+# 지금 단계의 판정·개수·ID 를 Langfuse 와 MLflow 에 함께 적음 (MLflow 는 짧은 값만 받음)
+# ==============================================================
+def note_span(metadata: dict) -> None:
+    get_client().update_current_span(metadata=metadata)
+    mlflow_trace.note(**metadata)
+
+
+# ==============================================================
 # 현재 요청 Trace 에 실행 정보를 붙이고 Trace ID 를 로그에 남김
 # 입력: 쿼리 로그의 request_id, 그 밖의 실행 구분(search_only 등) / 반환: 없음
 # technique 는 Controller 가 넘기면 Trace 메타데이터에만 기록한다(고급 RAG 기법이 검색에 연결되지 않아 동작을 바꾸지 않는다).
@@ -161,6 +172,7 @@ trace_request = traced(TRACE_NAME)                                              
 def describe_request(request_id: str, **info) -> None:
     client = get_client()                                                                                         # 현재 요청의 Trace 를 가진 client
     client.update_current_span(metadata={**TRACE_INFO, "request_id": request_id, **info})                         # 패키지 구분과 로컬 요청 ID를 묶어 DB 로그와 추적 기록을 대조
+    mlflow_trace.describe(**TRACE_INFO, request_id=request_id, **info)
     trace_id = client.get_current_trace_id()                                                                      # 추적이 꺼져 있으면 None
 
     if trace_id:

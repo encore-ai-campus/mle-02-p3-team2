@@ -33,8 +33,10 @@ from ..model.search_model import HsCandidate                                    
 from ..model.graph_model import GraphSearchResult, GraphTrace                                                             # 그래프 탐색 결과 자료형
 from .question_analysis_service import QuestionAnalysis                                                                   # Planner 분석 dict를 검증된 자료형으로 복원
 from .trade_classification_service import judge                                                                           # 판단 유형과 확정 상태
-from ..tracing import get_client, traced                                                                                  # Langfuse trace 접근과 노드별 실행 추적
+from .. import mlflow_trace                                             # 의도·후보 트리 요약을 MLflow 에 적음
+from ..tracing import note_span, traced                                                                                  # Langfuse trace 접근과 노드별 실행 추적
 from ..performance import add_stage                                                                                       # compile 시간을 요청 성능 기록에 추가
+from .question_intent_service import is_unclear                                                         # 되물을 질문인지
 from .trade_answer_service import (POLICY_WITHHELD_ANSWER, PROCEDURE_SOURCE, WITHHELD_ANSWER, TradeAnswerService,
                                    build_notices, direct_answer)                                                          # 답변과 정책 안내 생성
 from .trade_graph_search_service import TradeGraphSearchService, relations_of                                             # Graph Agent의 탐색 구현과 Oracle 원문이 연결된 관계 설명을 가져옴
@@ -46,7 +48,7 @@ from .hs_code_util import masked_code                                           
 from .trade_classification_stage_service import ClassificationStageService, SixStep, StageJudge, StageResult, current_code, evidence_codes, finish_case, national_picks  # 분류 단계 전환과 완료 판단
 from .trade_verification_service import TradeVerificationService                                                          # 생성 답변의 근거와 정책 검증
 from .trade_evidence_grade_service import ADVANCE_RULING, GRADE_LABELS, GRADE_NOTES, answer_badge, branch_points, final_grades, grade_candidates  # 근거 등급·갈림 지점·사전심사 안내
-from .trade_candidate_tree_service import (TreeRuleNavigator, apply_picks, apply_selection, ask_review, build_nodes, candidate_rows, checked_review,
+from .trade_candidate_tree_service import (TreeRuleNavigator, apply_picks, apply_selection, ask_review, build_nodes, candidate_rows, checked_review, closer_checker,
                                            checked_tree, is_asking, keep_goods, review_content, review_rows, screen_text, similar_cases)
 from .trade_rule_navigation_service import WHOLE_KINDS, fact_source
 from .trade_rule_navigation_service import RuleNavigator, question_with_facts, tidy_choices, with_said                    # 규정 단계(류 → 주 → 호)와 사용자 답 붙이기
@@ -106,6 +108,8 @@ def step_result(node: str, update: dict, before: dict) -> tuple[str, str] | None
         return "통과", "green"                                                                                              # 통과 (초록)
     if node == "planner":                                                                                                 # 질문 분석·계획 노드
         plan: dict | None = update.get("plan")                                                                            # 이번 계획 (범위 밖이면 None)
+        if is_unclear(update.get("analysis")):
+            return "무엇을 찾는지 알 수 없어 되물음", "gray"
         if (update.get("analysis") or {}).get("procedure"):                                                               # 물품 없는 FTA·관세 절차 질문
             return "물품 없는 절차 질문: 고정 안내", "gray"                                                                           # 검색 없이 안내문으로 답함
         if plan is None:                                                                                                  # 계획이 없으면
@@ -540,7 +544,12 @@ class TradeWorkflowService:
             if "verification" in update:
                 entry["verdict"] = update["verification"]["verdict"]                                                      # 판정 본문 대신 판정 코드만 기록
             entry |= self.marks.pop(name, {})                                                                             # 미리 시작한 결과(early)·앞 차례 결과(reused)를 썼는지
-            get_client().update_current_span(metadata=entry)                                                              # 현재 Agent 관측에 구조화한 실행 기록을 부착
+            note_span(entry)                                                              # 현재 Agent 관측에 구조화한 실행 기록을 부착
+
+            if analysis := update.get("analysis"):
+                mlflow_trace.note(intents=analysis.get("intents"), topics=analysis.get("topics"), hs_codes=analysis.get("hs_codes"))
+            if tree := (update.get("classification") or {}).get("tree"):
+                mlflow_trace.note(tree_nodes=len(tree["nodes"]), tree_headings=[node["code"] for node in tree["nodes"] if len(node["code"]) == 4])
             return {**update, "steps": [name], "agent_log": [entry]}                                                      # 업무 결과에 실행 순서와 로그 항목을 병합
         return run                                                                                                        # decorator가 적용된 실행 함수를 LangGraph에 돌려줌
 
@@ -555,6 +564,9 @@ class TradeWorkflowService:
         self.early_plan = self.start_early(self.planner.plan, state["question"], *self.known_analysis())                                          # 질문 분석은 입력 검사와 같은 질문만 읽는다
         checked: str = state["question"] + (f"\n\n[직접 입력 원문]\n{self.said}" if self.said else "")                          # 직접 쓴 말은 나누기 전 원문도 검사
         result = self.guard.check_input(checked)                                                                          # 사용자 입력을 안전성·업무 범위 검사에 전달
+        if result.get("withheld_reason") == "out_of_scope" and self.asks_about_goods():                 # 안전 검사는 통과했고 주제만 벗어났다고 본 경우
+            logger.info("Guardrails: 주제 검사는 업무 밖으로 봤지만 질문 분석이 업무 질문으로 보아 계속함")
+            result = {}
         if result.get("withheld_reason") == "out_of_scope":
             result["answer"] = OUT_OF_SCOPE_ANSWER                                                                        # 범위 밖이면 고정 안내문을 결과에 추가
         if result and self.said:                                                                                          # 막힌 말은 확인된 사실에 쌓지 않고 앞 차례의 사실로 되돌림
@@ -573,7 +585,7 @@ class TradeWorkflowService:
             update |= self.assemble(state)                                                                                # 조립 플래그는 제거하고 근거·안내를 결과 dict에 병합
         if update["next_agent"] == "finish" and update.get("status", state.get("status")) in ("WITHHELD", "BLOCKED"):     # 근거 부족·차단 종료에는 생성 답변 대신 사유별 문구 사용
             update["answer"] = self.closing_answer({**state, **update})                                                   # 종료 답변은 기존 State 뒤에 최신 변경값을 덮어 계산
-        get_client().update_current_span(metadata={
+        note_span({
             "step": update["supervisor_steps"], "next_agent": update["next_agent"], "reason": update["route_reason"],
             "recovery": update.get("recovery"), "status": update.get("status")})                                          # 원문 없이 배정·복구 상태만 trace에 기록
         logger.info("Supervisor: step=%d next=%s (%s)", update["supervisor_steps"], update["next_agent"],
@@ -631,14 +643,27 @@ class TradeWorkflowService:
         plan: SearchPlan | None = result.get("plan")
 
         if plan and plan.get("rule_navigation") and state.get("rule_path") is None and not self.tree_submit:                                       # 규정 단계를 근거 검색과 함께 시작
-            navigator: RuleNavigator = self.navigator(state, QuestionAnalysis(**result["analysis"]))
-            self.early_path = (navigator, self.start_early(navigator.navigate, state["question"],
-                                                           QuestionAnalysis(**result["analysis"]), state.get("choices")))
+            analysis: QuestionAnalysis = QuestionAnalysis(**result["analysis"])
+            navigator: RuleNavigator = self.navigator(state, analysis)
+            self.early_path = (navigator, self.start_early(navigator.navigate, state["question"], analysis, state.get("choices"),
+                                                           self.tree_again(state, analysis)))
         return result
+
+    def asks_about_goods(self) -> bool:
+        """함께 시작한 질문 분석이 업무 질문으로 봤는지. 분석이 실패했거나 의도를 고르지 못했으면 주제 검사를 그대로 따름."""
+        try:
+            analysis: dict = self.early_plan.result()["analysis"]
+        except Exception:
+            return False
+        return bool(analysis.get("intents")) and analysis["in_scope"]
 
     def known_analysis(self) -> tuple:
         """후보 트리 답 제출이면 앞 차례의 질문 분석 (모델을 다시 부르지 않음)."""
         return (self.reuse["analysis"],) if self.tree_submit and self.reuse and self.reuse.get("analysis") else ()
+
+    def tree_again(self, state: TradeState, analysis: QuestionAnalysis) -> bool:
+        """이어진 상담에서 트리를 다시 만드는 차례인지. 이때는 앞에서 고른 류·호에 묶이지 않고 새 사실로 처음부터 다시 찾음."""
+        return self.tree_usable(state, analysis) and bool((state.get("choices") or {}).get("case"))
 
     def tree_usable(self, state: TradeState, analysis: QuestionAnalysis) -> bool:
         """의사결정 트리 상담을 쓸 수 있는 물품인지 (세트·결합·비교·검색 전용은 기존 흐름)."""
@@ -838,7 +863,8 @@ class TradeWorkflowService:
 
         if blocked := self.guard.check_documents(content):
             return {"status": blocked["status"], "blocked_reason": blocked["blocked_reason"], "answer": blocked["answer"]}
-        review: list[dict] = checked_review(ask_review(self.search.client, content), tree, tree["selected"], source)
+        review: list[dict] = checked_review(ask_review(self.search.client, content), tree, tree["selected"], source,
+                                            closer_checker(self.search.client, tree, source))
         choices: ChoiceAnswers = state.get("choices") or {}
         case: dict = apply_selection(before, tree, review) | {
             "turn": before["turn"] + 1, "facts": list(choices.get("facts") or []),
@@ -994,6 +1020,9 @@ class TradeWorkflowService:
     def output_guard_node(self, state: TradeState) -> TradeState:
         self.stage = "output_guard"                                                                                       # 오류 로그에서 최종 출력 검사를 식별
         finished = {"steps": ["output_guard"]}                                                                            # 이 노드가 실행됐음을 결과에 기록
+
+        if is_unclear(state.get("analysis")) and state.get("status") == "ANSWERED":                      # 되묻는 문장은 코드에 적힌 글이라 검사하지 않음
+            return {**finished, "badge": "보류", "notices": []}
         verdict: str | None = None                                                                                        # 설명문 검증 판정 (검증이 없는 차례는 None)
         if state.get("rule_path"):                                                                                        # 검증 판정을 반영한 최종 등급(A8)과 배지
             verdict: str | None = ((state.get("verification") or {}).get("verdict") if state.get("status") == "ANSWERED"
@@ -1018,7 +1047,7 @@ class TradeWorkflowService:
                 finished["badge"] = "보류"
 
         if state.get("status") != "ANSWERED":
-            get_client().update_current_span(metadata={"end_reason": state.get("route_reason")})                          # 보류·차단 사유만 trace에 남김
+            note_span({"end_reason": state.get("route_reason")})                          # 보류·차단 사유만 trace에 남김
             return finished                                                                                               # 답변이 아닌 상태는 출력 검사·안내 생성을 하지 않음
         early, self.early_output = self.early_output, None                                                                 # 검증과 함께 시작한 출력 검사
         blocked: GuardResult = (early[1].result() if early and early[0] == state["answer"]                                # 같은 답변을 검사했으면 그 결과를 쓴다
@@ -1028,7 +1057,7 @@ class TradeWorkflowService:
             finished |= {"hs_candidates": final_grades(finished["hs_candidates"], "output_blocked"), "badge": "보류"}
             finished["classification"] = finish_case(case, False, finished["hs_candidates"])
         if state["analysis"].get("procedure"):                                                                            # 절차 안내는 근거 문서가 없어 출처 한 줄만 붙임
-            get_client().update_current_span(metadata={"end_reason": "output_blocked" if blocked else "procedure"})
+            note_span({"end_reason": "output_blocked" if blocked else "procedure"})
             return {**finished, **blocked, "notices": [] if blocked else [PROCEDURE_SOURCE]}
         notices: list[str] = [] if blocked else [*state.get("usage_notices", []),
                                                  *build_notices(state["documents"], state.get("hs_candidates") or [],
@@ -1036,5 +1065,5 @@ class TradeWorkflowService:
                                                  *graph_notices(state.get("graph")),
                                                  *([f"근거 등급: {GRADE_LABELS[finished['badge']]} · {GRADE_NOTES[finished['badge']]}", ADVANCE_RULING]
                                                    if "badge" in finished else [])]
-        get_client().update_current_span(metadata={"end_reason": "output_blocked" if blocked else "answered"})            # trace에는 종료 유형만 남김
+        note_span({"end_reason": "output_blocked" if blocked else "answered"})            # trace에는 종료 유형만 남김
         return {**finished, **blocked, "notices": notices}                                                                # 상태 갱신값과 화면 안내를 결과에 병합

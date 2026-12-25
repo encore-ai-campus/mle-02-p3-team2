@@ -15,12 +15,11 @@ LLM 호출이 실패하면 기본 검색으로 계속하고 그 사실을 실행
 
 import logging                                                                                                                   # 기법별 실행 요약을 남김
 
-from langfuse import get_client                                                                                                  # 현재 span에 기법과 실행 집계를 추가
 from openai import OpenAI                                                                                                        # 외부에서 전달받는 모델 Client 타입
 from pydantic import BaseModel, Field                                                                                            # 검색어·하위 질문·문서 판정의 구조화 응답 스키마
 
 from .question_analysis_service import StructuredAnswer, ask_structured                                                          # 구조화 메시지 호출과 실패 처리 재사용
-from ..tracing import traced                                                                                                     # 재작성·분해·가상 문서·채점 호출을 추적
+from ..tracing import note_span, traced                                                                                                     # 재작성·분해·가상 문서·채점 호출을 추적
 from .trade_search_service import TradeSearchService                                                                             # 생성문을 받을 검색 의존성의 선언 타입
 
 logger = logging.getLogger(__name__)                                                                                             # 이 파일 이름을 로깅 범주로 사용해 고급 검색 단계의 요약을 구분
@@ -102,7 +101,7 @@ class AdvancedSearchService:
         update, report = methods[technique](question)                                                                            # 함수가 반환한 두 값을 튜플 언패킹으로 분리
         report = {"technique": technique, "name": TECHNIQUES[technique], **report}                                               # 기법별 실행 보고에 선택 키와 표시 이름을 공통 추가
         summary = {key: value for key, value in report.items() if isinstance(value, (bool, int))}                                # 질문·생성 문장은 보내지 않는다
-        get_client().update_current_span(metadata={**summary, "technique": technique})                                           # 현재 요청의 Langfuse Span에 비민감 요약 기록
+        note_span({**summary, "technique": technique})                                           # 현재 요청의 Langfuse Span에 비민감 요약 기록
         logger.info("고급 RAG: %s %s", technique, summary)                                                                         # 동일 요약을 애플리케이션 로그에도 남김
         return {**update, "advanced": report}                                                                                    # 검색 State에 상세 실행 보고를 추가해 Controller로 전달
 
