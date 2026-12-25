@@ -22,7 +22,7 @@ from common.query_log_config import load_project_environment, log_request, logge
 
 from ..config import LOG_MODULE, LOG_PROJECT                                                                            # 요청 로그 구분명(날짜별 로그 파일 경로는 performance.py 가 준비)
 from ..tracing import OpenAI, describe_request, get_client, record_text, trace_request                                  # 추적 설정별 OpenAI 구현, Trace 메타데이터 기록 함수, 요청 Trace 데코레이터
-from ..service.trade_candidate_tree_service import ask_branch, branch_context, is_asking, unknown_numbers
+from ..service.trade_candidate_tree_service import ask_branch, branch_context, is_asking, unknown_numbers, with_history
 from ..model.rule_model import ChoiceAnswers                                                                            # 결과 화면에서 사용자가 고른 답
 from ..model.agent_state_model import SearchReuse, TradeState                                                           # Workflow 최종 State 자료형과 앞 차례 검색 결과
 from ..performance import finish_performance, log_request_start, new_work_id, prepare_log_files, start_performance      # 날짜별 로그 파일 준비와 요청 성능 기록
@@ -385,7 +385,7 @@ def branch_guard() -> TradeGuardService:
     return TradeGuardService()
 
 
-def answer_tree_question(question: str, case: dict, picks: dict, key: str, asked: str = "") -> str:
+def answer_tree_question(question: str, case: dict, picks: dict, key: str, asked: str = "", history: list[dict] | None = None) -> str:
     load_project_environment()
     started = perf_counter()
 
@@ -400,7 +400,7 @@ def answer_tree_question(question: str, case: dict, picks: dict, key: str, asked
         try:
             _, client = shared_resources()
             guard: TradeGuardService = branch_guard()
-            context: str = branch_context(case, case["tree"], picks, key)                              # picks: {item_id: 고른 번호}
+            context: str = with_history(branch_context(case, case["tree"], picks, key), history or [])                              # picks: {item_id: 고른 번호}
 
             checked_input: str = f"{asked}\n\n[직접 입력 원문]\n{question}" if asked else question                                  # 이어 말하기와 같이 처음 질문과 함께 검사
 

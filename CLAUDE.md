@@ -20,3 +20,8 @@ PYTHONPATH=src uv run pytest tests/trade_oracle/test_trade_sync_packages.py -q  
 uv run python -m trade_compliance_assistant.evaluation.runners.regression_check --execute  # 유료, 네 패키지는 --package all
 ```
 
+## API 키 문자열 금지
+
+- 소스·시험·문서에 실제 키는 물론 **가짜 API 키도 쓰지 않아요.** `sk-` 로 시작하는 값처럼 실제 키와 비슷한 문자열은 보안 검사에 걸려요.
+- 문자열을 나누거나 합치거나 인코딩해서 검사를 피하지 않아요.
+- 키 자리에 값이 필요하면 `"unused"` 처럼 키 형식이 아닌 값을 써요. 키 모양 문자열이 있어야만 되는 시험은 만들지 않아요.

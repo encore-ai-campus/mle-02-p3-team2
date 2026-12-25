@@ -13,7 +13,7 @@ from ..model.classification_state_model import ClassificationCase
 from ..service.hs_code_util import masked_code
 from ..service.trade_candidate_tree_service import hierarchy, is_asking, selection_record
 from .result_view import (ScreenResult, fingerprint, followups_used, markdown_text, new_consultation, queue_choices, render_previous_answer,
-                          render_user_turn, RULE_MAX_FOLLOWUPS)
+                          render_user_turn, run_caption, RULE_MAX_FOLLOWUPS)
 
 # 화면 글은 모두 textContent 로만 넣음 (모델·DB 글을 HTML 로 해석하지 않음)
 TREE_CSS = """
@@ -198,7 +198,8 @@ def tree_box(result: ScreenResult) -> None:
 
     if (asking := st.session_state.pop("tree_asking", None)) and asking[0] == run:
         with st.spinner("후보에 대한 질문에 답하고 있어요."):
-            reply: str = answer_tree_question(asking[2], case, selected, asking[1], result.get("question", ""))
+            reply: str = answer_tree_question(asking[2], case, selected, asking[1], result.get("question", ""),
+                                              answers.get(asking[1]))
         answers.setdefault(asking[1], []).append({"question": asking[2], "answer": reply})
 
     decision_tree(data=hierarchy(case, tree, selected, answers), key=component_key, on_action_change=act)
@@ -309,5 +310,5 @@ def render_candidate_tree() -> bool:
 
                 for notice in result.get("notices", []):
                     st.caption(markdown_text(notice))
-                st.caption(f"실행 시간 {result['seconds']:.1f}초")
+                st.caption(run_caption(result))
     return True

@@ -14,6 +14,7 @@ import httpx2                                                                   
 import pytest                                                                                                # Fixture 선언과 테스트 건너뛰기 기능을 제공한다
 
 os.environ.setdefault("LANGFUSE_TRACING_ENABLED", "false")                                                   # 사용자 환경 설정은 보존하면서 테스트 전송만 기본 비활성화
+os.environ["TRADE_CANDIDATE_TREE"] = "0"                                                                     # 트리 상담이 기본이지만, 기존 질문 칸 흐름의 시험이 그대로 돌게 끔 (트리 시험은 스스로 켬)
 
 
 # ==============================================================

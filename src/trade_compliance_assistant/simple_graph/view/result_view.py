@@ -22,7 +22,7 @@ from ..detail_log import log_exception, write                                   
 from ..service.trade_answer_service import readable_answer                                                                  # 근거 ID를 읽을 수 있는 표시용 인용으로 변환
 from ..service.data_usage_service import KOREA_ONLY_NOTICE, foreign_rate_notice
 from ..repository.trade_repository import date_text                                                                         # DB 기준일 문자열을 날짜 표시 형식으로 변환
-from ..llm_provider import LLM_LABELS                                                                                       # RAGAS 채점 LLM 선택지
+from ..llm_provider import LLM_LABELS, LOCAL, answer_llm                                                                                       # 답변 LLM 선택과 RAGAS 채점 LLM
 from ..service.ragas_score_service import score_answer                                                                      # 답변 하나의 RAGAS 채점
 from ..model.evidence_model import EvidenceDocument                                                                         # 근거 문서 자료형
 from ..model.graph_model import GraphTrace                                                                                  # 그래프 탐색 결과 자료형
@@ -146,7 +146,7 @@ def keep_previous(request: QuestionRequest, result: ScreenResult) -> bool:
 # ==============================================================
 def save_result(request: QuestionRequest, result: TradeResult) -> None:
     seconds: float = perf_counter() - request.started                                                                       # 버튼 클릭부터 결과 수신까지의 경과 시간(초)
-    saved: ScreenResult = result | {"question": request.question, "seconds": seconds}                                       # 화면에 필요한 값을 덧붙인 복사본
+    saved: ScreenResult = result | {"question": request.question, "seconds": seconds, "answer_llm": answer_llm.get()}                                       # 화면에 필요한 값을 덧붙인 복사본
     write("execution", "screen_result", {"question": request.question, "answers": request.answers, "history": st.session_state.get("turns"),
                                          "status": saved.get("status"), "answer": saved.get("answer"), "seconds": round(seconds, 3)})
 
@@ -227,7 +227,24 @@ def markdown_text(text: str) -> str:
 
 
 # ==============================================================
-# 최신 답변 아래의 RAGAS 채점 LLM 선택과 버튼. 누를 때만 고른 LLM 으로 채점하고, 점수와 채점 모델을 답변·LLM 별로 보관
+# 사이드바의 답변 LLM 선택. 고른 값을 이번 실행의 answer_llm 에 넣어 그 뒤의 모든 LLM 호출이 따르게 함 (기본 OpenAI API)
+# ==============================================================
+def select_answer_llm() -> None:
+    llm: str = st.sidebar.radio("답변 LLM", list(LLM_LABELS), format_func=LLM_LABELS.get, key="answer_llm", horizontal=True,
+                                help="속도를 비교할 때 바꿔요. 임베딩과 안전 검사는 항상 OpenAI API 예요. 다음 질문부터 적용돼요.")
+    answer_llm.set(llm)
+
+
+# ==============================================================
+# 답변 아래 실행 시간 글자: "실행 시간 12.3초 · 답변 LLM: OpenAI API"
+# ==============================================================
+def run_caption(result: ScreenResult) -> str:
+    label: str | None = LLM_LABELS.get(result.get("answer_llm"))
+    return f"실행 시간 {result['seconds']:.1f}초" + (f" · 답변 LLM: {label}" if label else "")
+
+
+# ==============================================================
+# 최신 답변 아래의 RAGAS 채점 LLM 선택(기본 로컬 LLM)과 버튼. 누를 때만 고른 LLM 으로 채점하고, 점수와 채점 모델을 답변·LLM 별로 보관
 # ==============================================================
 def render_ragas(result: ScreenResult) -> None:
     answer: str = result.get("answer") or ""
@@ -235,8 +252,8 @@ def render_ragas(result: ScreenResult) -> None:
 
     if result.get("status") != "ANSWERED" or not answer or not contexts:                                                    # 채점할 답변·근거가 없으면 버튼을 두지 않음
         return
-    llm: str = st.radio("RAGAS 채점 LLM", list(LLM_LABELS), format_func=LLM_LABELS.get, key="ragas_llm", horizontal=True,
-                        help="채점에만 쓰고 답변에는 영향이 없어요. 임베딩은 항상 OpenAI API 예요.")
+    llm: str = st.radio("RAGAS 채점 LLM", list(LLM_LABELS), index=list(LLM_LABELS).index(LOCAL), format_func=LLM_LABELS.get,  # 기본은 로컬 LLM
+                        key="ragas_llm", horizontal=True, help="채점에만 쓰고 답변에는 영향이 없어요. 임베딩은 항상 OpenAI API 예요.")
     key: str = hashlib.sha256(f"{llm}\n{result.get('question', '')}\n{answer}".encode()).hexdigest()[:16]
     scores: dict[str, dict] = st.session_state.setdefault("ragas_scores", {})
 
@@ -368,7 +385,7 @@ def render_procedure(result: ScreenResult) -> None:
     for notice in result.get("notices") or []:                                                                              # 자료 출처 이름·주소
         st.caption(notice)
     st.markdown(f":{GRADE_COLORS['보류']}-badge[{GRADE_LABELS['보류']}] :small[:gray[일반 안내예요. 물품마다 적용 여부와 세율이 달라요.]]")          # 확정처럼 보이지 않게
-    st.caption(f"실행 시간 {result['seconds']:.1f}초")
+    st.caption(run_caption(result))
 
 
 # ==============================================================
@@ -447,7 +464,7 @@ def render_result(result: ScreenResult) -> None:
     if status == "BLOCKED" and case_of(result) and followups_used() < RULE_MAX_FOLLOWUPS:                                   # 막힌 차례에도 앞 상태는 남아 있음을 알림
         st.caption(KEPT_NOTE)
     if status == "BLOCKED" or reason == "out_of_scope":                                                                     # 사용 제한 상태는 후보·근거·갈림 질문을 그리지 않음
-        st.caption(f"실행 시간 {result['seconds']:.1f}초")
+        st.caption(run_caption(result))
         return
     if documents:                                                                                                           # 모름이 있으면 결론 바로 아래에 확인할 자료 (모델이 빠뜨려도 코드가 채움)
         render_documents([shown_text(result, line) for line in documents])
@@ -468,7 +485,7 @@ def render_result(result: ScreenResult) -> None:
 
         for notice in result.get("notices", []):                                                                            # 데이터 기준일·이용 조건·근거 등급 안내
             st.warning(notice)
-        st.caption(f"실행 시간 {result['seconds']:.1f}초 · 실행 순서: {' → '.join(result.get('steps', []))}")                        # 처리 시간과 기록된 Agent 순서
+        st.caption(f"{run_caption(result)} · 실행 순서: {' → '.join(result.get('steps', []))}")                        # 처리 시간과 기록된 Agent 순서
 
         if result.get("trace_url"):                                                                                         # 추적 설정에서 URL을 제공한 요청에만 링크 표시
             st.markdown(f"[Langfuse Trace 열기]({result['trace_url']})")

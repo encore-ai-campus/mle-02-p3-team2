@@ -13,11 +13,12 @@ from trade_compliance_assistant.simple_graph.view.candidate_tree_view import ren
 from trade_compliance_assistant.simple_graph.view.result_view import (PROGRESS_TITLE, StepBoard, render_question_form,
                                                                                 save_error, save_result, show_saved_result,
                                                                                 auto_answer_request, followup_request, pending_request,
-                                                                                render_fact_sidebar, render_followup_input)                  # 입력 폼·결과 저장·결과 표시 함수
+                                                                                render_fact_sidebar, render_followup_input, select_answer_llm)                  # 입력 폼·결과 저장·결과 표시 함수
 
 APP_LOGGERS = ("trade_compliance_assistant",)
 configure_terminal_logging(APP_LOGGERS)                                                                                                      # 단계·조회 정보가 로거 기준에 따라 보이도록 기본 수준을 지정
 warm_up()                                                                                                                                    # Streamlit 은 재실행마다 이 줄을 지나지만 준비는 프로세스에서 한 번만 시작
+select_answer_llm()                                                                                                                          # 사이드바의 답변 LLM. 아래의 모든 LLM 호출이 이 선택을 따름
 
 # ==============================================================
 # 질문 입력 → Controller 호출 → 결과 저장·표시
