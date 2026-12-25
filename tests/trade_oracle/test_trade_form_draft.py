@@ -64,7 +64,7 @@ def test_pdf_keeps_every_long_line(kind, form_pages):
 
 
 @pytest.mark.parametrize("package", PACKAGES)
-def test_selected_card_offers_preview_copy_and_download(package):
+def test_selected_card_offers_preview_copy_and_download(package, without_db):
     from streamlit.testing.v1 import AppTest
 
     from test_trade_candidate_tree import SOURCE as SAID, group_case, review_plan, selected_app, tree_service
