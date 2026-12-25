@@ -9,7 +9,7 @@
 | `judge_llm.py` | 채점 모델을 만드는 한 곳 |
 | `scoring/` | 검색·인용·RAGAS 지표(`evaluation_service.py`), LLM Judge, 골든셋 규칙 지표, 채점 문맥(`golden_evidence.py`) |
 | `runners/` | 골든셋 평가(`evaluate.py`), 여러 단계 대화 평가(`golden_e2e_check.py`), 결과 파일 작성(`golden_dialogue_report.py`), 점검 문서 질문으로 회귀 확인(`regression_check.py`) |
-| `notebooks/` | 채점 LLM 연결·채점 시험 Notebook 01~04, Hyemi API 구조화 출력(05)·Thinking(06) 검증 |
+| `notebooks/` | 채점 LLM 연결·채점 시험 Notebook 01~04, Hyemi API 구조화 출력(05)·Thinking(06) 검증, MTP 적용 전후 `simple_project_graph` 성능 시험(07, 기본은 미실행) |
 | `results/` | 실행 결과 `<날짜>_<N>차_<패키지>_<채점모델>/` 와 [RAGAS 실행 기록](results/RAGAS_실행기록.md) |
 | `evaluation_controller.py`, `config.py` | 평가 순서와 설정 |
 

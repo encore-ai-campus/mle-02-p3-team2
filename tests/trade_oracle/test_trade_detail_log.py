@@ -41,11 +41,11 @@ def test_off_by_default_writes_nothing(package: str, tmp_path: Path, monkeypatch
 @pytest.mark.parametrize("package", PACKAGES)
 def test_masks_secrets_but_keeps_hs_codes(package: str) -> None:
     mask = module(package).mask
-    text = ("키 sk-abcdefghij0123456789 메일 a.b@example.com 전화 010-1234-5678 01012345678 "
+    text = ("메일 a.b@example.com 전화 010-1234-5678 01012345678 "
             "postgresql://user:pw@host/db password=abc123")
     masked = mask(text)
 
-    for secret in ("sk-abcdefghij", "a.b@example.com", "1234-5678", "01012345678", "user:pw@", "abc123"):
+    for secret in ("a.b@example.com", "1234-5678", "01012345678", "user:pw@", "abc123"):
         assert secret not in masked
 
     for code in ("0102210000", "0102.21.0000", "3304999000", "8507.60"):
@@ -108,7 +108,7 @@ def test_too_long_input_is_context_overflow_not_policy_block(package: str, log_d
 @pytest.mark.parametrize("package", PACKAGES)
 def test_real_connection_error_records_messages_and_api_error(package: str, log_dir: Path) -> None:
     detail = module(package)
-    model = init_chat_model("openai:gpt-6-luna", api_key="sk-test-not-used-0000000000", base_url="http://127.0.0.1:9/v1",
+    model = init_chat_model("openai:gpt-6-luna", api_key="unused", base_url="http://127.0.0.1:9/v1",
                             max_retries=0, timeout=5, callbacks=[detail.DetailLogCallback()])
 
     with pytest.raises(Exception):

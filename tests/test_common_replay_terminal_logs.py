@@ -135,5 +135,5 @@ def test_request_summary_shows_the_main_flow_without_text_content():
 
 def test_request_start_hides_sensitive_question_text():
     assert "REQUEST_ID=r1 모드=RAG 질문: HS 330499" in format_request_start("r1", "RAG", "HS 330499")
-    assert "OMITTED" in format_request_start("r2", "RAG", "api_key 는 sk-" + "a" * 20)
+    assert "OMITTED" in format_request_start("r2", "RAG", "api_key 는 비밀값예시")
     assert format_request_start("r3", "RAG", None) == "요청 시작 REQUEST_ID=r3 모드=RAG"

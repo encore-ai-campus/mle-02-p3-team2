@@ -113,6 +113,6 @@ DATA_SOURCE_FOOTER = ("데이터 출처: 관세청(공공누리 제1유형)·외
                       "상세: --sources")
 
 
-# 분류 트리 상담을 켜는 설정 (기본은 꺼짐: 기존 동작 유지)
+# 분류 트리 상담 (기본 켬, 환경변수 TRADE_CANDIDATE_TREE=0 이면 기존 질문 칸 흐름)
 def candidate_tree_enabled() -> bool:
-    return os.environ.get("TRADE_CANDIDATE_TREE", "0") == "1"
+    return os.environ.get("TRADE_CANDIDATE_TREE", "1").strip() != "0"

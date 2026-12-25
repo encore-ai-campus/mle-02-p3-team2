@@ -25,8 +25,8 @@ from .trade_evidence_grade_service import ADVANCE_RULING, GRADE_LABELS, GRADE_NO
 from .trade_rule_navigation_service import RuleNavigator, question_with_facts, tidy_choices, with_said                  # 규정 단계(류 → 주 → 호)와 사용자 답 붙이기
 from .trade_search_service import TradeSearchService, drop_contradicted                                                        # 정책을 적용한 문서 검색과 관세율 조회
 from .trade_classification_stage_service import ClassificationStageService, SixStep, StageResult, finish_case, national_picks  # 분류 단계 전환과 완료 판단
-from .trade_candidate_tree_service import (TreeRuleNavigator, apply_picks, apply_selection, ask_review, build_nodes, candidate_rows,
-                                           checked_review, checked_tree, is_asking, review_content, review_rows)
+from .trade_candidate_tree_service import (TreeRuleNavigator, keep_goods, apply_picks, apply_selection, ask_review, build_nodes, candidate_rows,
+                                           checked_review, checked_tree, is_asking, review_content, review_rows, similar_cases)
 from .trade_classification_stage_service import StageJudge, evidence_codes
 from .trade_rule_navigation_service import WHOLE_KINDS, fact_source
 from ..config import RULE_MAX_FOLLOWUPS, candidate_tree_enabled
@@ -231,6 +231,7 @@ class TradeWorkflowService:
     def plan_work(self, state: TradeState) -> tuple[TradeState, AgentConditions]:
         self.progress("질문 분석 중")                                                                                        # 화면에 분석 단계 진행 상황을 알림
         planned: TradeState = self.planner.plan(state["question"], *((self.known_analysis,) if self.known_analysis else ()))                                                      # Planner가 질문에서 분석·검색 계획·기준일을 만들도록 위임
+        planned = {**planned, "analysis": keep_goods(planned["analysis"], state.get("choices"))}  # 다시 찾기에서는 앞 트리의 물품 이름을 유지
         return planned, {"analysis": planned["analysis"], "plan": planned["plan"],                                      # 업무 State 변경과 실행 추적용 요약을 각각 반환
                          "evaluated_date": planned["reference"]["evaluated_date"]}
 
@@ -326,15 +327,15 @@ class TradeWorkflowService:
     # 이미 근거에 있는 청크는 빼고 글자 수에도 세지 않는다.
     # ==============================================================
     def tree_usable(self, state: TradeState, analysis: QuestionAnalysis) -> bool:
-        """의사결정 트리 상담을 쓸 수 있는 물품인지 (세트·결합·비교·검색 전용은 기존 흐름)."""
+        """의사결정 트리 상담을 쓸 수 있는 물품인지 (세트·결합·검색 전용은 기존 흐름)."""
         return (candidate_tree_enabled() and judge(analysis)["kind"] not in (*WHOLE_KINDS, "insufficient")
-                and len(analysis.compare_targets) <= 1 and not state.get("search_only"))
+                and not state.get("search_only"))
 
     def navigator(self, state: TradeState, analysis: QuestionAnalysis) -> RuleNavigator:
         corpus = self.search.corpus
         arguments = (self.search.client, corpus.headings, corpus.chunks, lambda query: corpus.search_headings(query, HS_NAME_TOP_K))
         if self.tree_usable(state, analysis):
-            return TreeRuleNavigator(*arguments, lambda context: None)          # 이 패키지에는 문서 안전 검사 단계가 없음
+            return TreeRuleNavigator(*arguments, lambda context: None, lambda query: similar_cases(self.search, query))          # 이 패키지에는 문서 안전 검사 단계가 없음
         return RuleNavigator(*arguments)
 
     def tree_work(self, state: TradeState, analysis: QuestionAnalysis, navigator: RuleNavigator) -> dict | None:
