@@ -26,7 +26,7 @@ from ..service.trade_workflow_service import TradeWorkflowService, ignore_progre
 from ..model.agent_state_model import ProgressCallback, TradeState                                                                           # Workflow 최종 State 와 진행 콜백 자료형
 from ..model.trade_result_model import TradeResult                                                                                           # 화면·CLI 에 돌려주는 결과 자료형
 from ..model.rule_model import ChoiceAnswers                                                                                                 # 결과 화면에서 사용자가 고른 답
-from ..service.trade_candidate_tree_service import ask_branch, branch_context, is_asking, unknown_numbers
+from ..service.trade_candidate_tree_service import ask_branch, branch_context, is_asking, unknown_numbers, with_history
 from ..performance import add_stage, finish_performance, log_request_start, new_work_id, prepare_log_files, start_performance                # 날짜별 로그 파일 준비와 요청 성능 기록
 
 logger = logging.getLogger(__name__)                                                                                                         # 요청 단계와 실패 사유를 기록하는 모듈 Logger
@@ -244,7 +244,7 @@ BRANCH_FAILED = "지금은 답하지 못했어요. 잠시 뒤 다시 물어봐 �
 BRANCH_UNKNOWN_NUMBER = "자료에서 확인되지 않는 번호가 섞여 있어 답을 보여 드리지 않았어요. 사전심사나 전문가 확인을 권해요."
 
 
-def answer_tree_question(question: str, case: dict, picks: dict, key: str, asked: str = "") -> str:
+def answer_tree_question(question: str, case: dict, picks: dict, key: str, asked: str = "", history: list[dict] | None = None) -> str:
     load_project_environment()
     started = perf_counter()
 
@@ -257,7 +257,7 @@ def answer_tree_question(question: str, case: dict, picks: dict, key: str, asked
 
         try:
             _, client = shared_resources()
-            context: str = branch_context(case, case["tree"], picks, key)
+            context: str = with_history(branch_context(case, case["tree"], picks, key), history or [])
 
             found = ask_branch(client, f"{context}\n\n질문: {question}")
 

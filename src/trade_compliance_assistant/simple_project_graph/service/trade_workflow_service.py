@@ -47,7 +47,7 @@ from .trade_classification_stage_service import ClassificationStageService, SixS
 from .trade_verification_service import TradeVerificationService                                                          # 생성 답변의 근거와 정책 검증
 from .trade_evidence_grade_service import ADVANCE_RULING, GRADE_LABELS, GRADE_NOTES, answer_badge, branch_points, final_grades, grade_candidates  # 근거 등급·갈림 지점·사전심사 안내
 from .trade_candidate_tree_service import (TreeRuleNavigator, apply_picks, apply_selection, ask_review, build_nodes, candidate_rows, checked_review,
-                                           checked_tree, is_asking, review_content, review_rows, screen_text)
+                                           checked_tree, is_asking, keep_goods, review_content, review_rows, screen_text, similar_cases)
 from .trade_rule_navigation_service import WHOLE_KINDS, fact_source
 from .trade_rule_navigation_service import RuleNavigator, question_with_facts, tidy_choices, with_said                    # 규정 단계(류 → 주 → 호)와 사용자 답 붙이기
 from ..detail_log import write                                                                                           # 후보 트리를 다시 찾은 사유 기록
@@ -626,6 +626,7 @@ class TradeWorkflowService:
                     "replan": False}                                                                                      # 기존 계획·실패 이유를 넘기고 다음 Supervisor용 표시를 초기화
         early, self.early_plan = self.early_plan, None                                                                    # 미리 시작한 분석은 한 번만 쓴다
         result: TradeState = early.result() if early else self.planner.plan(state["question"], *self.known_analysis())                            # 첫 실행은 질문만 전달해 새 계획을 생성
+        result = {**result, "analysis": keep_goods(result["analysis"], state.get("choices"))}  # 다시 찾기에서는 앞 트리의 물품 이름을 유지
         self.marks["planner"] = {"early": True} if early else {}
         plan: SearchPlan | None = result.get("plan")
 
@@ -652,7 +653,7 @@ class TradeWorkflowService:
         arguments = (self.search.client, corpus.headings, corpus.chunks, lambda query: corpus.search_headings(query, HS_NAME_TOP_K))
 
         if analysis is not None and self.tree_usable(state, analysis):                                                    # 호 고르기와 질문 트리를 한 번에
-            return TreeRuleNavigator(*arguments, self.guard.check_documents)
+            return TreeRuleNavigator(*arguments, self.guard.check_documents, lambda query: similar_cases(self.search, query))
         return RuleNavigator(*arguments)                                                                                  # 모델 실패 때 쓸 품명 검색(질문 → HS6 목록)
 
     # ==============================================================

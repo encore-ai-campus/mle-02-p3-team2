@@ -18,6 +18,7 @@ from pydantic import BaseModel, Field                                           
 from ..model.rule_model import drop_accessories
 from ..config import ANSWER_MODEL
 from ..detail_log import DetailLogCallback, log_exception, write  # 상세 로그(TRADE_DETAIL_LOG=1 일 때만 기록)
+from ..llm_provider import create_local_chat_model, is_local_answer  # 화면에서 고른 답변 LLM
 from ..performance import PerformanceCallback                                                                                   # LLM 호출 시간·토큰 측정 callback                                                                                               # 질문 분석과 답변 생성에 쓸 채팅 모델 이름
 from ..model.agent_state_model import QuestionReference                                                                         # 기준일 정보 자료형
 
@@ -146,6 +147,8 @@ def procedure_only(result: QuestionAnalysis, question: str) -> bool:
 # ==============================================================
 def create_chat_model(client: OpenAI) -> BaseChatModel:
     """OpenAI client 를 쓰는 LangChain 채팅 모델 (재시도 없음)."""
+    if is_local_answer():                                                                                                        # 화면에서 로컬 LLM 을 고른 요청
+        return create_local_chat_model([PerformanceCallback(), DetailLogCallback()])
     return init_chat_model(f"openai:{ANSWER_MODEL}", reasoning_effort="none", max_retries=0,                                    # OpenAI 공식 SDK의 이미 주입된 Client 연결을 LangChain 모델에 전달
                            client=client.chat.completions, root_client=client,
                            callbacks=[PerformanceCallback(), DetailLogCallback()])                                                                   # 모델 호출마다 시간·토큰을 요청 성능 기록에 남김
@@ -160,7 +163,10 @@ def ask_structured(client: OpenAI, schema: type[StructuredAnswer], instruction: 
     """구조화 출력으로 LLM 에 한 번 묻기 (유료 API 1회). 실패하면 None."""
 
     try:                                                                                                                        # 달력 생성은 잘못된 월·일을 ValueError로 거부하므로 이를 질문 후보 오류로 처리
-        model: Runnable = create_chat_model(client).with_structured_output(schema, method="function_calling")                   # 함수 호출 방식으로 Pydantic 응답 계약을 모델에 전달
+        if is_local_answer():                                                                                                    # 로컬은 형식을 서버가 강제하는 json_schema 로 부름 (함수 호출도 되지만 글로 답할 수 있음)
+            model: Runnable = create_local_chat_model([PerformanceCallback(), DetailLogCallback()], structured=True).with_structured_output(schema, method="json_schema")
+        else:
+            model = create_chat_model(client).with_structured_output(schema, method="function_calling")                   # 함수 호출 방식으로 Pydantic 응답 계약을 모델에 전달
         result = model.invoke([SystemMessage(content=instruction), HumanMessage(content=content)])                              # 지시문과 질문을 다른 메시지 역할로 전송
     except Exception as error:
         logger.warning("LLM 호출 실패: %s %s", schema.__name__, type(error).__name__)                                               # 응답 원문을 남기지 않고 스키마와 예외 유형만 기록

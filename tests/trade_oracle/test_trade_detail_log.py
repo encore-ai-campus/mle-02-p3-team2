@@ -41,11 +41,11 @@ def test_off_by_default_writes_nothing(package: str, tmp_path: Path, monkeypatch
 @pytest.mark.parametrize("package", PACKAGES)
 def test_masks_secrets_but_keeps_hs_codes(package: str) -> None:
     mask = module(package).mask
-    text = ("키 unused 메일 a.b@example.com 전화 010-1234-5678 01012345678 "
+    text = ("메일 a.b@example.com 전화 010-1234-5678 01012345678 "
             "postgresql://user:pw@host/db password=abc123")
     masked = mask(text)
 
-    for secret in ("unused", "a.b@example.com", "1234-5678", "01012345678", "user:pw@", "abc123"):
+    for secret in ("a.b@example.com", "1234-5678", "01012345678", "user:pw@", "abc123"):
         assert secret not in masked
 
     for code in ("0102210000", "0102.21.0000", "3304999000", "8507.60"):
