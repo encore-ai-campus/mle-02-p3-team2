@@ -150,7 +150,7 @@ def metrics(rows: list[dict], reviews: list[dict], records: list[dict]) -> list[
 def save(settings: list[dict], groups: dict, rows: list[dict], reviews: list[dict], records: list[dict], cost: float, sources: list[Path],
          gold: dict[str, dict]) -> Path:
     today: str = f"{date.today():%Y%m%d}"
-    used: list[int] = [int(found[1]) for path in RESULTS.iterdir() if (found := re.match(rf"{today}_트리_(\d+)차_", path.name))]
+    used: list[int] = [int(found[1]) for path in RESULTS.iterdir() if (found := re.match(r"\d{8}_트리_(\d+)차_", path.name))]
     folder: Path = RESULTS / f"{today}_트리_{max(used, default=0) + 1}차_{settings[0].get("package", "simple_project_graph")}"
     folder.mkdir()
     names: list[str] = list(dict.fromkeys(name for found in groups.values() for name, _ in found))

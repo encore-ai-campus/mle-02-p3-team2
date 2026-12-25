@@ -128,6 +128,7 @@ TREE_METRICS = {
     "첫 질문만: 후보 호 수 평균": "first_heading_count", "'다 몰라요' 뒤: 정답 호가 후보에 있음": "unknown_hs4_hit",
     "사실을 알려 준 뒤: 정답 호가 후보에 있음": "facts_hs4_hit", "사실을 알려 준 뒤: 정답 10자리가 후보에 있음": "facts_hs10_hit",
     "되묻기 뒤 다시 찾음: 정답 호가 후보에 있음": "reask_hs4_hit", "되묻기 뒤 다시 찾음: 정답 10자리가 후보에 있음": "reask_hs10_hit",
+    "정보 부족 문항: 확정하지 않고 되물음": "needs_info_held", "구성품별 문항: 물품을 나눠 봄": "parts_split",
     "정답을 고름: '맞음'": "review_right_accepted", "틀린 번호를 고름: '맞음'이 아님": "review_wrong_not_accepted", "틀린 번호를 고름: '불일치'로 잡음": "review_wrong_caught",
     "RAGAS 근거 충실도 (모르는 사용자)": "ragas_faithfulness_unknown_user", "RAGAS 질문 관련성 (모르는 사용자)": "ragas_answer_relevancy_unknown_user",
     "RAGAS 근거 충실도 (비교)": "ragas_faithfulness_compare", "RAGAS 질문 관련성 (비교)": "ragas_answer_relevancy_compare", "실행 오류": "errors"}
@@ -179,9 +180,10 @@ def tree_loads() -> Iterator[Record]:
         number, package = re.search(r"트리_(\d+)차_(\w+)", folder.name).groups()
         names = re.findall(r"(\d{8}_\d{6}_\d+)\.jsonl", text)
         steps, golden = re.search(r"단계: (.+)", text)[1], re.search(r"골든셋 (v\d)", text)[1]
-        paths = [path for name in names for path in sorted((LOGS / package / "tree_eval" / name).glob("*/performance.log"))]
+        found = [sorted((LOGS / package / "tree_eval" / name).glob("*/performance.log")) for name in names]   # 자정을 넘긴 실행은 날짜 폴더가 둘
+        paths = [path for logs in found for path in logs]
 
-        if len(paths) != len(names):
+        if not all(found):
             print("등록 안 함: 성능 로그가 모자라요", folder.name)
             continue
         rows = [json.loads(line) for path in paths for line in path.read_text(encoding="utf-8").splitlines()]
