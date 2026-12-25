@@ -252,7 +252,7 @@ class TradeRepository:
         try:
             rows = self.session.select_list(f"trade_repository.{name}", parameters or {})                                                 # Mapper namespace와 문장 ID를 연결하고 이름 있는 바인드를 전달
         finally:
-            add_sql(perf_counter() - started)                                                                                             # 성공·실패와 관계없이 요청 성능 기록에 호출 시간 누적
+            add_sql(perf_counter() - started, name)                                                                                             # 성공·실패와 관계없이 요청 성능 기록에 호출 시간 누적
         return [{key.lower(): python_value(value) for key, value in row.items()} for row in rows]                                         # 행마다 컬럼 키를 소문자로 바꾸고 드라이버 값을 정규화
 
                                                                                                                                           # ---------------------------------------------------------------- 기준 정보

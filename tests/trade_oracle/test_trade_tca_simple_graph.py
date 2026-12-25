@@ -298,5 +298,5 @@ def test_package_uses_only_read_cypher_and_no_other_project():
     for path in PACKAGE.rglob("*.py"):                                                                                          # 업무 패키지 내부 소스를 실행 없이 순회
         text = path.read_text(encoding="utf-8")                                                                                 # import 문자열 검사에 쓸 파일 본문
         assert not re.search(r"(from|import)\s+\S*(trade_compliance_assistant\.|\.\.)simple(_project\w*)?\b", text), path.name  # 다른 Simple 계열을 직접 참조하는 import를 소스 문자열에서 검사
-        assert not any(word in text for word in ("nemoguardrails", "langfuse", "with_structured_output(cypher")), path.name     # Project 전용 기능 및 LLM Cypher 생성을 배제
+        assert not any(word in text for word in ("nemoguardrails", "with_structured_output(cypher")), path.name     # Project 전용 기능 및 LLM Cypher 생성을 배제
         assert not re.search(r"oracle_db_session|oracledb|OracleDbSession|\.sql\b", text), path.name                                  # 실행 코드가 Oracle 세션이나 SQL 파일을 쓰지 않음

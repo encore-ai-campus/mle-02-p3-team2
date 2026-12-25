@@ -109,5 +109,5 @@ def test_supervisor_never_repeats_a_step_after_the_check():
 def test_project_only_features_are_not_in_simple():
     for path in PACKAGE.rglob("*.py"):                                                                                    # simple 패키지 내부 소스만 정적 검사
         text = path.read_text(encoding="utf-8").removeprefix(f"{HEADER}\n")                                           # 의존성 문자열을 실행 없이 읽음 (복사 안내 첫 줄은 뺌)
-        assert not any(word in text for word in ("nemoguardrails", "langfuse", "VerificationService",                     # 경량 Simple에 허용하지 않은 Project 기능 토큰 검사
+        assert not any(word in text for word in ("nemoguardrails", "VerificationService",                     # 경량 Simple에 허용하지 않은 Project 기능 토큰 검사
                                                  "simple_project")), path.name

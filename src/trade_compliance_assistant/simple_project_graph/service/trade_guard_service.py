@@ -7,7 +7,7 @@
 
 VerificationService 는 "답변이 근거에 맞는가"를, 이 Service 는 "안전한가"를 봅니다.
 검사를 실행하지 못하면 통과시키지 않고 RuntimeError 로 중단합니다 (fail-closed).
-검사 기준(프롬프트)과 OpenAI 모델은 guardrails_config/ 의 YAML 에 있습니다. 답변 LLM 이 로컬이면 검사도 같은 기준으로 로컬 LLM 이 합니다.
+검사 기준(프롬프트)과 OpenAI 모델은 guardrails_config/ 의 YAML 에 있습니다. 답변 LLM 이 원격 LLM 이면 검사도 같은 기준으로 원격 LLM 이 합니다.
 
 이 파일은 simple_project 와 simple_project_graph 에서 내용이 같다.
 """

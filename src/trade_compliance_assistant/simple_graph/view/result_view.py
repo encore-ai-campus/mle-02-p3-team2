@@ -501,7 +501,7 @@ def render_result(result: ScreenResult) -> None:
         st.caption(f"{run_caption(result)} · 실행 순서: {' → '.join(result.get('steps', []))}")                        # 처리 시간과 기록된 Agent 순서
 
         if result.get("trace_url"):                                                                                         # 추적 설정에서 URL을 제공한 요청에만 링크 표시
-            st.markdown(f"[Langfuse Trace 열기]({result['trace_url']})")
+            st.markdown(f"[{'MLflow' if '/#/experiments/' in result['trace_url'] else 'Langfuse'} Trace 열기]({result['trace_url']})")
         render_run(result)                                                                                                  # Agent 배정·사용량 정보
 
         if result.get("gaps"):

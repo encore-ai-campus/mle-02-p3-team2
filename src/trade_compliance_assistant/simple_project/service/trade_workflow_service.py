@@ -32,7 +32,7 @@ from ..model.evidence_model import CaseDocument, EvidenceDocument, RagDocument, 
 from ..model.search_model import HsCandidate                                                                              # 구성품별 HS 후보 자료형
 from .question_analysis_service import QuestionAnalysis                                                                   # Planner 분석 dict를 검증된 자료형으로 복원
 from .trade_classification_service import judge                                                                           # 판단 유형과 확정 상태
-from ..tracing import get_client, traced                                                                                  # Langfuse trace 접근과 노드별 실행 추적
+from ..tracing import note_span, traced
 from ..performance import add_stage                                                                                       # compile 시간을 요청 성능 기록에 추가
 from .question_intent_service import is_unclear                                                         # 되물을 질문인지
 from .trade_answer_service import (POLICY_WITHHELD_ANSWER, PROCEDURE_SOURCE, WITHHELD_ANSWER, TradeAnswerService,
@@ -532,7 +532,7 @@ class TradeWorkflowService:
             if "verification" in update:
                 entry["verdict"] = update["verification"]["verdict"]                                                      # 판정 본문 대신 판정 코드만 기록
             entry |= self.marks.pop(name, {})                                                                             # 미리 시작한 결과(early)·앞 차례 결과(reused)를 썼는지
-            get_client().update_current_span(metadata=entry)                                                              # 현재 Agent 관측에 구조화한 실행 기록을 부착
+            note_span(metadata=entry)                                                              # 현재 Agent 관측에 구조화한 실행 기록을 부착
             return {**update, "steps": [name], "agent_log": [entry]}                                                      # 업무 결과에 실행 순서와 로그 항목을 병합
         return run                                                                                                        # decorator가 적용된 실행 함수를 LangGraph에 돌려줌
 
@@ -571,7 +571,7 @@ class TradeWorkflowService:
 
         if update["next_agent"] == "finish" and update.get("status", state.get("status")) in ("WITHHELD", "BLOCKED"):
             update["answer"] = self.closing_answer({**state, **update})                                                   # 종료 답변은 기존 State 뒤에 최신 변경값을 덮어 계산
-        get_client().update_current_span(metadata={
+        note_span(metadata={
             "step": update["supervisor_steps"], "next_agent": update["next_agent"], "reason": update["route_reason"],
             "recovery": update.get("recovery"), "status": update.get("status")})                                          # 원문 없이 배정·복구 상태만 trace에 기록
         logger.info("Supervisor: step=%d next=%s (%s)", update["supervisor_steps"], update["next_agent"],
@@ -1008,7 +1008,7 @@ class TradeWorkflowService:
                 finished["badge"] = "보류"
 
         if state.get("status") != "ANSWERED":
-            get_client().update_current_span(metadata={"end_reason": state.get("route_reason")})                          # 보류·차단 사유만 trace에 남김
+            note_span(metadata={"end_reason": state.get("route_reason")})                          # 보류·차단 사유만 trace에 남김
             return finished                                                                                               # 답변이 아닌 상태는 출력 검사·안내 생성을 하지 않음
         early, self.early_output = self.early_output, None                                                                 # 검증과 함께 시작한 출력 검사
         blocked: GuardResult = (early[1].result() if early and early[0] == state["answer"]                                # 같은 답변을 검사했으면 그 결과를 쓴다
@@ -1018,12 +1018,12 @@ class TradeWorkflowService:
             finished |= {"hs_candidates": final_grades(finished["hs_candidates"], "output_blocked"), "badge": "보류"}
             finished["classification"] = finish_case(case, False, finished["hs_candidates"])
         if state["analysis"].get("procedure"):                                                                            # 절차 안내는 근거 문서가 없어 출처 한 줄만 붙임
-            get_client().update_current_span(metadata={"end_reason": "output_blocked" if blocked else "procedure"})
+            note_span(metadata={"end_reason": "output_blocked" if blocked else "procedure"})
             return {**finished, **blocked, "notices": [] if blocked else [PROCEDURE_SOURCE]}
         notices: list[str] = [] if blocked else [*state.get("usage_notices", []),
                                                  *build_notices(state["documents"], state.get("hs_candidates") or [],
                                                                 state.get("reference")),
                                                  *([f"근거 등급: {GRADE_LABELS[finished['badge']]} · {GRADE_NOTES[finished['badge']]}", ADVANCE_RULING]
                                                    if "badge" in finished else [])]                                       # 차단되지 않은 답에만 자료 사용·HS 안내 추가
-        get_client().update_current_span(metadata={"end_reason": "output_blocked" if blocked else "answered"})            # trace에는 종료 유형만 남김
+        note_span(metadata={"end_reason": "output_blocked" if blocked else "answered"})            # trace에는 종료 유형만 남김
         return {**finished, **blocked, "notices": notices}                                                                # 상태 갱신값과 화면 안내를 결과에 병합

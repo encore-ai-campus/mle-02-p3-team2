@@ -16,12 +16,12 @@ from collections.abc import Callable                                            
 from time import perf_counter                                                                                           # 시스템 시각 보정의 영향을 받지 않는 경과 시간 측정
 from functools import lru_cache                                                                                         # 프로세스에서 한 번 만든 자원을 모든 요청이 재사용
 
-from langfuse import get_client as get_trace_client                                                                     # 현재 Trace 식별자와 조회 URL 읽기(span 메타데이터용 get_client 와 구분되는 읽기 전용 참조)
 
 from common.query_log_config import load_project_environment, log_request, logged_request            # 프로젝트 환경 설정 로드와 요청 로그 컨텍스트, 진입점 요청 로그 데코레이터
 
 from ..config import LOG_MODULE, LOG_PROJECT                                                                            # 요청 로그 구분명(날짜별 로그 파일 경로는 performance.py 가 준비)
-from ..tracing import OpenAI, describe_request, get_client, record_text, trace_request                                  # 추적 설정별 OpenAI 구현, Trace 메타데이터 기록 함수, 요청 Trace 데코레이터
+from ..llm_provider import answer_llm
+from ..tracing import OpenAI, describe_request, note_result, note_span, record_text, request_trace, trace_branch, trace_request                                  # 추적 설정별 OpenAI 구현, Trace 메타데이터 기록 함수, 요청 Trace 데코레이터
 from ..service.trade_candidate_tree_service import BranchReply, ask_branch, branch_context, branch_reply, guard_text, is_asking, plain_reply, reply_text, unknown_numbers, with_history
 from ..model.rule_model import ChoiceAnswers                                                                            # 결과 화면에서 사용자가 고른 답
 from ..model.agent_state_model import SearchReuse, TradeState                                                           # Workflow 최종 State 자료형과 앞 차례 검색 결과
@@ -266,11 +266,12 @@ class TradeController:
                 result_status = result["status"]                                                                        # 성능 기록에 남길 응답 상태
                 performance.verification = result.get("verification_history", [])                                       # 터미널 요약에 쓸 검증 이력
                 performance.recovery = result.get("recovery")                                                           # 터미널 요약에 쓸 복구 방식
-                trace_id: str | None = get_trace_client().get_current_trace_id()                                        # 추적을 사용하지 않으면 ID가 없을 수 있음
-                performance.trace_id = trace_id                                                                         # performance.log 에 같은 Langfuse Trace ID 를 남김
+                trace_id, trace_url = request_trace()                                   # 추적을 쓰지 않으면 둘 다 None
+                performance.trace_id = trace_id                                                     # performance.log 에 같은 Trace ID 를 남김
                 result |= {"request_id": request.request_id, "trace_id": trace_id,                                      # 파일 로그 요청 ID와 추적이 활성화된 경우의 Trace 조회 정보를 응답에 추가
-                           "trace_url": get_trace_client().get_trace_url(trace_id=trace_id) if trace_id else None}
+                           "trace_url": trace_url}
                 record_text(answer=result.get("answer"))                                                                # 사용자 응답 원문은 현재 추적 설정이 허용할 때만 기록
+                note_result(result, answer_llm.get())
                 return result                                                                                           # 결과 변환과 요청 식별자 연결이 끝난 최종 응답 반환
             except Exception as error:
                 logger.error("실행 실패: stage=%s type=%s",                                                                 # 오류 문구에 섞일 수 있는 비밀값 제외
@@ -367,7 +368,7 @@ class TradeController:
             result |= SEARCH_RESULT_EMPTY | {"status": "WITHHELD", "withheld_reason": "POLICY_CHANGED",                 # 정책이 바뀌면 이전 서명으로 수집한 근거·후보·답변 보조 자료를 모두 비움
                                              "answer": POLICY_CHANGED_ANSWER, "notices": [], "verification": None,
                                              "rule_path": None, "badge": None, "branch_points": [], "classification": None, "search_reuse": None}
-        get_client().update_current_span(metadata={                                                                     # 사용자 원문 대신 종료 상태·복구 모드·사용량을 요청 관측에 추가
+        note_span(metadata={                                                                     # 사용자 원문 대신 종료 상태·복구 모드·사용량을 요청 관측에 추가
             "status": result["status"], "end_reason": result.get("withheld_reason") or result.get("blocked_reason"),
             "recovery": result["recovery"], "llm_usage": result["llm_usage"]})
         return result                                                                                                   # 실행 시점과 반환 시점의 정책이 같을 때만 결과 전달
@@ -385,6 +386,7 @@ def branch_guard() -> TradeGuardService:
     return TradeGuardService()
 
 
+@trace_branch
 def answer_tree_question(question: str, case: dict, picks: dict, key: str, asked: str = "", history: list[dict] | None = None) -> BranchReply:
     load_project_environment()
     started = perf_counter()

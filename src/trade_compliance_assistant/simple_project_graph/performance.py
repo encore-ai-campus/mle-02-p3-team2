@@ -170,7 +170,7 @@ def request_summary(record: PerformanceRecord, result_status: str | None, error:
         verification=record.verification, recovery=record.recovery, query_kind="Cypher",
         query_calls=record.cypher_calls, query_seconds=record.cypher_seconds, log_dir=log_day_dir(),
         log_files=("replay.cypher", "performance.log", "trace.jsonl"),
-        trace_id=record.trace_id)
+        trace_id=record.trace_id, trace_tool="MLflow" if (record.trace_id or "").startswith(mlflow_trace.TRACE_PREFIX) else "Langfuse")
 
 
 # ==============================================================

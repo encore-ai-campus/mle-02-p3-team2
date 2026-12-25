@@ -189,7 +189,7 @@ def ask_structured(client: OpenAI, schema: type[StructuredAnswer], instruction: 
     """구조화 출력으로 LLM 에 한 번 묻기 (유료 API 1회). 실패하면 None."""
 
     try:
-        if is_local_answer():                                                                                                    # 로컬은 형식을 서버가 강제하는 json_schema 로 부름 (함수 호출도 되지만 글로 답할 수 있음)
+        if is_local_answer():                                                                                                    # 원격 LLM 은 형식을 서버가 강제하는 json_schema 로 부름 (함수 호출도 되지만 글로 답할 수 있음)
             model: Runnable = create_local_chat_model([PerformanceCallback(), DetailLogCallback()], structured=True).with_structured_output(schema, method="json_schema")
         else:
             model = create_chat_model(client).with_structured_output(schema, method="function_calling")                    # 함수 호출 방식으로 Pydantic 응답 계약을 모델에 전달

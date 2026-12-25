@@ -43,6 +43,8 @@ class TradeResult(TypedDict):
     graph_documents: list[CaseDocument]                                           # 그래프로 찾아 Oracle 에서 다시 읽은 결정 원문
     graph: GraphTrace | None                                                      # 그래프 탐색 결과
     request_id: NotRequired[str]                                                  # SQL·Cypher 로그와 trace.jsonl 을 잇는 요청 ID
+    trace_id: NotRequired[str | None]                                              # Langfuse Trace ID
+    trace_url: NotRequired[str | None]                                             # Langfuse Trace 주소
     cited_ids: NotRequired[list[str]]                                             # 답변이 인용한 근거 ID(ANSWERED 일 때만)
 
 

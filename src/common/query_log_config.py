@@ -263,7 +263,7 @@ def format_request_summary(*, request_id: str, status: str, total_seconds: float
                            guard_checks: list[dict] | tuple = (), verification: list[dict] | tuple = (),
                            recovery: str | None = None, query_kind: str = "", query_calls: int = 0,
                            query_seconds: float = 0.0, log_dir: str | Path | None = None, log_files: tuple[str, ...] = (),
-                           trace_id: str | None = None) -> str:
+                           trace_id: str | None = None, trace_tool: str = "Langfuse") -> str:
     """터미널에 보여 줄 요청 종료 요약(여러 줄). 값이 없는 항목은 줄을 만들지 않는다.
 
     Supervisor 의 Agent 배정 순서와 Agent별 시간, Guardrails·Verification 결과와 복구, SQL·Cypher 실행 건수와 시간,
@@ -282,7 +282,7 @@ def format_request_summary(*, request_id: str, status: str, total_seconds: float
     if log_dir:
         lines.append(f"  상세 로그: {log_dir}" + (f" ({', '.join(log_files)})" if log_files else ""))
     if trace_id:
-        lines.append(f"  Langfuse Trace: {trace_id}")
+        lines.append(f"  {trace_tool} Trace: {trace_id}")
     return "\n".join(lines)
 
 
