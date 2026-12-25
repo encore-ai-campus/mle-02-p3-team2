@@ -394,6 +394,8 @@ def test_selected_number_is_shown_as_one_card(package, verdict):
     tree, case = group_case()
     selected = {"I1": "6912001020"}
     review = tree_service.checked_review(review_plan(verdict=verdict), tree | {"selected": selected}, selected, SOURCE)
+    found = tree_service.GoodsDetails.model_validate({"items": [{"item_id": "I1", "material": ["도자기로 만들었어요", "유리로 만들었어요"]}]})
+    review = [row | {"details": tree_service.checked_details(found, "I1", "그릇이에요 도자기로 만들었어요")} for row in review]
     done = tree_service.apply_selection(case, tree | {"selected": selected}, review)
     app = AppTest.from_function(selected_app, args=(f"trade_compliance_assistant.{package}.view.result_view",), default_timeout=60)
     app.session_state["result"] = {"question": "그릇이에요", "status": "ANSWERED", "seconds": 1.0, "badge": "C", "gaps": [], "classification": done,
@@ -405,6 +407,18 @@ def test_selected_number_is_shown_as_one_card(package, verdict):
     shown = "\n".join(block.value for block in [*app.markdown, *app.info, *app.warning, *app.success])
     assert "고르신 번호" in shown and "6912.00-1020" in shown and "도자기로 만들었어요" in shown
     assert "선택하신 항목이 맞는지 확인해 주세요" in shown and shown.count("6912.00-1020") == 1
-    assert "확인 필요" not in shown and "핵심 결론" not in shown
+    assert "핵심 결론" not in shown and "확인된 내용" in shown and "제조·가공 방법과 주요 공정\\: 어떻게" in shown
     assert any("알려 주신 정보와 다른 점" in block.value for block in app.warning) == (verdict == "불일치")
-    assert "도자기로 만들었어요" in app.code[0].value and "재질이 달라요" not in app.code[0].value or verdict != "맞음"
+    text = app.code[0].value                                             # 복사할 글: 확인된 내용과 확인이 필요한 내용이 나뉘고, 말하지 않은 것은 없음
+    known, _, needed = text.partition("■ 확인이 필요한 내용")
+    assert "2. 재질·원재료·성분과 배합 비율\n  - 도자기로 만들었어요" in known and "유리" not in text
+    assert "3. 제조·가공 방법과 주요 공정\n  - 확인 필요" in known and "관세청이 확정한 번호가 아님" in known and "확정 분류가 아닙니다" in needed
+    assert "용도·기능·작동 원리: " in needed and "배합 비율: " in needed and ("재질이 달라요" in needed) == (verdict != "맞음")
+
+
+def test_details_keep_only_what_the_user_said():
+    found = tree_service.GoodsDetails.model_validate({"items": [{"item_id": "I1", "form": ["고양이 소변 냄새 제거 스프레이"], "material": ["효소", "에탄올 5%"],
+                                                                 "spec": ["소매용으로  포장되어 있습니다", "성분은 모르겠어요"]}]})
+    kept = tree_service.checked_details(found, "I1", SOURCE + " 성분은 모르겠어요")
+    assert kept == {"form": ["고양이 소변 냄새 제거 스프레이"], "material": ["효소"], "process": [], "use": [], "spec": ["소매용으로 포장되어 있습니다"]}
+    assert not any(tree_service.checked_details(None, "I1", SOURCE).values())
