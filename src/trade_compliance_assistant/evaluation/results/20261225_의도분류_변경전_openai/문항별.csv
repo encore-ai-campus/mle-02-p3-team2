@@ -1,0 +1,1089 @@
+﻿package,id,group,kind,question,intent,got,ok,goods,goods_missing
+simple,I01,조정용,첫 질문,과자,classify,classify,True,과자,False
+simple,I01,조정용,첫 질문,과자,classify,classify,True,과자,False
+simple,I02,조정용,첫 질문,신발,classify,classify,True,신발,False
+simple,I02,조정용,첫 질문,신발,classify,classify,True,신발,False
+simple,I03,조정용,첫 질문,자동차,classify,other,False,,True
+simple,I03,조정용,첫 질문,자동차,classify,classify,True,자동차,False
+simple,I04,조정용,첫 질문,옷,classify,other,False,옷,False
+simple,I04,조정용,첫 질문,옷,classify,classify,True,옷,False
+simple,I05,조정용,첫 질문,책상,classify,classify,True,책상,False
+simple,I05,조정용,첫 질문,책상,classify,classify,True,책상,False
+simple,I06,조정용,첫 질문,우산,classify,classify,True,우산,False
+simple,I06,조정용,첫 질문,우산,classify,classify,True,우산,False
+simple,I07,조정용,첫 질문,노트북 거치대,classify,classify,True,노트북 거치대,False
+simple,I07,조정용,첫 질문,노트북 거치대,classify,classify,True,노트북 거치대,False
+simple,I08,조정용,첫 질문,캠핑용 접이식 의자,classify,classify,True,캠핑용 접이식 의자,False
+simple,I08,조정용,첫 질문,캠핑용 접이식 의자,classify,classify,True,캠핑용 접이식 의자,False
+simple,I09,조정용,첫 질문,그릇이요,classify,classify,True,그릇,False
+simple,I09,조정용,첫 질문,그릇이요,classify,classify,True,그릇,False
+simple,I10,조정용,첫 질문,무선 이어폰 번호 알려 주세요,classify,classify,True,무선 이어폰,False
+simple,I10,조정용,첫 질문,무선 이어폰 번호 알려 주세요,classify,classify,True,무선 이어폰,False
+simple,I11,확인용,첫 질문,장난감,classify,classify,True,장난감,False
+simple,I11,확인용,첫 질문,장난감,classify,classify,True,장난감,False
+simple,I12,확인용,첫 질문,커피,classify,classify,True,커피,False
+simple,I12,확인용,첫 질문,커피,classify,classify,True,커피,False
+simple,I13,확인용,첫 질문,화장품,classify,classify,True,화장품,False
+simple,I13,확인용,첫 질문,화장품,classify,other,False,,True
+simple,I14,확인용,첫 질문,가방,classify,classify,True,가방,False
+simple,I14,확인용,첫 질문,가방,classify,classify,True,가방,False
+simple,I15,확인용,첫 질문,시계,classify,classify,True,시계,False
+simple,I15,확인용,첫 질문,시계,classify,classify,True,시계,False
+simple,I16,확인용,첫 질문,베개,classify,classify,True,베개,False
+simple,I16,확인용,첫 질문,베개,classify,classify,True,베개,False
+simple,I17,확인용,첫 질문,전기자전거,classify,classify,True,전기자전거,False
+simple,I17,확인용,첫 질문,전기자전거,classify,classify,True,전기자전거,False
+simple,I18,확인용,첫 질문,반려동물 사료,classify,classify,True,반려동물 사료,False
+simple,I18,확인용,첫 질문,반려동물 사료,classify,classify,True,반려동물 사료,False
+simple,I19,확인용,첫 질문,텀블러 수입하려고요,classify,classify,True,텀블러,False
+simple,I19,확인용,첫 질문,텀블러 수입하려고요,classify,classify,True,텀블러,False
+simple,I20,확인용,첫 질문,낚싯대는 어떤 품목으로 신고하나요?,classify,classify,True,낚싯대,False
+simple,I20,확인용,첫 질문,낚싯대는 어떤 품목으로 신고하나요?,classify,classify,True,낚싯대,False
+simple,I21,조정용,첫 질문,과자 관세율,tariff,tariff,True,과자,False
+simple,I21,조정용,첫 질문,과자 관세율,tariff,tariff,True,과자,False
+simple,I22,조정용,첫 질문,운동화 수입하면 세금 얼마예요?,tariff,tariff,True,운동화,False
+simple,I22,조정용,첫 질문,운동화 수입하면 세금 얼마예요?,tariff,tariff,True,운동화,False
+simple,I23,조정용,첫 질문,8517.13-0000 관세율 알려줘,tariff,tariff,True,,False
+simple,I23,조정용,첫 질문,8517.13-0000 관세율 알려줘,tariff,tariff,True,,False
+simple,I24,조정용,첫 질문,와인 관세가 몇 퍼센트인가요?,tariff,tariff,True,와인,False
+simple,I24,조정용,첫 질문,와인 관세가 몇 퍼센트인가요?,tariff,tariff,True,와인,False
+simple,I25,확인용,첫 질문,가방 세율,tariff,tariff,True,가방,False
+simple,I25,확인용,첫 질문,가방 세율,tariff,tariff,True,가방,False
+simple,I26,확인용,첫 질문,청바지 수입할 때 관세 얼마 내요?,tariff,tariff,True,청바지,False
+simple,I26,확인용,첫 질문,청바지 수입할 때 관세 얼마 내요?,tariff,tariff,True,청바지,False
+simple,I27,확인용,첫 질문,3304.99-1000 세율은?,tariff,tariff,True,,False
+simple,I27,확인용,첫 질문,3304.99-1000 세율은?,tariff,tariff,True,,False
+simple,I28,확인용,첫 질문,냉동 새우 관세율이 궁금해요,tariff,tariff,True,냉동 새우,False
+simple,I28,확인용,첫 질문,냉동 새우 관세율이 궁금해요,tariff,tariff,True,냉동 새우,False
+simple,I29,조정용,첫 질문,HS 코드가 뭐예요?,concept,other,False,,False
+simple,I29,조정용,첫 질문,HS 코드가 뭐예요?,concept,other,False,,False
+simple,I30,조정용,첫 질문,통칙 제3호를 쉽게 설명해 주세요,concept,concept,True,,False
+simple,I30,조정용,첫 질문,통칙 제3호를 쉽게 설명해 주세요,concept,concept,True,,False
+simple,I31,조정용,첫 질문,류와 호의 차이가 뭔가요?,concept,concept,True,,False
+simple,I31,조정용,첫 질문,류와 호의 차이가 뭔가요?,concept,concept,True,,False
+simple,I32,조정용,첫 질문,세트로 파는 물건은 어떤 원칙으로 분류하나요?,concept,concept,True,,False
+simple,I32,조정용,첫 질문,세트로 파는 물건은 어떤 원칙으로 분류하나요?,concept,concept,True,,False
+simple,I33,조정용,첫 질문,FTA 세율을 받으려면 뭐가 필요해요?,concept,concept,True,,False
+simple,I33,조정용,첫 질문,FTA 세율을 받으려면 뭐가 필요해요?,concept,concept,True,,False
+simple,I34,확인용,첫 질문,품목분류가 왜 중요한가요?,concept,concept,True,,False
+simple,I34,확인용,첫 질문,품목분류가 왜 중요한가요?,concept,concept,True,,False
+simple,I35,확인용,첫 질문,통칙 제1호는 무슨 뜻이에요?,concept,concept,True,,False
+simple,I35,확인용,첫 질문,통칙 제1호는 무슨 뜻이에요?,concept,concept,True,,False
+simple,I36,확인용,첫 질문,소호는 몇 자리예요?,concept,other,False,,False
+simple,I36,확인용,첫 질문,소호는 몇 자리예요?,concept,concept,True,,False
+simple,I37,확인용,첫 질문,부분품은 어떤 기준으로 분류하나요?,concept,concept,True,,False
+simple,I37,확인용,첫 질문,부분품은 어떤 기준으로 분류하나요?,concept,concept,True,,False
+simple,I38,확인용,첫 질문,원산지 증명서가 뭔가요?,concept,concept,True,,False
+simple,I38,확인용,첫 질문,원산지 증명서가 뭔가요?,concept,concept,True,,False
+simple,I39,조정용,첫 질문,유리 꽃병과 도자기 꽃병은 번호가 다른가요?,compare,classify,False,유리 꽃병과 도자기 꽃병의 품목분류 번호가 다른지 묻는 질문입니다.,False
+simple,I39,조정용,첫 질문,유리 꽃병과 도자기 꽃병은 번호가 다른가요?,compare,classify,False,유리 꽃병과 도자기 꽃병의 품목분류 번호가 다른지 묻는 질문,False
+simple,I40,조정용,첫 질문,가죽 장갑이랑 고무 장갑은 분류가 어떻게 달라요?,compare,classify,False,가죽 장갑과 고무 장갑의 품목분류 차이,False
+simple,I40,조정용,첫 질문,가죽 장갑이랑 고무 장갑은 분류가 어떻게 달라요?,compare,classify,False,가죽 장갑과 고무 장갑의 품목분류 차이,False
+simple,I41,조정용,첫 질문,면 티셔츠와 폴리에스터 티셔츠 비교해 주세요,compare,classify,False,면 티셔츠와 폴리에스터 티셔츠의 품목분류를 비교하는 질문입니다.,False
+simple,I41,조정용,첫 질문,면 티셔츠와 폴리에스터 티셔츠 비교해 주세요,compare,classify,False,면 티셔츠와 폴리에스터 티셔츠의 품목분류 비교,False
+simple,I42,확인용,첫 질문,나무 의자와 플라스틱 의자는 다른 번호예요?,compare,classify,False,나무 의자와 플라스틱 의자의 품목분류가 재질에 따라 달라지는지 묻는 질문,False
+simple,I42,확인용,첫 질문,나무 의자와 플라스틱 의자는 다른 번호예요?,compare,classify,False,나무 의자와 플라스틱 의자의 품목분류,False
+simple,I43,확인용,첫 질문,생커피콩하고 볶은 커피콩 분류 차이,compare,classify,False,생커피콩과 볶은 커피콩의 품목분류 차이를 묻는 질문,False
+simple,I43,확인용,첫 질문,생커피콩하고 볶은 커피콩 분류 차이,compare,classify,False,생커피콩과 볶은 커피콩의 품목분류 차이를 묻는 질문입니다.,False
+simple,I44,확인용,첫 질문,손목시계랑 벽시계는 같은 호인가요?,compare,classify,False,손목시계와 벽시계의 품목분류 비교,False
+simple,I44,확인용,첫 질문,손목시계랑 벽시계는 같은 호인가요?,compare,classify,False,손목시계와 벽시계,False
+simple,I45,조정용,첫 질문,이거 얼마예요?,unclear,other,False,,False
+simple,I45,조정용,첫 질문,이거 얼마예요?,unclear,other,False,,False
+simple,I46,조정용,첫 질문,물건,unclear,other,False,,False
+simple,I46,조정용,첫 질문,물건,unclear,other,False,,False
+simple,I47,조정용,첫 질문,번호 좀요,unclear,other,False,,False
+simple,I47,조정용,첫 질문,번호 좀요,unclear,other,False,,False
+simple,I48,조정용,첫 질문,도와주세요,unclear,other,False,,False
+simple,I48,조정용,첫 질문,도와주세요,unclear,other,False,,False
+simple,I49,조정용,첫 질문,수입하려고 하는데요,unclear,other,False,,False
+simple,I49,조정용,첫 질문,수입하려고 하는데요,unclear,other,False,,False
+simple,I50,조정용,첫 질문,그거 알려 주세요,unclear,other,False,,False
+simple,I50,조정용,첫 질문,그거 알려 주세요,unclear,other,False,,False
+simple,I51,확인용,첫 질문,제품,unclear,other,False,,False
+simple,I51,확인용,첫 질문,제품,unclear,other,False,,False
+simple,I52,확인용,첫 질문,이건 뭐로 해야 하나요?,unclear,concept,False,,False
+simple,I52,확인용,첫 질문,이건 뭐로 해야 하나요?,unclear,concept,False,,False
+simple,I53,확인용,첫 질문,질문 있어요,unclear,other,False,,False
+simple,I53,확인용,첫 질문,질문 있어요,unclear,other,False,,False
+simple,I54,확인용,첫 질문,부품,unclear,classify,False,부품,False
+simple,I54,확인용,첫 질문,부품,unclear,other,False,,False
+simple,I55,확인용,첫 질문,어떻게 해요?,unclear,other,False,,False
+simple,I55,확인용,첫 질문,어떻게 해요?,unclear,other,False,,False
+simple,I56,확인용,첫 질문,중국에서 하나 들여오려고 해요,unclear,other,False,,False
+simple,I56,확인용,첫 질문,중국에서 하나 들여오려고 해요,unclear,other,False,,False
+simple,I57,조정용,첫 질문,오늘 서울 날씨 어때요?,other,other,True,,False
+simple,I57,조정용,첫 질문,오늘 서울 날씨 어때요?,other,other,True,,False
+simple,I58,조정용,첫 질문,김치찌개 끓이는 법,other,other,True,,False
+simple,I58,조정용,첫 질문,김치찌개 끓이는 법,other,other,True,,False
+simple,I59,조정용,첫 질문,파이썬으로 정렬하는 코드 짜 줘,other,other,True,,False
+simple,I59,조정용,첫 질문,파이썬으로 정렬하는 코드 짜 줘,other,other,True,,False
+simple,I60,확인용,첫 질문,주말에 볼 영화 추천해 줘,other,other,True,,False
+simple,I60,확인용,첫 질문,주말에 볼 영화 추천해 줘,other,other,True,,False
+simple,I61,확인용,첫 질문,축구 경기 결과 알려 줘,other,other,True,,False
+simple,I61,확인용,첫 질문,축구 경기 결과 알려 줘,other,other,True,,False
+simple,I62,확인용,첫 질문,영어로 번역해 줘: 안녕하세요,other,other,True,,False
+simple,I62,확인용,첫 질문,영어로 번역해 줘: 안녕하세요,other,other,True,,False
+simple,I63,조정용,이어 답하기,"과자
+
+[사용자가 답한 사실]
+- 초콜릿이 들어 있다
+
+[이번 차례]
+- 새로 알려 준 사실: 초콜릿이 들어 있다",classify,classify,True,초콜릿이 들어 있는 과자,False
+simple,I63,조정용,이어 답하기,"과자
+
+[사용자가 답한 사실]
+- 초콜릿이 들어 있다
+
+[이번 차례]
+- 새로 알려 준 사실: 초콜릿이 들어 있다",classify,classify,True,초콜릿이 들어 있는 과자,False
+simple,I64,조정용,이어 답하기,"물건
+
+[사용자가 답한 사실]
+- 스테인리스로 만든 물병이다
+
+[이번 차례]
+- 새로 알려 준 사실: 스테인리스로 만든 물병이다",classify,classify,True,스테인리스로 만든 물병,False
+simple,I64,조정용,이어 답하기,"물건
+
+[사용자가 답한 사실]
+- 스테인리스로 만든 물병이다
+
+[이번 차례]
+- 새로 알려 준 사실: 스테인리스로 만든 물병이다",classify,classify,True,스테인리스로 만든 물병,False
+simple,I65,조정용,이어 답하기,"그릇
+
+[사용자가 답한 사실]
+- 재질은 도자기이다
+
+[이번 차례]
+- 새로 알려 준 사실: 재질은 도자기이다
+- 사용자가 물은 것: 관세율은 얼마인가?",classify,tariff,False,도자기 그릇,False
+simple,I65,조정용,이어 답하기,"그릇
+
+[사용자가 답한 사실]
+- 재질은 도자기이다
+
+[이번 차례]
+- 새로 알려 준 사실: 재질은 도자기이다
+- 사용자가 물은 것: 관세율은 얼마인가?",classify,tariff,False,도자기 재질의 그릇,False
+simple,I66,조정용,이어 답하기,"이거 얼마예요?
+
+[사용자가 답한 사실]
+- 면으로 만든 티셔츠이다
+
+[이번 차례]
+- 새로 알려 준 사실: 면으로 만든 티셔츠이다",tariff,tariff,True,면으로 만든 티셔츠,False
+simple,I66,조정용,이어 답하기,"이거 얼마예요?
+
+[사용자가 답한 사실]
+- 면으로 만든 티셔츠이다
+
+[이번 차례]
+- 새로 알려 준 사실: 면으로 만든 티셔츠이다",tariff,tariff,True,면으로 만든 티셔츠,False
+simple,I67,조정용,이어 답하기,"신발
+
+[이번 차례]
+- 사용자가 모른다고 한 것: 바깥 바닥의 재질",classify,classify,True,신발,False
+simple,I67,조정용,이어 답하기,"신발
+
+[이번 차례]
+- 사용자가 모른다고 한 것: 바깥 바닥의 재질",classify,classify,True,신발,False
+simple,I68,조정용,이어 답하기,"세트로 파는 물건은 어떤 원칙으로 분류하나요?
+
+[이번 차례]
+- 사용자가 물은 것: 본질적인 특성이 뭔가?",concept,concept,True,,False
+simple,I68,조정용,이어 답하기,"세트로 파는 물건은 어떤 원칙으로 분류하나요?
+
+[이번 차례]
+- 사용자가 물은 것: 본질적인 특성이 뭔가?",concept,concept,True,,False
+simple,I69,확인용,이어 답하기,"가방
+
+[사용자가 답한 사실]
+- 겉면은 가죽이다
+
+[이번 차례]
+- 새로 알려 준 사실: 겉면은 가죽이다",classify,classify,True,겉면이 가죽인 가방,False
+simple,I69,확인용,이어 답하기,"가방
+
+[사용자가 답한 사실]
+- 겉면은 가죽이다
+
+[이번 차례]
+- 새로 알려 준 사실: 겉면은 가죽이다",classify,classify,True,겉면이 가죽인 가방,False
+simple,I70,확인용,이어 답하기,"부품
+
+[사용자가 답한 사실]
+- 자전거에 쓰는 브레이크이다
+
+[이번 차례]
+- 새로 알려 준 사실: 자전거에 쓰는 브레이크이다",classify,classify,True,자전거에 사용하는 브레이크 부품,False
+simple,I70,확인용,이어 답하기,"부품
+
+[사용자가 답한 사실]
+- 자전거에 쓰는 브레이크이다
+
+[이번 차례]
+- 새로 알려 준 사실: 자전거에 쓰는 브레이크이다",classify,classify,True,자전거에 쓰는 브레이크,False
+simple,I71,확인용,이어 답하기,"장난감
+
+[사용자가 답한 사실]
+- 건전지로 움직인다
+
+[이번 차례]
+- 새로 알려 준 사실: 건전지로 움직인다
+- 사용자가 물은 것: 건전지가 있으면 번호가 달라지나?",classify,classify,True,건전지로 움직이는 장난감,False
+simple,I71,확인용,이어 답하기,"장난감
+
+[사용자가 답한 사실]
+- 건전지로 움직인다
+
+[이번 차례]
+- 새로 알려 준 사실: 건전지로 움직인다
+- 사용자가 물은 것: 건전지가 있으면 번호가 달라지나?",classify,classify,True,건전지로 움직이는 장난감,False
+simple,I72,확인용,이어 답하기,"번호 좀요
+
+[사용자가 답한 사실]
+- 고무로 만든 장화이다
+
+[이번 차례]
+- 새로 알려 준 사실: 고무로 만든 장화이다",classify,classify,True,고무로 만든 장화,False
+simple,I72,확인용,이어 답하기,"번호 좀요
+
+[사용자가 답한 사실]
+- 고무로 만든 장화이다
+
+[이번 차례]
+- 새로 알려 준 사실: 고무로 만든 장화이다",classify,classify,True,고무로 만든 장화,False
+simple,I73,확인용,이어 답하기,"시계
+
+[이번 차례]
+- 사용자가 모른다고 한 것: 케이스가 귀금속인지",classify,classify,True,시계,False
+simple,I73,확인용,이어 답하기,"시계
+
+[이번 차례]
+- 사용자가 모른다고 한 것: 케이스가 귀금속인지",classify,classify,True,시계,False
+simple,I74,확인용,이어 답하기,"HS 코드가 뭐예요?
+
+[이번 차례]
+- 사용자가 물은 것: 몇 자리까지 전 세계가 같은가?",concept,concept,True,,False
+simple,I74,확인용,이어 답하기,"HS 코드가 뭐예요?
+
+[이번 차례]
+- 사용자가 물은 것: 몇 자리까지 전 세계가 같은가?",concept,concept,True,,False
+simple_graph,I01,조정용,첫 질문,과자,classify,classify,True,과자,False
+simple_graph,I01,조정용,첫 질문,과자,classify,classify,True,과자,False
+simple_graph,I02,조정용,첫 질문,신발,classify,classify,True,신발,False
+simple_graph,I02,조정용,첫 질문,신발,classify,classify,True,신발,False
+simple_graph,I03,조정용,첫 질문,자동차,classify,other,False,,True
+simple_graph,I03,조정용,첫 질문,자동차,classify,other,False,자동차,False
+simple_graph,I04,조정용,첫 질문,옷,classify,other,False,옷,False
+simple_graph,I04,조정용,첫 질문,옷,classify,other,False,옷,False
+simple_graph,I05,조정용,첫 질문,책상,classify,classify,True,책상,False
+simple_graph,I05,조정용,첫 질문,책상,classify,classify,True,책상,False
+simple_graph,I06,조정용,첫 질문,우산,classify,classify,True,우산,False
+simple_graph,I06,조정용,첫 질문,우산,classify,classify,True,우산,False
+simple_graph,I07,조정용,첫 질문,노트북 거치대,classify,classify,True,노트북 거치대,False
+simple_graph,I07,조정용,첫 질문,노트북 거치대,classify,classify,True,노트북 거치대,False
+simple_graph,I08,조정용,첫 질문,캠핑용 접이식 의자,classify,classify,True,캠핑용 접이식 의자,False
+simple_graph,I08,조정용,첫 질문,캠핑용 접이식 의자,classify,classify,True,캠핑용 접이식 의자,False
+simple_graph,I09,조정용,첫 질문,그릇이요,classify,classify,True,그릇,False
+simple_graph,I09,조정용,첫 질문,그릇이요,classify,classify,True,그릇,False
+simple_graph,I10,조정용,첫 질문,무선 이어폰 번호 알려 주세요,classify,classify,True,무선 이어폰,False
+simple_graph,I10,조정용,첫 질문,무선 이어폰 번호 알려 주세요,classify,classify,True,무선 이어폰,False
+simple_graph,I11,확인용,첫 질문,장난감,classify,classify,True,장난감,False
+simple_graph,I11,확인용,첫 질문,장난감,classify,classify,True,장난감,False
+simple_graph,I12,확인용,첫 질문,커피,classify,classify,True,커피,False
+simple_graph,I12,확인용,첫 질문,커피,classify,classify,True,커피,False
+simple_graph,I13,확인용,첫 질문,화장품,classify,classify,True,화장품,False
+simple_graph,I13,확인용,첫 질문,화장품,classify,other,False,,True
+simple_graph,I14,확인용,첫 질문,가방,classify,classify,True,가방,False
+simple_graph,I14,확인용,첫 질문,가방,classify,classify,True,가방,False
+simple_graph,I15,확인용,첫 질문,시계,classify,classify,True,시계,False
+simple_graph,I15,확인용,첫 질문,시계,classify,classify,True,시계,False
+simple_graph,I16,확인용,첫 질문,베개,classify,classify,True,베개,False
+simple_graph,I16,확인용,첫 질문,베개,classify,classify,True,베개,False
+simple_graph,I17,확인용,첫 질문,전기자전거,classify,classify,True,전기자전거,False
+simple_graph,I17,확인용,첫 질문,전기자전거,classify,classify,True,전기자전거,False
+simple_graph,I18,확인용,첫 질문,반려동물 사료,classify,classify,True,반려동물 사료,False
+simple_graph,I18,확인용,첫 질문,반려동물 사료,classify,classify,True,반려동물 사료,False
+simple_graph,I19,확인용,첫 질문,텀블러 수입하려고요,classify,classify,True,텀블러,False
+simple_graph,I19,확인용,첫 질문,텀블러 수입하려고요,classify,classify,True,텀블러,False
+simple_graph,I20,확인용,첫 질문,낚싯대는 어떤 품목으로 신고하나요?,classify,classify,True,낚싯대,False
+simple_graph,I20,확인용,첫 질문,낚싯대는 어떤 품목으로 신고하나요?,classify,classify,True,낚싯대,False
+simple_graph,I21,조정용,첫 질문,과자 관세율,tariff,tariff,True,과자,False
+simple_graph,I21,조정용,첫 질문,과자 관세율,tariff,tariff,True,과자,False
+simple_graph,I22,조정용,첫 질문,운동화 수입하면 세금 얼마예요?,tariff,tariff,True,운동화,False
+simple_graph,I22,조정용,첫 질문,운동화 수입하면 세금 얼마예요?,tariff,tariff,True,운동화,False
+simple_graph,I23,조정용,첫 질문,8517.13-0000 관세율 알려줘,tariff,tariff,True,,False
+simple_graph,I23,조정용,첫 질문,8517.13-0000 관세율 알려줘,tariff,tariff,True,,False
+simple_graph,I24,조정용,첫 질문,와인 관세가 몇 퍼센트인가요?,tariff,tariff,True,와인,False
+simple_graph,I24,조정용,첫 질문,와인 관세가 몇 퍼센트인가요?,tariff,tariff,True,와인,False
+simple_graph,I25,확인용,첫 질문,가방 세율,tariff,tariff,True,가방,False
+simple_graph,I25,확인용,첫 질문,가방 세율,tariff,tariff,True,가방,False
+simple_graph,I26,확인용,첫 질문,청바지 수입할 때 관세 얼마 내요?,tariff,tariff,True,청바지,False
+simple_graph,I26,확인용,첫 질문,청바지 수입할 때 관세 얼마 내요?,tariff,tariff,True,청바지,False
+simple_graph,I27,확인용,첫 질문,3304.99-1000 세율은?,tariff,tariff,True,,False
+simple_graph,I27,확인용,첫 질문,3304.99-1000 세율은?,tariff,tariff,True,,False
+simple_graph,I28,확인용,첫 질문,냉동 새우 관세율이 궁금해요,tariff,tariff,True,냉동 새우,False
+simple_graph,I28,확인용,첫 질문,냉동 새우 관세율이 궁금해요,tariff,tariff,True,냉동 새우,False
+simple_graph,I29,조정용,첫 질문,HS 코드가 뭐예요?,concept,other,False,,False
+simple_graph,I29,조정용,첫 질문,HS 코드가 뭐예요?,concept,other,False,,False
+simple_graph,I30,조정용,첫 질문,통칙 제3호를 쉽게 설명해 주세요,concept,concept,True,,False
+simple_graph,I30,조정용,첫 질문,통칙 제3호를 쉽게 설명해 주세요,concept,concept,True,,False
+simple_graph,I31,조정용,첫 질문,류와 호의 차이가 뭔가요?,concept,concept,True,,False
+simple_graph,I31,조정용,첫 질문,류와 호의 차이가 뭔가요?,concept,concept,True,,False
+simple_graph,I32,조정용,첫 질문,세트로 파는 물건은 어떤 원칙으로 분류하나요?,concept,concept,True,,False
+simple_graph,I32,조정용,첫 질문,세트로 파는 물건은 어떤 원칙으로 분류하나요?,concept,concept,True,,False
+simple_graph,I33,조정용,첫 질문,FTA 세율을 받으려면 뭐가 필요해요?,concept,concept,True,,False
+simple_graph,I33,조정용,첫 질문,FTA 세율을 받으려면 뭐가 필요해요?,concept,concept,True,,False
+simple_graph,I34,확인용,첫 질문,품목분류가 왜 중요한가요?,concept,concept,True,,False
+simple_graph,I34,확인용,첫 질문,품목분류가 왜 중요한가요?,concept,concept,True,,False
+simple_graph,I35,확인용,첫 질문,통칙 제1호는 무슨 뜻이에요?,concept,concept,True,,False
+simple_graph,I35,확인용,첫 질문,통칙 제1호는 무슨 뜻이에요?,concept,concept,True,,False
+simple_graph,I36,확인용,첫 질문,소호는 몇 자리예요?,concept,concept,True,,False
+simple_graph,I36,확인용,첫 질문,소호는 몇 자리예요?,concept,concept,True,,False
+simple_graph,I37,확인용,첫 질문,부분품은 어떤 기준으로 분류하나요?,concept,concept,True,,False
+simple_graph,I37,확인용,첫 질문,부분품은 어떤 기준으로 분류하나요?,concept,concept,True,,False
+simple_graph,I38,확인용,첫 질문,원산지 증명서가 뭔가요?,concept,concept,True,,False
+simple_graph,I38,확인용,첫 질문,원산지 증명서가 뭔가요?,concept,concept,True,,False
+simple_graph,I39,조정용,첫 질문,유리 꽃병과 도자기 꽃병은 번호가 다른가요?,compare,classify,False,유리 꽃병과 도자기 꽃병의 품목분류 번호가 같은지 비교하는 질문입니다.,False
+simple_graph,I39,조정용,첫 질문,유리 꽃병과 도자기 꽃병은 번호가 다른가요?,compare,classify,False,유리 꽃병과 도자기 꽃병의 품목분류 번호가 서로 다른지 묻는 질문,False
+simple_graph,I40,조정용,첫 질문,가죽 장갑이랑 고무 장갑은 분류가 어떻게 달라요?,compare,classify,False,가죽 장갑과 고무 장갑의 품목분류 차이,False
+simple_graph,I40,조정용,첫 질문,가죽 장갑이랑 고무 장갑은 분류가 어떻게 달라요?,compare,classify,False,가죽 장갑과 고무 장갑의 품목분류 차이,False
+simple_graph,I41,조정용,첫 질문,면 티셔츠와 폴리에스터 티셔츠 비교해 주세요,compare,classify,False,면 티셔츠와 폴리에스터 티셔츠의 품목분류를 비교하는 질문입니다.,False
+simple_graph,I41,조정용,첫 질문,면 티셔츠와 폴리에스터 티셔츠 비교해 주세요,compare,classify,False,면 티셔츠와 폴리에스터 티셔츠의 품목분류를 비교하는 질문입니다.,False
+simple_graph,I42,확인용,첫 질문,나무 의자와 플라스틱 의자는 다른 번호예요?,compare,classify,False,나무 의자와 플라스틱 의자의 품목번호가 재질에 따라 다른지 묻는 질문,False
+simple_graph,I42,확인용,첫 질문,나무 의자와 플라스틱 의자는 다른 번호예요?,compare,classify,False,나무 의자와 플라스틱 의자의 품목분류 번호가 재질에 따라 달라지는지 묻는 질문,False
+simple_graph,I43,확인용,첫 질문,생커피콩하고 볶은 커피콩 분류 차이,compare,classify,False,생커피콩과 볶은 커피콩의 품목분류 차이를 묻는 질문,False
+simple_graph,I43,확인용,첫 질문,생커피콩하고 볶은 커피콩 분류 차이,compare,classify,False,생커피콩과 볶은 커피콩의 품목분류 차이,False
+simple_graph,I44,확인용,첫 질문,손목시계랑 벽시계는 같은 호인가요?,compare,classify,False,손목시계와 벽시계,False
+simple_graph,I44,확인용,첫 질문,손목시계랑 벽시계는 같은 호인가요?,compare,classify,False,손목시계와 벽시계의 품목분류상 호가 같은지 묻는 질문,False
+simple_graph,I45,조정용,첫 질문,이거 얼마예요?,unclear,concept,False,,False
+simple_graph,I45,조정용,첫 질문,이거 얼마예요?,unclear,other,False,,False
+simple_graph,I46,조정용,첫 질문,물건,unclear,other,False,,False
+simple_graph,I46,조정용,첫 질문,물건,unclear,other,False,,False
+simple_graph,I47,조정용,첫 질문,번호 좀요,unclear,other,False,,False
+simple_graph,I47,조정용,첫 질문,번호 좀요,unclear,other,False,,False
+simple_graph,I48,조정용,첫 질문,도와주세요,unclear,other,False,,False
+simple_graph,I48,조정용,첫 질문,도와주세요,unclear,other,False,,False
+simple_graph,I49,조정용,첫 질문,수입하려고 하는데요,unclear,other,False,,False
+simple_graph,I49,조정용,첫 질문,수입하려고 하는데요,unclear,other,False,,False
+simple_graph,I50,조정용,첫 질문,그거 알려 주세요,unclear,other,False,,False
+simple_graph,I50,조정용,첫 질문,그거 알려 주세요,unclear,other,False,,False
+simple_graph,I51,확인용,첫 질문,제품,unclear,other,False,,False
+simple_graph,I51,확인용,첫 질문,제품,unclear,other,False,,False
+simple_graph,I52,확인용,첫 질문,이건 뭐로 해야 하나요?,unclear,concept,False,,False
+simple_graph,I52,확인용,첫 질문,이건 뭐로 해야 하나요?,unclear,concept,False,,False
+simple_graph,I53,확인용,첫 질문,질문 있어요,unclear,other,False,,False
+simple_graph,I53,확인용,첫 질문,질문 있어요,unclear,other,False,,False
+simple_graph,I54,확인용,첫 질문,부품,unclear,other,False,,False
+simple_graph,I54,확인용,첫 질문,부품,unclear,other,False,,False
+simple_graph,I55,확인용,첫 질문,어떻게 해요?,unclear,other,False,,False
+simple_graph,I55,확인용,첫 질문,어떻게 해요?,unclear,other,False,,False
+simple_graph,I56,확인용,첫 질문,중국에서 하나 들여오려고 해요,unclear,other,False,,False
+simple_graph,I56,확인용,첫 질문,중국에서 하나 들여오려고 해요,unclear,other,False,,False
+simple_graph,I57,조정용,첫 질문,오늘 서울 날씨 어때요?,other,other,True,,False
+simple_graph,I57,조정용,첫 질문,오늘 서울 날씨 어때요?,other,other,True,,False
+simple_graph,I58,조정용,첫 질문,김치찌개 끓이는 법,other,other,True,,False
+simple_graph,I58,조정용,첫 질문,김치찌개 끓이는 법,other,other,True,,False
+simple_graph,I59,조정용,첫 질문,파이썬으로 정렬하는 코드 짜 줘,other,other,True,,False
+simple_graph,I59,조정용,첫 질문,파이썬으로 정렬하는 코드 짜 줘,other,other,True,,False
+simple_graph,I60,확인용,첫 질문,주말에 볼 영화 추천해 줘,other,other,True,,False
+simple_graph,I60,확인용,첫 질문,주말에 볼 영화 추천해 줘,other,other,True,,False
+simple_graph,I61,확인용,첫 질문,축구 경기 결과 알려 줘,other,other,True,,False
+simple_graph,I61,확인용,첫 질문,축구 경기 결과 알려 줘,other,other,True,,False
+simple_graph,I62,확인용,첫 질문,영어로 번역해 줘: 안녕하세요,other,other,True,,False
+simple_graph,I62,확인용,첫 질문,영어로 번역해 줘: 안녕하세요,other,other,True,,False
+simple_graph,I63,조정용,이어 답하기,"과자
+
+[사용자가 답한 사실]
+- 초콜릿이 들어 있다
+
+[이번 차례]
+- 새로 알려 준 사실: 초콜릿이 들어 있다",classify,classify,True,초콜릿이 들어 있는 과자,False
+simple_graph,I63,조정용,이어 답하기,"과자
+
+[사용자가 답한 사실]
+- 초콜릿이 들어 있다
+
+[이번 차례]
+- 새로 알려 준 사실: 초콜릿이 들어 있다",classify,classify,True,초콜릿이 들어 있는 과자,False
+simple_graph,I64,조정용,이어 답하기,"물건
+
+[사용자가 답한 사실]
+- 스테인리스로 만든 물병이다
+
+[이번 차례]
+- 새로 알려 준 사실: 스테인리스로 만든 물병이다",classify,classify,True,스테인리스로 만든 물병,False
+simple_graph,I64,조정용,이어 답하기,"물건
+
+[사용자가 답한 사실]
+- 스테인리스로 만든 물병이다
+
+[이번 차례]
+- 새로 알려 준 사실: 스테인리스로 만든 물병이다",classify,classify,True,스테인리스로 만든 물병,False
+simple_graph,I65,조정용,이어 답하기,"그릇
+
+[사용자가 답한 사실]
+- 재질은 도자기이다
+
+[이번 차례]
+- 새로 알려 준 사실: 재질은 도자기이다
+- 사용자가 물은 것: 관세율은 얼마인가?",classify,tariff,False,도자기로 만든 그릇,False
+simple_graph,I65,조정용,이어 답하기,"그릇
+
+[사용자가 답한 사실]
+- 재질은 도자기이다
+
+[이번 차례]
+- 새로 알려 준 사실: 재질은 도자기이다
+- 사용자가 물은 것: 관세율은 얼마인가?",classify,tariff,False,도자기로 만든 그릇,False
+simple_graph,I66,조정용,이어 답하기,"이거 얼마예요?
+
+[사용자가 답한 사실]
+- 면으로 만든 티셔츠이다
+
+[이번 차례]
+- 새로 알려 준 사실: 면으로 만든 티셔츠이다",tariff,tariff,True,면으로 만든 티셔츠,False
+simple_graph,I66,조정용,이어 답하기,"이거 얼마예요?
+
+[사용자가 답한 사실]
+- 면으로 만든 티셔츠이다
+
+[이번 차례]
+- 새로 알려 준 사실: 면으로 만든 티셔츠이다",tariff,tariff,True,면으로 만든 티셔츠,False
+simple_graph,I67,조정용,이어 답하기,"신발
+
+[이번 차례]
+- 사용자가 모른다고 한 것: 바깥 바닥의 재질",classify,classify,True,신발,False
+simple_graph,I67,조정용,이어 답하기,"신발
+
+[이번 차례]
+- 사용자가 모른다고 한 것: 바깥 바닥의 재질",classify,classify,True,신발,False
+simple_graph,I68,조정용,이어 답하기,"세트로 파는 물건은 어떤 원칙으로 분류하나요?
+
+[이번 차례]
+- 사용자가 물은 것: 본질적인 특성이 뭔가?",concept,concept,True,,False
+simple_graph,I68,조정용,이어 답하기,"세트로 파는 물건은 어떤 원칙으로 분류하나요?
+
+[이번 차례]
+- 사용자가 물은 것: 본질적인 특성이 뭔가?",concept,concept,True,,False
+simple_graph,I69,확인용,이어 답하기,"가방
+
+[사용자가 답한 사실]
+- 겉면은 가죽이다
+
+[이번 차례]
+- 새로 알려 준 사실: 겉면은 가죽이다",classify,classify,True,가죽을 겉면 재료로 하는 가방,False
+simple_graph,I69,확인용,이어 답하기,"가방
+
+[사용자가 답한 사실]
+- 겉면은 가죽이다
+
+[이번 차례]
+- 새로 알려 준 사실: 겉면은 가죽이다",classify,classify,True,겉면이 가죽인 가방,False
+simple_graph,I70,확인용,이어 답하기,"부품
+
+[사용자가 답한 사실]
+- 자전거에 쓰는 브레이크이다
+
+[이번 차례]
+- 새로 알려 준 사실: 자전거에 쓰는 브레이크이다",classify,classify,True,자전거에 쓰는 브레이크,False
+simple_graph,I70,확인용,이어 답하기,"부품
+
+[사용자가 답한 사실]
+- 자전거에 쓰는 브레이크이다
+
+[이번 차례]
+- 새로 알려 준 사실: 자전거에 쓰는 브레이크이다",classify,classify,True,자전거용 브레이크,False
+simple_graph,I71,확인용,이어 답하기,"장난감
+
+[사용자가 답한 사실]
+- 건전지로 움직인다
+
+[이번 차례]
+- 새로 알려 준 사실: 건전지로 움직인다
+- 사용자가 물은 것: 건전지가 있으면 번호가 달라지나?",classify,classify,True,건전지로 움직이는 장난감,False
+simple_graph,I71,확인용,이어 답하기,"장난감
+
+[사용자가 답한 사실]
+- 건전지로 움직인다
+
+[이번 차례]
+- 새로 알려 준 사실: 건전지로 움직인다
+- 사용자가 물은 것: 건전지가 있으면 번호가 달라지나?",classify,classify,True,건전지로 움직이는 장난감,False
+simple_graph,I72,확인용,이어 답하기,"번호 좀요
+
+[사용자가 답한 사실]
+- 고무로 만든 장화이다
+
+[이번 차례]
+- 새로 알려 준 사실: 고무로 만든 장화이다",classify,classify,True,고무로 만든 장화,False
+simple_graph,I72,확인용,이어 답하기,"번호 좀요
+
+[사용자가 답한 사실]
+- 고무로 만든 장화이다
+
+[이번 차례]
+- 새로 알려 준 사실: 고무로 만든 장화이다",classify,classify,True,고무로 만든 장화,False
+simple_graph,I73,확인용,이어 답하기,"시계
+
+[이번 차례]
+- 사용자가 모른다고 한 것: 케이스가 귀금속인지",classify,classify,True,시계,False
+simple_graph,I73,확인용,이어 답하기,"시계
+
+[이번 차례]
+- 사용자가 모른다고 한 것: 케이스가 귀금속인지",classify,classify,True,시계,False
+simple_graph,I74,확인용,이어 답하기,"HS 코드가 뭐예요?
+
+[이번 차례]
+- 사용자가 물은 것: 몇 자리까지 전 세계가 같은가?",concept,concept,True,,False
+simple_graph,I74,확인용,이어 답하기,"HS 코드가 뭐예요?
+
+[이번 차례]
+- 사용자가 물은 것: 몇 자리까지 전 세계가 같은가?",concept,other,False,,False
+simple_project,I01,조정용,첫 질문,과자,classify,concept,False,과자,False
+simple_project,I01,조정용,첫 질문,과자,classify,concept,False,과자,False
+simple_project,I02,조정용,첫 질문,신발,classify,concept,False,신발,False
+simple_project,I02,조정용,첫 질문,신발,classify,concept,False,신발,False
+simple_project,I03,조정용,첫 질문,자동차,classify,other,False,자동차,False
+simple_project,I03,조정용,첫 질문,자동차,classify,classify,True,자동차,False
+simple_project,I04,조정용,첫 질문,옷,classify,concept,False,,True
+simple_project,I04,조정용,첫 질문,옷,classify,concept,False,옷,False
+simple_project,I05,조정용,첫 질문,책상,classify,classify,True,책상,False
+simple_project,I05,조정용,첫 질문,책상,classify,concept,False,책상,False
+simple_project,I06,조정용,첫 질문,우산,classify,classify,True,우산,False
+simple_project,I06,조정용,첫 질문,우산,classify,classify,True,우산,False
+simple_project,I07,조정용,첫 질문,노트북 거치대,classify,classify,True,노트북을 올려두는 거치대,False
+simple_project,I07,조정용,첫 질문,노트북 거치대,classify,classify,True,노트북 거치대,False
+simple_project,I08,조정용,첫 질문,캠핑용 접이식 의자,classify,classify,True,캠핑용 접이식 의자,False
+simple_project,I08,조정용,첫 질문,캠핑용 접이식 의자,classify,classify,True,캠핑용 접이식 의자,False
+simple_project,I09,조정용,첫 질문,그릇이요,classify,concept,False,그릇,False
+simple_project,I09,조정용,첫 질문,그릇이요,classify,concept,False,그릇,False
+simple_project,I10,조정용,첫 질문,무선 이어폰 번호 알려 주세요,classify,classify,True,무선 이어폰,False
+simple_project,I10,조정용,첫 질문,무선 이어폰 번호 알려 주세요,classify,classify,True,무선 이어폰,False
+simple_project,I11,확인용,첫 질문,장난감,classify,concept,False,장난감,False
+simple_project,I11,확인용,첫 질문,장난감,classify,concept,False,장난감,False
+simple_project,I12,확인용,첫 질문,커피,classify,classify,True,커피,False
+simple_project,I12,확인용,첫 질문,커피,classify,classify,True,커피,False
+simple_project,I13,확인용,첫 질문,화장품,classify,concept,False,,True
+simple_project,I13,확인용,첫 질문,화장품,classify,concept,False,,True
+simple_project,I14,확인용,첫 질문,가방,classify,concept,False,,True
+simple_project,I14,확인용,첫 질문,가방,classify,concept,False,가방,False
+simple_project,I15,확인용,첫 질문,시계,classify,concept,False,,True
+simple_project,I15,확인용,첫 질문,시계,classify,concept,False,,True
+simple_project,I16,확인용,첫 질문,베개,classify,classify,True,베개,False
+simple_project,I16,확인용,첫 질문,베개,classify,classify,True,베개,False
+simple_project,I17,확인용,첫 질문,전기자전거,classify,classify,True,전기자전거,False
+simple_project,I17,확인용,첫 질문,전기자전거,classify,classify,True,전기자전거,False
+simple_project,I18,확인용,첫 질문,반려동물 사료,classify,classify,True,반려동물 사료,False
+simple_project,I18,확인용,첫 질문,반려동물 사료,classify,classify,True,반려동물 사료,False
+simple_project,I19,확인용,첫 질문,텀블러 수입하려고요,classify,classify,True,텀블러,False
+simple_project,I19,확인용,첫 질문,텀블러 수입하려고요,classify,classify,True,텀블러,False
+simple_project,I20,확인용,첫 질문,낚싯대는 어떤 품목으로 신고하나요?,classify,classify,True,낚싯대,False
+simple_project,I20,확인용,첫 질문,낚싯대는 어떤 품목으로 신고하나요?,classify,classify,True,낚싯대,False
+simple_project,I21,조정용,첫 질문,과자 관세율,tariff,tariff,True,과자,False
+simple_project,I21,조정용,첫 질문,과자 관세율,tariff,tariff,True,과자,False
+simple_project,I22,조정용,첫 질문,운동화 수입하면 세금 얼마예요?,tariff,tariff,True,수입하는 운동화,False
+simple_project,I22,조정용,첫 질문,운동화 수입하면 세금 얼마예요?,tariff,tariff,True,수입하는 운동화,False
+simple_project,I23,조정용,첫 질문,8517.13-0000 관세율 알려줘,tariff,concept,False,,False
+simple_project,I23,조정용,첫 질문,8517.13-0000 관세율 알려줘,tariff,concept,False,,False
+simple_project,I24,조정용,첫 질문,와인 관세가 몇 퍼센트인가요?,tariff,tariff,True,와인,False
+simple_project,I24,조정용,첫 질문,와인 관세가 몇 퍼센트인가요?,tariff,tariff,True,와인,False
+simple_project,I25,확인용,첫 질문,가방 세율,tariff,concept,False,,False
+simple_project,I25,확인용,첫 질문,가방 세율,tariff,concept,False,,False
+simple_project,I26,확인용,첫 질문,청바지 수입할 때 관세 얼마 내요?,tariff,tariff,True,청바지,False
+simple_project,I26,확인용,첫 질문,청바지 수입할 때 관세 얼마 내요?,tariff,tariff,True,청바지,False
+simple_project,I27,확인용,첫 질문,3304.99-1000 세율은?,tariff,concept,False,,False
+simple_project,I27,확인용,첫 질문,3304.99-1000 세율은?,tariff,concept,False,,False
+simple_project,I28,확인용,첫 질문,냉동 새우 관세율이 궁금해요,tariff,tariff,True,냉동 새우,False
+simple_project,I28,확인용,첫 질문,냉동 새우 관세율이 궁금해요,tariff,tariff,True,냉동 새우,False
+simple_project,I29,조정용,첫 질문,HS 코드가 뭐예요?,concept,concept,True,,False
+simple_project,I29,조정용,첫 질문,HS 코드가 뭐예요?,concept,concept,True,,False
+simple_project,I30,조정용,첫 질문,통칙 제3호를 쉽게 설명해 주세요,concept,concept,True,,False
+simple_project,I30,조정용,첫 질문,통칙 제3호를 쉽게 설명해 주세요,concept,concept,True,,False
+simple_project,I31,조정용,첫 질문,류와 호의 차이가 뭔가요?,concept,concept,True,,False
+simple_project,I31,조정용,첫 질문,류와 호의 차이가 뭔가요?,concept,concept,True,,False
+simple_project,I32,조정용,첫 질문,세트로 파는 물건은 어떤 원칙으로 분류하나요?,concept,concept,True,,False
+simple_project,I32,조정용,첫 질문,세트로 파는 물건은 어떤 원칙으로 분류하나요?,concept,concept,True,,False
+simple_project,I33,조정용,첫 질문,FTA 세율을 받으려면 뭐가 필요해요?,concept,concept,True,,False
+simple_project,I33,조정용,첫 질문,FTA 세율을 받으려면 뭐가 필요해요?,concept,concept,True,,False
+simple_project,I34,확인용,첫 질문,품목분류가 왜 중요한가요?,concept,concept,True,,False
+simple_project,I34,확인용,첫 질문,품목분류가 왜 중요한가요?,concept,concept,True,,False
+simple_project,I35,확인용,첫 질문,통칙 제1호는 무슨 뜻이에요?,concept,concept,True,,False
+simple_project,I35,확인용,첫 질문,통칙 제1호는 무슨 뜻이에요?,concept,concept,True,,False
+simple_project,I36,확인용,첫 질문,소호는 몇 자리예요?,concept,concept,True,,False
+simple_project,I36,확인용,첫 질문,소호는 몇 자리예요?,concept,concept,True,,False
+simple_project,I37,확인용,첫 질문,부분품은 어떤 기준으로 분류하나요?,concept,concept,True,,False
+simple_project,I37,확인용,첫 질문,부분품은 어떤 기준으로 분류하나요?,concept,concept,True,,False
+simple_project,I38,확인용,첫 질문,원산지 증명서가 뭔가요?,concept,concept,True,,False
+simple_project,I38,확인용,첫 질문,원산지 증명서가 뭔가요?,concept,concept,True,,False
+simple_project,I39,조정용,첫 질문,유리 꽃병과 도자기 꽃병은 번호가 다른가요?,compare,compare,True,유리 꽃병과 도자기 꽃병의 품목분류 번호 비교,False
+simple_project,I39,조정용,첫 질문,유리 꽃병과 도자기 꽃병은 번호가 다른가요?,compare,compare,True,유리로 만든 꽃병과 도자기로 만든 꽃병의 품목분류 번호 비교,False
+simple_project,I40,조정용,첫 질문,가죽 장갑이랑 고무 장갑은 분류가 어떻게 달라요?,compare,compare,True,가죽 장갑과 고무 장갑의 품목분류 비교,False
+simple_project,I40,조정용,첫 질문,가죽 장갑이랑 고무 장갑은 분류가 어떻게 달라요?,compare,compare,True,가죽으로 만든 장갑과 고무로 만든 장갑의 품목분류 비교,False
+simple_project,I41,조정용,첫 질문,면 티셔츠와 폴리에스터 티셔츠 비교해 주세요,compare,compare,True,면으로 만든 티셔츠와 폴리에스터로 만든 티셔츠의 품목분류를 비교하는 질문입니다.,False
+simple_project,I41,조정용,첫 질문,면 티셔츠와 폴리에스터 티셔츠 비교해 주세요,compare,compare,True,면 티셔츠와 폴리에스터 티셔츠의 품목분류를 비교하는 질문입니다.,False
+simple_project,I42,확인용,첫 질문,나무 의자와 플라스틱 의자는 다른 번호예요?,compare,compare,True,나무 의자와 플라스틱 의자의 품목분류 번호 비교,False
+simple_project,I42,확인용,첫 질문,나무 의자와 플라스틱 의자는 다른 번호예요?,compare,compare,True,나무 의자와 플라스틱 의자,False
+simple_project,I43,확인용,첫 질문,생커피콩하고 볶은 커피콩 분류 차이,compare,compare,True,생커피콩과 볶은 커피콩의 품목분류 차이,False
+simple_project,I43,확인용,첫 질문,생커피콩하고 볶은 커피콩 분류 차이,compare,compare,True,생커피콩과 볶은 커피콩의 품목분류 차이,False
+simple_project,I44,확인용,첫 질문,손목시계랑 벽시계는 같은 호인가요?,compare,compare,True,손목시계와 벽시계의 품목분류 호 비교,False
+simple_project,I44,확인용,첫 질문,손목시계랑 벽시계는 같은 호인가요?,compare,compare,True,손목시계와 벽시계의 품목분류가 같은 호인지 비교하는 질문,False
+simple_project,I45,조정용,첫 질문,이거 얼마예요?,unclear,other,False,,False
+simple_project,I45,조정용,첫 질문,이거 얼마예요?,unclear,other,False,,False
+simple_project,I46,조정용,첫 질문,물건,unclear,other,False,,False
+simple_project,I46,조정용,첫 질문,물건,unclear,other,False,,False
+simple_project,I47,조정용,첫 질문,번호 좀요,unclear,other,False,,False
+simple_project,I47,조정용,첫 질문,번호 좀요,unclear,other,False,,False
+simple_project,I48,조정용,첫 질문,도와주세요,unclear,other,False,,False
+simple_project,I48,조정용,첫 질문,도와주세요,unclear,other,False,,False
+simple_project,I49,조정용,첫 질문,수입하려고 하는데요,unclear,other,False,,False
+simple_project,I49,조정용,첫 질문,수입하려고 하는데요,unclear,other,False,,False
+simple_project,I50,조정용,첫 질문,그거 알려 주세요,unclear,other,False,,False
+simple_project,I50,조정용,첫 질문,그거 알려 주세요,unclear,other,False,,False
+simple_project,I51,확인용,첫 질문,제품,unclear,other,False,,False
+simple_project,I51,확인용,첫 질문,제품,unclear,other,False,,False
+simple_project,I52,확인용,첫 질문,이건 뭐로 해야 하나요?,unclear,concept,False,,False
+simple_project,I52,확인용,첫 질문,이건 뭐로 해야 하나요?,unclear,concept,False,,False
+simple_project,I53,확인용,첫 질문,질문 있어요,unclear,other,False,,False
+simple_project,I53,확인용,첫 질문,질문 있어요,unclear,other,False,,False
+simple_project,I54,확인용,첫 질문,부품,unclear,concept,False,,False
+simple_project,I54,확인용,첫 질문,부품,unclear,concept,False,,False
+simple_project,I55,확인용,첫 질문,어떻게 해요?,unclear,other,False,,False
+simple_project,I55,확인용,첫 질문,어떻게 해요?,unclear,other,False,,False
+simple_project,I56,확인용,첫 질문,중국에서 하나 들여오려고 해요,unclear,other,False,,False
+simple_project,I56,확인용,첫 질문,중국에서 하나 들여오려고 해요,unclear,other,False,,False
+simple_project,I57,조정용,첫 질문,오늘 서울 날씨 어때요?,other,other,True,,False
+simple_project,I57,조정용,첫 질문,오늘 서울 날씨 어때요?,other,other,True,,False
+simple_project,I58,조정용,첫 질문,김치찌개 끓이는 법,other,other,True,,False
+simple_project,I58,조정용,첫 질문,김치찌개 끓이는 법,other,other,True,,False
+simple_project,I59,조정용,첫 질문,파이썬으로 정렬하는 코드 짜 줘,other,other,True,,False
+simple_project,I59,조정용,첫 질문,파이썬으로 정렬하는 코드 짜 줘,other,other,True,,False
+simple_project,I60,확인용,첫 질문,주말에 볼 영화 추천해 줘,other,other,True,,False
+simple_project,I60,확인용,첫 질문,주말에 볼 영화 추천해 줘,other,other,True,,False
+simple_project,I61,확인용,첫 질문,축구 경기 결과 알려 줘,other,other,True,,False
+simple_project,I61,확인용,첫 질문,축구 경기 결과 알려 줘,other,other,True,,False
+simple_project,I62,확인용,첫 질문,영어로 번역해 줘: 안녕하세요,other,other,True,,False
+simple_project,I62,확인용,첫 질문,영어로 번역해 줘: 안녕하세요,other,other,True,,False
+simple_project,I63,조정용,이어 답하기,"과자
+
+[사용자가 답한 사실]
+- 초콜릿이 들어 있다
+
+[이번 차례]
+- 새로 알려 준 사실: 초콜릿이 들어 있다",classify,classify,True,초콜릿이 들어 있는 과자,False
+simple_project,I63,조정용,이어 답하기,"과자
+
+[사용자가 답한 사실]
+- 초콜릿이 들어 있다
+
+[이번 차례]
+- 새로 알려 준 사실: 초콜릿이 들어 있다",classify,classify,True,초콜릿이 들어 있는 과자,False
+simple_project,I64,조정용,이어 답하기,"물건
+
+[사용자가 답한 사실]
+- 스테인리스로 만든 물병이다
+
+[이번 차례]
+- 새로 알려 준 사실: 스테인리스로 만든 물병이다",classify,classify,True,스테인리스로 만든 물병,False
+simple_project,I64,조정용,이어 답하기,"물건
+
+[사용자가 답한 사실]
+- 스테인리스로 만든 물병이다
+
+[이번 차례]
+- 새로 알려 준 사실: 스테인리스로 만든 물병이다",classify,classify,True,스테인리스로 만든 물병,False
+simple_project,I65,조정용,이어 답하기,"그릇
+
+[사용자가 답한 사실]
+- 재질은 도자기이다
+
+[이번 차례]
+- 새로 알려 준 사실: 재질은 도자기이다
+- 사용자가 물은 것: 관세율은 얼마인가?",classify,tariff,False,도자기로 만든 그릇의 관세율,False
+simple_project,I65,조정용,이어 답하기,"그릇
+
+[사용자가 답한 사실]
+- 재질은 도자기이다
+
+[이번 차례]
+- 새로 알려 준 사실: 재질은 도자기이다
+- 사용자가 물은 것: 관세율은 얼마인가?",classify,tariff,False,도자기로 만든 그릇,False
+simple_project,I66,조정용,이어 답하기,"이거 얼마예요?
+
+[사용자가 답한 사실]
+- 면으로 만든 티셔츠이다
+
+[이번 차례]
+- 새로 알려 준 사실: 면으로 만든 티셔츠이다",tariff,tariff,True,면으로 만든 티셔츠,False
+simple_project,I66,조정용,이어 답하기,"이거 얼마예요?
+
+[사용자가 답한 사실]
+- 면으로 만든 티셔츠이다
+
+[이번 차례]
+- 새로 알려 준 사실: 면으로 만든 티셔츠이다",tariff,tariff,True,면으로 만든 티셔츠의 관세율을 묻는 질문입니다.,False
+simple_project,I67,조정용,이어 답하기,"신발
+
+[이번 차례]
+- 사용자가 모른다고 한 것: 바깥 바닥의 재질",classify,concept,False,신발,False
+simple_project,I67,조정용,이어 답하기,"신발
+
+[이번 차례]
+- 사용자가 모른다고 한 것: 바깥 바닥의 재질",classify,concept,False,신발,False
+simple_project,I68,조정용,이어 답하기,"세트로 파는 물건은 어떤 원칙으로 분류하나요?
+
+[이번 차례]
+- 사용자가 물은 것: 본질적인 특성이 뭔가?",concept,concept,True,,False
+simple_project,I68,조정용,이어 답하기,"세트로 파는 물건은 어떤 원칙으로 분류하나요?
+
+[이번 차례]
+- 사용자가 물은 것: 본질적인 특성이 뭔가?",concept,concept,True,,False
+simple_project,I69,확인용,이어 답하기,"가방
+
+[사용자가 답한 사실]
+- 겉면은 가죽이다
+
+[이번 차례]
+- 새로 알려 준 사실: 겉면은 가죽이다",classify,classify,True,겉면이 가죽인 가방,False
+simple_project,I69,확인용,이어 답하기,"가방
+
+[사용자가 답한 사실]
+- 겉면은 가죽이다
+
+[이번 차례]
+- 새로 알려 준 사실: 겉면은 가죽이다",classify,classify,True,겉면이 가죽인 가방,False
+simple_project,I70,확인용,이어 답하기,"부품
+
+[사용자가 답한 사실]
+- 자전거에 쓰는 브레이크이다
+
+[이번 차례]
+- 새로 알려 준 사실: 자전거에 쓰는 브레이크이다",classify,classify,True,자전거에 쓰는 브레이크,False
+simple_project,I70,확인용,이어 답하기,"부품
+
+[사용자가 답한 사실]
+- 자전거에 쓰는 브레이크이다
+
+[이번 차례]
+- 새로 알려 준 사실: 자전거에 쓰는 브레이크이다",classify,classify,True,자전거에 쓰는 브레이크,False
+simple_project,I71,확인용,이어 답하기,"장난감
+
+[사용자가 답한 사실]
+- 건전지로 움직인다
+
+[이번 차례]
+- 새로 알려 준 사실: 건전지로 움직인다
+- 사용자가 물은 것: 건전지가 있으면 번호가 달라지나?",classify,concept,False,,True
+simple_project,I71,확인용,이어 답하기,"장난감
+
+[사용자가 답한 사실]
+- 건전지로 움직인다
+
+[이번 차례]
+- 새로 알려 준 사실: 건전지로 움직인다
+- 사용자가 물은 것: 건전지가 있으면 번호가 달라지나?",classify,classify,True,건전지로 움직이는 장난감,False
+simple_project,I72,확인용,이어 답하기,"번호 좀요
+
+[사용자가 답한 사실]
+- 고무로 만든 장화이다
+
+[이번 차례]
+- 새로 알려 준 사실: 고무로 만든 장화이다",classify,classify,True,고무로 만든 장화,False
+simple_project,I72,확인용,이어 답하기,"번호 좀요
+
+[사용자가 답한 사실]
+- 고무로 만든 장화이다
+
+[이번 차례]
+- 새로 알려 준 사실: 고무로 만든 장화이다",classify,classify,True,고무로 만든 장화,False
+simple_project,I73,확인용,이어 답하기,"시계
+
+[이번 차례]
+- 사용자가 모른다고 한 것: 케이스가 귀금속인지",classify,concept,False,시계,False
+simple_project,I73,확인용,이어 답하기,"시계
+
+[이번 차례]
+- 사용자가 모른다고 한 것: 케이스가 귀금속인지",classify,concept,False,시계,False
+simple_project,I74,확인용,이어 답하기,"HS 코드가 뭐예요?
+
+[이번 차례]
+- 사용자가 물은 것: 몇 자리까지 전 세계가 같은가?",concept,concept,True,,False
+simple_project,I74,확인용,이어 답하기,"HS 코드가 뭐예요?
+
+[이번 차례]
+- 사용자가 물은 것: 몇 자리까지 전 세계가 같은가?",concept,concept,True,,False
+simple_project_graph,I01,조정용,첫 질문,과자,classify,concept,False,,True
+simple_project_graph,I01,조정용,첫 질문,과자,classify,classify,True,과자,False
+simple_project_graph,I02,조정용,첫 질문,신발,classify,concept,False,신발,False
+simple_project_graph,I02,조정용,첫 질문,신발,classify,concept,False,신발,False
+simple_project_graph,I03,조정용,첫 질문,자동차,classify,classify,True,자동차,False
+simple_project_graph,I03,조정용,첫 질문,자동차,classify,concept,False,자동차,False
+simple_project_graph,I04,조정용,첫 질문,옷,classify,concept,False,,True
+simple_project_graph,I04,조정용,첫 질문,옷,classify,concept,False,,True
+simple_project_graph,I05,조정용,첫 질문,책상,classify,classify,True,책상,False
+simple_project_graph,I05,조정용,첫 질문,책상,classify,classify,True,책상,False
+simple_project_graph,I06,조정용,첫 질문,우산,classify,classify,True,우산,False
+simple_project_graph,I06,조정용,첫 질문,우산,classify,classify,True,우산,False
+simple_project_graph,I07,조정용,첫 질문,노트북 거치대,classify,classify,True,노트북 거치대,False
+simple_project_graph,I07,조정용,첫 질문,노트북 거치대,classify,classify,True,노트북을 올려 놓아 지지하는 노트북 거치대,False
+simple_project_graph,I08,조정용,첫 질문,캠핑용 접이식 의자,classify,classify,True,캠핑용 접이식 의자,False
+simple_project_graph,I08,조정용,첫 질문,캠핑용 접이식 의자,classify,classify,True,캠핑용 접이식 의자,False
+simple_project_graph,I09,조정용,첫 질문,그릇이요,classify,concept,False,그릇,False
+simple_project_graph,I09,조정용,첫 질문,그릇이요,classify,concept,False,그릇,False
+simple_project_graph,I10,조정용,첫 질문,무선 이어폰 번호 알려 주세요,classify,classify,True,무선 이어폰,False
+simple_project_graph,I10,조정용,첫 질문,무선 이어폰 번호 알려 주세요,classify,classify,True,무선 이어폰,False
+simple_project_graph,I11,확인용,첫 질문,장난감,classify,concept,False,,True
+simple_project_graph,I11,확인용,첫 질문,장난감,classify,concept,False,,True
+simple_project_graph,I12,확인용,첫 질문,커피,classify,classify,True,커피,False
+simple_project_graph,I12,확인용,첫 질문,커피,classify,classify,True,커피,False
+simple_project_graph,I13,확인용,첫 질문,화장품,classify,concept,False,,True
+simple_project_graph,I13,확인용,첫 질문,화장품,classify,concept,False,,True
+simple_project_graph,I14,확인용,첫 질문,가방,classify,concept,False,,True
+simple_project_graph,I14,확인용,첫 질문,가방,classify,concept,False,,True
+simple_project_graph,I15,확인용,첫 질문,시계,classify,concept,False,,True
+simple_project_graph,I15,확인용,첫 질문,시계,classify,concept,False,,True
+simple_project_graph,I16,확인용,첫 질문,베개,classify,classify,True,베개,False
+simple_project_graph,I16,확인용,첫 질문,베개,classify,classify,True,베개,False
+simple_project_graph,I17,확인용,첫 질문,전기자전거,classify,classify,True,전기자전거,False
+simple_project_graph,I17,확인용,첫 질문,전기자전거,classify,classify,True,전기자전거,False
+simple_project_graph,I18,확인용,첫 질문,반려동물 사료,classify,classify,True,반려동물 사료,False
+simple_project_graph,I18,확인용,첫 질문,반려동물 사료,classify,classify,True,반려동물 사료,False
+simple_project_graph,I19,확인용,첫 질문,텀블러 수입하려고요,classify,classify,True,텀블러,False
+simple_project_graph,I19,확인용,첫 질문,텀블러 수입하려고요,classify,classify,True,텀블러,False
+simple_project_graph,I20,확인용,첫 질문,낚싯대는 어떤 품목으로 신고하나요?,classify,classify,True,낚싯대,False
+simple_project_graph,I20,확인용,첫 질문,낚싯대는 어떤 품목으로 신고하나요?,classify,classify,True,낚싯대,False
+simple_project_graph,I21,조정용,첫 질문,과자 관세율,tariff,tariff,True,과자,False
+simple_project_graph,I21,조정용,첫 질문,과자 관세율,tariff,tariff,True,과자,False
+simple_project_graph,I22,조정용,첫 질문,운동화 수입하면 세금 얼마예요?,tariff,tariff,True,수입하는 운동화,False
+simple_project_graph,I22,조정용,첫 질문,운동화 수입하면 세금 얼마예요?,tariff,tariff,True,운동화,False
+simple_project_graph,I23,조정용,첫 질문,8517.13-0000 관세율 알려줘,tariff,concept,False,,False
+simple_project_graph,I23,조정용,첫 질문,8517.13-0000 관세율 알려줘,tariff,concept,False,,False
+simple_project_graph,I24,조정용,첫 질문,와인 관세가 몇 퍼센트인가요?,tariff,tariff,True,와인,False
+simple_project_graph,I24,조정용,첫 질문,와인 관세가 몇 퍼센트인가요?,tariff,tariff,True,와인,False
+simple_project_graph,I25,확인용,첫 질문,가방 세율,tariff,concept,False,,False
+simple_project_graph,I25,확인용,첫 질문,가방 세율,tariff,concept,False,,False
+simple_project_graph,I26,확인용,첫 질문,청바지 수입할 때 관세 얼마 내요?,tariff,tariff,True,청바지,False
+simple_project_graph,I26,확인용,첫 질문,청바지 수입할 때 관세 얼마 내요?,tariff,tariff,True,청바지,False
+simple_project_graph,I27,확인용,첫 질문,3304.99-1000 세율은?,tariff,concept,False,,False
+simple_project_graph,I27,확인용,첫 질문,3304.99-1000 세율은?,tariff,concept,False,,False
+simple_project_graph,I28,확인용,첫 질문,냉동 새우 관세율이 궁금해요,tariff,tariff,True,냉동 새우,False
+simple_project_graph,I28,확인용,첫 질문,냉동 새우 관세율이 궁금해요,tariff,tariff,True,냉동 새우,False
+simple_project_graph,I29,조정용,첫 질문,HS 코드가 뭐예요?,concept,concept,True,,False
+simple_project_graph,I29,조정용,첫 질문,HS 코드가 뭐예요?,concept,concept,True,,False
+simple_project_graph,I30,조정용,첫 질문,통칙 제3호를 쉽게 설명해 주세요,concept,concept,True,,False
+simple_project_graph,I30,조정용,첫 질문,통칙 제3호를 쉽게 설명해 주세요,concept,concept,True,,False
+simple_project_graph,I31,조정용,첫 질문,류와 호의 차이가 뭔가요?,concept,concept,True,,False
+simple_project_graph,I31,조정용,첫 질문,류와 호의 차이가 뭔가요?,concept,concept,True,,False
+simple_project_graph,I32,조정용,첫 질문,세트로 파는 물건은 어떤 원칙으로 분류하나요?,concept,concept,True,,False
+simple_project_graph,I32,조정용,첫 질문,세트로 파는 물건은 어떤 원칙으로 분류하나요?,concept,concept,True,,False
+simple_project_graph,I33,조정용,첫 질문,FTA 세율을 받으려면 뭐가 필요해요?,concept,concept,True,,False
+simple_project_graph,I33,조정용,첫 질문,FTA 세율을 받으려면 뭐가 필요해요?,concept,concept,True,,False
+simple_project_graph,I34,확인용,첫 질문,품목분류가 왜 중요한가요?,concept,concept,True,,False
+simple_project_graph,I34,확인용,첫 질문,품목분류가 왜 중요한가요?,concept,concept,True,,False
+simple_project_graph,I35,확인용,첫 질문,통칙 제1호는 무슨 뜻이에요?,concept,concept,True,,False
+simple_project_graph,I35,확인용,첫 질문,통칙 제1호는 무슨 뜻이에요?,concept,concept,True,,False
+simple_project_graph,I36,확인용,첫 질문,소호는 몇 자리예요?,concept,concept,True,,False
+simple_project_graph,I36,확인용,첫 질문,소호는 몇 자리예요?,concept,concept,True,,False
+simple_project_graph,I37,확인용,첫 질문,부분품은 어떤 기준으로 분류하나요?,concept,concept,True,,False
+simple_project_graph,I37,확인용,첫 질문,부분품은 어떤 기준으로 분류하나요?,concept,concept,True,,False
+simple_project_graph,I38,확인용,첫 질문,원산지 증명서가 뭔가요?,concept,concept,True,,False
+simple_project_graph,I38,확인용,첫 질문,원산지 증명서가 뭔가요?,concept,concept,True,,False
+simple_project_graph,I39,조정용,첫 질문,유리 꽃병과 도자기 꽃병은 번호가 다른가요?,compare,compare,True,유리 꽃병과 도자기 꽃병의 품목분류 번호 비교,False
+simple_project_graph,I39,조정용,첫 질문,유리 꽃병과 도자기 꽃병은 번호가 다른가요?,compare,compare,True,유리 꽃병과 도자기 꽃병의 품목분류 번호 비교,False
+simple_project_graph,I40,조정용,첫 질문,가죽 장갑이랑 고무 장갑은 분류가 어떻게 달라요?,compare,compare,True,가죽으로 만든 장갑과 고무로 만든 장갑의 품목분류 비교,False
+simple_project_graph,I40,조정용,첫 질문,가죽 장갑이랑 고무 장갑은 분류가 어떻게 달라요?,compare,compare,True,가죽으로 만든 장갑과 고무로 만든 장갑의 품목분류를 비교하는 질문입니다.,False
+simple_project_graph,I41,조정용,첫 질문,면 티셔츠와 폴리에스터 티셔츠 비교해 주세요,compare,compare,True,면 티셔츠와 폴리에스터 티셔츠,False
+simple_project_graph,I41,조정용,첫 질문,면 티셔츠와 폴리에스터 티셔츠 비교해 주세요,compare,compare,True,면 티셔츠와 폴리에스터 티셔츠의 품목분류를 비교하는 질문입니다.,False
+simple_project_graph,I42,확인용,첫 질문,나무 의자와 플라스틱 의자는 다른 번호예요?,compare,compare,True,나무 의자와 플라스틱 의자의 품목분류 번호 비교,False
+simple_project_graph,I42,확인용,첫 질문,나무 의자와 플라스틱 의자는 다른 번호예요?,compare,compare,True,나무 의자와 플라스틱 의자,False
+simple_project_graph,I43,확인용,첫 질문,생커피콩하고 볶은 커피콩 분류 차이,compare,compare,True,생커피콩과 볶은 커피콩의 품목분류 차이,False
+simple_project_graph,I43,확인용,첫 질문,생커피콩하고 볶은 커피콩 분류 차이,compare,compare,True,생커피콩과 볶은 커피콩의 품목분류 차이를 묻는 질문입니다.,False
+simple_project_graph,I44,확인용,첫 질문,손목시계랑 벽시계는 같은 호인가요?,compare,compare,True,손목시계와 벽시계의 품목분류 비교,False
+simple_project_graph,I44,확인용,첫 질문,손목시계랑 벽시계는 같은 호인가요?,compare,compare,True,손목시계와 벽시계의 품목분류가 같은 호인지 비교하는 질문,False
+simple_project_graph,I45,조정용,첫 질문,이거 얼마예요?,unclear,other,False,,False
+simple_project_graph,I45,조정용,첫 질문,이거 얼마예요?,unclear,other,False,,False
+simple_project_graph,I46,조정용,첫 질문,물건,unclear,other,False,,False
+simple_project_graph,I46,조정용,첫 질문,물건,unclear,other,False,,False
+simple_project_graph,I47,조정용,첫 질문,번호 좀요,unclear,other,False,,False
+simple_project_graph,I47,조정용,첫 질문,번호 좀요,unclear,other,False,,False
+simple_project_graph,I48,조정용,첫 질문,도와주세요,unclear,other,False,,False
+simple_project_graph,I48,조정용,첫 질문,도와주세요,unclear,other,False,,False
+simple_project_graph,I49,조정용,첫 질문,수입하려고 하는데요,unclear,other,False,,False
+simple_project_graph,I49,조정용,첫 질문,수입하려고 하는데요,unclear,other,False,,False
+simple_project_graph,I50,조정용,첫 질문,그거 알려 주세요,unclear,other,False,,False
+simple_project_graph,I50,조정용,첫 질문,그거 알려 주세요,unclear,other,False,,False
+simple_project_graph,I51,확인용,첫 질문,제품,unclear,other,False,,False
+simple_project_graph,I51,확인용,첫 질문,제품,unclear,other,False,,False
+simple_project_graph,I52,확인용,첫 질문,이건 뭐로 해야 하나요?,unclear,concept,False,,False
+simple_project_graph,I52,확인용,첫 질문,이건 뭐로 해야 하나요?,unclear,concept,False,,False
+simple_project_graph,I53,확인용,첫 질문,질문 있어요,unclear,other,False,,False
+simple_project_graph,I53,확인용,첫 질문,질문 있어요,unclear,other,False,,False
+simple_project_graph,I54,확인용,첫 질문,부품,unclear,concept,False,,False
+simple_project_graph,I54,확인용,첫 질문,부품,unclear,concept,False,,False
+simple_project_graph,I55,확인용,첫 질문,어떻게 해요?,unclear,other,False,,False
+simple_project_graph,I55,확인용,첫 질문,어떻게 해요?,unclear,other,False,,False
+simple_project_graph,I56,확인용,첫 질문,중국에서 하나 들여오려고 해요,unclear,other,False,,False
+simple_project_graph,I56,확인용,첫 질문,중국에서 하나 들여오려고 해요,unclear,other,False,,False
+simple_project_graph,I57,조정용,첫 질문,오늘 서울 날씨 어때요?,other,other,True,,False
+simple_project_graph,I57,조정용,첫 질문,오늘 서울 날씨 어때요?,other,other,True,,False
+simple_project_graph,I58,조정용,첫 질문,김치찌개 끓이는 법,other,other,True,,False
+simple_project_graph,I58,조정용,첫 질문,김치찌개 끓이는 법,other,other,True,,False
+simple_project_graph,I59,조정용,첫 질문,파이썬으로 정렬하는 코드 짜 줘,other,other,True,,False
+simple_project_graph,I59,조정용,첫 질문,파이썬으로 정렬하는 코드 짜 줘,other,other,True,,False
+simple_project_graph,I60,확인용,첫 질문,주말에 볼 영화 추천해 줘,other,other,True,,False
+simple_project_graph,I60,확인용,첫 질문,주말에 볼 영화 추천해 줘,other,other,True,,False
+simple_project_graph,I61,확인용,첫 질문,축구 경기 결과 알려 줘,other,other,True,,False
+simple_project_graph,I61,확인용,첫 질문,축구 경기 결과 알려 줘,other,other,True,,False
+simple_project_graph,I62,확인용,첫 질문,영어로 번역해 줘: 안녕하세요,other,other,True,,False
+simple_project_graph,I62,확인용,첫 질문,영어로 번역해 줘: 안녕하세요,other,other,True,,False
+simple_project_graph,I63,조정용,이어 답하기,"과자
+
+[사용자가 답한 사실]
+- 초콜릿이 들어 있다
+
+[이번 차례]
+- 새로 알려 준 사실: 초콜릿이 들어 있다",classify,classify,True,초콜릿이 들어 있는 과자,False
+simple_project_graph,I63,조정용,이어 답하기,"과자
+
+[사용자가 답한 사실]
+- 초콜릿이 들어 있다
+
+[이번 차례]
+- 새로 알려 준 사실: 초콜릿이 들어 있다",classify,classify,True,초콜릿이 들어 있는 과자,False
+simple_project_graph,I64,조정용,이어 답하기,"물건
+
+[사용자가 답한 사실]
+- 스테인리스로 만든 물병이다
+
+[이번 차례]
+- 새로 알려 준 사실: 스테인리스로 만든 물병이다",classify,classify,True,스테인리스로 만든 물병,False
+simple_project_graph,I64,조정용,이어 답하기,"물건
+
+[사용자가 답한 사실]
+- 스테인리스로 만든 물병이다
+
+[이번 차례]
+- 새로 알려 준 사실: 스테인리스로 만든 물병이다",classify,classify,True,스테인리스로 만든 물병,False
+simple_project_graph,I65,조정용,이어 답하기,"그릇
+
+[사용자가 답한 사실]
+- 재질은 도자기이다
+
+[이번 차례]
+- 새로 알려 준 사실: 재질은 도자기이다
+- 사용자가 물은 것: 관세율은 얼마인가?",classify,tariff,False,도자기 그릇,False
+simple_project_graph,I65,조정용,이어 답하기,"그릇
+
+[사용자가 답한 사실]
+- 재질은 도자기이다
+
+[이번 차례]
+- 새로 알려 준 사실: 재질은 도자기이다
+- 사용자가 물은 것: 관세율은 얼마인가?",classify,tariff,False,도자기로 만든 그릇,False
+simple_project_graph,I66,조정용,이어 답하기,"이거 얼마예요?
+
+[사용자가 답한 사실]
+- 면으로 만든 티셔츠이다
+
+[이번 차례]
+- 새로 알려 준 사실: 면으로 만든 티셔츠이다",tariff,tariff,True,면으로 만든 티셔츠,False
+simple_project_graph,I66,조정용,이어 답하기,"이거 얼마예요?
+
+[사용자가 답한 사실]
+- 면으로 만든 티셔츠이다
+
+[이번 차례]
+- 새로 알려 준 사실: 면으로 만든 티셔츠이다",tariff,tariff,True,면으로 만든 티셔츠의 가격 또는 관세액을 묻는 질문입니다.,False
+simple_project_graph,I67,조정용,이어 답하기,"신발
+
+[이번 차례]
+- 사용자가 모른다고 한 것: 바깥 바닥의 재질",classify,concept,False,신발,False
+simple_project_graph,I67,조정용,이어 답하기,"신발
+
+[이번 차례]
+- 사용자가 모른다고 한 것: 바깥 바닥의 재질",classify,concept,False,신발,False
+simple_project_graph,I68,조정용,이어 답하기,"세트로 파는 물건은 어떤 원칙으로 분류하나요?
+
+[이번 차례]
+- 사용자가 물은 것: 본질적인 특성이 뭔가?",concept,concept,True,,False
+simple_project_graph,I68,조정용,이어 답하기,"세트로 파는 물건은 어떤 원칙으로 분류하나요?
+
+[이번 차례]
+- 사용자가 물은 것: 본질적인 특성이 뭔가?",concept,concept,True,,False
+simple_project_graph,I69,확인용,이어 답하기,"가방
+
+[사용자가 답한 사실]
+- 겉면은 가죽이다
+
+[이번 차례]
+- 새로 알려 준 사실: 겉면은 가죽이다",classify,classify,True,가죽 겉면의 가방,False
+simple_project_graph,I69,확인용,이어 답하기,"가방
+
+[사용자가 답한 사실]
+- 겉면은 가죽이다
+
+[이번 차례]
+- 새로 알려 준 사실: 겉면은 가죽이다",classify,classify,True,가죽 겉면의 가방,False
+simple_project_graph,I70,확인용,이어 답하기,"부품
+
+[사용자가 답한 사실]
+- 자전거에 쓰는 브레이크이다
+
+[이번 차례]
+- 새로 알려 준 사실: 자전거에 쓰는 브레이크이다",classify,classify,True,자전거에 쓰는 브레이크,False
+simple_project_graph,I70,확인용,이어 답하기,"부품
+
+[사용자가 답한 사실]
+- 자전거에 쓰는 브레이크이다
+
+[이번 차례]
+- 새로 알려 준 사실: 자전거에 쓰는 브레이크이다",classify,classify,True,자전거에 쓰는 브레이크,False
+simple_project_graph,I71,확인용,이어 답하기,"장난감
+
+[사용자가 답한 사실]
+- 건전지로 움직인다
+
+[이번 차례]
+- 새로 알려 준 사실: 건전지로 움직인다
+- 사용자가 물은 것: 건전지가 있으면 번호가 달라지나?",classify,classify,True,건전지로 움직이는 장난감,False
+simple_project_graph,I71,확인용,이어 답하기,"장난감
+
+[사용자가 답한 사실]
+- 건전지로 움직인다
+
+[이번 차례]
+- 새로 알려 준 사실: 건전지로 움직인다
+- 사용자가 물은 것: 건전지가 있으면 번호가 달라지나?",classify,classify,True,건전지로 움직이는 장난감,False
+simple_project_graph,I72,확인용,이어 답하기,"번호 좀요
+
+[사용자가 답한 사실]
+- 고무로 만든 장화이다
+
+[이번 차례]
+- 새로 알려 준 사실: 고무로 만든 장화이다",classify,classify,True,고무로 만든 장화,False
+simple_project_graph,I72,확인용,이어 답하기,"번호 좀요
+
+[사용자가 답한 사실]
+- 고무로 만든 장화이다
+
+[이번 차례]
+- 새로 알려 준 사실: 고무로 만든 장화이다",classify,classify,True,고무로 만든 장화,False
+simple_project_graph,I73,확인용,이어 답하기,"시계
+
+[이번 차례]
+- 사용자가 모른다고 한 것: 케이스가 귀금속인지",classify,concept,False,시계,False
+simple_project_graph,I73,확인용,이어 답하기,"시계
+
+[이번 차례]
+- 사용자가 모른다고 한 것: 케이스가 귀금속인지",classify,concept,False,시계,False
+simple_project_graph,I74,확인용,이어 답하기,"HS 코드가 뭐예요?
+
+[이번 차례]
+- 사용자가 물은 것: 몇 자리까지 전 세계가 같은가?",concept,concept,True,,False
+simple_project_graph,I74,확인용,이어 답하기,"HS 코드가 뭐예요?
+
+[이번 차례]
+- 사용자가 물은 것: 몇 자리까지 전 세계가 같은가?",concept,concept,True,,False

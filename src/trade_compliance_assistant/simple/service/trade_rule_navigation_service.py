@@ -211,9 +211,10 @@ def split_said(client: OpenAI, said: str, facts: list[str] | None = None, unknow
         return {key: items[:SAID_ITEMS] for key, items in parts.items()}
     clean = lambda items: list(dict.fromkeys(" ".join(item.split())[:SAID_CHARS] for item in items if item and item.strip()))[:SAID_ITEMS]
     stated: list[str] = clean(found.facts)
+    given: set[str] = {squash(line[1:].partition(") ")[0]) for line in said.splitlines() if line.startswith("(")}                # 상담원이 물은 것은 사용자의 질문이 아님
     judged: list[str] = [text for text in stated if asks_legal_judgment(text)]                                              # 번호·해당 여부는 물품 사실이 아니라 물은 것으로 옮김
     return {"facts": [text for text in stated if text not in judged],
-            "questions": clean([*found.questions, *(f"{text.rstrip('.')} — 맞는지?" for text in judged)]), "unknowns": clean(found.unknowns),
+            "questions": clean([*(text for text in found.questions if squash(text) not in given), *(f"{text.rstrip('.')} — 맞는지?" for text in judged)]), "unknowns": clean(found.unknowns),
             "replaces": [text for text in facts or [] if squash(text) in {squash(row) for row in found.replaces}],
             "resolves": [text for text in unknowns or [] if squash(text) in {squash(row) for row in found.resolves}]}
 

@@ -142,6 +142,14 @@ RETURN d.decision_id AS classification_decision_id, i.cd_role_cd AS code_role_co
        i.hs6_cd AS hs6_code, i.current_match_cd AS current_match_code
 ORDER BY classification_decision_id, i.item_no
 
+// name: select_item_names
+// 질문 속 말이 들어 있는 품목분류명 (의도가 불분명한 질문에서 물품 이름인지 볼 때만 사용). 짧은 이름부터
+MATCH (c:TCA_HS_CODE)
+WHERE c.source_artifact_id IN $artifact_ids AND any(word IN $words WHERE c.nm_ko CONTAINS word)
+RETURN DISTINCT c.nm_ko AS name, size(c.nm_ko) AS name_length
+ORDER BY name_length, name
+LIMIT 8
+
 // name: select_hs_headings
 // 기준일에 유효한 한국 HSK 판본의 HS 6자리 품명과 4자리 호 품명
 MATCH (e:TCA_HS_EDITION {scheme_cd: 'KOREAN_HSK'})

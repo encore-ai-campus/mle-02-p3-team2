@@ -37,6 +37,8 @@ from ..service.trade_rule_navigation_service import rule_navigation_enabled, tid
 from ..model.trade_result_model import ScreenResult, TradeResult                                                            # Controller 결과와 화면 저장 결과 자료형
 from ..config import DATA_SOURCE_NOTICE, DATA_SOURCE_TITLE, RULE_MAX_FACTS, RULE_MAX_FOLLOWUPS                              # 화면에 표시할 데이터 출처·이용 조건
 from .golden_example_view import golden_groups, render_golden_hint, render_golden_source                                    # 예시 질문: 단계별 골든셋 초안 20건 (docs/05_평가/골든셋/ATaR_단계별_초안)
+from ..service.trade_candidate_tree_service import path_names
+from ..service.question_intent_service import is_unclear                                                    # 되묻는 답인지
 from .question_kind_view import render_auto_answers                                                                         # 연속형 대화 자동 답 (docs/SCREEN_QUESTION_KINDS.json)
 
 PROGRESS_TITLE = "답변을 준비하는 중이에요"                                                                                            # 진행 단계 칸 제목 (경과 시간이 뒤에 붙음)
@@ -231,7 +233,7 @@ def markdown_text(text: str) -> str:
 # ==============================================================
 def select_answer_llm() -> None:
     llm: str = st.sidebar.radio("답변 LLM", list(LLM_LABELS), format_func=LLM_LABELS.get, key="answer_llm", horizontal=True,
-                                help="속도를 비교할 때 바꿔요. 임베딩과 안전 검사는 항상 OpenAI API 예요. 다음 질문부터 적용돼요.")
+                                help="속도를 비교할 때 바꿔요. 안전 검사도 고른 LLM 으로 해요. 임베딩은 항상 OpenAI API 예요. 다음 질문부터 적용돼요.")
     answer_llm.set(llm)
 
 
@@ -434,6 +436,10 @@ def render_result(result: ScreenResult) -> None:
     if status == "ANSWERED" and (result.get("analysis") or {}).get("procedure"):                                            # 물품 없는 FTA·관세 절차 질문
         render_procedure(result)
         return                                                                                                              # 후보·세율·근거가 없으므로 안내만 보임
+    if status == "ANSWERED" and is_unclear(result.get("analysis")):                                                          # 무엇을 찾는지 몰라 되묻는 답
+        st.info(result["answer"], title="먼저 알려 주세요")
+        st.caption(run_caption(result))
+        return
     reason = result.get("blocked_reason") or result.get("withheld_reason")                                                  # 차단 사유가 없으면 보류 사유를 화면 설명에 사용
     label = STATUS_LABELS[status] + (f" · 사유: {REASON_LABELS.get(reason, reason)}" if reason else "")                       # 등록된 사유는 한글화하고 새 사유 코드는 그대로
 
@@ -442,7 +448,8 @@ def render_result(result: ScreenResult) -> None:
         {"SEARCH_ONLY": st.info, "WITHHELD": st.warning, "BLOCKED": st.error}[status](label)
     for line in (result.get("choices") or {}).get("turn_changes") or []:                                                    # 이번 답이 앞 답과 달라 앞 답을 지웠으면 그 사실을 먼저 알림
         st.warning(line)                                                                                                    # 앞 답을 말없이 무시하지 않게 (2026-12-22 사용자 시험)
-    if status != "BLOCKED" and reason != "out_of_scope":
+    picked: bool = status == "ANSWERED" and bool(reviewed_rows(result))                                      # 사용자가 번호를 고른 차례: 카드 하나로 보임
+    if status != "BLOCKED" and reason != "out_of_scope" and not picked:
         render_progress(result)                                                                                             # 물품마다 지금 단계
 
     remainder: str = ""                                                                                                     # 자세히 보기에 넣을 답변 나머지
@@ -456,6 +463,8 @@ def render_result(result: ScreenResult) -> None:
 
         if withheld_rule:                                                                                                   # 보류면 결론 자리에 좁혀진 후보·사전심사, 걸린 점은 주의사항 칸
             render_withheld_help(result)
+        elif picked:
+            render_selected_card(result)
         elif conclusion and not conclusion.lstrip().startswith(("#", "|", "-")):                                            # 일반 문장인 첫 단락만 강조 카드로
             st.info(conclusion + (f"\n\n{line}" if (line := conclusion_rate_line(result)) else ""), title="핵심 결론")          # 관세율 조회 결과가 있으면 후보 세율 한 줄(DB 값)
         else:
@@ -468,8 +477,10 @@ def render_result(result: ScreenResult) -> None:
         return
     if documents:                                                                                                           # 모름이 있으면 결론 바로 아래에 확인할 자료 (모델이 빠뜨려도 코드가 채움)
         render_documents([shown_text(result, line) for line in documents])
-    render_final_card(result)                                                                                               # 최종 제안 또는 보류 (상태가 정함)
-    render_candidate_summary(result)                                                                                        # 단계 후보와 근거
+
+    if not picked:
+        render_final_card(result)                                                                                               # 최종 제안 또는 보류 (상태가 정함)
+        render_candidate_summary(result)                                                                                        # 단계 후보와 근거
 
     if case_of(result):
         render_choice_form(result)                                                                                          # 물품 사실 질문
@@ -481,6 +492,8 @@ def render_result(result: ScreenResult) -> None:
         if remainder.strip():                                                                                               # 답변의 나머지 본문
             st.subheader("답변 전문")
             st.markdown(remainder)
+        if picked:                                                                                             # 후보 표·근거 줄은 고른 뒤에는 여기서만
+            render_candidate_summary(result)
         render_rule_path(result)                                                                                            # 규정 단계 경로·근거 등급·주 원문(접힘)
 
         for notice in result.get("notices", []):                                                                            # 데이터 기준일·이용 조건·근거 등급 안내
@@ -568,7 +581,7 @@ STATUS_TEXTS = {"ASKING": "확인할 사실이 있어요", "HELD": "판단 보�
 
 
 def status_text(item: ItemState) -> str:                                                                  # 고른 번호의 검토에서 남은 후보는 '판단 보류'와 구분
-    return "후보 (확인 필요)" if item.get("hold_reason") == "REVIEW_NEEDED" else STATUS_TEXTS[item["status"]]
+    return "내가 고른 번호" if item.get("hold_reason") == "REVIEW_NEEDED" else STATUS_TEXTS[item["status"]]
 
 
 def progress_line(item: ItemState) -> str:
@@ -1115,6 +1128,64 @@ def hold_lines(item: ItemState) -> list[str]:
         papers: list[str] = list(dict.fromkeys(name for text in left for name in default_documents(text)))
         lines += ["확인할 사실\n" + "\n".join(f"- {step_text(text)}" for text in left), f"살펴볼 자료: {', '.join(papers)}"]
     return [*lines, "다음 단계: 확인한 사실을 알려 주세요. 필요하면 품목분류 사전심사(선택)를 신청할 수 있어요."]
+
+
+# ==============================================================
+# 번호를 고른 뒤의 카드: 고른 번호 → 알려 준 정보 → 그 번호의 설명 → 살펴본 내용 → 확인 부탁
+#   판정 이름('확인 필요')은 쓰지 않고, 정보와 어긋날 때만 경고 색으로 알림. 정보는 사용자가 말한 것만 옮김
+# ==============================================================
+def reviewed_rows(result: ScreenResult) -> list[dict]:
+    return ((case_of(result) or {}).get("tree") or {}).get("review") or []
+
+
+def told_lines(result: ScreenResult) -> list[str]:
+    return list(tidy_choices(result.get("choices"))["facts"])
+
+
+def selected_names(result: ScreenResult, row: dict) -> tuple[str, list[str]]:
+    case: ClassificationCase = case_of(result)
+    item: str = next(item["name"] for item in case["items"] if item["item_id"] == row["item_id"])
+    return item, path_names(case["tree"], row["item_id"], row["code"]) or ["품명 없음"]
+
+
+def declaration_text(result: ScreenResult, row: dict) -> str:
+    item, names = selected_names(result, row)
+    facts: list[str] = told_lines(result)
+    return "\n".join([f"품명: {item}", "물품 설명:", *([f"- {fact}" for fact in facts] or ["- (아직 알려 준 정보 없음)"]),
+                      f"고른 번호: {masked_code(row['code'])} {names[-1]}",
+                      *([f"더 확인할 것: {row['reason']}"] if row["verdict"] != "맞음" and row["reason"] else [])])
+
+
+def render_selected_card(result: ScreenResult) -> None:
+    facts: list[str] = told_lines(result)
+
+    for index, row in enumerate(reviewed_rows(result)):
+        item, names = selected_names(result, row)
+        rates: list = korean_rates(result, row["code"][:6])
+
+        with st.container(border=True, key=f"selected_card_{index}_{detail_key(result)}"):
+            st.markdown(f"**{markdown_text(item)} · 고르신 번호**")
+            st.markdown(f"### {masked_code(row['code'])} {markdown_text(names[-1])}")
+            st.markdown("**알려 주신 정보**\n" + ("\n".join(f"- {markdown_text(fact)}" for fact in facts)
+                                             or "- 물품 이름 말고는 아직 없어요."))
+            st.markdown("**이 번호가 가리키는 물품**\n" + "\n".join(f"{'    ' * depth}- {markdown_text(name)}" for depth, name in enumerate(names)))
+
+            if row["verdict"] == "불일치":
+                text: str = f"**알려 주신 정보와 다른 점이 있어요**  \n{markdown_text(row['reason'])}"
+
+                if row["alternatives"]:
+                    text += "  \n함께 비교할 번호: " + " · ".join(masked_code(code) for code in row["alternatives"])
+                st.warning(text)
+            elif row["reason"]:
+                st.markdown(f"**{'살펴본 내용' if row['verdict'] == '맞음' else '한 번 더 볼 점'}**  \n{markdown_text(row['reason'])}")
+
+            if rates:
+                st.markdown(f"**세율 (한국 수입 기준)**  \n기본세율 {plain_rate(rates, 'A')} · WTO협정세율 {plain_rate(rates, 'C')}")
+            st.info("**선택하신 항목이 맞는지 확인해 주세요.**  \n다르면 아래 '다시 고르기'를 눌러 주세요. "
+                    "애매하면 수입 전에 관세청 품목분류 사전심사로 번호를 미리 확인받을 수 있어요.")
+
+            with st.expander("수입신고·사전심사에 쓸 물품 설명 (복사)"):
+                st.code(declaration_text(result, row), language=None, wrap_lines=True)
 
 
 # ==============================================================

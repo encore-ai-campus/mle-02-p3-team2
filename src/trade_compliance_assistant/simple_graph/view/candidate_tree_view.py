@@ -1,7 +1,7 @@
 """의사결정 트리 화면: 후보 계층을 탐색기 Tree View 처럼 펼쳐 비교하고, 라디오 버튼으로 검토할 번호 하나를 고릅니다.
 
 펼치고 접는 것은 화면(JavaScript)에서만 처리하고, 고르면 st.fragment 만 다시 그립니다(Workflow·DB·모델 호출 없음).
-모델을 부르는 것은 '질문 보내기'와 '고른 번호로 최종 검토'·'다시 찾기'뿐입니다.
+모델을 부르는 것은 '질문 보내기'와 '이 번호로 정리하기'·'다시 찾기'뿐입니다.
 """
 
 import streamlit as st
@@ -11,7 +11,7 @@ from ..controller.trade_graph_controller import answer_tree_question
 from ..model.candidate_tree_model import CandidateTree
 from ..model.classification_state_model import ClassificationCase
 from ..service.hs_code_util import masked_code
-from ..service.trade_candidate_tree_service import hierarchy, is_asking, selection_record
+from ..service.trade_candidate_tree_service import hierarchy, is_asking, selection_record, told_facts
 from .result_view import (ScreenResult, fingerprint, followups_used, markdown_text, new_consultation, queue_choices, render_previous_answer,
                           render_user_turn, run_caption, RULE_MAX_FOLLOWUPS)
 
@@ -46,6 +46,10 @@ span.dt-fold { border: 0; cursor: default; }
 .dt-line { display: flex; gap: 6px; }
 .dt-line input { flex: 1; padding: 7px 10px; border-radius: 8px; border: 1px solid rgba(128,128,128,.4); background: transparent; color: inherit; font: inherit; }
 .dt-line button { padding: 7px 12px; border-radius: 8px; border: 1px solid #0f7b3e; background: #0f7b3e; color: #fff; cursor: pointer; }
+.dt-next { margin: 8px 0; padding: 8px 10px; border-radius: 8px; background: rgba(15,123,62,.08); font-size: .9rem; }
+.dt-asked { font-weight: 700; margin-bottom: 6px; }
+.dt-choices { display: flex; flex-wrap: wrap; gap: 6px; }
+.dt-choices button { padding: 5px 12px; }
 .dt-answer { border-left: 3px solid #0f7b3e; padding: 4px 10px; margin: 6px 0; font-size: .9rem; white-space: pre-wrap; }
 """
 
@@ -120,6 +124,25 @@ export default function ({ data, parentElement, setTriggerValue }) {
   function askBox(item) {
     const box = make("div", "dt-ask");
     for (const row of item.answers) box.appendChild(make("div", "dt-answer", "Q. " + row.question + "\\n" + row.answer));
+    const last = item.answers[item.answers.length - 1];
+    if (last && last.outside) box.appendChild(make("div", "dt-next", "알려 준 사실에 맞는 번호가 이 후보에 없는 것 같아요. 아래 '다시 찾기'를 눌러 보세요."));
+    if (last && last.next) {
+      const next = make("div", "dt-next");
+      next.appendChild(make("div", "dt-asked", "💬 " + last.next.text));
+      const row = make("div", "dt-choices");
+      for (const text of [...last.next.options, item.unknown]) {
+        const choice = make("button", "dt-more", text);
+        choice.type = "button";
+        choice.onclick = () => {
+          for (const other of row.children) other.disabled = true;
+          setTriggerValue("action", { type: "ask", key: item.key, text });
+        };
+        row.appendChild(choice);
+      }
+      next.appendChild(row);
+      if (last.next.where) next.appendChild(make("div", "dt-hint", "모르면 여기서 확인해요: " + last.next.where));
+      box.appendChild(next);
+    }
     const line = make("div", "dt-line");
     const input = make("input");
     input.type = "text"; input.maxLength = 300; input.value = state.typed[item.key] || "";
@@ -157,7 +180,7 @@ export default function ({ data, parentElement, setTriggerValue }) {
     const next = document.createDocumentFragment();
     for (const item of data.items) {
       next.appendChild(make("div", "dt-code", item.shown ? "내가 고른 번호: " + item.shown : "아직 고른 번호가 없어요"));
-      next.appendChild(make("div", "dt-note", "+ 로 펼쳐 비교하고, 검토할 번호 하나를 골라 주세요. 고른 번호는 확정이 아니라 검토 대상이에요."));
+      next.appendChild(make("div", "dt-note", "+ 로 펼쳐 비교하고, 내 물품에 맞는 번호 하나를 골라 주세요."));
       next.appendChild(make("div", "dt-item", "📦 " + item.name));
       for (const hint of item.hints) next.appendChild(make("div", "dt-hint", "확인할 점: " + hint));
       const list = make("ul");
@@ -198,16 +221,21 @@ def tree_box(result: ScreenResult) -> None:
 
     if (asking := st.session_state.pop("tree_asking", None)) and asking[0] == run:
         with st.spinner("후보에 대한 질문에 답하고 있어요."):
-            reply: str = answer_tree_question(asking[2], case, selected, asking[1], result.get("question", ""),
+            reply: dict = answer_tree_question(asking[2], case, selected, asking[1], result.get("question", ""),
                                               answers.get(asking[1]))
-        answers.setdefault(asking[1], []).append({"question": asking[2], "answer": reply})
+        answers.setdefault(asking[1], []).append({"question": asking[2]} | reply)
 
     decision_tree(data=hierarchy(case, tree, selected, answers), key=component_key, on_action_change=act)
 
     free: str = st.text_area("추가로 알려 줄 물품 사실 (선택)", key=f"tree_free_{run}", height=68).strip()
+    told: list[str] = [fact for rows in answers.values() for fact in told_facts(rows)]
+
+    if told:
+        st.caption("상담에서 알려 준 사실도 함께 써요: " + " / ".join(markdown_text(fact) for fact in told))
+    said: str = "\n".join([*told, *([free] if free else [])])
     ready: bool = len(selected) == len(case["items"])
-    review: bool = st.button("고른 번호로 최종 검토", type="primary", disabled=not ready, key=f"tree_send_{run}")
-    again: bool = st.button("원하는 번호가 없어요 — 위에 적은 사실로 다시 찾기", disabled=not free, key=f"tree_again_{run}")
+    review: bool = st.button("이 번호로 정리하기", type="primary", disabled=not ready, key=f"tree_send_{run}")
+    again: bool = st.button("원하는 번호가 없어요 — 알려 준 사실로 다시 찾기", disabled=not said, key=f"tree_again_{run}")
 
     if not (review or again):
         return
@@ -216,11 +244,11 @@ def tree_box(result: ScreenResult) -> None:
     plain: dict = {key: value for key, value in tree.items() if key not in ("selected", "review")}
     rows: list[dict] = [{"question": f"{item['name']}에서 고른 번호", "answer": masked_code(selected[item["item_id"]])}
                         for item in case["items"] if review]
-    rows += [{"question": "추가 사실", "answer": free}] if free else []
+    rows += [{"question": "추가 사실", "answer": said}] if said else []
     choices |= {"case": case | {"tree": plain | ({"selected": dict(selected)} if review else {})}, "turn_answers": rows}
 
-    if free:
-        choices["said"] = free
+    if said:
+        choices["said"] = said
     queue_choices(choices, " · ".join(f"{row['question']}: {row['answer']}" for row in rows), rows)
 
 
@@ -245,21 +273,12 @@ def render_selection_record(case: ClassificationCase) -> None:
 
 
 # ==============================================================
-# 최종 답변 아래: 고른 번호를 검토한 결과. 불일치일 때만 다른 후보가 보임
+# 고른 번호 카드(result_view) 아래: 무엇 중에서 골랐는지와 다시 고르기
 # ==============================================================
 def render_tree_review() -> bool:
     result: ScreenResult | None = st.session_state.get("result")
     case: dict = (result or {}).get("classification") or {}
     review: list[dict] = (case.get("tree") or {}).get("review") or []
-
-    for row in review:
-        text: str = f"**고른 번호 {masked_code(row['code'])} 검토: {row['verdict']}**  \n{markdown_text(row['reason'])}"
-
-        if row["verdict"] == "불일치":
-            text += f"  \n설명: {markdown_text(row['fact'])} / 분류 조건: {markdown_text(row['quote'])}"
-            if row["alternatives"]:
-                text += "  \n함께 비교할 번호: " + " · ".join(masked_code(code) for code in row["alternatives"])
-        {"맞음": st.success, "확인 필요": st.info, "불일치": st.warning}[row["verdict"]](text)
 
     if not review or not (result.get("choices") or {}).get("case"):
         return False

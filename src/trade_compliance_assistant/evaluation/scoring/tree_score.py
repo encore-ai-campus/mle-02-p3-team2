@@ -2,7 +2,7 @@
 
 실행 위치: 프로젝트 루트
   uv run python -m trade_compliance_assistant.evaluation.scoring.tree_score <원본 기록.jsonl> [원본 기록2.jsonl] [--save]
-      --save 를 붙이면 evaluation/results/<날짜>_트리_<N>차_simple_project_graph/ 에 요약과 문항별 표를 새로 남깁니다.
+      --save 를 붙이면 evaluation/results/<날짜>_트리_<N>차_<패키지>/ 에 요약과 문항별 표를 새로 남깁니다.
 """
 
 import argparse                                                        # 실행 인자
@@ -12,7 +12,7 @@ import re                                                              # 회차 
 import sys                                                             # 출력 인코딩
 from datetime import date                                              # 결과 폴더 날짜
 from pathlib import Path                                               # 파일 경로
-from statistics import mean                                            # 평균
+from statistics import mean, median                                            # 평균
 
 BASE = Path(__file__).resolve().parents[2]
 DATA = BASE / "docs" / "05_평가" / "골든셋" / "트리상담_골든셋"
@@ -53,11 +53,16 @@ def score_record(record: dict, gold: dict) -> dict:
     row: dict = {"id": record["id"], "hidden": gold.get("hidden", ""), "group": record["group"], "question": record["question"], "gold": "/".join(gold["hs10"]),
                  "error": record["error"], "tree": bool(turns.get("first", {}).get("has_tree"))}
 
-    for name in ("first", "unknown", "facts"):
+    for name in ("first", "unknown", "facts", "reask"):
         row |= {f"{name}_{key}": value for key, value in coverage(turns.get(name), gold).items()}
         row[f"{name}_seconds"] = turns.get(name, {}).get("seconds")
     row["first_found"] = " ".join(dict.fromkeys(code[:4] for code in [node["code"] for node in turns.get("first", {}).get("nodes", [])]
                                                 or turns.get("first", {}).get("candidates", [])))
+    talk: list[dict] = record.get("reask") or []
+    if talk and "reask" not in turns:                                  # 들은 사실이 없어 다시 찾지 못했으면 첫 후보 그대로
+        row |= {f"reask_{key}": row[f"first_{key}"] for key in coverage(turns.get("first"), gold)}
+    row["reask_questions"] = sum(bool(turn["next"]) for turn in talk) if talk else None
+    row["reask_searched"] = ("reask" in turns) if talk else None
     row["settled"] = any(item["status"] == "READY" for item in turns.get("first", {}).get("items", []))   # 사실이 없는데 확정함
     return row
 
@@ -70,6 +75,18 @@ def rate(values: list) -> str:
 def average(values: list) -> str:
     known: list = [value for value in values if value is not None]
     return f"{mean(known):.2f}" if known else "-"
+
+
+# ==============================================================
+# 단계별 응답 시간(초). 채점에 걸린 시간은 넣지 않음. 몇 건이 오래 걸려도 흔들리지 않게 중앙값을 보고, 가장 느린 값도 함께 적음
+# ==============================================================
+def response_times(records: list[dict]) -> list[tuple[str, str]]:
+    turns: list[tuple[str, str]] = [("첫 질문", "first"), ("'다 몰라요' 뒤 다시 찾기", "unknown"), ("사실을 알려 준 뒤 다시 찾기", "facts"),
+                                    ("되묻기 뒤 다시 찾기", "reask")]
+    found: list[tuple[str, list]] = [(label, [record["turns"][name]["seconds"] for record in records if name in record["turns"]]) for label, name in turns]
+    found += [(label, [row["seconds"] for record in records for part in parts for row in record.get(part) or [] if row.get("seconds") is not None])
+              for label, parts in (("가지 질문·이어 묻기", ("asks", "dialogs", "reask")), ("고른 번호 최종 검토", ("reviews",)))]
+    return [(f"응답 시간(초) {label}: 중앙값 · 최대 · 건수", f"{median(values):.1f} · {max(values):.1f} · {len(values)}") for label, values in found if values]
 
 
 # ==============================================================
@@ -91,10 +108,14 @@ def metrics(rows: list[dict], reviews: list[dict], records: list[dict]) -> list[
         ("사실을 알려 준 뒤: 정답 호가 후보에 있음", rate([row["facts_heading"] for row in rows])),
         ("사실을 알려 준 뒤: 정답 10자리가 후보에 있음", rate([row["facts_hs10"] for row in rows])),
         ("사실을 알려 준 뒤: 후보 호 수 평균", average([row["facts_headings"] for row in rows])),
+        ("되묻기 뒤 다시 찾음: 정답 호가 후보에 있음", rate([row["reask_heading"] for row in rows])),
+        ("되묻기 뒤 다시 찾음: 정답 10자리가 후보에 있음", rate([row["reask_hs10"] for row in rows])),
+        ("되묻기: 새 사실을 들어 다시 찾은 문항", rate([row["reask_searched"] for row in rows])),
+        ("되묻기: 한 문항에 되물은 수 평균", average([row["reask_questions"] for row in rows])),
         ("정답을 고름: '맞음'", rate([row["ok"] for row in right])),
         ("틀린 번호를 고름: '맞음'이 아님", rate([row["ok"] for row in wrong])),
         ("틀린 번호를 고름: '불일치'로 잡음", rate([row["verdict"] == "불일치" for row in wrong])),
-        ("첫 질문 시간(초) 평균", average([row["first_seconds"] for row in rows]))]
+        *response_times(records)]
 
     for name in dict.fromkeys(ask["name"] for ask in asks):
         mine: list[dict] = [ask for ask in asks if ask["name"] == name]
@@ -110,9 +131,9 @@ def save(settings: list[dict], groups: dict, rows: list[dict], reviews: list[dic
          gold: dict[str, dict]) -> Path:
     today: str = f"{date.today():%Y%m%d}"
     used: list[int] = [int(found[1]) for path in RESULTS.iterdir() if (found := re.match(rf"{today}_트리_(\d+)차_", path.name))]
-    folder: Path = RESULTS / f"{today}_트리_{max(used, default=0) + 1}차_simple_project_graph"
+    folder: Path = RESULTS / f"{today}_트리_{max(used, default=0) + 1}차_{settings[0].get("package", "simple_project_graph")}"
     folder.mkdir()
-    names: list[str] = [name for name, _ in next(iter(groups.values()))]
+    names: list[str] = list(dict.fromkeys(name for found in groups.values() for name, _ in found))
     lines: list[str] = [f"# {folder.name}", "", f"- 바꾼 점: {' / '.join(dict.fromkeys(row['note'] for row in settings))}",
                         f"- 골든셋 {settings[0]['version']} (AI 초안, 사람 검토 전) · 답변 LLM {settings[0]['llm']} · 채점 LLM {settings[0]['judge']}",
                         f"- 단계: {' / '.join(dict.fromkeys(','.join(row['steps']) for row in settings))}",
@@ -131,7 +152,7 @@ def save(settings: list[dict], groups: dict, rows: list[dict], reviews: list[dic
         writer = csv.DictWriter(handle, fieldnames=list(rows[0]))
         writer.writeheader()
         writer.writerows(rows)
-    asks: list[dict] = [{"id": record["id"], "사용자": ask["name"], "질문": ask["question"], "답변": ask["answer"],
+    asks: list[dict] = [{"id": record["id"], "사용자": ask["name"], "질문": ask["question"], "답변": ask["answer"], "응답 시간(초)": ask.get("seconds"),
                          "충실도": ask.get("ragas", {}).get("faithfulness"), "관련성": ask.get("ragas", {}).get("answer_relevancy"),
                          "채점 오류": ask.get("ragas_error", "")} for record in records for ask in record["asks"]]
 
@@ -175,8 +196,8 @@ def main() -> None:
     records: list[dict] = [line for line in lines if "id" in line]
     cost: float = sum(line["spent_usd"] for line in lines if "id" not in line and "spent_usd" in line)
 
-    if len({(row["version"], row["llm"], row["judge"]) for row in settings}) != 1:
-        raise ValueError("골든셋 버전이나 LLM 이 다른 기록은 합쳐서 채점하지 않아요.")
+    if len({(row["version"], row["llm"], row["judge"], row.get("package", "simple_project_graph")) for row in settings}) != 1:
+        raise ValueError("골든셋 버전이나 LLM, 패키지가 다른 기록은 합쳐서 채점하지 않아요.")
     gold: dict[str, dict] = {item["id"]: item for item in
                              json.loads((DATA / f"트리상담_{settings[0]['version']}_정답.json").read_text(encoding="utf-8"))["items"]}
     rows: list[dict] = [score_record(record, gold[record["id"]]) for record in records]
@@ -188,8 +209,8 @@ def main() -> None:
         groups[name] = metrics([row for row in rows if row["id"] in ids], [row for row in reviews if row["id"] in ids],
                                [record for record in records if record["id"] in ids])
 
-    for index, (name, _) in enumerate(groups["합계"]):
-        print(f"{name}: " + " | ".join(f"{group} {found[index][1] if index < len(found) else '-'}" for group, found in groups.items()))
+    for name, _ in groups["합계"]:                                       # 묶음마다 잰 단계가 달라 이름으로 찾음
+        print(f"{name}: " + " | ".join(f"{group} {dict(found).get(name, '-')}" for group, found in groups.items()))
     print("정답 호가 빠진 문항:", [(row["id"], row["gold"], row["first_found"], row["facts_heading"]) for row in rows if row["first_heading"] is False])
     print("판정이 기대와 다른 검토:", [(row["id"], row["code"], row["right"], row["verdict"], row["reason"]) for row in reviews if not row["ok"]])
     print(f"OpenAI 추정 비용 ${cost:.3f}")

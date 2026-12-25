@@ -12,6 +12,7 @@ from ..config import MAX_COUNTRIES                                              
 from .question_analysis_service import QuestionAnalysis, QuestionAnalysisService, direct_tariff_analysis, direct_tariff_query, reference_in_question  # 질문 분석 스키마·실행 객체와 기준일 추출
 from ..model.agent_state_model import DataRestriction, SearchPlan, TradeState                                                 # 계획·State·제한 자료형
 from ..repository.trade_repository import today_text                                                                          # 한국 시간 기준 오늘 날짜 조회
+from .question_intent_service import is_unclear, needs_names, words_to_find  # 되물을 질문, 품목표 확인 (네 패키지 같음)
 from .trade_search_service import TradeSearchService                                                                          # Planner 가 정책·제한 조회에 쓰는 검색 서비스
 from .trade_rule_navigation_service import rule_navigation_enabled                                                            # 규정 단계 켜기·끄기
 
@@ -109,11 +110,23 @@ class TradePlannerService:
     # 분석만 구조화 모델에 맡기고 탐색 종류는 질문 원문을 본 코드 규칙으로 결정한다.
     # 범위 밖 질문은 계획 대신 종료 사유를 반환해 Supervisor가 검색 없이 처리하도록 한다.
     # ==============================================================
+    def analyze(self, question: str) -> QuestionAnalysis:
+        """질문 분석. 의도가 불분명할 때만 품목표에서 이름을 찾아 한 번 더 봄 (이름이 없다고 의도를 바꾸지는 않음)."""
+        service = QuestionAnalysisService(self.client, self.search.repository.territories)
+        analysis: QuestionAnalysis = service.analyze(question)
+
+        if needs_names(analysis.intents):
+            names: list[str] = self.search.repository.item_names(self.search.policy, words_to_find(question, self.search.corpus.keywords(question)))
+
+            if names:
+                return service.analyze(question, names)
+        return analysis
+
     def plan(self, question: str, known: dict | None = None) -> TradeState:
         analysis = QuestionAnalysis(**known) if known else self.direct_analysis(question)                                                                             # L1 경량 경로(코드로 한국 수입 관세율만 묻는 질문): 분석 LLM 없이 규칙으로 분석
 
         if analysis is None:                                                                                                  # L1 조건이 아니거나 불명확하면 기존 질문 분석 LLM 경로
-            analysis = QuestionAnalysisService(self.client, self.search.repository.territories).analyze(question)             # Oracle이 제공한 최신 관세 영역 코드·이름을 분석 입력에 사용
+            analysis = self.analyze(question)             # Oracle이 제공한 최신 관세 영역 코드·이름을 분석 입력에 사용
         # 평가 기준일: 사용자가 날짜를 말했으면 그 날짜, 아니면 조회 당일. 원천 자료 기준일(SOURCE_AS_OF)과는 다른 의미다.
         reference = reference_in_question(question, datetime.strptime(today_text(), "%Y%m%d").date())                         # 질문의 기준일 표현을 조회 당일 날짜와 함께 정형화
         reference["evaluated_date"] = reference["requested_date"] or today_text()                                             # 명시 날짜를 우선하며 없으면 한국 시간의 조회 당일을 사용
@@ -124,7 +137,7 @@ class TradePlannerService:
         if not analysis.in_scope:                                                                                             # 무역 규제 업무 범위를 벗어나면 검색 계획을 생성하지 않음
             return planned | {"gaps": [OUT_OF_SCOPE_GAP]}                                                                     # dict 합집합으로 공유 결과를 복사하고 미실행 사유를 덧붙임
 
-        if analysis.procedure:                                                                                                # 물품 없는 FTA·관세 절차 질문은 검색·세율 조회 계획을 세우지 않음
+        if analysis.procedure or is_unclear(planned["analysis"]):                                                                                                # 물품 없는 FTA·관세 절차 질문은 검색·세율 조회 계획을 세우지 않음
             return planned                                                                                                    # Supervisor가 고정 절차 안내로 종료
 
         requested = analysis.importers[:MAX_COUNTRIES]                                                                        # 분석 결과의 수입 영역 가운데 조회 상한까지만 선택

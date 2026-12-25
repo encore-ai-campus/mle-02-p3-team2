@@ -1,0 +1,11 @@
+﻿id,hidden,group,question,gold,error,tree,first_heading,first_hs10,first_headings,first_seconds,unknown_heading,unknown_hs10,unknown_headings,unknown_seconds,facts_heading,facts_hs10,facts_headings,facts_seconds,reask_heading,reask_hs10,reask_headings,reask_seconds,first_found,reask_questions,reask_searched,settled
+M01,,조정용,접이식 가제보예요. HS 코드와 관세율은 무엇인가요?,6306220000,,True,True,True,3,41.5,,,,,True,True,3,34.3,,,,,6306 9406 6304,,,False
+M05,번호를 정하는 재료(데워 쓰는 돌 구슬)가 첫 질문에 없음,조정용,따뜻하게 데워 쓰는 곰 인형이에요. HS 코드는 무엇인가요?,6802990000,,True,False,False,1,19.7,,,,,False,False,1,13.3,,,,,9503,,,False
+M06,,조정용,음료를 따라 마시는 휴대용 쿨러예요. HS 코드는 무엇인가요?,7310290000,,True,False,False,8,38.2,,,,,True,True,6,32.4,,,,,7612 7615 9617 7010 7013 7017 3923 3924,,,False
+U04,,조정용,민트 맛 초콜릿이에요. HS 코드와 관세율은 무엇인가요?,1806901000,,True,True,True,1,11.9,,,,,True,True,1,9.9,,,,,1806,,,False
+G17,,조정용,남성용 플리스 재킷이에요. HS 코드와 관세율은 무엇인가요?,6101301000,RuntimeError: guard_unavailable,False,,,,,,,,,,,,,,,,,,,,False
+G02,,조정용,고양이 소변 냄새를 없애는 스프레이예요. HS 코드는 무엇인가요?,3402502000,,True,False,False,3,39.1,,,,,True,True,5,32.5,,,,,3307 8424 3808,,,False
+G03,,조정용,주방에서 쓰는 그릇이에요. HS 코드와 관세율은 무엇인가요?,7323930000,,True,False,False,5,23.2,,,,,True,True,2,23.4,,,,,6911 6912 3924 4419 7013,,,False
+G04,,조정용,반려동물 밥그릇이에요. HS 코드는 무엇인가요?,3924909000,,True,True,True,5,32.0,,,,,True,True,5,31.2,,,,,7013 7323 7615 3924 6912,,,False
+G05,,조정용,보청기 배터리를 충전하는 충전기예요. HS 코드와 관세율은 무엇인가요?,8504403090,RuntimeError: guard_unavailable,False,,,,,,,,,,,,,,,,,,,,False
+G08,,조정용,물걸레 청소용 양동이 카트예요. HS 코드와 관세율은 무엇인가요?,8716809000,,True,False,False,6,31.0,,,,,False,False,6,23.6,,,,,7323 9603 7308 8479 8414 3924,,,False

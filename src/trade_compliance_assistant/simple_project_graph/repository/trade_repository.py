@@ -26,7 +26,7 @@ from common.query_logger import QueryLogger                                     
 from ..model.evidence_model import CaseDocument, NumberedGood, SourceInfo, TariffDocument, TariffRateLine                                                   # 결정 사례·출처·관세율 근거 문서 자료형
 from ..model.search_model import ChunkRow, HsHeadingRow                                                                                                     # 청크·HS 품명 행 자료형
 from ..model.tariff_model import RateSqlRow, TariffRateRow                                                                                                  # 관세율 행 자료형
-from ..tracing import get_client, traced                                                                                                                    # 그래프 탐색 조회를 Langfuse 관측에 연결
+from ..tracing import note_span, traced                                                                                                                    # 그래프 탐색 조회를 Langfuse 관측에 연결
 from ..performance import add_cypher                                                                                                                        # 요청별 Cypher 호출 횟수·시간 누적
 from ..config import (SHOWN_FTA_PREFIXES, CASE_TEXT_LIMIT, MAX_RATE_ROWS, MAX_TARIFF_LINES, NEO4J_KEYS, RRF_C, NEO4J_TIMEOUT, cypher_log_path)                                         # 표시 상한과 Neo4j 접속 설정 이름·대기 제한
 from ..service.data_usage_service import (CLSF_DECISION, EMBEDDING_PATH, HS_CODE, RAG_PATH, RULE_DOC, SQL_PATH,
@@ -355,7 +355,7 @@ class TradeRepository:
 
         with session.driver.session(database=session.database, default_access_mode=READ_ACCESS) as neo4j_session:                                           # 읽기 모드의 SDK Session
             rows = neo4j_session.execute_read(lambda tx: [dict(record) for record in tx.run(query, values)])                                                # 콜백 안에서 모든 행을 dict 로 읽음
-        add_cypher(perf_counter() - started)                                                                                                                # 요청 성능 기록에 Cypher 시간 누적
+        add_cypher(perf_counter() - started, name, len(rows))                                                                                                                # 요청 성능 기록에 Cypher 시간 누적
         log_cypher_result(statement_id, len(rows), (perf_counter() - started) * 1000)                                                                       # 결과 건수와 경과 시간 로그
         return rows
 
@@ -366,7 +366,7 @@ class TradeRepository:
     # ==============================================================
     @traced("graph_query", as_type="retriever")                                                                # Langfuse 에는 탐색 종류와 건수만 남는다
     def graph_bundle(self, parameters: dict) -> tuple[list[dict], list[dict]]:
-        get_client().update_current_span(metadata={"traversals": parameters["traversals"]})                   # 현재 추적 Span 에 고정 탐색 종류만 기록
+        note_span({"traversals": parameters["traversals"]})                   # 현재 추적 Span 에 고정 탐색 종류만 기록
         rows = self.select("select_graph_bundle", parameters)                                                  # 같은 읽기 전용 실행·Cypher 로그·성능 기록
         return rows[0]["traces"], rows[0]["decisions"]                                                         # 항상 한 행(탐색 결과가 없어도 빈 목록)
 
@@ -444,6 +444,10 @@ class TradeRepository:
     def load_chunks(self, policy: DataUsagePolicy) -> list[ChunkRow]:
         return self.select("select_chunks", {"case_ids": policy.allowed(CLSF_DECISION, RAG_PATH),                                                           # 사례 검색에 허용된 원천
                                              "rule_ids": policy.allowed(RULE_DOC, RAG_PATH)})                                                               # 해석 규정 검색에 허용된 원천
+
+    def item_names(self, policy: DataUsagePolicy, words: list[str]) -> list[str]:
+        """말이 들어 있는 품목분류명. 찾을 말이 없으면 DB 를 부르지 않음."""
+        return [row["name"] for row in self.select("select_item_names", {"artifact_ids": policy.allowed(HS_CODE, SQL_PATH, RAG_PATH), "words": words})] if words else []
 
     def load_hs_headings(self, policy: DataUsagePolicy, as_of: str | None = None) -> list[HsHeadingRow]:
         return self.select("select_hs_headings", {"artifact_ids": policy.allowed(HS_CODE, SQL_PATH, RAG_PATH),                                              # 정책 허용 품명 파일

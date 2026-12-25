@@ -13,7 +13,12 @@ import httpx                                                                    
 import httpx2                                                                                                # OpenAI SDK의 현재 HTTP 전송 계층을 보호한다
 import pytest                                                                                                # Fixture 선언과 테스트 건너뛰기 기능을 제공한다
 
+from mlflow_report import pytest_runtest_logreport, pytest_sessionfinish                                     # noqa: F401  시험 결과를 MLflow 에 남기는 pytest 훅
+
 os.environ.setdefault("LANGFUSE_TRACING_ENABLED", "false")                                                   # 사용자 환경 설정은 보존하면서 테스트 전송만 기본 비활성화
+# 시험 결과는 모두 Run 으로 남기고(mlflow_report), 단계별 기록(Trace)은 실제 모델 시험(TRADE_LIVE_LLM)만 남김
+os.environ["TRADE_MLFLOW_ENABLED"] = "true" if os.environ.get("TRADE_LIVE_LLM") in ("local", "openai") else "false"
+os.environ["MLFLOW_EXPERIMENT_NAME"] = "trade-graphrag-test"
 os.environ["TRADE_CANDIDATE_TREE"] = "0"                                                                     # 트리 상담이 기본이지만, 기존 질문 칸 흐름의 시험이 그대로 돌게 끔 (트리 시험은 스스로 켬)
 
 
@@ -37,8 +42,10 @@ def block_openai(library) -> None:
 
 
 # 두 SDK 전송 모듈을 모두 보호해 동기·비동기 OpenAI 호출이 실제 네트워크로 나가지 않게 한다.
-for library in (httpx, httpx2):
-    block_openai(library)                                                                                    # 기존 전송 구현에 같은 도메인 차단 규칙 설치
+if os.environ.get("TRADE_LIVE_LLM") not in ("local", "openai"):                                             # 실제 모델 시험을 켠 실행은 막지 않음
+
+    for library in (httpx, httpx2):
+        block_openai(library)                                                                                    # 기존 전송 구현에 같은 도메인 차단 규칙 설치
 
 
 # ==============================================================
@@ -64,7 +71,7 @@ def baseline_classification_path(request, monkeypatch):
 def block_external_connections(monkeypatch):
     attempts: list[str] = []                                                                                 # 막은 연결 시도(포트 번호만 기록)
 
-    if any(os.environ.get(flag) == "1" for flag in INTEGRATION_FLAGS):                                       # 외부 접속 시험을 명시한 실행은 그대로 둔다
+    if os.environ.get("TRADE_LIVE_LLM") in ("local", "openai") or any(os.environ.get(flag) == "1" for flag in INTEGRATION_FLAGS):                                       # 외부 접속 시험을 명시한 실행은 그대로 둔다
         yield attempts
         return
     real_connect = socket.socket.connect                                                                     # 허용할 루프백 연결에 쓸 원래 함수

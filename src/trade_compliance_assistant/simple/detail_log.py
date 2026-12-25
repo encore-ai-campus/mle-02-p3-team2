@@ -156,7 +156,7 @@ def classify_error(error: BaseException) -> str:
 def current_trace_id() -> str | None:
     record = current_record.get()
 
-    if record is not None and record.trace_id:
+    if record is not None and getattr(record, "trace_id", None):                                            # simple·simple_graph 기록에는 trace_id 가 없음
         return record.trace_id
 
     if not HAS_TRACING:

@@ -327,6 +327,10 @@ class TradeRepository:
         return self.select("select_chunks", {"case_ids": policy.allowed(CLSF_DECISION, RAG_PATH),                                         # 사례 검색에 허용된 원천
                                              "rule_ids": policy.allowed(RULE_DOC, RAG_PATH)})                                             # 해석 규정 검색에 허용된 원천
 
+    def item_names(self, policy: DataUsagePolicy, words: list[str]) -> list[str]:
+        """말이 들어 있는 품목분류명. 찾을 말이 없으면 DB 를 부르지 않음."""
+        return [row["name"] for row in self.select("select_item_names", {"artifact_ids": policy.allowed(HS_CODE, SQL_PATH, RAG_PATH), "words": words})] if words else []
+
     def load_hs_headings(self, policy: DataUsagePolicy, as_of: str | None = None) -> list[HsHeadingRow]:
         return self.select("select_hs_headings", {"artifact_ids": policy.allowed(HS_CODE, SQL_PATH, RAG_PATH),                            # 정책 허용 품명 파일
                                                   "as_of_date": as_of or today_text()})

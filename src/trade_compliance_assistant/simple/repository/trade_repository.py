@@ -369,6 +369,11 @@ class TradeRepository:
                                                                                                                                           # ==============================================================
                                                                                                                                           # 허용 원천과 평가 기준일을 바인드해 HS 품명 조회
                                                                                                                                           # ==============================================================
+    def item_names(self, policy: DataUsagePolicy, words: list[str]) -> list[str]:
+        """말이 들어 있는 품목분류명. 찾을 말이 없으면 DB 를 부르지 않음."""
+        return [row["name"] for row in self.select("select_item_names", {"ARTIFACT_IDS_JSON": id_list(policy.allowed(HS_CODE, SQL_PATH, RAG_PATH)),
+                                                                             "WORDS_JSON": json.dumps(words, ensure_ascii=False)})] if words else []
+
     def load_hs_headings(self, policy: DataUsagePolicy, as_of: str | None = None) -> list[HsHeadingRow]:
         return self.select("select_hs_headings", {"ARTIFACT_IDS_JSON": id_list(policy.allowed(HS_CODE, SQL_PATH, RAG_PATH)),              # SQL·RAG 양쪽 사용이 허용된 품명 자료 ID만 조회
                                                   "AS_OF_DATE": as_of or today_text()})                                                   # 날짜 미지정 시 한국 기준 당일을 HS 명칭 유효성에 사용

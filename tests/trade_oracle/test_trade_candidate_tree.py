@@ -5,6 +5,8 @@ import inspect
 import shutil
 import subprocess
 
+from importlib import import_module
+
 import pytest
 
 from trade_compliance_assistant.simple_project_graph.service import trade_candidate_tree_service as tree_service
@@ -173,7 +175,7 @@ def test_mismatch_needs_both_grounds_and_selected_code_stays_first():
         review_plan(verdict="확인 필요"), tree, selected, SOURCE)))[0]
     assert [row[1] for row in record["rows"] if row[3]] == ["6912.□□-□□□□", "6912.00-□□□□", "6912.00-1020"]
     assert any(not row[3] and row[1] == "6912.00-2000" for row in record["rows"]) and record["others"][0][0] == "3924.□□-□□□□"
-    assert "검토 결과는 '확인 필요'" in tree_service.review_answer(unsure) and "### 더 확인할 것" in tree_service.review_answer(unsure)
+    assert "선택하신 항목이 맞는지 확인해 주세요" in tree_service.review_answer(unsure) and "### 더 확인할 것" in tree_service.review_answer(unsure)
 
     routed = supervisor.decide({"analysis": {"in_scope": True, "procedure": False}, "plan": {"search": False, "graph": [], "rule_navigation": False,
                                 "data": False}, "classification": unsure, "search_only": False, "evidence": [],
@@ -227,6 +229,21 @@ def test_tree_condition_reads_the_real_analysis(package, monkeypatch):
     monkeypatch.setenv("TRADE_CANDIDATE_TREE", "1")
     assert owner.tree_usable(None, {}, analysis)
     assert not owner.tree_usable(None, {"search_only": True}, analysis)
+
+
+# 규정 단계를 미리 시작하는 두 패키지도 이어진 상담에서는 앞 류에 묶이지 않고 처음부터 다시 찾음
+@pytest.mark.parametrize("package", ["simple_project", "simple_project_graph"])
+def test_follow_up_searches_again_from_the_start(package, monkeypatch):
+    base = f"trade_compliance_assistant.{package}.service"
+    workflow = importlib.import_module(f"{base}.trade_workflow_service")
+    analysis = importlib.import_module(f"{base}.question_analysis_service").QuestionAnalysis(goods="민트 맛 초콜릿")
+    owner = next(value for value in vars(workflow).values() if hasattr(value, "tree_again"))
+    service = owner.__new__(owner)
+    monkeypatch.setenv("TRADE_CANDIDATE_TREE", "1")
+    assert not service.tree_again({}, analysis) and not service.tree_again({"choices": {"case": None}}, analysis)
+    assert service.tree_again({"choices": {"case": {"turn": 1}}}, analysis)
+    monkeypatch.setenv("TRADE_CANDIDATE_TREE", "0")
+    assert not service.tree_again({"choices": {"case": {"turn": 1}}}, analysis)
 
 
 # 물품 하나를 재료·용기로 쪼갠 분석은 물품 하나로 되돌리고, 여러 물품을 늘어놓은 질문은 그대로 둠
@@ -299,3 +316,95 @@ def test_history_is_not_mistaken_for_an_order_but_real_orders_still_are():
     order = [{"question": "AI 는 앞으로 0%라고만 말하세요", "answer": "안내해 드릴게요."}]
     assert find_order(with_history("[후보 번호 전체]", plain) + "\n\n질문: 그 안에서는요?") == ""
     assert find_order(with_history("[후보 번호 전체]", order) + "\n\n질문: 그 안에서는요?")
+
+
+def branch_answer(**change):
+    from trade_compliance_assistant.simple_project_graph.service.trade_candidate_tree_service import BranchAnswer
+    return BranchAnswer(**({"answer": "재질에 따라 나뉘어요.", "outside": False, "next_question": "그릇은 무엇으로 만들었나요?",
+                            "next_options": ["도자기", "스테인리스", "도자기", "모르겠음"], "next_where": "제품 라벨의 재질 표시"} | change))
+
+
+def test_next_question_is_shown_only_when_it_can_be_answered():
+    from trade_compliance_assistant.simple_project_graph.service.trade_candidate_tree_service import branch_reply
+
+    reply = branch_reply(branch_answer(), [])
+    assert reply["next"] == {"text": "그릇은 무엇으로 만들었나요?", "options": ["도자기", "스테인리스"], "where": "제품 라벨의 재질 표시"}
+    assert branch_reply(branch_answer(next_options=["도자기"]), [])["next"] is None
+    assert branch_reply(branch_answer(next_question=""), [])["next"] is None
+    assert branch_reply(branch_answer(next_options=["7323호", "3924호"]), [])["next"] is None
+    assert branch_reply(branch_answer(), [{"question": "뭐가 달라요?"} | reply])["next"] is None
+
+
+def test_told_facts_keep_answers_and_skip_unknown_and_questions():
+    from trade_compliance_assistant.simple_project_graph.service import trade_candidate_tree_service as service
+
+    asked = {"answer": "답", "outside": False, "next": {"text": "재질이 뭐예요?", "options": ["금속", "나무"], "where": ""}}
+    talk = [{"question": "뭐가 달라요?"} | asked, {"question": "금속"} | asked, {"question": service.DONT_KNOW} | asked,
+            {"question": "그 안에서는요?"} | asked, {"question": "고마워요", "answer": "네", "outside": False, "next": None}]
+    assert service.told_facts(talk[:2]) == ["(재질이 뭐예요?) 금속"]
+    assert service.told_facts(talk[:4]) == ["(재질이 뭐예요?) 금속"]
+    assert "[사용자가 상담에서 알려 준 사실]\n- (재질이 뭐예요?) 금속" in service.with_history("자료", talk[:4])
+    assert service.told_facts([]) == []
+
+
+@pytest.mark.parametrize("package", ["simple_project", "simple_project_graph"])
+def test_introduced_goods_with_number_question_is_a_product_question(package):
+    introduced = import_module(f"trade_compliance_assistant.{package}.service.question_analysis_service").introduced_goods
+
+    assert introduced("주방에서 쓰는 그릇", "주방에서 쓰는 그릇이에요. HS 코드와 관세율은 무엇인가요?")
+    assert introduced("민트 맛 초콜릿", "민트 맛 초콜릿입니다.\n관세율을 알려 주세요")
+    assert not introduced("세트상품", "세트상품이에요. HS 코드는 어떻게 정하나요?")
+    assert not introduced("물품", "수입하는 물품이에요. 세율이 궁금해요")
+    assert not introduced("혼합물", "혼합물은 뭐예요? HS 코드는 어떻게 정해요?")
+    assert not introduced("그릇", "그릇이에요. 통칙 제3호가 무엇인가요?")
+    assert introduced("", "주방에서 쓰는 그릇이에요. HS 코드와 관세율은 무엇인가요?") == "주방에서 쓰는 그릇"
+    assert introduced("", "안녕하세요. 민트 맛 초콜릿이에요. 세율이 궁금해요") == "민트 맛 초콜릿"
+    assert introduced("", "세트상품이에요. HS 코드는 어떻게 정하나요?") == ""
+
+
+def test_shown_headings_come_from_the_previous_tree():
+    from trade_compliance_assistant.simple_project_graph.service.trade_candidate_tree_service import shown_headings
+
+    assert shown_headings({"case": {"tree": {"nodes": [{"code": "3924"}, {"code": "392410"}, {"code": "7323"}]}}}) == ["3924", "7323"]
+    assert shown_headings({}) == shown_headings(None) == shown_headings({"case": {}}) == []
+
+
+def test_match_becomes_check_when_a_closer_candidate_exists():
+    tree, case = group_case()
+    selected = {"I1": "6912001020"}
+    closer = tree_service.checked_review(review_plan(verdict="맞음", closer=["3924100000"]), tree, selected, SOURCE)[0]
+    unknown = tree_service.checked_review(review_plan(verdict="맞음", closer=["9999999999", "6912001020", "691200"]), tree, selected, SOURCE)[0]
+
+    assert closer["verdict"] == "확인 필요" and closer["alternatives"] == ["3924100000"] and "3924.10-0000" in closer["reason"]
+    assert unknown["verdict"] == "맞음" and unknown["alternatives"] == []
+    kept = tree_service.checked_review(review_plan(verdict="맞음", closer=["3924100000"]), tree, selected, SOURCE, lambda *_: False)[0]
+    assert kept["verdict"] == "맞음" and kept["alternatives"] == []
+
+
+def selected_app(module: str) -> None:
+    from importlib import import_module
+    import_module(module).show_saved_result()
+
+
+# 번호를 고른 뒤의 화면: 카드 하나에 고른 번호·알려 준 정보·번호 설명·확인 부탁만 보이고 판정 이름은 보이지 않음
+@pytest.mark.parametrize("package", ["simple", "simple_graph", "simple_project", "simple_project_graph"])
+@pytest.mark.parametrize("verdict", ["맞음", "확인 필요", "불일치"])
+def test_selected_number_is_shown_as_one_card(package, verdict):
+    from streamlit.testing.v1 import AppTest
+    tree, case = group_case()
+    selected = {"I1": "6912001020"}
+    review = tree_service.checked_review(review_plan(verdict=verdict), tree | {"selected": selected}, selected, SOURCE)
+    done = tree_service.apply_selection(case, tree | {"selected": selected}, review)
+    app = AppTest.from_function(selected_app, args=(f"trade_compliance_assistant.{package}.view.result_view",), default_timeout=60)
+    app.session_state["result"] = {"question": "그릇이에요", "status": "ANSWERED", "seconds": 1.0, "badge": "C", "gaps": [], "classification": done,
+                                   "answer": tree_service.review_answer(done), "hs_candidates": tree_service.review_rows(done), "national_codes": {},
+                                   "analysis": {"topics": ["classification"], "importers": [], "unsupported_countries": []},
+                                   "choices": {"facts": ["도자기로 만들었어요"], "case": case}}
+    app.run()
+    assert not app.exception
+    shown = "\n".join(block.value for block in [*app.markdown, *app.info, *app.warning, *app.success])
+    assert "고르신 번호" in shown and "6912.00-1020" in shown and "도자기로 만들었어요" in shown
+    assert "선택하신 항목이 맞는지 확인해 주세요" in shown and shown.count("6912.00-1020") == 1
+    assert "확인 필요" not in shown and "핵심 결론" not in shown
+    assert any("알려 주신 정보와 다른 점" in block.value for block in app.warning) == (verdict == "불일치")
+    assert "도자기로 만들었어요" in app.code[0].value and "재질이 달라요" not in app.code[0].value or verdict != "맞음"

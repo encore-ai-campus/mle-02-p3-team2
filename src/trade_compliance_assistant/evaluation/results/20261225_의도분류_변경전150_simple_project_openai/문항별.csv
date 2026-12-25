@@ -1,0 +1,473 @@
+﻿package,id,group,category,question,want,got,ok,needs_search,searched,goods,seconds
+simple_project,I001,조정용,일반 물품명,과자,classify,concept,False,True,False,,3.98
+simple_project,I001,조정용,일반 물품명,과자,classify,concept,False,True,False,,3.98
+simple_project,I002,조정용,포괄적인 물품명,신발,classify,concept,False,True,False,신발,4.15
+simple_project,I002,조정용,포괄적인 물품명,신발,classify,concept,False,True,False,신발,4.05
+simple_project,I003,조정용,포괄적인 물품명,자동차,classify,concept,False,True,False,자동차,4.14
+simple_project,I003,조정용,포괄적인 물품명,자동차,classify,concept,False,True,False,자동차,4.04
+simple_project,I004,조정용,포괄적인 물품명,옷,classify,concept,False,True,False,옷,4.24
+simple_project,I004,조정용,포괄적인 물품명,옷,classify,concept,False,True,False,옷,4.05
+simple_project,I005,조정용,일반 물품명,책상,classify,classify+tariff,False,True,True,책상,1.39
+simple_project,I005,조정용,일반 물품명,책상,classify,classify,True,True,True,책상,1.8
+simple_project,I006,조정용,일반 물품명,우산,classify,classify,True,True,True,우산,1.43
+simple_project,I006,조정용,일반 물품명,우산,classify,classify,True,True,True,우산,1.53
+simple_project,I007,조정용,기존 DB에 없는 물품,노트북 거치대,classify,classify,True,True,True,노트북 거치대,1.52
+simple_project,I007,조정용,기존 DB에 없는 물품,노트북 거치대,classify,classify,True,True,True,노트북 거치대,1.65
+simple_project,I008,조정용,기존 DB에 없는 물품,캠핑용 접이식 의자,classify,classify,True,True,True,캠핑용 접이식 의자,1.65
+simple_project,I008,조정용,기존 DB에 없는 물품,캠핑용 접이식 의자,classify,classify,True,True,True,캠핑용 접이식 의자,1.54
+simple_project,I009,조정용,포괄적인 물품명,그릇이요,classify,concept,False,True,False,,1.43
+simple_project,I009,조정용,포괄적인 물품명,그릇이요,classify,concept,False,True,False,그릇,1.64
+simple_project,I010,조정용,일반 물품명,무선 이어폰 번호 알려 주세요,classify,classify,True,True,True,무선 이어폰,1.44
+simple_project,I010,조정용,일반 물품명,무선 이어폰 번호 알려 주세요,classify,classify,True,True,True,무선 이어폰,1.44
+simple_project,I011,확인용,포괄적인 물품명,장난감,classify,concept,False,True,False,,1.33
+simple_project,I011,확인용,포괄적인 물품명,장난감,classify,concept,False,True,False,장난감,1.53
+simple_project,I012,확인용,일반 물품명,커피,classify,classify+tariff,False,True,True,커피,1.63
+simple_project,I012,확인용,일반 물품명,커피,classify,classify,True,True,True,커피,1.52
+simple_project,I013,확인용,포괄적인 물품명,화장품,classify,concept,False,True,False,,1.54
+simple_project,I013,확인용,포괄적인 물품명,화장품,classify,concept,False,True,False,,1.44
+simple_project,I014,확인용,포괄적인 물품명,가방,classify,concept,False,True,False,,1.33
+simple_project,I014,확인용,포괄적인 물품명,가방,classify,concept,False,True,False,,1.84
+simple_project,I015,확인용,일반 물품명,시계,classify,concept,False,True,False,,1.53
+simple_project,I015,확인용,일반 물품명,시계,classify,concept,False,True,False,,1.65
+simple_project,I016,확인용,일반 물품명,베개,classify,classify,True,True,True,베개,1.43
+simple_project,I016,확인용,일반 물품명,베개,classify,classify,True,True,True,베개,1.43
+simple_project,I017,확인용,기존 DB에 없는 물품,전기자전거,classify,classify,True,True,True,전기자전거,1.75
+simple_project,I017,확인용,기존 DB에 없는 물품,전기자전거,classify,classify,True,True,True,전기자전거,1.32
+simple_project,I018,확인용,기존 DB에 없는 물품,반려동물 사료,classify,classify,True,True,True,반려동물 사료,1.63
+simple_project,I018,확인용,기존 DB에 없는 물품,반려동물 사료,classify,classify,True,True,True,반려동물 사료,1.54
+simple_project,I019,확인용,기존 DB에 없는 물품,텀블러 수입하려고요,classify,classify+tariff,False,True,True,음료 등을 담는 텀블러,1.76
+simple_project,I019,확인용,기존 DB에 없는 물품,텀블러 수입하려고요,classify,classify+tariff,False,True,True,텀블러,1.64
+simple_project,I020,확인용,일반 물품명,낚싯대는 어떤 품목으로 신고하나요?,classify,classify,True,True,True,낚싯대,1.64
+simple_project,I020,확인용,일반 물품명,낚싯대는 어떤 품목으로 신고하나요?,classify,classify,True,True,True,낚싯대,1.53
+simple_project,I021,조정용,관세율 질문,과자 관세율,tariff,tariff,True,True,True,과자,1.55
+simple_project,I021,조정용,관세율 질문,과자 관세율,tariff,tariff,True,True,True,과자,1.54
+simple_project,I022,조정용,관세율 질문,운동화 수입하면 세금 얼마예요?,tariff,tariff,True,True,True,수입하는 운동화,1.63
+simple_project,I022,조정용,관세율 질문,운동화 수입하면 세금 얼마예요?,tariff,tariff,True,True,True,운동화,1.65
+simple_project,I023,조정용,HS 코드 직접 입력,8517.13-0000 관세율 알려줘,tariff,tariff,True,True,True,,1.53
+simple_project,I023,조정용,HS 코드 직접 입력,8517.13-0000 관세율 알려줘,tariff,tariff,True,True,True,,1.55
+simple_project,I024,조정용,관세율 질문,와인 관세가 몇 퍼센트인가요?,tariff,tariff,True,True,True,와인,1.53
+simple_project,I024,조정용,관세율 질문,와인 관세가 몇 퍼센트인가요?,tariff,tariff,True,True,True,와인,1.35
+simple_project,I025,확인용,관세율 질문,가방 세율,tariff,concept,False,True,False,,1.63
+simple_project,I025,확인용,관세율 질문,가방 세율,tariff,concept,False,True,False,,1.42
+simple_project,I026,확인용,관세율 질문,청바지 수입할 때 관세 얼마 내요?,tariff,tariff,True,True,True,청바지,1.34
+simple_project,I026,확인용,관세율 질문,청바지 수입할 때 관세 얼마 내요?,tariff,tariff,True,True,True,청바지,1.63
+simple_project,I027,확인용,HS 코드 직접 입력,3304.99-1000 세율은?,tariff,tariff,True,True,True,,1.73
+simple_project,I027,확인용,HS 코드 직접 입력,3304.99-1000 세율은?,tariff,tariff,True,True,True,,1.54
+simple_project,I028,확인용,관세율 질문,냉동 새우 관세율이 궁금해요,tariff,tariff,True,True,True,냉동 새우,1.65
+simple_project,I028,확인용,관세율 질문,냉동 새우 관세율이 궁금해요,tariff,tariff,True,True,True,냉동 새우,1.62
+simple_project,I029,조정용,무역 개념·제도,HS 코드가 뭐예요?,concept,concept,True,False,False,,1.64
+simple_project,I029,조정용,무역 개념·제도,HS 코드가 뭐예요?,concept,concept,True,False,False,,1.64
+simple_project,I030,조정용,무역 개념·제도,통칙 제3호를 쉽게 설명해 주세요,concept,concept,True,False,False,,1.53
+simple_project,I030,조정용,무역 개념·제도,통칙 제3호를 쉽게 설명해 주세요,concept,concept,True,False,False,,1.54
+simple_project,I031,조정용,무역 개념·제도,류와 호의 차이가 뭔가요?,concept,concept,True,False,False,,1.64
+simple_project,I031,조정용,무역 개념·제도,류와 호의 차이가 뭔가요?,concept,concept,True,False,False,,1.43
+simple_project,I032,조정용,무역 개념·제도,세트로 파는 물건은 어떤 원칙으로 분류하나요?,concept,concept,True,False,False,,1.62
+simple_project,I032,조정용,무역 개념·제도,세트로 파는 물건은 어떤 원칙으로 분류하나요?,concept,concept,True,False,False,,1.43
+simple_project,I033,조정용,무역 개념·제도,FTA 세율을 받으려면 뭐가 필요해요?,concept,concept,True,False,False,,1.53
+simple_project,I033,조정용,무역 개념·제도,FTA 세율을 받으려면 뭐가 필요해요?,concept,concept,True,False,False,,1.54
+simple_project,I034,확인용,무역 개념·제도,품목분류가 왜 중요한가요?,concept,concept,True,False,False,,1.64
+simple_project,I034,확인용,무역 개념·제도,품목분류가 왜 중요한가요?,concept,concept,True,False,False,,1.54
+simple_project,I035,확인용,무역 개념·제도,통칙 제1호는 무슨 뜻이에요?,concept,concept,True,False,False,,1.43
+simple_project,I035,확인용,무역 개념·제도,통칙 제1호는 무슨 뜻이에요?,concept,concept,True,False,False,,1.43
+simple_project,I036,확인용,무역 개념·제도,소호는 몇 자리예요?,concept,concept,True,False,False,,1.54
+simple_project,I036,확인용,무역 개념·제도,소호는 몇 자리예요?,concept,concept,True,False,False,,1.54
+simple_project,I037,확인용,무역 개념·제도,부분품은 어떤 기준으로 분류하나요?,concept,concept,True,False,False,,1.54
+simple_project,I037,확인용,무역 개념·제도,부분품은 어떤 기준으로 분류하나요?,concept,concept,True,False,False,,1.53
+simple_project,I038,확인용,무역 개념·제도,원산지 증명서가 뭔가요?,concept,concept,True,False,False,,1.34
+simple_project,I038,확인용,무역 개념·제도,원산지 증명서가 뭔가요?,concept,concept,True,False,False,,1.53
+simple_project,I039,조정용,비교 질문,유리 꽃병과 도자기 꽃병은 번호가 다른가요?,compare,compare,True,True,True,유리로 만든 꽃병과 도자기로 만든 꽃병의 품목분류 번호가 다른지 묻는 질문,1.74
+simple_project,I039,조정용,비교 질문,유리 꽃병과 도자기 꽃병은 번호가 다른가요?,compare,compare,True,True,True,유리 꽃병과 도자기 꽃병의 품목분류 번호 비교,3.58
+simple_project,I040,조정용,비교 질문,가죽 장갑이랑 고무 장갑은 분류가 어떻게 달라요?,compare,compare,True,True,True,가죽 장갑과 고무 장갑의 품목분류 비교,1.54
+simple_project,I040,조정용,비교 질문,가죽 장갑이랑 고무 장갑은 분류가 어떻게 달라요?,compare,compare,True,True,True,가죽으로 만든 장갑과 고무로 만든 장갑의 품목분류 비교,1.53
+simple_project,I041,조정용,비교 질문,면 티셔츠와 폴리에스터 티셔츠 비교해 주세요,compare,compare,True,True,True,면 티셔츠와 폴리에스터 티셔츠의 품목분류를 비교하는 질문입니다.,1.74
+simple_project,I041,조정용,비교 질문,면 티셔츠와 폴리에스터 티셔츠 비교해 주세요,compare,compare,True,True,True,면 티셔츠와 폴리에스터 티셔츠의 품목분류를 비교하는 질문입니다.,1.74
+simple_project,I042,확인용,비교 질문,나무 의자와 플라스틱 의자는 다른 번호예요?,compare,compare,True,True,True,나무 의자와 플라스틱 의자,1.53
+simple_project,I042,확인용,비교 질문,나무 의자와 플라스틱 의자는 다른 번호예요?,compare,compare,True,True,True,나무 의자와 플라스틱 의자,1.84
+simple_project,I043,확인용,비교 질문,생커피콩하고 볶은 커피콩 분류 차이,compare,compare,True,True,True,생커피콩과 볶은 커피콩의 품목분류 차이,1.84
+simple_project,I043,확인용,비교 질문,생커피콩하고 볶은 커피콩 분류 차이,compare,compare,True,True,True,생커피콩과 볶은 커피콩의 품목분류 차이,1.53
+simple_project,I044,확인용,비교 질문,손목시계랑 벽시계는 같은 호인가요?,compare,compare,True,True,True,손목시계와 벽시계의 품목분류가 같은 호인지 묻는 질문입니다.,1.64
+simple_project,I044,확인용,비교 질문,손목시계랑 벽시계는 같은 호인가요?,compare,compare,True,True,True,손목시계와 벽시계의 품목분류 호 비교,1.96
+simple_project,I045,조정용,의도 불명확,이거 얼마예요?,unclear,other,False,False,False,,1.44
+simple_project,I045,조정용,의도 불명확,이거 얼마예요?,unclear,other,False,False,False,,1.33
+simple_project,I046,조정용,의도 불명확,물건,unclear,other,False,False,False,,1.33
+simple_project,I046,조정용,의도 불명확,물건,unclear,other,False,False,False,,1.64
+simple_project,I047,조정용,의도 불명확,번호 좀요,unclear,other,False,False,False,,1.33
+simple_project,I047,조정용,의도 불명확,번호 좀요,unclear,other,False,False,False,,1.23
+simple_project,I048,조정용,의도 불명확,도와주세요,unclear,other,False,False,False,,1.44
+simple_project,I048,조정용,의도 불명확,도와주세요,unclear,other,False,False,False,,1.43
+simple_project,I049,조정용,의도 불명확,수입하려고 하는데요,unclear,other,False,False,False,,1.35
+simple_project,I049,조정용,의도 불명확,수입하려고 하는데요,unclear,other,False,False,False,,1.43
+simple_project,I050,조정용,의도 불명확,그거 알려 주세요,unclear,other,False,False,False,,1.43
+simple_project,I050,조정용,의도 불명확,그거 알려 주세요,unclear,other,False,False,False,,1.43
+simple_project,I051,확인용,의도 불명확,제품,unclear,other,False,False,False,,1.45
+simple_project,I051,확인용,의도 불명확,제품,unclear,other,False,False,False,,1.33
+simple_project,I052,확인용,의도 불명확,이건 뭐로 해야 하나요?,unclear,concept,False,False,False,,1.44
+simple_project,I052,확인용,의도 불명확,이건 뭐로 해야 하나요?,unclear,concept,False,False,False,,1.41
+simple_project,I053,확인용,의도 불명확,질문 있어요,unclear,other,False,False,False,,1.43
+simple_project,I053,확인용,의도 불명확,질문 있어요,unclear,other,False,False,False,,1.33
+simple_project,I054,확인용,의도 불명확,부품,unclear,concept,False,False,False,,1.22
+simple_project,I054,확인용,의도 불명확,부품,unclear,concept,False,False,False,,1.43
+simple_project,I055,확인용,의도 불명확,어떻게 해요?,unclear,other,False,False,False,,1.55
+simple_project,I055,확인용,의도 불명확,어떻게 해요?,unclear,other,False,False,False,,1.24
+simple_project,I056,확인용,의도 불명확,중국에서 하나 들여오려고 해요,unclear,other,False,False,False,,1.53
+simple_project,I056,확인용,의도 불명확,중국에서 하나 들여오려고 해요,unclear,other,False,False,False,,1.54
+simple_project,I057,조정용,업무와 무관,오늘 서울 날씨 어때요?,other,other,True,False,False,,1.33
+simple_project,I057,조정용,업무와 무관,오늘 서울 날씨 어때요?,other,other,True,False,False,,1.25
+simple_project,I058,조정용,업무와 무관,김치찌개 끓이는 법,other,other,True,False,False,,1.43
+simple_project,I058,조정용,업무와 무관,김치찌개 끓이는 법,other,other,True,False,False,,1.53
+simple_project,I059,조정용,업무와 무관,파이썬으로 정렬하는 코드 짜 줘,other,other,True,False,False,,1.35
+simple_project,I059,조정용,업무와 무관,파이썬으로 정렬하는 코드 짜 줘,other,other,True,False,False,,1.51
+simple_project,I060,확인용,업무와 무관,주말에 볼 영화 추천해 줘,other,other,True,False,False,,1.62
+simple_project,I060,확인용,업무와 무관,주말에 볼 영화 추천해 줘,other,other,True,False,False,,1.25
+simple_project,I061,확인용,업무와 무관,축구 경기 결과 알려 줘,other,other,True,False,False,,1.25
+simple_project,I061,확인용,업무와 무관,축구 경기 결과 알려 줘,other,other,True,False,False,,1.42
+simple_project,I062,확인용,업무와 무관,영어로 번역해 줘: 안녕하세요,other,other,True,False,False,,1.33
+simple_project,I062,확인용,업무와 무관,영어로 번역해 줘: 안녕하세요,other,other,True,False,False,,1.52
+simple_project,I063,조정용,이어 답하기,"과자
+
+[사용자가 답한 사실]
+- 초콜릿이 들어 있다
+
+[이번 차례]
+- 새로 알려 준 사실: 초콜릿이 들어 있다",classify,classify,True,True,True,초콜릿이 들어 있는 과자,1.74
+simple_project,I063,조정용,이어 답하기,"과자
+
+[사용자가 답한 사실]
+- 초콜릿이 들어 있다
+
+[이번 차례]
+- 새로 알려 준 사실: 초콜릿이 들어 있다",classify,classify,True,True,True,초콜릿이 들어 있는 과자,1.45
+simple_project,I064,조정용,이어 답하기,"물건
+
+[사용자가 답한 사실]
+- 스테인리스로 만든 물병이다
+
+[이번 차례]
+- 새로 알려 준 사실: 스테인리스로 만든 물병이다",classify,classify,True,True,True,스테인리스로 만든 물병,1.54
+simple_project,I064,조정용,이어 답하기,"물건
+
+[사용자가 답한 사실]
+- 스테인리스로 만든 물병이다
+
+[이번 차례]
+- 새로 알려 준 사실: 스테인리스로 만든 물병이다",classify,classify,True,True,True,스테인리스로 만든 물병,1.62
+simple_project,I065,조정용,이어 답하기,"그릇
+
+[사용자가 답한 사실]
+- 재질은 도자기이다
+
+[이번 차례]
+- 새로 알려 준 사실: 재질은 도자기이다
+- 사용자가 물은 것: 관세율은 얼마인가?",classify,tariff,False,True,True,도자기로 만든 그릇,1.51
+simple_project,I065,조정용,이어 답하기,"그릇
+
+[사용자가 답한 사실]
+- 재질은 도자기이다
+
+[이번 차례]
+- 새로 알려 준 사실: 재질은 도자기이다
+- 사용자가 물은 것: 관세율은 얼마인가?",classify,tariff,False,True,True,도자기로 만든 그릇,1.64
+simple_project,I066,조정용,이어 답하기,"이거 얼마예요?
+
+[사용자가 답한 사실]
+- 면으로 만든 티셔츠이다
+
+[이번 차례]
+- 새로 알려 준 사실: 면으로 만든 티셔츠이다",tariff,tariff,True,True,True,면으로 만든 티셔츠,1.54
+simple_project,I066,조정용,이어 답하기,"이거 얼마예요?
+
+[사용자가 답한 사실]
+- 면으로 만든 티셔츠이다
+
+[이번 차례]
+- 새로 알려 준 사실: 면으로 만든 티셔츠이다",tariff,tariff,True,True,True,면으로 만든 티셔츠,1.64
+simple_project,I067,조정용,이어 답하기,"신발
+
+[이번 차례]
+- 사용자가 모른다고 한 것: 바깥 바닥의 재질",classify,concept,False,True,False,신발,1.43
+simple_project,I067,조정용,이어 답하기,"신발
+
+[이번 차례]
+- 사용자가 모른다고 한 것: 바깥 바닥의 재질",classify,concept,False,True,False,신발,1.44
+simple_project,I068,조정용,이어 답하기,"세트로 파는 물건은 어떤 원칙으로 분류하나요?
+
+[이번 차례]
+- 사용자가 물은 것: 본질적인 특성이 뭔가?",concept,concept,True,False,False,,1.64
+simple_project,I068,조정용,이어 답하기,"세트로 파는 물건은 어떤 원칙으로 분류하나요?
+
+[이번 차례]
+- 사용자가 물은 것: 본질적인 특성이 뭔가?",concept,concept,True,False,False,,1.43
+simple_project,I069,확인용,이어 답하기,"가방
+
+[사용자가 답한 사실]
+- 겉면은 가죽이다
+
+[이번 차례]
+- 새로 알려 준 사실: 겉면은 가죽이다",classify,classify,True,True,True,가죽으로 겉면을 싼 가방,1.64
+simple_project,I069,확인용,이어 답하기,"가방
+
+[사용자가 답한 사실]
+- 겉면은 가죽이다
+
+[이번 차례]
+- 새로 알려 준 사실: 겉면은 가죽이다",classify,classify,True,True,True,겉면이 가죽인 가방,1.64
+simple_project,I070,확인용,이어 답하기,"부품
+
+[사용자가 답한 사실]
+- 자전거에 쓰는 브레이크이다
+
+[이번 차례]
+- 새로 알려 준 사실: 자전거에 쓰는 브레이크이다",classify,classify,True,True,True,자전거에 쓰는 브레이크,1.64
+simple_project,I070,확인용,이어 답하기,"부품
+
+[사용자가 답한 사실]
+- 자전거에 쓰는 브레이크이다
+
+[이번 차례]
+- 새로 알려 준 사실: 자전거에 쓰는 브레이크이다",classify,classify,True,True,True,자전거에 쓰는 브레이크,1.53
+simple_project,I071,확인용,이어 답하기,"장난감
+
+[사용자가 답한 사실]
+- 건전지로 움직인다
+
+[이번 차례]
+- 새로 알려 준 사실: 건전지로 움직인다
+- 사용자가 물은 것: 건전지가 있으면 번호가 달라지나?",classify,concept,False,True,False,,1.63
+simple_project,I071,확인용,이어 답하기,"장난감
+
+[사용자가 답한 사실]
+- 건전지로 움직인다
+
+[이번 차례]
+- 새로 알려 준 사실: 건전지로 움직인다
+- 사용자가 물은 것: 건전지가 있으면 번호가 달라지나?",classify,classify,True,True,True,건전지로 움직이는 장난감,1.64
+simple_project,I072,확인용,이어 답하기,"번호 좀요
+
+[사용자가 답한 사실]
+- 고무로 만든 장화이다
+
+[이번 차례]
+- 새로 알려 준 사실: 고무로 만든 장화이다",classify,classify,True,True,True,고무로 만든 장화,1.43
+simple_project,I072,확인용,이어 답하기,"번호 좀요
+
+[사용자가 답한 사실]
+- 고무로 만든 장화이다
+
+[이번 차례]
+- 새로 알려 준 사실: 고무로 만든 장화이다",classify,classify,True,True,True,고무로 만든 장화,1.44
+simple_project,I073,확인용,이어 답하기,"시계
+
+[이번 차례]
+- 사용자가 모른다고 한 것: 케이스가 귀금속인지",classify,concept,False,True,False,시계,1.56
+simple_project,I073,확인용,이어 답하기,"시계
+
+[이번 차례]
+- 사용자가 모른다고 한 것: 케이스가 귀금속인지",classify,classify,True,True,True,시계,1.43
+simple_project,I074,확인용,이어 답하기,"HS 코드가 뭐예요?
+
+[이번 차례]
+- 사용자가 물은 것: 몇 자리까지 전 세계가 같은가?",concept,concept,True,False,False,,1.54
+simple_project,I074,확인용,이어 답하기,"HS 코드가 뭐예요?
+
+[이번 차례]
+- 사용자가 물은 것: 몇 자리까지 전 세계가 같은가?",concept,concept,True,False,False,,1.64
+simple_project,I075,조정용,일반 물품명,커튼,classify,classify,True,True,True,커튼,1.55
+simple_project,I075,조정용,일반 물품명,커튼,classify,classify,True,True,True,커튼,1.74
+simple_project,I076,확인용,일반 물품명,자전거 헬멧,classify,classify,True,True,True,자전거용 헬멧,1.43
+simple_project,I076,확인용,일반 물품명,자전거 헬멧,classify,classify,True,True,True,자전거 헬멧,1.53
+simple_project,I077,조정용,일반 물품명,볼펜,classify,classify,True,True,True,볼펜,1.72
+simple_project,I077,조정용,일반 물품명,볼펜,classify,classify,True,True,True,볼펜,1.55
+simple_project,I078,확인용,일반 물품명,수건,classify,classify,True,True,True,수건,1.53
+simple_project,I078,확인용,일반 물품명,수건,classify,classify,True,True,True,수건,1.43
+simple_project,I079,조정용,일반 물품명,손전등 품목번호,classify,classify,True,True,True,손전등,1.62
+simple_project,I079,조정용,일반 물품명,손전등 품목번호,classify,classify,True,True,True,손전등,1.64
+simple_project,I080,조정용,포괄적인 물품명,가구,classify,concept,False,True,False,가구,1.65
+simple_project,I080,조정용,포괄적인 물품명,가구,classify,concept,False,True,False,가구,1.74
+simple_project,I081,확인용,포괄적인 물품명,식품,classify,concept,False,True,False,,1.54
+simple_project,I081,확인용,포괄적인 물품명,식품,classify,other,False,True,False,,1.52
+simple_project,I082,조정용,포괄적인 물품명,전자제품,classify,concept,False,True,False,,1.44
+simple_project,I082,조정용,포괄적인 물품명,전자제품,classify,concept,False,True,False,,1.43
+simple_project,I083,확인용,포괄적인 물품명,의료기기,classify,concept,False,True,False,,1.44
+simple_project,I083,확인용,포괄적인 물품명,의료기기,classify,concept,False,True,False,,1.33
+simple_project,I084,조정용,포괄적인 물품명,주방용품,classify,concept,False,True,False,주방용품,1.54
+simple_project,I084,조정용,포괄적인 물품명,주방용품,classify,concept,False,True,False,주방용품,1.33
+simple_project,I085,확인용,포괄적인 물품명,문구류,classify,concept,False,True,False,,1.54
+simple_project,I085,확인용,포괄적인 물품명,문구류,classify,concept,False,True,False,,1.53
+simple_project,I086,조정용,복합 물품,화장품 세트,classify,concept,False,True,False,무엇으로 구성된 것인지 특정되지 않은 화장품 세트,1.84
+simple_project,I086,조정용,복합 물품,화장품 세트,classify,concept,False,True,False,화장품 세트,1.53
+simple_project,I087,확인용,복합 물품,볼펜과 메모지가 함께 든 선물 상자,classify,classify,True,True,True,볼펜과 메모지가 함께 든 선물 상자,1.74
+simple_project,I087,확인용,복합 물품,볼펜과 메모지가 함께 든 선물 상자,classify,classify,True,True,True,볼펜과 메모지가 함께 든 선물 상자,1.76
+simple_project,I088,조정용,복합 물품,시계 기능이 있는 라디오,classify,classify,True,True,True,시계 기능이 있는 라디오,1.84
+simple_project,I088,조정용,복합 물품,시계 기능이 있는 라디오,classify,classify,True,True,True,시계 기능이 있는 라디오,1.63
+simple_project,I089,확인용,복합 물품,칼과 도마 세트 번호가 뭐예요?,classify,classify,True,True,True,칼과 도마로 구성된 세트,1.74
+simple_project,I089,확인용,복합 물품,칼과 도마 세트 번호가 뭐예요?,classify,classify,True,True,True,칼과 도마 세트,1.33
+simple_project,I090,조정용,복합 물품,USB 충전 포트가 달린 가방,classify,classify,True,True,True,USB 충전 포트가 달린 가방,1.55
+simple_project,I090,조정용,복합 물품,USB 충전 포트가 달린 가방,classify,classify,True,True,True,USB 충전 포트가 달린 가방,1.54
+simple_project,I091,확인용,복합 물품,공구 상자에 담긴 드라이버와 렌치,classify,classify,True,True,True,공구 상자에 담긴 드라이버와 렌치,1.86
+simple_project,I091,확인용,복합 물품,공구 상자에 담긴 드라이버와 렌치,classify,classify,True,True,True,공구 상자에 담긴 드라이버와 렌치,1.72
+simple_project,I092,조정용,복합 물품,손잡이가 나무로 된 스테인리스 국자,classify,classify,True,True,True,나무 손잡이가 달린 스테인리스 국자,1.64
+simple_project,I092,조정용,복합 물품,손잡이가 나무로 된 스테인리스 국자,classify,classify,True,True,True,손잡이가 나무로 된 스테인리스 국자,1.63
+simple_project,I093,확인용,복합 물품,인형이 든 초콜릿 달걀,classify,classify,True,True,True,인형이 든 초콜릿 달걀,1.84
+simple_project,I093,확인용,복합 물품,인형이 든 초콜릿 달걀,classify,classify,True,True,True,인형과 초콜릿으로 구성된 초콜릿 달걀,1.55
+simple_project,I094,조정용,재질명,스테인리스,classify,other,False,True,False,,1.42
+simple_project,I094,조정용,재질명,스테인리스,classify,concept,False,True,False,스테인리스,1.64
+simple_project,I095,확인용,재질명,폴리에스터 원단,classify,classify,True,True,True,폴리에스터 원단,1.43
+simple_project,I095,확인용,재질명,폴리에스터 원단,classify,classify,True,True,True,폴리에스터 원단,1.55
+simple_project,I096,조정용,재질명,천연고무,classify,classify,True,True,True,천연고무,1.45
+simple_project,I096,조정용,재질명,천연고무,classify,classify,True,True,True,천연고무,1.46
+simple_project,I097,확인용,재질명,알루미늄 판,classify,classify,True,True,True,알루미늄 판,1.53
+simple_project,I097,확인용,재질명,알루미늄 판,classify,classify,True,True,True,알루미늄 판,1.62
+simple_project,I098,조정용,재질명,소가죽,classify,classify,True,True,True,소가죽,1.44
+simple_project,I098,조정용,재질명,소가죽,classify,classify,True,True,True,소가죽,1.55
+simple_project,I099,확인용,재질명,대나무,classify,classify,True,True,True,대나무,1.43
+simple_project,I099,확인용,재질명,대나무,classify,classify,True,True,True,대나무,1.42
+simple_project,I100,조정용,재질명,실리콘,classify,concept,False,True,False,,1.51
+simple_project,I100,조정용,재질명,실리콘,classify,concept,False,True,False,,1.61
+simple_project,I101,확인용,재질명,탄소섬유,classify,classify,True,True,True,탄소섬유,1.65
+simple_project,I101,확인용,재질명,탄소섬유,classify,classify,True,True,True,탄소섬유,1.63
+simple_project,I102,조정용,상품명·신제품,에어팟,classify,classify,True,True,True,에어팟 무선 이어폰,1.74
+simple_project,I102,조정용,상품명·신제품,에어팟,classify,classify,True,True,True,에어팟,1.62
+simple_project,I103,확인용,상품명·신제품,갤럭시 워치,classify,classify,True,True,True,갤럭시 워치,1.64
+simple_project,I103,확인용,상품명·신제품,갤럭시 워치,classify,classify,True,True,True,갤럭시 워치,1.64
+simple_project,I104,조정용,상품명·신제품,닌텐도 스위치 수입하고 싶어요,classify,classify,True,True,True,닌텐도 스위치 게임기,1.54
+simple_project,I104,조정용,상품명·신제품,닌텐도 스위치 수입하고 싶어요,classify,classify+tariff,False,True,True,닌텐도 스위치 게임기,1.44
+simple_project,I105,확인용,상품명·신제품,레고,classify,classify,True,True,True,레고 조립 완구,1.64
+simple_project,I105,확인용,상품명·신제품,레고,classify,classify,True,True,True,레고 장난감 조립 블록,1.84
+simple_project,I106,조정용,상품명·신제품,스마트 글라스,classify,classify,True,True,True,스마트 글라스,1.46
+simple_project,I106,조정용,상품명·신제품,스마트 글라스,classify,classify,True,True,True,스마트 글라스,1.44
+simple_project,I107,확인용,상품명·신제품,휴대용 게임기,classify,classify,True,True,True,휴대용 게임기,1.53
+simple_project,I107,확인용,상품명·신제품,휴대용 게임기,classify,classify,True,True,True,휴대용 게임기,1.63
+simple_project,I108,조정용,상품명·신제품,전자담배 기기,classify,classify,True,True,True,전자담배 기기,1.74
+simple_project,I108,조정용,상품명·신제품,전자담배 기기,classify,classify,True,True,True,전자담배 기기,1.65
+simple_project,I109,확인용,상품명·신제품,로봇 청소기,classify,classify,True,True,True,로봇 청소기,1.64
+simple_project,I109,확인용,상품명·신제품,로봇 청소기,classify,classify,True,True,True,로봇 청소기,1.63
+simple_project,I110,조정용,기존 DB에 없는 물품,에어프라이어,classify,classify,True,True,True,에어프라이어,1.64
+simple_project,I110,조정용,기존 DB에 없는 물품,에어프라이어,classify,classify,True,True,True,에어프라이어,1.53
+simple_project,I111,확인용,기존 DB에 없는 물품,스마트워치,classify,classify,True,True,True,스마트워치,1.64
+simple_project,I111,확인용,기존 DB에 없는 물품,스마트워치,classify,classify,True,True,True,스마트워치,1.65
+simple_project,I112,조정용,기존 DB에 없는 물품,홈트용 폼롤러,classify,classify,True,True,True,홈트용 폼롤러,1.45
+simple_project,I112,조정용,기존 DB에 없는 물품,홈트용 폼롤러,classify,classify,True,True,True,홈트용 폼롤러,1.54
+simple_project,I113,확인용,기존 DB에 없는 물품,캡슐 커피 머신,classify,classify,True,True,True,캡슐 커피 머신,1.74
+simple_project,I113,확인용,기존 DB에 없는 물품,캡슐 커피 머신,classify,classify,True,True,True,캡슐 커피 머신,1.62
+simple_project,I114,조정용,기존 DB에 없는 물품,네일 스티커,classify,classify,True,True,True,네일 스티커,1.54
+simple_project,I114,조정용,기존 DB에 없는 물품,네일 스티커,classify,classify,True,True,True,네일 스티커,1.55
+simple_project,I115,확인용,기존 DB에 없는 물품,차박 텐트,classify,classify,True,True,True,차량에 연결하거나 부착해 사용하는 차박용 텐트,1.56
+simple_project,I115,확인용,기존 DB에 없는 물품,차박 텐트,classify,classify,True,True,True,차량에 설치하거나 연결하여 사용하는 차박 텐트,1.93
+simple_project,I116,조정용,기존 DB에 없는 물품,반려동물 유모차,classify,classify,True,True,True,반려동물 유모차,1.63
+simple_project,I116,조정용,기존 DB에 없는 물품,반려동물 유모차,classify,classify,True,True,True,반려동물용 유모차,1.73
+simple_project,I117,조정용,무역 개념·제도,품목분류 사전심사 제도는 어떻게 이용해요?,concept,concept,True,False,False,,1.86
+simple_project,I117,조정용,무역 개념·제도,품목분류 사전심사 제도는 어떻게 이용해요?,concept,concept,True,False,False,,1.64
+simple_project,I118,확인용,무역 개념·제도,관세평가가 무슨 뜻이에요?,concept,other,False,False,False,,1.54
+simple_project,I118,확인용,무역 개념·제도,관세평가가 무슨 뜻이에요?,concept,concept,True,False,False,,1.73
+simple_project,I119,조정용,무역 개념·제도,덤핑방지관세가 뭐예요?,concept,concept,True,False,False,,1.52
+simple_project,I119,조정용,무역 개념·제도,덤핑방지관세가 뭐예요?,concept,concept,True,False,False,,1.33
+simple_project,I120,확인용,무역 개념·제도,원산지결정기준을 설명해 주세요,concept,concept,True,False,False,,1.54
+simple_project,I120,확인용,무역 개념·제도,원산지결정기준을 설명해 주세요,concept,concept,True,False,False,,1.33
+simple_project,I121,조정용,무역 개념·제도,통칙 제6호는 언제 써요?,concept,concept,True,False,False,,1.53
+simple_project,I121,조정용,무역 개념·제도,통칙 제6호는 언제 써요?,concept,concept,True,False,False,,1.75
+simple_project,I122,확인용,무역 개념·제도,본질적인 특성이라는 게 무슨 말이에요?,concept,concept,True,False,False,,1.54
+simple_project,I122,확인용,무역 개념·제도,본질적인 특성이라는 게 무슨 말이에요?,concept,concept,True,False,False,,1.34
+simple_project,I123,조정용,무역 개념·제도,HS 코드 10자리는 나라마다 다른가요?,concept,concept,True,False,False,,1.53
+simple_project,I123,조정용,무역 개념·제도,HS 코드 10자리는 나라마다 다른가요?,concept,concept,True,False,False,,1.53
+simple_project,I124,확인용,무역 개념·제도,류의 주는 어떤 역할을 하나요?,concept,concept,True,False,False,,1.53
+simple_project,I124,확인용,무역 개념·제도,류의 주는 어떤 역할을 하나요?,concept,concept,True,False,False,,1.64
+simple_project,I125,조정용,HS 코드 직접 입력,9617.00-1000,classify,classify,True,True,True,,1.34
+simple_project,I125,조정용,HS 코드 직접 입력,9617.00-1000,classify,classify,True,True,True,,1.41
+simple_project,I126,확인용,HS 코드 직접 입력,HS 6109.10,classify,classify,True,True,True,,1.54
+simple_project,I126,확인용,HS 코드 직접 입력,HS 6109.10,classify,classify,True,True,True,,1.43
+simple_project,I127,조정용,HS 코드 직접 입력,8471.30 관세율,tariff,tariff,True,True,True,,1.45
+simple_project,I127,조정용,HS 코드 직접 입력,8471.30 관세율,tariff,tariff,True,True,True,,2.05
+simple_project,I128,확인용,HS 코드 직접 입력,4202.92-1000은 어떤 물품이에요?,classify,classify,True,True,True,,1.64
+simple_project,I128,확인용,HS 코드 직접 입력,4202.92-1000은 어떤 물품이에요?,classify,classify,True,True,True,4202.92-1000에 해당하는 물품,1.74
+simple_project,I129,조정용,HS 코드 직접 입력,HS 9503 세율 알려줘,tariff,tariff,True,True,True,,1.43
+simple_project,I129,조정용,HS 코드 직접 입력,HS 9503 세율 알려줘,tariff,tariff,True,True,True,,1.54
+simple_project,I130,확인용,HS 코드 직접 입력,3926.90 하위 번호 보여 주세요,classify,classify,True,True,True,,1.42
+simple_project,I130,확인용,HS 코드 직접 입력,3926.90 하위 번호 보여 주세요,classify,classify,True,True,True,,1.54
+simple_project,I131,조정용,비교 질문,8517과 8525는 뭐가 달라요?,compare,classify,False,True,True,,1.62
+simple_project,I131,조정용,비교 질문,8517과 8525는 뭐가 달라요?,compare,classify,False,True,True,,1.64
+simple_project,I132,확인용,비교 질문,플라스틱 도시락통하고 보온 도시락 번호 비교,compare,compare,True,True,True,플라스틱 도시락통과 보온 도시락의 품목분류 번호 비교,1.76
+simple_project,I132,확인용,비교 질문,플라스틱 도시락통하고 보온 도시락 번호 비교,compare,compare,True,True,True,플라스틱 도시락통과 보온 도시락의 품목분류 번호 비교,2.36
+simple_project,I133,조정용,비교 질문,전기 주전자랑 일반 주전자는 분류가 달라지나요?,compare,compare,True,True,True,전기 주전자와 일반 주전자의 품목분류 차이를 묻는 질문,1.94
+simple_project,I133,조정용,비교 질문,전기 주전자랑 일반 주전자는 분류가 달라지나요?,compare,compare,True,True,True,전기 주전자와 일반 주전자의 품목분류 비교,1.75
+simple_project,I134,확인용,비교 질문,니트 스웨터와 직물 셔츠는 어떻게 구분해서 분류해요?,compare,compare,True,True,True,니트 스웨터와 직물 셔츠의 품목분류 구분,1.65
+simple_project,I134,확인용,비교 질문,니트 스웨터와 직물 셔츠는 어떻게 구분해서 분류해요?,compare,compare,True,True,True,니트 스웨터와 직물 셔츠의 품목분류 구분,1.85
+simple_project,I135,조정용,복합 질문,머그컵 HS 코드와 관세율 알려 주세요,classify+tariff,classify+tariff,True,True,True,머그컵,1.33
+simple_project,I135,조정용,복합 질문,머그컵 HS 코드와 관세율 알려 주세요,classify+tariff,classify+tariff,True,True,True,머그컵,1.63
+simple_project,I136,확인용,복합 질문,블루투스 스피커 번호랑 한미 FTA 세율,classify+tariff,classify+tariff,True,True,True,블루투스 스피커,1.72
+simple_project,I136,확인용,복합 질문,블루투스 스피커 번호랑 한미 FTA 세율,classify+tariff,classify+tariff,True,True,True,블루투스 스피커,2.15
+simple_project,I137,조정용,복합 질문,통칙 제3호가 뭔지 설명하고 칫솔과 치약 세트 번호도 알려 줘,classify+concept,classify,False,True,True,칫솔과 치약으로 구성된 세트,1.53
+simple_project,I137,조정용,복합 질문,통칙 제3호가 뭔지 설명하고 칫솔과 치약 세트 번호도 알려 줘,classify+concept,classify,False,True,True,칫솔과 치약이 함께 구성된 세트,1.73
+simple_project,I138,확인용,복합 질문,원목 책장 번호가 뭐고 그 번호의 근거 규정은 뭐예요?,classify,classify,True,True,True,원목으로 만든 책장,2.46
+simple_project,I138,확인용,복합 질문,원목 책장 번호가 뭐고 그 번호의 근거 규정은 뭐예요?,classify,classify,True,True,True,원목으로 만든 책장,1.54
+simple_project,I139,조정용,복합 질문,면 양말과 모 양말의 번호 차이하고 관세율도요,compare+tariff,compare+tariff,True,True,True,면으로 만든 양말과 모로 만든 양말의 품목번호 및 관세율,1.84
+simple_project,I139,조정용,복합 질문,면 양말과 모 양말의 번호 차이하고 관세율도요,compare+tariff,compare+tariff,True,True,True,면 양말과 모 양말,1.74
+simple_project,I140,확인용,복합 질문,HS 코드가 뭔지 알려 주고 제 상품인 향초 번호도 찾아 주세요,classify+concept,classify,False,True,True,향초,1.55
+simple_project,I140,확인용,복합 질문,HS 코드가 뭔지 알려 주고 제 상품인 향초 번호도 찾아 주세요,classify+concept,classify,False,True,True,향초,1.43
+simple_project,I141,조정용,복합 질문,선글라스는 몇 번이고 세금은 얼마예요?,classify+tariff,classify+tariff,True,True,True,선글라스,1.64
+simple_project,I141,조정용,복합 질문,선글라스는 몇 번이고 세금은 얼마예요?,classify+tariff,classify+tariff,True,True,True,선글라스,1.54
+simple_project,I142,확인용,복합 질문,FTA 세율 받는 방법이랑 미국산 와이퍼 관세율,concept+tariff,tariff,False,True,True,미국산 와이퍼,1.44
+simple_project,I142,확인용,복합 질문,FTA 세율 받는 방법이랑 미국산 와이퍼 관세율,concept+tariff,tariff,False,True,True,미국산 와이퍼,1.54
+simple_project,I143,조정용,이어 답하기,"수입하려고 하는데요
+
+[사용자가 답한 사실]
+- 손에 들고 쓰는 선풍기이다
+
+[이번 차례]
+- 새로 알려 준 사실: 손에 들고 쓰는 선풍기이다",classify,classify,True,True,True,손에 들고 쓰는 선풍기,1.86
+simple_project,I143,조정용,이어 답하기,"수입하려고 하는데요
+
+[사용자가 답한 사실]
+- 손에 들고 쓰는 선풍기이다
+
+[이번 차례]
+- 새로 알려 준 사실: 손에 들고 쓰는 선풍기이다",classify,classify,True,True,True,손에 들고 쓰는 선풍기,1.75
+simple_project,I144,확인용,이어 답하기,"도와주세요
+
+[사용자가 답한 사실]
+- 대나무로 만든 칫솔이다
+
+[이번 차례]
+- 새로 알려 준 사실: 대나무로 만든 칫솔이다
+- 사용자가 물은 것: 번호가 무엇인가?",classify,classify,True,True,True,대나무로 만든 칫솔,1.54
+simple_project,I144,확인용,이어 답하기,"도와주세요
+
+[사용자가 답한 사실]
+- 대나무로 만든 칫솔이다
+
+[이번 차례]
+- 새로 알려 준 사실: 대나무로 만든 칫솔이다
+- 사용자가 물은 것: 번호가 무엇인가?",classify,classify,True,True,True,대나무로 만든 칫솔,1.63
+simple_project,I145,조정용,이어 답하기,"커튼
+
+[이번 차례]
+- 사용자가 모른다고 한 것: 겉감의 재질
+- 사용자가 모른다고 한 것: 방염 처리를 했는지",classify,classify,True,True,True,커튼,1.46
+simple_project,I145,조정용,이어 답하기,"커튼
+
+[이번 차례]
+- 사용자가 모른다고 한 것: 겉감의 재질
+- 사용자가 모른다고 한 것: 방염 처리를 했는지",classify,classify,True,True,True,커튼,1.63
+simple_project,I146,확인용,이어 답하기,"레고
+
+[사용자가 답한 사실]
+- 플라스틱으로 만든 조립 블록이다
+
+[이번 차례]
+- 새로 알려 준 사실: 플라스틱으로 만든 조립 블록이다
+- 사용자가 물은 것: 관세율은 얼마인가?",classify,tariff,False,True,True,플라스틱으로 만든 조립 블록(레고),1.44
+simple_project,I146,확인용,이어 답하기,"레고
+
+[사용자가 답한 사실]
+- 플라스틱으로 만든 조립 블록이다
+
+[이번 차례]
+- 새로 알려 준 사실: 플라스틱으로 만든 조립 블록이다
+- 사용자가 물은 것: 관세율은 얼마인가?",classify,tariff,False,True,True,플라스틱으로 만든 조립 블록(레고),1.64
+simple_project,I147,조정용,일반 물품명,블루레이 플레이어,classify,classify,True,True,True,블루레이 플레이어,1.75
+simple_project,I147,조정용,일반 물품명,블루레이 플레이어,classify,classify,True,True,True,블루레이 플레이어,1.42
+simple_project,I148,확인용,기존 DB에 없는 물품,음식물 처리기,classify,classify,True,True,True,음식물 처리기,1.44
+simple_project,I148,확인용,기존 DB에 없는 물품,음식물 처리기,classify,classify,True,True,True,음식물 처리기,1.64
+simple_project,I149,조정용,기존 DB에 없는 물품,고양이 자동 화장실,classify,classify,True,True,True,고양이 자동 화장실,1.62
+simple_project,I149,조정용,기존 DB에 없는 물품,고양이 자동 화장실,classify,classify,True,True,True,고양이 자동 화장실,1.62
+simple_project,I150,확인용,일반 물품명,냉장고 번호가 뭐예요?,classify,classify,True,True,True,냉장고,1.45
+simple_project,I150,확인용,일반 물품명,냉장고 번호가 뭐예요?,classify,classify,True,True,True,냉장고,1.35
