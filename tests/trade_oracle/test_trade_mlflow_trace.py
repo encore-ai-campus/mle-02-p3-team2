@@ -14,17 +14,17 @@ from pathlib import Path
 import pytest
 
 CASE = Path(__file__).with_name("mlflow_trace_case.py")
-PACKAGES = ("simple_project", "simple_project_graph")
+PACKAGES = ("simple", "simple_graph", "simple_project", "simple_project_graph")
 STEPS = ["answer", "broken", "search"]
 CLOSED = "http://127.0.0.1:9"
 SMOKE = pytest.mark.skipif(os.getenv("TRADE_MLFLOW_SMOKE") != "1", reason="실제 MLflow 서버 시험")
 
 
-def run(package: str, langfuse: bool, mlflow: bool, server: str = "http://127.0.0.1:5001") -> dict:
+def run(package: str, langfuse: bool, mlflow: bool, server: str | None = None) -> dict:
     done = subprocess.run([sys.executable, str(CASE), package], capture_output=True, text=True, encoding="utf-8", timeout=120,
                           env=os.environ | {"LANGFUSE_TRACING_ENABLED": str(langfuse).lower(), "TRADE_MLFLOW_ENABLED": str(mlflow).lower(),
                                             "LANGFUSE_PUBLIC_KEY": "unused", "LANGFUSE_SECRET_KEY": "unused", "LANGFUSE_BASE_URL": CLOSED,
-                                            "MLFLOW_TRACKING_URI": server, "MLFLOW_EXPERIMENT_NAME": "trade-graphrag-smoke", "PYTHONUTF8": "1"})
+                                            **({"MLFLOW_TRACKING_URI": server} if server else {}), "MLFLOW_EXPERIMENT_NAME": "trade-graphrag-smoke", "PYTHONUTF8": "1"})
     lines = [line for line in done.stdout.splitlines() if line.startswith("RESULT ")]
     assert lines, done.stderr[-800:]
     return json.loads(lines[0][7:])

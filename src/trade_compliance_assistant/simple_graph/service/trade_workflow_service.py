@@ -25,6 +25,7 @@ from .trade_evidence_grade_service import ADVANCE_RULING, GRADE_LABELS, GRADE_NO
 from .trade_rule_navigation_service import RuleNavigator, question_with_facts, tidy_choices, with_said                  # 규정 단계(류 → 주 → 호)와 사용자 답 붙이기
 from .trade_search_service import TradeSearchService, drop_contradicted                                                        # 정책을 적용한 문서 검색과 관세율 조회
 from .trade_classification_stage_service import ClassificationStageService, SixStep, StageResult, finish_case, national_picks  # 분류 단계 전환과 완료 판단
+from ..tracing import traced
 from .trade_candidate_tree_service import (TreeRuleNavigator, keep_goods, apply_picks, apply_selection, ask_review, build_nodes, candidate_rows,
                                            checked_review, closer_checker, checked_tree, is_asking, review_content, review_rows, similar_cases)
 from .trade_classification_stage_service import StageJudge, evidence_codes
@@ -177,6 +178,7 @@ class TradeWorkflowService:
         # ==============================================================
         # 업무 결과의 상태 갱신에 배정 이유·조건·경과 시간을 추가
         # ==============================================================
+        @traced(name, as_type="agent")
         def run(state: TradeState) -> TradeState:
             started = perf_counter()                                                                                    # Agent 실행 직전 경과 시간 측정 시작
             update, conditions = work(state)                                                                            # 튜플 언패킹으로 State 갱신과 추적 전용 조건을 구분
@@ -190,6 +192,7 @@ class TradeWorkflowService:
     # ==============================================================
     # Supervisor: 배정 결정. 답변 전과 종료 전에는 모은 근거를 하나로 묶는다
     # ==============================================================
+    @traced("supervisor", as_type="agent")
     def supervisor_node(self, state: TradeState) -> TradeState:
         update: SupervisorUpdate = supervisor.decide(state)                                                             # 외부 호출 없이 현재 상태로 다음 행동을 결정
 

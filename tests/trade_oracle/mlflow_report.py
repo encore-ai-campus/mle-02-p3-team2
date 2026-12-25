@@ -12,7 +12,9 @@ from pathlib import Path
 from time import perf_counter
 from urllib.parse import urlparse
 
-SERVER, EXPERIMENT = "http://127.0.0.1:5001", "trade-graphrag-test"
+from dotenv import load_dotenv
+
+EXPERIMENT = "trade-graphrag-test"
 ANONYMOUS = {"mlflow.user": "trade", "mlflow.source.git.repoURL": "-", "mlflow.source.name": "pytest"}
 started: float = perf_counter()
 results: dict[str, str] = {}                                           # 시험 이름 → passed·failed·skipped
@@ -44,19 +46,23 @@ def rows() -> list[dict]:
 def pytest_sessionfinish(session) -> None:
     if hasattr(session.config, "workerinput") or not results or os.getenv("TRADE_TEST_REPORT") == "0":
         return                                                         # 나눠 돌릴 때는 모으는 쪽에서 한 번만 남김
-    server: str = os.getenv("MLFLOW_TRACKING_URI", SERVER)
+    root = Path(__file__).resolve().parents[2]
+    load_dotenv(root / ".env")
+
+    if not (server := os.getenv("MLFLOW_TRACKING_URI")):
+        return
     place = urlparse(server)
 
     try:
-        socket.create_connection((place.hostname, place.port or 80), timeout=2).close()
+        socket.create_connection((place.hostname, place.port or (443 if place.scheme == "https" else 80)), timeout=2).close()
         os.environ.setdefault("MLFLOW_HTTP_REQUEST_TIMEOUT", "5")
         os.environ.setdefault("MLFLOW_HTTP_REQUEST_MAX_RETRIES", "1")
         os.environ.setdefault("MLFLOW_DISABLE_TELEMETRY", "true")
         os.environ.setdefault("MLFLOW_DISABLE_AGENT_HINT", "1")
-        import mlflow
         import pandas as pd
+        from trade_compliance_assistant.simple_project_graph import safe_mlflow
 
-        mlflow.set_tracking_uri(server)
+        mlflow = safe_mlflow.install(root, "trade")
         mlflow.set_experiment(EXPERIMENT)
         count = Counter(results.values())
         files: list[dict] = rows()

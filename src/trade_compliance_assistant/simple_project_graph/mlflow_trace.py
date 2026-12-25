@@ -4,6 +4,7 @@
 - Langfuse 는 LANGFUSE_TRACING_ENABLED, MLflow 는 TRADE_MLFLOW_ENABLED 로 따로 켜고 끕니다. 로컬 로그는 둘과 상관없이 남습니다.
 - 자동 추적(autolog)은 쓰지 않습니다. 지금 쓰는 LangGraph·OpenAI 버전이 MLflow 3.18.1 의 지원 범위 밖입니다.
 - 질문·답변·프롬프트·SQL·예외 메시지는 보내지 않고 이름, 시간, 토큰, 개수, 판정, 근거 ID 만 보냅니다.
+- 기록은 safe_mlflow 를 거쳐 마스킹합니다. 서버 주소와 키는 .env(MLFLOW_TRACKING_URI·MLFLOW_TRACKING_TOKEN)만 따릅니다.
 - 서버에 연결하지 못하면 이 프로세스에서 MLflow 만 끄고, 상담과 평가는 그대로 계속합니다.
 """
 
@@ -16,16 +17,17 @@ import time                                                            # 끝난 
 from collections.abc import Iterator                                   # span 함수의 반환 타입
 from contextlib import contextmanager                                  # 실행 구간을 감싸는 span
 from contextvars import ContextVar                                     # 지금 상담 번호
+from pathlib import Path                                               # 마스킹에 넘기는 저장소 위치
 from types import ModuleType                                           # 늦게 불러오는 mlflow 타입
 
 logger = logging.getLogger(__name__)
-SERVER = "http://127.0.0.1:5001"                                       # SSH 터널 주소 (외부 도메인은 쓰지 않음)
 EXPERIMENT = "trade-graphrag-dev"
 KINDS = {"agent": "AGENT", "retriever": "RETRIEVER", "guardrail": "GUARDRAIL", "chain": "CHAIN", "llm": "CHAT_MODEL",
          "embedding": "EMBEDDING"}
 SAFE_TEXT = re.compile(r"[\w.\-:+/]{1,80}")                            # 이름·코드·ID. 띄어쓰기가 있는 문장은 보내지 않음
 SECRET = re.compile(r"(?i)password|passwd|secret|token|api_?key|bearer|\bsk-|://|[A-Za-z0-9+/=_-]{40,}")
 ANONYMOUS = {"mlflow.user": "trade", "mlflow.source.git.repoURL": "-", "mlflow.source.name": "trade"}
+TRACE_PREFIX = "tr-"                                                   # MLflow Trace ID 의 앞 글자 (Langfuse 와 구분)
 LOCK = threading.Lock()
 session_id: ContextVar[str | None] = ContextVar("trade_session", default=None)  # 이어 묻는 상담을 묶는 번호 (화면·평가가 정함)
 _client: ModuleType | None = None                                      # 연결된 mlflow 모듈
@@ -53,9 +55,11 @@ def client() -> ModuleType | None:
                                 "MLFLOW_DISABLE_TELEMETRY": "true", "MLFLOW_DISABLE_AGENT_HINT": "1"}.items():
                 os.environ.setdefault(name, value)
             try:
-                import mlflow                                          # 개발용 의존성이라 켰을 때만 불러옴
+                if not os.getenv("MLFLOW_TRACKING_URI"):               # 주소가 없으면 PC 안 파일에 쓰지 않고 끔
+                    raise LookupError("MLFLOW_TRACKING_URI")
+                from . import safe_mlflow                              # 켰을 때만 불러옴
 
-                mlflow.set_tracking_uri(os.getenv("MLFLOW_TRACKING_URI", SERVER))
+                mlflow = safe_mlflow.install(Path(__file__).resolve().parents[3], "trade")
                 mlflow.set_experiment(os.getenv("MLFLOW_EXPERIMENT_NAME", EXPERIMENT))
                 _client = mlflow
             except Exception as error:
@@ -176,6 +180,20 @@ def traced_request(name: str):
                 return function(*args, **kwargs)
         return run
     return decorate
+
+
+def current_trace() -> tuple[str, str | None] | None:
+    """지금 요청의 (Trace ID, 화면 주소). 꺼져 있거나 요청 밖이면 None. 화면 주소는 MLFLOW_UI_URL 이 있을 때만."""
+    current = mlflow.get_current_active_span() if (mlflow := client()) else None
+
+    if current is None or not current.trace_id.startswith(TRACE_PREFIX):
+        return None
+    server: str = os.getenv("MLFLOW_UI_URL", "").rstrip("/")           # 기록 주소는 키가 필요해 브라우저로 열 수 없음
+
+    if not server:
+        return current.trace_id, None
+    found = quiet(mlflow.get_experiment_by_name, os.getenv("MLFLOW_EXPERIMENT_NAME", EXPERIMENT))
+    return current.trace_id, f"{server}/#/experiments/{found.experiment_id}/traces?selectedEvaluationId={current.trace_id}" if found else server
 
 
 def flush() -> None:

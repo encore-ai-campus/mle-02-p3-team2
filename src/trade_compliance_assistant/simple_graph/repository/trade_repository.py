@@ -242,7 +242,7 @@ class TradeRepository:
 
         with session.driver.session(database=session.database, default_access_mode=READ_ACCESS) as neo4j_session:                         # 읽기 모드의 SDK Session
             rows = neo4j_session.execute_read(lambda tx: [dict(record) for record in tx.run(query, values)])                              # 콜백 안에서 모든 행을 dict 로 읽음
-        add_cypher(perf_counter() - started)                                                                                              # 요청 성능 기록에 Cypher 시간 누적
+        add_cypher(perf_counter() - started, name, len(rows))                                                                                              # 요청 성능 기록에 Cypher 시간 누적
         log_cypher_result(statement_id, len(rows), (perf_counter() - started) * 1000)                                                     # 결과 건수와 경과 시간 로그
         return rows
 

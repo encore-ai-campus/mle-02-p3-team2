@@ -12,6 +12,7 @@
 import argparse                                                        # 실행 인자
 import asyncio                                                         # RAGAS 비동기 호출
 import json                                                            # 문항·원본 기록
+import logging                                          # 추적 모듈이 알리는 Trace ID 를 모음
 import os                                                              # 트리 설정, 평가 로그 분리
 import re                                                              # 정답 파일 이름 판별
 import sys                                                             # 출력 인코딩
@@ -102,6 +103,25 @@ def spent(meter, log_root: Path, price: tuple[float, float], guard_llm: str = "o
             guard: dict = json.loads(line).get("guardrails") or {}
             total += ((guard.get("llm_input_tokens") or 0) * price[0] + (guard.get("llm_output_tokens") or 0) * price[1]) / 1_000_000
     return round(total, 5)
+
+
+# ==============================================================
+# 문항마다 생긴 Trace 의 (요청 ID, 주소)를 모음. 추적 모듈이 요청마다 남기는 로그 한 줄에서 읽으며, 추적을 끄면 비어 있음
+# ==============================================================
+class TraceLinks(logging.Handler):
+    def __init__(self, tracing) -> None:
+        super().__init__(logging.INFO)
+        self.tracing, self.rows = tracing, []
+        tracing.logger.setLevel(logging.INFO)
+        tracing.logger.addHandler(self)
+
+    def emit(self, record: logging.LogRecord) -> None:
+        if isinstance(record.args, tuple) and len(record.args) == 3 and "Trace ID" in str(record.msg):
+            self.rows.append({"tool": record.args[0], "trace_id": record.args[1], "request_id": record.args[2], "trace_url": self.tracing.request_trace()[1]})
+
+    def take(self) -> list[dict]:
+        rows, self.rows = self.rows, []
+        return rows
 
 
 # ==============================================================
@@ -313,6 +333,8 @@ def main(argv: list[str] | None = None) -> None:
     logs: Path = RAW.parent / args.package / "tree_eval" / run
     provider.answer_llm.set(args.llm)
     provider.guard_llm.set(args.guard)
+    tracing = import_module(f"trade_compliance_assistant.{args.package}.tracing")
+    links = TraceLinks(tracing)
     block_gold_files()
     raw: Path = RAW / f"{run}.jsonl"
     raw.parent.mkdir(parents=True, exist_ok=True)
@@ -327,11 +349,14 @@ def main(argv: list[str] | None = None) -> None:
                 print(f"비용 상한 ${args.budget} 에 닿아 멈춰요.")
                 break
             record: dict = run_case(case, steps, args.llm, args.judge, meter, args.package)
+            record["traces"] = links.take()
             handle.write(json.dumps(record, ensure_ascii=False, default=str) + "\n")
             handle.flush()                                             # 중간에 끊겨도 앞 문항은 남음
-            print(json.dumps({"id": case["id"], "error": record["error"], "seconds": {name: row["seconds"] for name, row in record["turns"].items()},
+            print(json.dumps({"id": case["id"], "error": record["error"], "traces": len(record["traces"]), "trace_url": next((row["trace_url"] for row in record["traces"]), None), "seconds": {name: row["seconds"] for name, row in record["turns"].items()},
                               "spent_usd": spent(meter, logs, LLM_PRICE, args.guard)}, ensure_ascii=False), flush=True)
         handle.write(json.dumps({"spent_usd": spent(meter, logs, LLM_PRICE, args.guard)}) + "\n")
+    tracing.get_client().flush()                         # 끝나기 전에 남은 Trace 를 보냄
+    tracing.mlflow_trace.flush()
     print(f"원본 기록: {raw.relative_to(ROOT)}")
 
 

@@ -1,17 +1,21 @@
 # MLflow 추적 (선택 기능)
 
-반복 평가와 병목 확인에 쓰는 내부 도구예요. 제출용 실행 추적은 [Langfuse](../05_평가/M7_Langfuse_실행증빙.md)이고, 두 기록은 서로 달라요. 기본은 꺼져 있어요.
+개발과 평가의 기본 기록 도구예요(Langfuse Cloud 사용량 제한, 2026-12-25). 코드에서는 선택 기능이라 `.env` 에 설정한 PC 에서만 켜져요. 그동안의 [Langfuse 실행 증빙](../05_평가/M7_Langfuse_실행증빙.md)은 그대로 보존해요.
 
 ## 켜고 끄기
 
 | 모드 | `LANGFUSE_TRACING_ENABLED` | `TRADE_MLFLOW_ENABLED` |
 |---|---|---|
-| Langfuse 만 (기본) | true | false |
-| MLflow 만 | false | true |
+| MLflow 만 (개발·평가) | false | true |
+| Langfuse 만 (발표에서 필요할 때) | true | false |
 | 둘 다 | true | true |
 | 모두 끔 | false | false |
 
-- 서버 주소는 `MLFLOW_TRACKING_URI`(기본 `http://127.0.0.1:5001`), 기록할 곳은 `MLFLOW_EXPERIMENT_NAME`(기본 `trade-graphrag-dev`)이에요.
+- 접속 정보는 `.env` 에만 넣어요: 서버 주소 `MLFLOW_TRACKING_URI`, 필요하면 접속 키 `MLFLOW_TRACKING_TOKEN`. 코드와 문서에는 기본 주소가 없고, 주소가 비면 기록하지 않아요.
+- SSH 터널로 접속하면 터널을 먼저 열고 주소에 `http://localhost:<터널 포트>` 를 적어요.
+- 화면의 Trace 링크는 `MLFLOW_UI_URL` 이 있을 때만 보여요.
+- 기록할 곳은 `MLFLOW_EXPERIMENT_NAME`(기본 `trade-graphrag-dev`)이에요.
+- 모든 기록은 `safe_mlflow.py` 가 마스킹한 뒤 보내요. MLflow 3.18.1 에서만 확인해서, 다른 버전이면 기록을 켜지 않아요.
 - `performance.log`, `trace.jsonl`, 상세 로그, SQL·Cypher 재현 로그는 네 모드 모두에서 그대로 남아요.
 - 서버에 연결하지 못하면 MLflow 만 끄고 상담은 계속해요.
 
@@ -25,9 +29,7 @@
 
 ## 적용 범위
 
-- `simple_project_graph`: 요청, Supervisor, Agent, Neo4j 조회, 임베딩, LLM 호출, Guardrails, 가지 질문. 이어 묻는 상담은 한 Session 으로 묶여요.
-- `simple_project`: 함께 쓰는 추적 표시까지만 붙었어요. Oracle 조회와 LLM 호출은 아직이에요.
-- `simple`, `simple_graph`: 기준 모델이라 붙이지 않았어요.
+네 패키지 모두 요청, Supervisor, Agent, DB 조회(Oracle 또는 Neo4j), 임베딩, LLM 호출, 가지 질문을 기록해요. Guardrails 는 `simple_project`·`simple_project_graph` 에만 있어요. 이어 묻는 상담은 한 Session 으로 묶여요.
 
 자동 추적은 쓰지 않아요. 지금 쓰는 LangGraph 1.2.24 와 OpenAI 3.3.0 이 MLflow 3.18.1 의 지원 범위 밖이라, 기존 추적 표시와 시간 기록에 직접 붙였어요.
 
@@ -70,7 +72,6 @@ uv run python -m trade_compliance_assistant.evaluation.runners.mlflow_import --e
 
 ## 남은 일
 
-- `simple_project` 의 Oracle 조회와 LLM 호출 추적
 - 앞으로 실행할 RAGAS 결과의 등록 (지금 도구는 위 표의 과거 결과만 읽어요)
 - MLflow 서버 자동 백업 (별도 작업)
 

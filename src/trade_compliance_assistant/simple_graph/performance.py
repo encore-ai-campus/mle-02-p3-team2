@@ -26,6 +26,7 @@ from common.query_log_config import (CYPHER_FILE_LOGGER_NAME, RequestLog,
                                                         attach_cypher_file_handler, format_request_start,
                                                         format_request_summary)
 
+from . import mlflow_trace                                              # 잰 시간을 MLflow 에도 기록 (켰을 때만)
 from .config import LOG_MODULE, cypher_log_path, error_log_path, log_day_dir, performance_log_path
 
 logger = logging.getLogger(__name__)
@@ -47,6 +48,7 @@ class PerformanceRecord:
     agents: list[dict] = field(default_factory=list)                                                                    # Agent 노드별 실행 시간(초)
     verification: list[dict] = field(default_factory=list)                                                              # Verification 판정 이력(터미널 요약용, 파일에는 trace.jsonl 이 기록)
     recovery: str | None = None                                                                                         # 복구 방식(없으면 None, 터미널 요약용)
+    trace_id: str | None = None                                       # Langfuse Trace ID (추적을 쓰지 않으면 None)
     sql_calls: int = 0                                                                                                  # Oracle Mapper 실행 횟수
     sql_seconds: float = 0.0                                                                                            # Oracle 호출 누적 시간(초)
     cypher_calls: int = 0                                                                                               # Neo4j Cypher 실행 횟수
@@ -166,7 +168,7 @@ def request_summary(record: PerformanceRecord, result_status: str | None, error:
         verification=record.verification, recovery=record.recovery, query_kind="Cypher",
         query_calls=record.cypher_calls, query_seconds=record.cypher_seconds, log_dir=log_day_dir(),
         log_files=("replay.cypher", "performance.log", "trace.jsonl"),
-        trace_id=None)
+        trace_id=record.trace_id, trace_tool="MLflow" if (record.trace_id or "").startswith(mlflow_trace.TRACE_PREFIX) else "Langfuse")
 
 
 # ==============================================================
@@ -196,7 +198,9 @@ def add_sql(seconds: float) -> None:
             record.sql_seconds += seconds
 
 
-def add_cypher(seconds: float) -> None:
+def add_cypher(seconds: float, name: str = "query", rows: int | None = None) -> None:
+    mlflow_trace.done(f"neo4j.{name}", "retriever", seconds, result_count=rows)
+
     if (record := current_record.get()) is not None:
         with record.lock:
             record.cypher_calls += 1
@@ -204,6 +208,8 @@ def add_cypher(seconds: float) -> None:
 
 
 def add_embedding(seconds: float, tokens: int | None) -> None:
+    mlflow_trace.done("embedding", "embedding", seconds, input_tokens=tokens)
+
     if (record := current_record.get()) is not None:
         with record.lock:
             record.embedding_calls += 1
@@ -264,6 +270,10 @@ class PerformanceCallback(BaseCallbackHandler):
         metadata: dict = getattr(message, "response_metadata", None) or {}                                              # 응답에 적힌 모델 이름 등
         input_details: dict = usage.get("input_token_details") or {}                                                    # 입력 토큰 세부(캐시 사용량 등), 없으면 빈 dict
 
+        if started is not None:
+            mlflow_trace.done(purpose, "llm", perf_counter() - started, (usage.get("input_tokens"), usage.get("output_tokens")),
+                              model=metadata.get("model_name") or requested_model)
+
         if (record := current_record.get()) is not None and started is not None:
             with record.lock:
                 elapsed: float = perf_counter() - started                                                               # 이 호출의 소요 시간(초)
@@ -287,6 +297,9 @@ class PerformanceCallback(BaseCallbackHandler):
     def on_llm_error(self, error: BaseException, *, run_id: UUID, **kwargs: object) -> None:
         started = self.starts.pop(run_id, None)
         purpose, requested_model = self.targets.pop(run_id, ("unknown", None))
+
+        if started is not None:
+            mlflow_trace.done(purpose, "llm", perf_counter() - started, error=type(error).__name__, model=requested_model)
 
         if (record := current_record.get()) is not None and started is not None:
             with record.lock:

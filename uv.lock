@@ -4813,6 +4813,7 @@ evaluation = [
 dev = [
     { name = "httpx" },
     { name = "mlflow-skinny" },
+    { name = "opentelemetry-api" },
     { name = "pytest" },
 ]
 
@@ -4864,6 +4865,7 @@ provides-extras = ["evaluation"]
 dev = [
     { name = "httpx", specifier = ">=0.28.1" },
     { name = "mlflow-skinny", specifier = "==3.18.1" },
+    { name = "opentelemetry-api", specifier = ">=1.45.2" },
     { name = "pytest", specifier = ">=8" },
 ]
 

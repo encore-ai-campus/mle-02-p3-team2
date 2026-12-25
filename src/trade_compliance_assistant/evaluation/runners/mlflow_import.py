@@ -24,12 +24,16 @@ from dataclasses import dataclass, field                               # 등록�
 from pathlib import Path                                               # 파일 위치
 from statistics import mean, median                                    # 시간 집계
 
+from dotenv import load_dotenv                                         # MLflow 주소와 키
+
+from ...simple_project_graph import safe_mlflow                        # 마스킹 (mlflow 는 이 모듈로만 불러옴)
+
 BASE = Path(__file__).resolve().parents[2]
-ROOT = Path(__file__).resolve().parents[5]
+ROOT = Path(__file__).resolve().parents[4]
 RESULTS = BASE / "evaluation" / "results"
 LOGS = ROOT / "logs" / "trade_compliance_assistant"
 SPEED = BASE / "docs" / "05_평가" / "검색_성능_비교"
-SERVER, EXPERIMENT = "http://127.0.0.1:5001", "trade-graphrag-eval"
+EXPERIMENT = "trade-graphrag-eval"
 SECRETS = [(re.compile(pattern), mark) for pattern, mark in (
     (r"(?i)\b[a-z]:[\\/]+(?:users|documents and settings)[\\/]+[^\s\"',|)]+", "[PATH]"), (r"/(?:home|Users)/[^\s\"',|)]+", "[PATH]"),
     (r"[\w.+-]+@[\w-]+\.[\w.]+", "[EMAIL]"), (r"\b(?:\d{1,3}\.){3}\d{1,3}(?::\d+)?\b", "[IP]"), (r"\b01[016789]-?\d{3,4}-?\d{4}\b", "[PHONE]"),
@@ -340,7 +344,7 @@ def kept(path: Path) -> tuple[str, str]:
 def register(mlflow, record: Record, source_hash: str, commit: str) -> None:
     import pandas as pd
 
-    tags = {"origin": "imported", "eval_type": record.kind, "package": record.package, "run_key": record.key, "source_sha256": source_hash,
+    tags = {"origin": "imported", "eval_type": record.kind, "package": record.package, "import_name": record.key, "source_sha256": source_hash,
             "compare_group": f"{record.kind}-{digest(record.same)[:10]}", "source_file": ", ".join(path.relative_to(ROOT).as_posix() for path in record.sources),
             "result_commit": commit or "Git 제외", "mlflow.source.git.commit": "기록 없음", "mlflow.source.git.branch": "main", "gold_review": "사람 검토 전 정답 포함", "kept": "git",
             "mlflow.source.git.repoURL": "-", "mlflow.user": "trade", "mlflow.source.name": "mlflow_import", "valid": "true"} | record.tags
@@ -382,11 +386,13 @@ def main() -> None:
         return
     for name, value in {"MLFLOW_HTTP_REQUEST_TIMEOUT": "20", "MLFLOW_HTTP_REQUEST_MAX_RETRIES": "2", "MLFLOW_DISABLE_TELEMETRY": "true", "MLFLOW_DISABLE_AGENT_HINT": "1"}.items():
         os.environ.setdefault(name, value)
-    import mlflow
+    load_dotenv(ROOT / ".env")
 
-    mlflow.set_tracking_uri(os.getenv("MLFLOW_TRACKING_URI", SERVER))
+    if not os.getenv("MLFLOW_TRACKING_URI"):
+        sys.exit("MLFLOW_TRACKING_URI 가 없어요. .env 를 확인해 주세요.")
+    mlflow = safe_mlflow.install(ROOT, "trade")
     experiment = mlflow.set_experiment(EXPERIMENT)
-    known: set[tuple] = {(run.data.tags.get("run_key"), run.data.tags.get("source_sha256"))
+    known: set[tuple] = {(run.data.tags.get("import_name") or run.data.tags.get("run_key"), run.data.tags.get("source_sha256"))
                          for run in mlflow.search_runs([experiment.experiment_id], filter_string="tags.origin = 'imported' and attributes.status = 'FINISHED'",
                                                        output_format="list", max_results=5000)}
     added: int = 0

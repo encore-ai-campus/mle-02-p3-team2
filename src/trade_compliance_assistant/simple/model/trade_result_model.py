@@ -39,6 +39,9 @@ class TradeResult(TypedDict):
     choices: NotRequired[ChoiceAnswers]                                           # 이번 실행에 넘어온 사용자 답
     requirements: NotRequired[dict | None]                                        # 후보 HS6별 세관장 확인 대상(수입 요건) 조회 결과 (화면용)
     national_codes: NotRequired[dict[str, list[dict]]]                            # HS6별 한국 10자리 세번·품명 (화면용)
+    request_id: NotRequired[str]                                                  # 로그와 잇는 요청 ID
+    trace_id: NotRequired[str | None]                                             # Langfuse Trace ID
+    trace_url: NotRequired[str | None]                                            # Langfuse Trace 주소
 
 
 # ==============================================================

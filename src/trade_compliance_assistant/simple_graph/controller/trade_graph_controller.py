@@ -12,11 +12,12 @@ import threading                                                                
 from functools import lru_cache                                                                                                              # 프로세스의 Oracle·OpenAI 자원 생성과 사전 준비를 호출 단위로 캐시
 from time import perf_counter                                                                                                                # 요청 단위 전체 경과 시간의 단조 시계
 
-from openai import OpenAI                                                                                                                    # 질문 분석·임베딩·답변에 사용할 모델 접속 객체
 
 from common.query_log_config import load_project_environment, log_request, logged_request                                 # 파일 쿼리 로그의 요청 구분
 
 from ..config import LOG_MODULE, LOG_PROJECT, trace_log_path                                                                                 # SQL·Cypher·JSONL 파일 위치와 요청 로그 분류
+from ..llm_provider import answer_llm
+from ..tracing import OpenAI, describe_request, note_result, request_trace, trace_branch, trace_request    # Langfuse 실행 추적
 from ..service.trade_answer_service import CITATION, POLICY_CHANGED_ANSWER, TradeAnswerService                                               # 인용 추출 규칙·정책 변경 안내와 답변 생성 Service
 from ..service.trade_graph_search_service import TradeGraphSearchService                                                                     # 허용 그래프 경로를 Oracle 근거로 연결하는 Service
 from ..service.trade_planner_service import TradePlannerService                                                                              # 질문 분석과 검색·관계 탐색 계획 수립
@@ -244,6 +245,7 @@ BRANCH_FAILED = "지금은 답하지 못했어요. 잠시 뒤 다시 물어봐 �
 BRANCH_UNKNOWN_NUMBER = "자료에서 확인되지 않는 번호가 섞여 있어 답을 보여 드리지 않았어요. 사전심사나 전문가 확인을 권해요."
 
 
+@trace_branch
 def answer_tree_question(question: str, case: dict, picks: dict, key: str, asked: str = "", history: list[dict] | None = None) -> BranchReply:
     load_project_environment()
     started = perf_counter()
@@ -252,6 +254,7 @@ def answer_tree_question(question: str, case: dict, picks: dict, key: str, asked
         prepare_log_files(request)
         performance = start_performance(request.request_id)
         log_request_start(request.request_id, "GraphRAG", question)
+        describe_request(request.request_id, technique="branch_question")
         status: str | None = None
         failure: BaseException | None = None
 
@@ -281,13 +284,15 @@ def answer_tree_question(question: str, case: dict, picks: dict, key: str, asked
 
 
 @logged_request(LOG_PROJECT, LOG_MODULE, "GraphRAG")
+@trace_request
 def answer_trade_graph_question(question: str, *, search_only: bool = False, progress: ProgressCallback = ignore_progress,
                                 choices: ChoiceAnswers | None = None) -> TradeResult:
 
     with log_request(LOG_PROJECT, LOG_MODULE, "GraphRAG") as request:                                                                        # 이미 시작한 요청 로그를 이어받아 요청 ID를 읽는다
         prepare_log_files(request)                                                                                                           # 날짜가 바뀌었으면 오늘 폴더의 로그 파일로 옮김
         performance = start_performance(request.request_id)                                                                                  # 이 요청의 SQL·Cypher·LLM 호출 시간을 모을 성능 기록 시작
-        log_request_start(request.request_id, "GraphRAG", question)                                                                          # 요청 시작을 터미널에 한 줄로 알림
+        log_request_start(request.request_id, "GraphRAG", question)
+        describe_request(request.request_id)
         result_status: str | None = None                                                                                                     # 성능 기록에 남길 응답 상태(실패 시 None)
         failure: BaseException | None = None                                                                                                 # 성능 기록에 남길 실패 예외(성공 시 None)
 
@@ -297,6 +302,9 @@ def answer_trade_graph_question(question: str, *, search_only: bool = False, pro
             result_status = result["status"]                                                                                                 # 성능 기록에 남길 응답 상태
             performance.verification = result.get("verification_history", [])                                                                # 터미널 요약에 쓸 검증 이력
             performance.recovery = result.get("recovery")                                                                                    # 터미널 요약에 쓸 복구 방식
+            performance.trace_id, trace_url = request_trace()
+            result |= {"request_id": request.request_id, "trace_id": performance.trace_id, "trace_url": trace_url}
+            note_result(result, answer_llm.get())
             result["request_id"] = request.request_id                                                                                        # SQL·Cypher 로그 및 추적 기록과 연결할 요청 ID
             answer = result.get("answer") or ""                                                                                              # 보류·검색 전용 결과에는 답변이 없을 수 있다
             result["cited_ids"] = (list(dict.fromkeys(CITATION.findall(answer))) if result["status"] == "ANSWERED" else [])                  # 정상 답변의 CASE·RULE 인용 ID를 첫 등장 순서대로 추출

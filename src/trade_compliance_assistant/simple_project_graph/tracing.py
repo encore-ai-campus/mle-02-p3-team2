@@ -1,7 +1,7 @@
 # 원본: simple_project_graph, sync_packages.py 로 복사
 """Langfuse 실행 추적 설정: 요청 한 건을 하나의 Trace 로 남기고 원문 전송을 제한합니다.
 
-이 파일은 simple_project 와 simple_project_graph 에서 내용이 같고, 모듈 구분은 패키지 이름에서 얻는다.
+이 파일은 네 패키지에서 내용이 같고, 모듈 구분은 패키지 이름에서 얻는다.
 Langfuse 설정이 없거나 꺼져 있으면 추적만 건너뛰고 검색·답변은 그대로 실행한다.
 """
 
@@ -28,7 +28,7 @@ TracedResult = TypeVar("TracedResult")                                          
 
 load_dotenv(PROJECT_ROOT / ".env")                                                                                # 기존 값을 유지하면서 환경변수 로딩
 
-# 패키지 이름이 곧 모듈 구분: trade_compliance_assistant.<simple_project[_graph]>.tracing
+# 패키지 이름이 곧 모듈 구분: trade_compliance_assistant.<패키지>.tracing
 BASE, PACKAGE = __name__.split(".")[-3:-1]                                                                        # 업무 패키지, 모듈 패키지
 MODE = "graphrag" if PACKAGE.endswith("graph") else "rag"                                                         # RAG 또는 GraphRAG 구분
 TRACE_NAME = f"trade-oracle-{PACKAGE.replace('_graph', '-graph')}"                                                # 요청 Trace 이름
@@ -154,6 +154,7 @@ def traced(name: str, as_type: str = "span") -> Callable[[Callable[..., TracedRe
 # 각 Workflow 노드·검색·Guardrails 검사의 관측은 현재 컨텍스트에 연결된다. OpenAI 연동 Client가 수집하는 모델 호출 관측은 모델과 사용량을 담는 Generation이며 Workflow 콜백 합계와 범위가 다르다.
 # --------------------------------------------------------------
 trace_request = traced(TRACE_NAME)                                                                                # 질문 한 건을 하나의 Trace 로 묶는 decorator
+trace_branch = traced("trade-branch-question")                       # 가지 질문 한 건의 Trace
 
 
 # ==============================================================
@@ -165,6 +166,35 @@ def note_span(metadata: dict) -> None:
 
 
 # ==============================================================
+# 지금 요청의 (Trace ID, 화면 주소). MLflow 를 켰으면 MLflow, 아니면 Langfuse. 둘 다 꺼져 있으면 (None, None)
+# ==============================================================
+def request_trace() -> tuple[str | None, str | None]:
+    if found := mlflow_trace.current_trace():
+        return found
+    trace_id: str | None = get_client().get_current_trace_id()
+
+    try:
+        return trace_id, get_client().get_trace_url(trace_id=trace_id) if trace_id else None
+    except Exception as error:                                        # 주소를 못 찾아도 답변은 그대로 보냄
+        logger.warning("Trace 주소를 찾지 못했어요: %s", type(error).__name__)
+        return trace_id, None
+
+
+# ==============================================================
+# 답변 결과의 상태·보류 사유·후보 번호를 MLflow 요청 기록에 남김 (답변 원문은 넣지 않음)
+# ==============================================================
+def note_result(result: dict, answer_llm: str) -> None:
+    mlflow_trace.describe(result_status=result.get("status"), answer_llm=answer_llm)
+    mlflow_trace.note(result_status=result.get("status"), withheld_reason=result.get("withheld_reason"), blocked_reason=result.get("blocked_reason"),
+                      has_tree=bool((result.get("classification") or {}).get("tree")), recovery=result.get("recovery"),
+                      candidates=[row["hs6"] for row in result.get("hs_candidates") or []])
+
+
+def trace_tool(trace_id: str | None) -> str:
+    return "MLflow" if (trace_id or "").startswith(mlflow_trace.TRACE_PREFIX) else "Langfuse"
+
+
+# ==============================================================
 # 현재 요청 Trace 에 실행 정보를 붙이고 Trace ID 를 로그에 남김
 # 입력: 쿼리 로그의 request_id, 그 밖의 실행 구분(search_only 등) / 반환: 없음
 # technique 는 Controller 가 넘기면 Trace 메타데이터에만 기록한다(고급 RAG 기법이 검색에 연결되지 않아 동작을 바꾸지 않는다).
@@ -173,10 +203,11 @@ def describe_request(request_id: str, **info) -> None:
     client = get_client()                                                                                         # 현재 요청의 Trace 를 가진 client
     client.update_current_span(metadata={**TRACE_INFO, "request_id": request_id, **info})                         # 패키지 구분과 로컬 요청 ID를 묶어 DB 로그와 추적 기록을 대조
     mlflow_trace.describe(**TRACE_INFO, request_id=request_id, **info)
-    trace_id = client.get_current_trace_id()                                                                      # 추적이 꺼져 있으면 None
+    found = mlflow_trace.current_trace()
+    trace_id: str | None = found[0] if found else client.get_current_trace_id()    # 추적이 꺼져 있으면 None. 주소는 서버에 물어야 해서 여기서 찾지 않음
 
     if trace_id:
-        logger.info("Langfuse Trace ID: %s (request_id=%s)", trace_id, request_id)                                # 현재 Trace가 생성된 경우에만 요청 ID와 함께 연결 정보 기록
+        logger.info("%s Trace ID: %s (request_id=%s)", trace_tool(trace_id), trace_id, request_id)
 
 
 # ==============================================================
