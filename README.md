@@ -116,6 +116,10 @@ Trade Compliance Assistant (패키지명: `trade_compliance_assistant`)
 
 자세한 소개는 [프로젝트 개요](src/trade_compliance_assistant/docs/01_프로젝트/프로젝트_개요.md)에 있어요.
 
+## 배포 주소
+
+https://mle-02-p3-team2-trade.streamlit.app/ (`simple_project_graph`). 설정과 실행 방법은 [Streamlit Cloud 배포](src/trade_compliance_assistant/docs/04_실행가이드/Streamlit_Cloud_배포.md)를 봐요.
+
 ## Oracle 판 (품목분류·관세, RAG·GraphRAG)
 
 HS 코드를 몰라도 한국으로 수입할 물품을 평소 말로 물으면, 공식 품목분류 결정 사례를 찾아 HS 코드 후보와 한국 수입 관세율을 출처와 함께 답해요.
