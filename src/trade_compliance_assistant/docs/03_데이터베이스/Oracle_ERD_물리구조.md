@@ -1,5 +1,7 @@
 # 한국 수입 품목분류·관세율 Oracle 논리 ERD 및 물리 구조
 
+> **2026-12-26 실물 대조:** 업무 테이블 36개, PK 36개, UNIQUE 15개, 물리 FK·업무 CHECK 0개예요. 관계는 모두 논리 관계예요. 아래 그림에는 35개가 있고 `TCA_DATA_USAGE` 는 없어요. 빠진 관계는 [추가 관계](#2026-12-26-추가-논리-관계)에 적었어요.
+
 > **현행 ERD**: 아래 그림이 현행 Oracle 구조예요(수입요건 `TCA_CSTM_CFRM` 계열 4개 포함). `ERD/` 의 다른 PNG(예전 그림 `2026-12-15_현행_논리_ERD.png` 포함)와 아래 전환 전 그림은 이력이며, 현행 구조는 [테이블 정의서](Oracle_테이블_정의서.md)·[실제 스키마](Oracle_현행_스키마.md)가 기준이에요.
 
 ![한국 수입 품목분류·관세율 Oracle 현행 ERD](ERD/2026-12-15_관세·FTA%20품목분류.png)
@@ -149,7 +151,7 @@ erDiagram
     TCA_DOC_LOC |o--o{ TCA_DOC_LOC : "DOC_ID, PARENT_LOC_NO"
 ```
 
-이 ERD의 연결은 논리 관계예요. 업무 테이블 31개의 물리 FK는 0개예요. [논리 관계 정의서](Oracle_논리관계_정의서.md)에서 컬럼 순서와 업무 의미를 확인할 수 있어요.
+이 ERD의 연결은 논리 관계예요. 업무 테이블 36개의 물리 FK는 0개예요. [논리 관계 정의서](Oracle_논리관계_정의서.md)에서 컬럼 순서와 업무 의미를 확인할 수 있어요.
 
 ## 물리 구조
 
@@ -168,3 +170,30 @@ PK 31개, UNIQUE 15개, NOT NULL 304개와 인덱스 76개가 있어요. 업무�
 `TCA_REL_TERRITORY_COUNTRY`의 PK는 `(TERRITORY_KIND_CD, TERRITORY_ID, COUNTRY_CD, REL_SEQ)`다. `VALID_START_DATE`는 미확인을 NULL로 저장하고 `CONFIRM_DATE`는 공식 확인일을 기록해요.
 
 > 2026-12-15: PK 채번은 컬럼 DEFAULT 가 아니라 `FN_GET_BIZ_ID('<TABLE>')` 명시 호출이에요. 업무 시퀀스 9개와 함수는 `Oracle_현행_스키마.md` 에 있어요. 현행 ERD 이미지는 문서 맨 위 그림이에요(이전 PNG 는 `ERD/` 에 이력으로 남김).
+
+## 2026-12-26 추가 논리 관계
+
+기존 논리 관계 88개 목록을 만든 뒤 늘어난 수입 요건·사용 정책 테이블의 관계예요. 컬럼 구성으로 확인했고, 실제 데이터에 부모 없는 행이 없는지 조회했어요.
+
+```mermaid
+erDiagram
+    TCA_DATA_SOURCE ||--o{ TCA_CSTM_CFRM : "DATA_SOURCE_ID"
+    TCA_CSTM_CFRM ||--o{ TCA_CSTM_CFRM_LINK : "CSTM_CFRM_ID"
+    TCA_HS_CD ||--o{ TCA_CSTM_CFRM_LINK : "HS 복합키"
+    TCA_CSTM_CFRM_LINK ||--o{ TCA_CSTM_CFRM_EVD : "요건 연결 복합키"
+    TCA_SOURCE_ARTIFACT ||--o{ TCA_CSTM_CFRM_EVD : "SOURCE_ARTIFACT_ID"
+    TCA_HS_CD ||--o{ TCA_CSTM_CFRM_CHK : "HS 복합키"
+    TCA_DATA_SOURCE ||--o{ TCA_CSTM_CFRM_CHK : "DATA_SOURCE_ID"
+    TCA_SOURCE_ARTIFACT ||--o{ TCA_DATA_USAGE : "SOURCE_ARTIFACT_ID"
+```
+
+| 자식 | 자식 컬럼 | 부모 | 짝 없는 행 |
+|---|---|---|---:|
+| `TCA_CSTM_CFRM` | DATA_SOURCE_ID | `TCA_DATA_SOURCE` | 0 |
+| `TCA_CSTM_CFRM_LINK` | CSTM_CFRM_ID | `TCA_CSTM_CFRM` | 0 |
+| `TCA_CSTM_CFRM_LINK` | TERRITORY_KIND_CD, TERRITORY_ID, HS_EDITION_ID, HS_CD | `TCA_HS_CD` | 0 |
+| `TCA_CSTM_CFRM_EVD` | TERRITORY_KIND_CD, TERRITORY_ID, HS_EDITION_ID, HS_CD, CSTM_CFRM_ID, VALID_START_DATE | `TCA_CSTM_CFRM_LINK` | 0 |
+| `TCA_CSTM_CFRM_EVD` | SOURCE_ARTIFACT_ID | `TCA_SOURCE_ARTIFACT` | 0 |
+| `TCA_CSTM_CFRM_CHK` | TERRITORY_KIND_CD, TERRITORY_ID, HS_EDITION_ID, HS_CD | `TCA_HS_CD` | 0 |
+| `TCA_CSTM_CFRM_CHK` | DATA_SOURCE_ID | `TCA_DATA_SOURCE` | 0 |
+| `TCA_DATA_USAGE` | SOURCE_ARTIFACT_ID | `TCA_SOURCE_ARTIFACT` | 0 |

@@ -1,5 +1,7 @@
 # 한국 수입 품목분류·관세율 Oracle 전체 테이블 정의서
 
+> **2026-12-26 실물 대조:** 업무 테이블은 36개예요. 아래 본문의 31개 기준 안내는 2026-12-15 기록이고, 빠져 있던 5개는 [맨 아래](#2026-12-26-추가-테이블-5개)에 넣었어요. 31개의 컬럼 이름·순서·NULL 허용은 실물과 같고, `NUMBER(p,0)` 으로 적은 것은 `NUMBER(p)` 와 같은 타입이에요.
+
 > 2026-12-15 업무 유효기간 컬럼 26개를 `VALID_START_DATE`·`VALID_END_DATE` 로 바꿨고, 공통코드 두 테이블의 `VALID_START_DATE` 는 NOT NULL 이에요. [변경 결과](../06_작업이력/DB표준화/Oracle_유효시간_컬럼표준_결과.md)
 
 > 2026-12-15 공통코드 두 테이블에 정렬 순번·유효기간을 더해 현재 업무 테이블 31개, 컬럼 474개예요 (`TCA_TARIFF_ENTRY.RATE_KIND_RAW` 제거, [결과](../06_작업이력/구조개선/Oracle_RAW컬럼_정리결과.md)). `TCA_CMN_CD_GRP`·`TCA_CMN_CD` 절은 현행 정의예요. [변경 결과](../06_작업이력/구조개선/Oracle_공통코드_정렬순번_유효기간_결과.md)
@@ -1027,3 +1029,163 @@ Oracle 실물 기준 업무 테이블 31개, 컬럼 474개 (2026-12-15 최종, �
 | --- | --- | --- | --- | --- |
 | PK_TCA_TRADE_MEASURE_TARGET | NORMAL | UNIQUE | VALID | TRADE_MEASURE_ID, TARGET_NO |
 | UK_TCA_TRADE_MEASURE_TARGET_SCOPE | NORMAL | UNIQUE | VALID | TRADE_MEASURE_ID, TARGET_COUNTRY_CD, TARGET_CUSTOMS_TERRITORY_KIND_CD, TARGET_CUSTOMS_TERRITORY_ID |
+
+## 2026-12-26 추가 테이블 5개
+
+수입 요건(세관장확인) 4개와 데이터 사용 정책 이력 1개예요. 실제 카탈로그를 읽기 전용으로 조회해 만들었어요.
+
+### `TCA_CSTM_CFRM`
+
+세관장확인 요건(수입요건) - 법령·승인기관별 (조회 시점 135행)
+
+| 컬럼 | 타입 | NULL 허용 | 기본값 | 설명 |
+| --- | --- | --- | --- | --- |
+| CSTM_CFRM_ID | VARCHAR2(20 CHAR) | N |  | 세관장 확인 요건 ID |
+| DATA_SOURCE_ID | VARCHAR2(20 CHAR) | N |  | 출처 ID |
+| IMEX_CD | VARCHAR2(20 CHAR) | N |  | 수출입 구분 코드 |
+| CFRM_LAW_CD | VARCHAR2(20 CHAR) | N |  | 세관장 확인 법령 코드 |
+| APRV_AGNC_CD | VARCHAR2(20 CHAR) | N |  | 요건 승인 기관 코드 |
+| CFRM_DOC_NM | VARCHAR2(200 CHAR) | N |  | 확인 서류명 |
+| CREATE_DATE | TIMESTAMP(6) WITH TIME ZONE | N | SYSTIMESTAMP | 등록 일시 |
+| CREATE_USER_ID | VARCHAR2(50 CHAR) | N |  | 등록자 ID |
+| UPDATE_DATE | TIMESTAMP(6) WITH TIME ZONE | N | SYSTIMESTAMP | 수정 일시 |
+| UPDATE_USER_ID | VARCHAR2(50 CHAR) | N |  | 수정자 ID |
+
+| 제약조건 | 유형 | 컬럼 순서 |
+| --- | --- | --- |
+| PK_TCA_CSTM_CFRM | P | CSTM_CFRM_ID |
+
+| 인덱스 | 유형 | 유일성 | 상태 | 컬럼 순서 |
+| --- | --- | --- | --- | --- |
+| IDX_TCA_CSTM_CFRM_CSTM_CFRM_ID | NORMAL | NONUNIQUE | VALID | CSTM_CFRM_ID |
+| IDX_TCA_CSTM_CFRM_LAW_AGNC_DOC | NORMAL | NONUNIQUE | VALID | IMEX_CD, CFRM_LAW_CD, APRV_AGNC_CD, CFRM_DOC_NM |
+
+### `TCA_CSTM_CFRM_LINK`
+
+품목별 세관장확인 요건(수입요건) (조회 시점 12,554행)
+
+| 컬럼 | 타입 | NULL 허용 | 기본값 | 설명 |
+| --- | --- | --- | --- | --- |
+| TERRITORY_KIND_CD | VARCHAR2(40 CHAR) | N |  | 관세 영역 종류 코드 |
+| TERRITORY_ID | VARCHAR2(20 CHAR) | N |  | 관세 영역 ID |
+| HS_EDITION_ID | VARCHAR2(20 CHAR) | N |  | HS 판본 ID |
+| HS_CD | VARCHAR2(20 CHAR) | N |  | HS 부호 |
+| CSTM_CFRM_ID | VARCHAR2(20 CHAR) | N |  | 세관장 확인 요건 ID |
+| VALID_START_DATE | VARCHAR2(8 BYTE) | N |  | 적용 시작일 |
+| HS6_CD | VARCHAR2(6 CHAR) | N |  | HS 6단위 부호 |
+| VALID_END_DATE | VARCHAR2(8 BYTE) | N | '99991231' | 적용 종료일 |
+| COLLECTED_AT | TIMESTAMP(6) WITH TIME ZONE | N |  | 수집 일시 |
+| CREATE_DATE | TIMESTAMP(6) WITH TIME ZONE | N | SYSTIMESTAMP | 등록 일시 |
+| CREATE_USER_ID | VARCHAR2(50 CHAR) | N |  | 등록자 ID |
+| UPDATE_DATE | TIMESTAMP(6) WITH TIME ZONE | N | SYSTIMESTAMP | 수정 일시 |
+| UPDATE_USER_ID | VARCHAR2(50 CHAR) | N |  | 수정자 ID |
+
+| 제약조건 | 유형 | 컬럼 순서 |
+| --- | --- | --- |
+| PK_TCA_CSTM_CFRM_LINK | P | TERRITORY_KIND_CD, TERRITORY_ID, HS_EDITION_ID, HS_CD, CSTM_CFRM_ID, VALID_START_DATE |
+
+| 인덱스 | 유형 | 유일성 | 상태 | 컬럼 순서 |
+| --- | --- | --- | --- | --- |
+| IDX_TCA_CSTM_CFRM_LINK_CSTM_CFRM_ID | NORMAL | NONUNIQUE | VALID | CSTM_CFRM_ID |
+| IDX_TCA_CSTM_CFRM_LINK_HS6_CD | NORMAL | NONUNIQUE | VALID | HS6_CD |
+| IDX_TCA_CSTM_CFRM_LINK_HS_CD | NORMAL | NONUNIQUE | VALID | TERRITORY_ID, HS_EDITION_ID, HS_CD, CSTM_CFRM_ID, VALID_START_DATE |
+| PK_TCA_CSTM_CFRM_LINK | NORMAL | UNIQUE | VALID | TERRITORY_KIND_CD, TERRITORY_ID, HS_EDITION_ID, HS_CD, CSTM_CFRM_ID, VALID_START_DATE |
+
+### `TCA_CSTM_CFRM_EVD`
+
+품목별 세관장확인 요건 근거(수입요건) (조회 시점 12,554행)
+
+| 컬럼 | 타입 | NULL 허용 | 기본값 | 설명 |
+| --- | --- | --- | --- | --- |
+| TERRITORY_KIND_CD | VARCHAR2(40 CHAR) | N |  | 관세 영역 종류 코드 |
+| TERRITORY_ID | VARCHAR2(20 CHAR) | N |  | 관세 영역 ID |
+| HS_EDITION_ID | VARCHAR2(20 CHAR) | N |  | HS 판본 ID |
+| HS_CD | VARCHAR2(20 CHAR) | N |  | HS 부호 |
+| CSTM_CFRM_ID | VARCHAR2(20 CHAR) | N |  | 세관장 확인 요건 ID |
+| VALID_START_DATE | VARCHAR2(8 BYTE) | N |  | 적용 시작일 |
+| SOURCE_ARTIFACT_ID | VARCHAR2(20 CHAR) | N |  | 원천 파일 ID |
+| SHEET_NO | NUMBER(5) | N |  | 시트 번호 |
+| ROW_NO | NUMBER(10) | N |  | 행 번호 |
+| HS_CD_RAW | VARCHAR2(20 CHAR) | Y |  | 원천 HS 부호 |
+| VALID_START_DATE_RAW | VARCHAR2(20 CHAR) | Y |  | 원천 적용 시작일 |
+| CFRM_LAW_CD_RAW | VARCHAR2(20 CHAR) | Y |  | 원천 확인 법령 코드 |
+| CFRM_LAW_NM_RAW | VARCHAR2(200 CHAR) | Y |  | 원천 확인 법령명 |
+| APRV_AGNC_CD_RAW | VARCHAR2(20 CHAR) | Y |  | 원천 요건 승인 기관 코드 |
+| APRV_AGNC_NM_RAW | VARCHAR2(200 CHAR) | Y |  | 원천 요건 승인 기관명 |
+| CFRM_DOC_NM_RAW | VARCHAR2(400 CHAR) | Y |  | 원천 확인 서류명 |
+| SRC_KIND_CD_RAW | VARCHAR2(20 CHAR) | Y |  | 원천 구분 코드 |
+| COLLECTED_AT | TIMESTAMP(6) WITH TIME ZONE | N |  | 수집 일시 |
+| CREATE_DATE | TIMESTAMP(6) WITH TIME ZONE | N | SYSTIMESTAMP | 등록 일시 |
+| CREATE_USER_ID | VARCHAR2(50 CHAR) | N |  | 등록자 ID |
+| UPDATE_DATE | TIMESTAMP(6) WITH TIME ZONE | N | SYSTIMESTAMP | 수정 일시 |
+| UPDATE_USER_ID | VARCHAR2(50 CHAR) | N |  | 수정자 ID |
+
+| 제약조건 | 유형 | 컬럼 순서 |
+| --- | --- | --- |
+| PK_TCA_CSTM_CFRM_EVD | P | TERRITORY_KIND_CD, TERRITORY_ID, HS_EDITION_ID, HS_CD, CSTM_CFRM_ID, VALID_START_DATE, SOURCE_ARTIFACT_ID, SHEET_NO, ROW_NO |
+
+| 인덱스 | 유형 | 유일성 | 상태 | 컬럼 순서 |
+| --- | --- | --- | --- | --- |
+| IDX_TCA_CSTM_CFRM_EVD_HS_CD | NORMAL | NONUNIQUE | VALID | TERRITORY_ID, HS_EDITION_ID, HS_CD, CSTM_CFRM_ID, VALID_START_DATE |
+| IDX_TCA_CSTM_CFRM_EVD_SOURCE_ARTIFACT_ID_SHEET_NO_ROW_NO | NORMAL | NONUNIQUE | VALID | SOURCE_ARTIFACT_ID, SHEET_NO, ROW_NO |
+| PK_TCA_CSTM_CFRM_EVD | NORMAL | UNIQUE | VALID | TERRITORY_KIND_CD, TERRITORY_ID, HS_EDITION_ID, HS_CD, CSTM_CFRM_ID, VALID_START_DATE, SOURCE_ARTIFACT_ID, SHEET_NO, ROW_NO |
+
+### `TCA_CSTM_CFRM_CHK`
+
+품목별 세관장확인 조회 결과(수입요건) (조회 시점 11,326행)
+
+| 컬럼 | 타입 | NULL 허용 | 기본값 | 설명 |
+| --- | --- | --- | --- | --- |
+| TERRITORY_KIND_CD | VARCHAR2(40 CHAR) | N |  | 관세 영역 종류 코드 |
+| TERRITORY_ID | VARCHAR2(20 CHAR) | N |  | 관세 영역 ID |
+| HS_EDITION_ID | VARCHAR2(20 CHAR) | N |  | HS 판본 ID |
+| HS_CD | VARCHAR2(20 CHAR) | N |  | HS 부호 |
+| IMEX_CD | VARCHAR2(20 CHAR) | N |  | 수출입 구분 코드 |
+| HS6_CD | VARCHAR2(6 CHAR) | N |  | HS 6단위 부호 |
+| DATA_SOURCE_ID | VARCHAR2(20 CHAR) | N |  | 출처 ID |
+| CFRM_ROW_CNT | NUMBER(5) | N |  | 요건 줄 수 |
+| RESULT_CD | VARCHAR2(20 CHAR) | N |  | 조회 결과 코드 |
+| CHECKED_AT | TIMESTAMP(6) WITH TIME ZONE | N |  | 조회 일시 |
+| CREATE_DATE | TIMESTAMP(6) WITH TIME ZONE | N | SYSTIMESTAMP | 등록 일시 |
+| CREATE_USER_ID | VARCHAR2(50 CHAR) | N |  | 등록자 ID |
+| UPDATE_DATE | TIMESTAMP(6) WITH TIME ZONE | N | SYSTIMESTAMP | 수정 일시 |
+| UPDATE_USER_ID | VARCHAR2(50 CHAR) | N |  | 수정자 ID |
+
+| 제약조건 | 유형 | 컬럼 순서 |
+| --- | --- | --- |
+| PK_TCA_CSTM_CFRM_CHK | P | TERRITORY_KIND_CD, TERRITORY_ID, HS_EDITION_ID, HS_CD, IMEX_CD |
+
+| 인덱스 | 유형 | 유일성 | 상태 | 컬럼 순서 |
+| --- | --- | --- | --- | --- |
+| IDX_TCA_CSTM_CFRM_CHK_HS6_CD | NORMAL | NONUNIQUE | VALID | HS6_CD, IMEX_CD |
+| IDX_TCA_CSTM_CFRM_CHK_HS_CD | NORMAL | NONUNIQUE | VALID | TERRITORY_ID, HS_EDITION_ID, HS_CD, IMEX_CD |
+| PK_TCA_CSTM_CFRM_CHK | NORMAL | UNIQUE | VALID | TERRITORY_KIND_CD, TERRITORY_ID, HS_EDITION_ID, HS_CD, IMEX_CD |
+
+### `TCA_DATA_USAGE`
+
+데이터 사용 정책 이력 (조회 시점 14행)
+
+| 컬럼 | 타입 | NULL 허용 | 기본값 | 설명 |
+| --- | --- | --- | --- | --- |
+| SOURCE_ARTIFACT_ID | VARCHAR2(20 CHAR) | N |  | 원천 파일 ID |
+| DATA_KIND_CD | VARCHAR2(20 CHAR) | N |  | 데이터 종류 코드 |
+| USAGE_NO | NUMBER(10) | N |  | 판정 순번 |
+| LOAD_STATE_CD | VARCHAR2(20 CHAR) | N |  | 적재 검증 상태 코드 |
+| DATA_USAGE_CD | VARCHAR2(20 CHAR) | N |  | 서비스 사용 상태 코드 |
+| USAGE_REASON | VARCHAR2(1000 CHAR) | N |  | 사용 결정 사유 |
+| USAGE_COND | VARCHAR2(1000 CHAR) | Y |  | 사용 적용 조건 |
+| VERIFIED_ON | VARCHAR2(8 BYTE) | Y |  | 적재 검증 일자 |
+| VERIFIED_ROW_COUNT | NUMBER(19) | Y |  | 검증 행 수 |
+| VERIFY_EVD | VARCHAR2(1000 CHAR) | Y |  | 적재 검증 근거 |
+| CREATE_DATE | TIMESTAMP(6) WITH TIME ZONE | N | SYSTIMESTAMP | 등록 일시 |
+| CREATE_USER_ID | VARCHAR2(50 CHAR) | N |  | 등록자 ID |
+| UPDATE_DATE | TIMESTAMP(6) WITH TIME ZONE | N | SYSTIMESTAMP | 수정 일시 |
+| UPDATE_USER_ID | VARCHAR2(50 CHAR) | N |  | 수정자 ID |
+
+| 제약조건 | 유형 | 컬럼 순서 |
+| --- | --- | --- |
+| PK_TCA_DATA_USAGE | P | SOURCE_ARTIFACT_ID, DATA_KIND_CD, USAGE_NO |
+
+| 인덱스 | 유형 | 유일성 | 상태 | 컬럼 순서 |
+| --- | --- | --- | --- | --- |
+| PK_TCA_DATA_USAGE | NORMAL | UNIQUE | VALID | SOURCE_ARTIFACT_ID, DATA_KIND_CD, USAGE_NO |
