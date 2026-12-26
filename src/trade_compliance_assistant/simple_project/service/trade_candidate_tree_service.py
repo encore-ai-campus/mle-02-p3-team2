@@ -1164,16 +1164,25 @@ def checked_details(found: GoodsDetails | None, item_id: str, source: str) -> di
 
 # ==============================================================
 # 모델이 물은 추가 확인 사항. 질문이 아니거나 번호·분류, 지원하지 않는 다른 나라 FTA 를 묻는 줄은 버림. 반환: ["항목: 질문"]
+#   사용자가 용량을 이미 말했으면 용기의 전체 용량을 다시 묻는 줄도 버림 (개수·배터리·저장 용량을 함께 묻는 줄은 남김)
 # ==============================================================
 MAX_ASKS = 5
 ASK_CHARS = 100
+SAID_VOLUME = re.compile(r"\d\s*(?:mL|ml|ML|㎖|ℓ|리터|밀리리터|L(?![A-Za-z]))")
+CONTAINER_VOLUME = re.compile(r"(?:용기|병|포장)[^?]*용량|용량\s*\((?:mL|ml|L|ℓ|리터)\)")
+OTHER_AMOUNT = re.compile(r"몇|개수|수량|배터리|전지|저장|메모리|mAh|Wh|GB")
 
 
-def checked_asks(found: "list[GoodsAsk]") -> list[str]:
+def asks_said_volume(line: str, source: str) -> bool:
+    return bool(SAID_VOLUME.search(source) and CONTAINER_VOLUME.search(line) and not OTHER_AMOUNT.search(line))
+
+
+def checked_asks(found: "list[GoodsAsk]", source: str = "") -> list[str]:
     rows: list[tuple[str, str]] = [(" ".join(line.topic.split()).strip(" :"), " ".join(line.question.split())) for line in found]
     kept: list[str] = [f"{topic}: {question}" for topic, question in rows
                        if topic and len(topic) <= 20 and 5 <= len(question) <= ASK_CHARS and question.endswith(("?", "요", "요."))
-                       and not LEGAL.search(question) and not asks_other_fta(question)]
+                       and not LEGAL.search(question) and not asks_other_fta(question)
+                       and not asks_said_volume(f"{topic}: {question}", source)]
     return list(dict.fromkeys(kept))[:MAX_ASKS]
 
 
@@ -1239,7 +1248,7 @@ def with_details(client, case: ClassificationCase, source: str, review: list[dic
             conditions = []
         described: list[dict] = describe(written, details, names[row["item_id"]], source, conditions, mine.summary if mine else "")
         covers: list[str] = [name for name in (mine.covers if mine else []) if name in DETAIL_FIELDS and described and described[0]["by"] == "class"]
-        rows.append(row | {"details": details, "description": described, "conditions": conditions, "conflicts": conflicts, "covers": covers, "asks": checked_asks(mine.asks if mine else []), "left_out": left_out(described, source) if len(review) == 1 else []})
+        rows.append(row | {"details": details, "description": described, "conditions": conditions, "conflicts": conflicts, "covers": covers, "asks": checked_asks(mine.asks if mine else [], source), "left_out": left_out(described, source) if len(review) == 1 else []})
     return rows
 
 

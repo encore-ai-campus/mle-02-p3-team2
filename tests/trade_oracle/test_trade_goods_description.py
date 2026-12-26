@@ -150,6 +150,16 @@ def test_only_clear_questions_about_the_goods_become_checks():
     assert tree_service.checked_asks(asks) == ["한 봉지의 무게: 한 봉지는 몇 g 이에요?", "코코아 함량: 코코아는 몇 % 들어 있나요?"]
 
 
+def test_stated_volume_is_not_asked_again():
+    said = "미국산 레드 와인 750mL 병입, 알코올 13%, 포도로 만든 비발포성 와인입니다. 품목번호와 관세율은?"
+    asks = [tree_service.GoodsAsk(topic=topic, question=question) for topic, question in (
+        ("용기", "와인이 들어있는 용기의 전체 용량(L)이 얼마인가요?"),
+        ("포장", "한 병의 용량과 한 상자에 든 병이 몇 개인지 알려 주세요."),
+        ("포도 종류", "어떤 품종의 포도로 만들었는지 알려 주세요."))]
+    assert [line.partition(":")[0] for line in tree_service.checked_asks(asks, said)] == ["포장", "포도 종류"]
+    assert len(tree_service.checked_asks(asks, "미국산 레드 와인, 알코올 13%입니다.")) == 3  # 용량을 말하지 않으면 남김
+
+
 def edit_app() -> None:
     from importlib import import_module
     import streamlit as st
