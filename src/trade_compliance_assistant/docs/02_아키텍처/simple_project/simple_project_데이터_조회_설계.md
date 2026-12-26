@@ -259,7 +259,7 @@ flowchart LR
 | 키워드 검색(BM25) | **Python 메모리**(`Corpus`, Kiwi + `BM25Okapi`). 순위(청크 ID 목록)만 만들어 JSON 바인드로 통합 SQL에 넘겨요 |
 | 벡터 검색·RRF·상위 후보 | **Oracle SQL 한 문장** `select_fused_chunks`(검색어마다 1회, 관세청 품목분류 고시(「수출입물품 등에 대한 품목분류 변경고시」, 관세청고시 제2026-55호 별표 685건)·해석 규정을 함께 처리) |
 | 결정 원문·품목 | **Oracle SQL 한 문장** `select_decisions`(번호 항목을 `JSON_ARRAYAGG`로 같은 행에 반환). 비교 질문의 후보 확인(`matching_hits`)도 이 문장을 대상당 1회 써요 |
-| 관세율 | SQL `select_rates`(JOIN, 날짜·협정 조건은 `WHERE`) |
+| 관세율 | SQL `select_rates`(JOIN, 날짜·협정 조건은 `WHERE`). FTA는 조회 뒤 한미 FTA만 남김 |
 | 결정 사이 관계 탐색 | **없음** |
 | 검증 | `verification_agent`와 입출력 Guardrails는 DB를 조회하지 않아요 |
 | LLM 역할 | 질문 분석, 재검색 검색어 작성, 규정 단계(류 고르기, 주·호·갈림 질문), HS 후보 선택(후보 풀 안에서만), 답변 작성·검증, 이어서 답할 때 입력창 말 나누기(입력이 있을 때만). **LLM은 SQL을 만들지 않고** 고정 문장에 값만 바인드해요 |

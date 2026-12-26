@@ -202,7 +202,7 @@ flowchart LR
 | 순위 결합(RRF) | **Python 메모리**(`rrf_fusion`) |
 | 결정 원문·품목 | Cypher 2회(`select_decisions`, `select_decision_items`) |
 | 관계 탐색 | **고정 Cypher 4종**(`reclassification`, `same_hs6`, `same_rule`, `hs_hierarchy`), 질문 표현에 맞는 것만 각각 따로 호출 |
-| 관세율 | Cypher `select_rate_codes`가 JSON 속성을 읽고 **Python**이 날짜·협정 조건을 판정 |
+| 관세율 | Cypher `select_rate_codes`가 JSON 속성을 읽고 **Python**이 날짜·협정 조건을 판정. FTA는 조회 뒤 한미 FTA만 남김 |
 | LLM 역할 | 질문 분석, 규정 단계(류 고르기, 주·호·갈림 질문), HS 후보 선택(후보 풀 안에서만), 답변 작성, 이어서 답할 때 입력창 말 나누기(입력이 있을 때만). **LLM은 Cypher를 만들지 않고** 고정 문장에 값만 넣어요. 관계 탐색의 시작 노드도 코드 규칙이 정해요 |
 
 ### 2.1 노드 Label과 역할

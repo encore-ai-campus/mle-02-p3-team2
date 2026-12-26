@@ -92,7 +92,7 @@ def test_screen_title_and_notice_state_korean_import(package):
     notice: str = (ROOT / package / "view" / "result_view.py").read_text(encoding="utf-8")
 
     assert 'render_question_form("한국 수입 품목분류·관세율 (' in title
-    assert "한국으로 수입하는 물품만 다루며 원산지는 따지지 않습니다. FTA 협정세율은 한미 FTA만 참고로 보여 줍니다(원산지 증명 필요)." in notice
+    assert "한국으로 수입하는 물품만 다룹니다. FTA는 한미 FTA만 지원하며(협정세율은 참고용, 원산지 증명 필요) 원산지는 판정하지 않습니다." in notice
 
 
 # ==============================================================
