@@ -33,7 +33,7 @@ def asked_again(navigation, questions: list[tuple[str, str, str]], unknown: list
                                                                   yes_heading=yes, no_heading=no) for text, yes, no in questions])
     headings = [{"heading": code} for code in ("6307", "9503", "9506")]
     navigator = navigation.RuleNavigator(None, [], [], None)                        # 질문 거르기는 모델을 부르지 않음
-    return [row["question"] for row in navigator.pick_questions(step, headings, [], [], unknown)]
+    return [row["question"] for row in navigator.pick_questions(step, headings, [], unknown)]
 
 
 @pytest.mark.parametrize("package", PACKAGES)
@@ -59,10 +59,9 @@ def test_unknown_facts_stay_through_later_answers(package: str) -> None:
     choices = navigation.remember_unknowns({}, [ASKED, "이 물품이 제95류에 해당하는지"])
     choices = navigation.tidy_choices(choices)
     assert [row["question"] for row in choices["unknown_facts"]] == [ASKED["question"], "이 물품이 제95류에 해당하는지"]
-    for later in (navigation.merged_choices(choices, {"63": "예"}, [], {}),
-                  navigation.without_choices(choices, set(), set(), set()),
+    for later in (navigation.without_choices(choices, set(), set(), set()),
                   stage.answer_choices(stage_case(stage_item("손난로", "HEADING"), questions=[fact_question(1, OTHER, ("섬유이다", "6307"), ("플라스틱이다", "3926"))]),
-                                       choices, {"Q1": 0}),
+                                       choices, "섬유로 만들었어요"),
                   stage.answer_choices(None, choices, said="세율도 알려 주세요")):
         assert later["unknown_facts"] == choices["unknown_facts"]
 

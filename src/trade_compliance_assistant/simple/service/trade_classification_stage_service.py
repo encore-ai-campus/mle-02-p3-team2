@@ -7,7 +7,7 @@
     최종 제안       모든 단계가 선정되고 패키지별 검증까지 통과했을 때만 (finish_case)
 후보나 세번이 하나라는 것만으로는 넘어가지 않습니다.
 
-화면과 평가 도구의 입구는 answer_choices 하나입니다. 결과의 classification 상태와 고른 답을 넣으면 다음 요청에 넘길 답 묶음이 나옵니다.
+화면과 평가 도구의 입구는 answer_choices 하나입니다. 결과의 classification 상태와 입력창에 쓴 말을 넣으면 다음 요청에 넘길 답 묶음이 나옵니다.
 DB 연결은 하지 않고, 호 아래 소호·소호 아래 세번 조회는 받은 함수로 부릅니다.
 """
 
@@ -29,12 +29,11 @@ from .question_analysis_service import QuestionAnalysis, ask_structured
 from .trade_classification_lock_service import asked_before, locks_of, selected_change
 from .trade_classification_service import (ASK_COMPLETE, ASK_DIRECT_SALE, ASK_ESSENTIAL, ASK_PACKAGING, ASK_PURPOSE,
                                            ClassificationJudgment)
-from .trade_rule_navigation_service import (WHOLE_KINDS, answered_already, fact_source, merged_choices, remember_unknowns, resume_stage, squash,
+from .trade_rule_navigation_service import (WHOLE_KINDS, answered_already, fact_source, resume_stage, squash,
                                             tidy_choices, unknown_already)
 
 logger = logging.getLogger(__name__)
 
-UNKNOWN_ANSWER = "모름"
 STAGE_ORDER = ("CHAPTER", "NOTE", "HEADING", "SUBHEADING", "NATIONAL")
 GRADE_ORDER = {"보류": 0, "C": 1, "B": 2, "A": 3}
 HOLD_TEXTS = {
@@ -153,50 +152,17 @@ def fact_questions(picks: list[FactQuestion], allowed: set[str], stage: str, sou
 
 
 # ==============================================================
-# 화면·평가 도구의 입구: 고른 답을 앞의 답에 이어 다음 요청에 넘길 답 묶음을 만듦
-#   입력: 결과의 classification 상태, 앞의 답 묶음(결과의 choices), {질문 ID: 보기 순서(0부터) 또는 "모름"},
-#         {질문 ID: 직접 쓴 답}, 입력창에 쓴 말
-#   반환: 다음 요청의 choices. 새로 알려 준 것이 없으면 has_new_answer 가 False
+# 화면·평가 도구의 입구: 입력창에 쓴 말을 앞의 답에 이어 다음 요청에 넘길 답 묶음을 만듦
+#   입력: 결과의 classification 상태, 앞의 답 묶음(결과의 choices), 입력창에 쓴 말
+#   반환: 다음 요청의 choices. 이번 차례에만 쓰는 값(turn_…)은 넘기지 않음
 # ==============================================================
-def answer_choices(case: ClassificationCase | None, previous: ChoiceAnswers | None, answers: dict[str, int | str] | None = None,
-                   others: dict[str, str] | None = None, said: str = "") -> ChoiceAnswers:
-    questions: list[SplitQuestion] = (case or {}).get("questions") or []
-    typed: dict[str, str] = {key: " ".join(text.split()) for key, text in (others or {}).items() if text and text.strip()}
-    picked: dict[str, int | str] = {key: value for key, value in (answers or {}).items() if key not in typed}
-    choices: ChoiceAnswers = merged_choices(previous, {}, questions, picked | {key: "기타" for key in typed}, typed)
-    skipped: list[SplitQuestion] = [row for row in questions if picked.get(row["id"]) == UNKNOWN_ANSWER]
-    records: list[dict] = []
-
-    for row in questions:
-        options: list[dict] = question_options(row)
-        value: int | str | None = picked.get(row["id"])
-
-        if row["id"] in typed:
-            records.append({"question": row["question"], "answer": typed[row["id"]]})
-        elif value == UNKNOWN_ANSWER:
-            records.append({"question": row["question"], "answer": "잘 모르겠음"})
-        elif isinstance(value, int) and 0 <= value < len(options):
-            records.append({"question": row["question"], "answer": options[value]["fact"]})
-    words: str = "\n".join(filter(None, [choices.get("said"), said.strip()]))
-    choices = {key: value for key, value in choices.items() if key != "said"}
-
-    if skipped:
-        choices |= {"turn_unknowns": [row["question"] for row in skipped]}
-    choices = remember_unknowns(choices, skipped)
-
-    if said.strip():
-        records.append({"question": "직접 입력", "answer": said.strip()})
-
-    if records:
-        choices |= {"turn_answers": records}
+def answer_choices(case: ClassificationCase | None, previous: ChoiceAnswers | None, said: str = "") -> ChoiceAnswers:
+    choices: ChoiceAnswers = {key: value for key, value in tidy_choices(previous).items() if not key.startswith("turn_")}
+    words: str = said.strip()
 
     if words:
-        choices |= {"said": words}
+        choices |= {"said": words, "turn_answers": [{"question": "직접 입력", "answer": words}]}
     return choices | ({"case": case} if case else {})
-
-
-def has_new_answer(choices: ChoiceAnswers) -> bool:
-    return bool(choices.get("said") or choices.get("turn_answers"))
 
 
 # ==============================================================
@@ -453,7 +419,6 @@ class StageJudge:
         self.path, self.six = path, six
         self.tidy: ChoiceAnswers = tidy_choices(choices)
         self.unknown: list[UnknownFact] = self.tidy.get("unknown_facts") or []
-        self.leads: list[str] = list((self.tidy.get("fact_headings") or {}).values())
         self.can_ask: bool = ((choices.get("case") or {}).get("turn", 0)) < RULE_MAX_FOLLOWUPS
         self.items: list[ItemState] = []
         self.asked: dict[str, list[SplitQuestion]] = {}
@@ -536,7 +501,7 @@ class StageJudge:
         return bool(other) and not is_whole(component) and (name == other or (len(other) > 1 and (other in name or name in other)))
 
     # ==============================================================
-    # 이 번호들을 가르는 모름 조건. 다른 사실이나 같은 물품의 고시로 갈래가 정해졌으면 남지 않는다
+    # 이 번호들을 가르는 모름 조건. 같은 물품의 고시로 갈래가 정해졌으면 남지 않는다
     # ==============================================================
     def unknown_conditions(self, digits: int, under: str, mine: set[str]) -> list[StageCondition]:
         gone: set[str] = {row["chapter"] for row in self.path["chapters"] if row["status"] == "excluded"}
@@ -558,11 +523,6 @@ class StageJudge:
         return found
 
     def settled(self, codes: set[str]) -> bool:
-        branches: dict[str, list[str]] = self.tidy.get("fact_branches") or {}
-
-        for fact, lead in (self.tidy.get("fact_headings") or {}).items():           # 같은 갈래를 다른 사실로 이미 확인함
-            if lead in codes and codes <= set(branches.get(fact) or []):
-                return True
         linked: set[str] = {code for code in codes for row in self.six.rows if row.get("grade") == "A" and row["hs6"].startswith(code[:6])}
         return len(linked) == 1 and all(len(code) <= 6 for code in codes)           # 같은 물품의 고시가 한쪽만 가리킴
 
@@ -688,7 +648,7 @@ class StageJudge:
         if item["role"] == "WHOLE" and not self.whole_ready(item):                  # 물품 전체를 한 번호로 볼 규정·사실이 모자람
             return
         item["selected"]["NOTE"] = decision | {"reason": "이 류에서 제외하는 규정이 없는지 확인했어요.", "grounds": units}
-        quotes: list[str] = [row.get("fact_quote") or "" for row in rows] + [fact for fact, code in (self.tidy.get("fact_headings") or {}).items() if code in codes]
+        quotes: list[str] = [row.get("fact_quote") or "" for row in rows]
         self.settle(item, "HEADING", candidates, quotes, conditions, [f"관세율표 제{codes[0]}호 이름", *units])
 
     # ==============================================================
@@ -769,7 +729,7 @@ class StageJudge:
         self.asked.pop(item["item_id"], None)
         conditions: list[StageCondition] = self.open_conditions(item, self.six.questions, 6, heading, set(picked))
         codes: list[str] = list(names) if len(names) == 1 else list(dict.fromkeys(
-            [row["hs6"] for row in rows] + [code for code in self.leads if len(code) == 6 and code in names]
+            [row["hs6"] for row in rows]
             + [code for row in conditions if row["status"] == "UNKNOWN" for code in row["codes"]]))
         candidates: list[StageCandidate] = [{"code": code, "name": names.get(code) or self.service.six_names.get(code, ""),
                                              "reason": (picked.get(code) or {}).get("reason") or ""} for code in codes]
@@ -779,17 +739,11 @@ class StageJudge:
             item |= {"stage": "SUBHEADING", "candidates": [], "conditions": conditions}
             self.block(item, "NEED_FACT")
             return
-        quotes: list[str] = [row.get("quote") or "" for row in rows] + self.answered_facts(codes)
+        quotes: list[str] = [row.get("quote") or "" for row in rows]
         entries: list[int] = [entry for row in rows for entry in row.get("entries") or []]
         item["grade"] = (picked.get(codes[0]) or {}).get("grade") or item["grade"]
         self.settle(item, "SUBHEADING", candidates, quotes, conditions,
                     [f"관세율표 {masked_code(codes[0])}", *(f"고시 연번 {entry}" for entry in dict.fromkeys(entries))], only=len(names) == 1)
-
-    # ==============================================================
-    # 이 번호 쪽을 가리킨 사용자 답
-    # ==============================================================
-    def answered_facts(self, codes: list[str]) -> list[str]:
-        return [fact for fact, code in (self.tidy.get("fact_headings") or {}).items() if code in codes]
 
     # ==============================================================
     # 세번 모델 응답에서 목록에 있는 번호와 쓸 수 있는 질문만 남김
@@ -832,10 +786,10 @@ class StageJudge:
         picked: dict[str, dict] = {row["code"]: row for row in reversed(rows)}
         conditions: list[StageCondition] = [] if len(names) == 1 else self.open_conditions(item, self.national_questions, 10, six, set(picked))
         codes: list[str] = list(names) if len(names) == 1 else list(dict.fromkeys(
-            [row["code"] for row in rows] + [code for code in self.leads if code in names]
+            [row["code"] for row in rows]
             + [code for row in conditions for code in row["codes"]]))
         candidates: list[StageCandidate] = [{"code": code, "name": names[code], "reason": (picked.get(code) or {}).get("reason") or ""} for code in codes or names]
-        quotes: list[str] = [row["quote"] for row in rows] + self.answered_facts(codes)
+        quotes: list[str] = [row["quote"] for row in rows]
 
         if self.settle(item, "NATIONAL", candidates, quotes, conditions, [f"한국 품목번호표 {masked_code((codes or list(names))[0])}"], only=len(names) == 1):
             item |= {"status": "HELD" if item["reference_only"] else "READY", "hold_reason": "", "hold_text": ""}

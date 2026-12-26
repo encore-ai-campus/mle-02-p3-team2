@@ -173,22 +173,20 @@ def heading_label(row: HsHeadingRow) -> str:
 
 # ==============================================================
 # 사용자가 고른 답과 어긋나는 후보 제외 (2026-12-23 화면 시험: 플라스틱 쪽을 골랐는데 섬유 후보가 남던 문제)
-#   ① 반대 답이 가리킨 호의 부(部)에 속한 후보, "아니다"라고 고른 류의 후보는 뺌
-#   ② 규정 단계가 고른 호에도 없고 고른 답이 가리킨 부에도 속하지 않는 후보(사례 번호로만 들어온 것)는 뺌
-# 답이 호·류를 가리키지 않았거나 다 빠지게 되면 그대로 둠
+#   ① "아니다"라고 고른 류의 후보는 뺌
+#   ② 규정 단계가 고른 호에도 없고 맞다고 고른 류의 부에도 속하지 않는 후보(사례 번호로만 들어온 것)는 뺌
+# 고른 류가 없 않았거나 다 빠지게 되면 그대로 둠
 # 입력: 후보 행, 사용자 답, 규정 단계 경로. 반환: 남은 후보 행
 # ==============================================================
 def drop_contradicted(rows: list[HsCandidateRow], choices: dict | None, path: dict | None) -> list[HsCandidateRow]:
     choices = choices or {}
-    leads: set[str] = set((choices.get("fact_headings") or {}).values())                     # 고른 답이 가리킨 호
-    wanted: set = {section_of(code[:2]) for code in leads} | {section_of(code) for code in choices.get("confirmed_chapters") or []}
+    wanted: set = {section_of(code) for code in choices.get("confirmed_chapters") or []}
     rejected: set[str] = set(choices.get("rejected_chapters") or [])
     if not wanted and not rejected:
         return rows
-    against: set = {section_of(code[:2]) for code in (choices.get("fact_against") or {}).values()} - wanted   # 반대 답의 부
     ruled: set[str] = {row["heading"] for row in (path or {}).get("headings") or []}
     kept: list[HsCandidateRow] = [row for row in rows
-                                  if row["hs6"][:2] not in rejected and section_of(row["hs6"][:2]) not in against
+                                  if row["hs6"][:2] not in rejected
                                   and (not wanted or row["hs6"][:4] in ruled or section_of(row["hs6"][:2]) in wanted)]
     return kept or rows
 

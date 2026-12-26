@@ -61,7 +61,7 @@ def test_dialogue_reaches_the_expected_number(package: str) -> None:
     record = play(package, "M01", model)
     asked = [item for turn in record["dialogue"] for item in turn["asked"]]
     assert [(item["kind"], item["picked"]) for item in asked] == [("사실", "천 덮개가 주된 부분이다")]
-    assert model.received[1]["facts"] == ["천 덮개가 주된 부분이다"]
+    assert model.received[1]["said"] == "(겉이 천 덮개인가요?) 천 덮개가 주된 부분이다"
     assert (record["turns"], record["unknowns"], record["stopped"], record["error"]) == (2, 0, "", "")
     assert (record["final_code"], record["ok4"], record["ok6"], record["ok10"]) == ("6306220000", True, True, True)
     assert record["needs_check"] is False

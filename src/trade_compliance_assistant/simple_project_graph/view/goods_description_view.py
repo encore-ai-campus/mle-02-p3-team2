@@ -7,7 +7,7 @@
 import streamlit as st  # 위젯
 import streamlit.components.v2 as components  # 화면의 현재 글을 복사하는 버튼
 
-from ..service.goods_description_service import describe, description_text
+from ..service.goods_description_service import describe, description_text, told_already
 from ..service.trade_candidate_tree_service import DETAIL_FIELDS
 
 COPY_CSS = """
@@ -56,7 +56,8 @@ def render_goods_description(row: dict, item: str, key: str) -> str:
     with button:
         copy_button(data={"box": box, "text": st.session_state[box]}, key=f"goods_copy_{key}")
     text: str = st.text_area("물품 설명", key=box, height=130, label_visibility="collapsed").strip()
-    st.caption("알려 주신 사실로만 썼어요. 고친 글은 아래 사전심사 신청서와 수입신고서 초안에 그대로 들어가요.")
+    st.caption("알려 주신 사실과 고르신 번호의 분류 조건으로 쓴 초안이에요. 실제 물품과 다른 곳은 고쳐 주세요. "
+               "고친 글은 아래 사전심사 신청서와 수입신고서 초안에 그대로 들어가요.")
 
     if any(line["by"] == "said" for line in sentences if line["field"] != "form"):
         titles: list[str] = list(dict.fromkeys(DETAIL_FIELDS[line["field"]][0] for line in sentences if line["by"] == "said" and line["field"] != "form"))
@@ -64,3 +65,23 @@ def render_goods_description(row: dict, item: str, key: str) -> str:
     if text != written:
         st.button("자동 작성한 글로 되돌리기", key=f"goods_reset_{key}", on_click=st.session_state.__setitem__, args=(box, written))
     return text
+
+
+# ==============================================================
+# 설명에 쓴 고른 조건과 쓰지 않은 조건. 어느 단계의 품명인지 함께 보임
+# ==============================================================
+def condition_lines(row: dict, item: str) -> list[str]:
+    text: str = description_text(goods_description(row, item))
+    left: list[str] = [f"{line['label']} '{line['name']}' (알려 주신 사실과 어긋나 설명에 넣지 않음)" for line in
+                       ({"label": "조건", "name": conflict["condition"]} for conflict in row.get("conflicts") or [])]
+    return [f"{line['label']}: {line['name']}{'' if told_already(line['text'], text) else ' (설명에는 줄여 쓰거나 넣지 않음)'}"
+            for line in row.get("conditions") or []] + left
+
+
+# ==============================================================
+# 말한 사실과 고른 조건이 어긋나면, 사용자가 설명을 확인해야 서식에 넣음. 반환: 서식에 넣어도 되는지
+# ==============================================================
+def render_description_check(row: dict, key: str) -> bool:
+    if not row.get("conflicts"):
+        return True
+    return st.checkbox("물품 설명을 실제 물품과 견주어 확인했어요 (체크하면 서식 초안에 들어가요)", key=f"goods_checked_{key}")

@@ -44,14 +44,15 @@ class Verdicts:
 #   반환: (마지막 State, 구조화 응답 모델 대역)
 # ==============================================================
 def run(package: str, monkeypatch, models: dict, *, answers=("후보는 3924.10 입니다. [RULE:11]",), verdicts=("supported",), guard=None, choices=None,
-        evidence=(), on_generate=None):
+        evidence=(), on_generate=None, single=False, parts=(BOWL,)):
     names = ("trade_rule_navigation_service", "trade_search_service", "trade_classification_stage_service")
     model = FakeModel(package, **models)
 
     for name in names:
         monkeypatch.setattr(module(package, name), "ask_structured", model)
     search_module, answer_module = module(package, "trade_search_service"), module(package, "trade_answer_service")
-    goods = analysis(package, goods=BOWL, components=[BOWL], topics=["classification"])
+    goods = analysis(package, goods=BOWL, components=list(parts), topics=["classification"],
+                     presentation={"packaging": "not_stated" if single else "unassembled"})                      # 미조립 물품은 트리로 고르지 않음
 
     class Search(search_module.TradeSearchService):
 
@@ -82,7 +83,8 @@ def run(package: str, monkeypatch, models: dict, *, answers=("후보는 3924.10 
     return module(package, "trade_workflow_service").TradeWorkflowService(*parts).run(QUESTION, choices=choices), model
 
 
-READY = {"ChapterSelection": [chapters("39")], "RuleStep": [step(("3924", BOWL, "밥그릇"))], "HsSelection": [six(("392410", BOWL, "밥그릇"))]}
+WHOLE = {"rule": 3, "rule_quote": "본질적인 특성을 부여하는 재료나 구성요소로 이루어진 물품으로 보아 분류한다", "fact_quotes": ["밥그릇"]}
+READY = {"ChapterSelection": [chapters("39")], "RuleStep": [step(("3924", BOWL, "밥그릇"), whole=WHOLE)], "HsSelection": [six(("392410", BOWL, "밥그릇"))]}
 
 
 # ==============================================================
@@ -101,7 +103,7 @@ def test_workflow_ends_with_a_proposal(package, monkeypatch):
 # ==============================================================
 @pytest.mark.parametrize("package", PACKAGES)
 def test_workflow_keeps_the_question_when_a_fact_is_missing(package, monkeypatch):
-    rule = step(("3924", BOWL, "밥그릇"), ("3926", BOWL, ""), questions=[FOR_PET])
+    rule = step(("3924", BOWL, "밥그릇"), ("3926", BOWL, ""), questions=[FOR_PET], whole=WHOLE)
     state, _ = run(package, monkeypatch, READY | {"RuleStep": [rule]})
     item = only(state["classification"])
     assert state["status"] == "ANSWERED" and (item["stage"], item["status"], item["proposal"]) == ("HEADING", "ASKING", None)
@@ -150,6 +152,45 @@ def test_guardrails_never_leave_a_proposal(package, monkeypatch):
     assert state["status"] == "BLOCKED" and not state.get("classification") and model.calls == []
 
 
+# ==============================================================
+# 물품 하나는 트리에서만 고른다. 옛 단계 판단(소호·세번 고르기)은 돌지 않고, 규정 검토도 한 번만 한다
+# ==============================================================
+@pytest.mark.parametrize("package", PACKAGES)
+def test_single_goods_use_only_the_tree(package, monkeypatch):
+    tree_service = module(package, "trade_candidate_tree_service")
+    calls: list[str] = []
+
+    def reply(client, schema, instruction, content):
+        calls.append(schema.__name__)
+        answers = {"WideHeadings": {"headings": [{"heading": "3924", "component": BOWL}]}, "ChapterSelection": chapters("39")}
+        return schema.model_validate(answers[schema.__name__]) if schema.__name__ in answers else None
+    monkeypatch.setattr(tree_service, "ask_structured", reply)
+    monkeypatch.setattr(module(package, "trade_workflow_service"), "similar_cases", lambda search, query: {})
+    state, model = run(package, monkeypatch, READY, single=True)
+    case = state["classification"]
+    assert state["status"] == "ANSWERED" and case["tree"]["nodes"] and case["questions"] == []
+    assert calls.count("TreeStep") == 1 and len(calls) == len(set(calls))                                  # 같은 모델 호출을 되풀이하지 않음
+    assert not {"RuleStep", "HsSelection", "NationalStep"} & {name for name, _ in model.calls}
+
+
+# ==============================================================
+# 호를 못 찾은 물품이 섞여 트리를 못 만들어도, 이미 끝난 규정 검토를 다시 하지 않고 그 결과로 판단만 알린다
+# ==============================================================
+@pytest.mark.parametrize("package", PACKAGES)
+def test_rules_are_read_once_when_the_tree_cannot_be_built(package, monkeypatch):
+    workflow = module(package, "trade_workflow_service")
+    visits: list[int] = []
+
+    class Navigator(module(package, "trade_rule_navigation_service").RuleNavigator):
+
+        def navigate(self, *args, **kwargs):
+            visits.append(1)
+            return super().navigate(*args, **kwargs)
+    monkeypatch.setattr(workflow, "TreeRuleNavigator", lambda client, headings, chunks, search, *rest: Navigator(client, headings, chunks, search))
+    state, _ = run(package, monkeypatch, READY, single=True, parts=[BOWL, "도자기 화분"])
+    assert len(visits) == 1 and not state["classification"].get("tree") and len(state["classification"]["items"]) == 2
+
+
 # 여기부터 실제 Oracle·Neo4j 읽기 전용 시험
 needs_db = pytest.mark.skipif(os.environ.get("TRADE_TCA_INTEGRATION") != "1" or os.environ.get("TRADE_NEO4J_INTEGRATION") != "1",
                               reason="실제 Oracle·Neo4j 읽기 전용 시험")
@@ -173,7 +214,8 @@ class DbTalk:
         self.stage = module(package, "trade_classification_stage_service")
         self.repository = controller.create_resources()[0]
         self.llm = MockLLM([0.01] * 1536)
-        self.llm.analysis = {"search_query": found["goods"], "components": [found["goods"]], "topics": ["classification"]} | found
+        self.llm.analysis = {"search_query": found["goods"], "components": [found["goods"]], "topics": ["classification"],
+                             "presentation": {"packaging": "unassembled", "packaging_quote": "조립하지 않은"}} | found              # 트리로 고르지 않는 물품
         client = OpenAI(api_key="mock-key", max_retries=0, http_client=httpx2.Client(transport=httpx2.MockTransport(self.llm.handle)))
         monkeypatch.setattr(controller, "shared_resources", lambda: (self.repository, client))
 
@@ -184,13 +226,13 @@ class DbTalk:
 
         for name in ("trade_rule_navigation_service", "trade_search_service", "trade_classification_stage_service"):
             monkeypatch.setattr(module(package, name), "ask_structured", self.model)
-        self.answer, self.question, self.result = getattr(controller, function), question, {}
+        self.answer, self.question, self.result = getattr(controller, function), f"{question} 조립하지 않은 상태예요.", {}
 
-    def turn(self, answers: dict | None = None, said: str = "", **models) -> dict:
+    def turn(self, said: str = "", **models) -> dict:
         self.model.answers = {name: list(rows) for name, rows in models.items()}
         case, choices = self.result.get("classification"), None
         if case:
-            choices = self.stage.answer_choices(case, self.result.get("choices"), answers, None, said)
+            choices = self.stage.answer_choices(case, self.result.get("choices"), said)
         self.result = self.answer(self.question, choices=choices)
         return self.result["classification"]
 
@@ -216,10 +258,10 @@ def talk(monkeypatch):
 @pytest.mark.parametrize("package", PACKAGES)
 def test_db_silicone_pet_bowl(package, talk):
     chat = talk(package, "실리콘으로 만든 반려동물 밥그릇을 한국으로 수입할 때 HS 코드와 관세율은?", goods=BOWL, importers=["KOR"], topics=["classification", "tariff"])
-    item = only(chat.turn(ChapterSelection=[chapters("39")], RuleStep=[step(("3924", BOWL, "밥그릇"), ("3926", BOWL, ""), questions=[FOR_PET])],
+    item = only(chat.turn(ChapterSelection=[chapters("39")], RuleStep=[step(("3924", BOWL, "밥그릇"), ("3926", BOWL, ""), questions=[FOR_PET], whole=WHOLE)],
                           HsSelection=[six(("392410", BOWL, "밥그릇"))]))
     assert (item["stage"], item["status"], item["proposal"]) == ("HEADING", "ASKING", None)
-    item = only(chat.turn({"Q1": 0}, RuleStep=[step(("3924", BOWL, "반려동물 급식용이다"))], HsSelection=[six(("392410", BOWL, "밥그릇"))]))
+    item = only(chat.turn(FOR_PET["yes_fact"], SaidSplit=[{"facts": [FOR_PET["yes_fact"]]}], RuleStep=[step(("3924", BOWL, "반려동물 급식용이다"), whole=WHOLE)], HsSelection=[six(("392410", BOWL, "밥그릇"))]))
     assert chat.result["status"] == "ANSWERED" and (item["status"], item["proposal"]["hsk10"]) == ("DONE", "3924100000")
     view = import_module(f"{BASE}.{package}.view.result_view")
     lines = view.final_lines(chat.result, item)
@@ -236,10 +278,10 @@ def test_db_small_drone(package, talk):
     goods = "소형 드론"
     weight = options("배터리를 포함한 최대 무게가 250g 이하인가요?", ("최대이륙중량이 250g 이하이다", "880621"), ("최대이륙중량이 250g을 넘는다", "880622"))
     chat = talk(package, "원격으로 조종하는 소형 드론의 HS 코드는?", goods=goods)
-    rule = {"ChapterSelection": [chapters("88")], "RuleStep": [step(("8806", goods, "소형 드론"))]}
+    rule = {"ChapterSelection": [chapters("88")], "RuleStep": [step(("8806", goods, "소형 드론"), whole=WHOLE | {"fact_quotes": ["소형 드론"]})]}
     item = only(chat.turn(**rule, HsSelection=[six(("880621", goods, ""), questions=[weight])]))
     assert (item["stage"], item["status"], item["selected"]["HEADING"]["code"]) == ("SUBHEADING", "ASKING", "8806")
-    item = only(chat.turn({"Q1": "모름"}, HsSelection=[six(("880621", goods, "소형 드론"))]))
+    item = only(chat.turn("무게는 잘 모르겠어요", SaidSplit=[{"unsure": [weight["question"]]}], HsSelection=[six(("880621", goods, "소형 드론"))]))
     assert (item["status"], item["hold_reason"], item["proposal"]) == ("HELD", "UNKNOWN_FACT", None)
     assert {row["code"] for row in item["candidates"]} == {"880621", "880622"}
     said = {"facts": ["최대이륙중량은 249g이다"], "questions": [], "unknowns": [], "resolves": [weight["question"]]}
@@ -254,18 +296,19 @@ def test_db_small_drone(package, talk):
 @pytest.mark.parametrize("package", PACKAGES)
 def test_db_self_inflating_mattress(package, talk):
     goods = "캠핑용 자동 공기 매트리스"
+    whole = WHOLE | {"fact_quotes": ["공기 매트리스"]}
     skin = ask("겉감이 섬유 직물인가요?", ("겉감이 섬유 직물이다", "6306"), ("겉감이 플라스틱 시트이다", "3926"))
     first = {"ChapterSelection": [chapters("63", "39")], "HsSelection": [six(("630640", goods, "공기 매트리스"))],
-             "RuleStep": [step(("6306", goods, "캠핑용"), ("3926", goods, ""), questions=[skin])]}
+             "RuleStep": [step(("6306", goods, "캠핑용"), ("3926", goods, ""), questions=[skin], whole=whole)]}
     chat = talk(package, "캠핑용 자동 공기 매트리스의 HS 코드는?", goods=goods)
     item = only(chat.turn(**first))
     assert (item["stage"], item["status"], [row["code"] for row in item["candidates"]]) == ("CHAPTER", "ASKING", ["39", "63"])
-    item = only(chat.turn({"Q1": 0}, RuleStep=[step(("6306", goods, "겉감이 섬유 직물이다"))], HsSelection=[six(("630640", goods, "공기 매트리스"))]))
+    item = only(chat.turn(skin["yes_fact"], SaidSplit=[{"facts": [skin["yes_fact"]]}], ChapterSelection=first["ChapterSelection"], RuleStep=[step(("6306", goods, "겉감이 섬유 직물이다"), whole=whole)], HsSelection=[six(("630640", goods, "공기 매트리스"))]))
     assert item["proposal"]["hsk10"] == "6306400000"
 
     chat = talk(package, "캠핑용 자동 공기 매트리스의 HS 코드는?", goods=goods)
     chat.turn(**first)
-    item = only(chat.turn({"Q1": 1}, RuleStep=[step(("3926", goods, "겉감이 플라스틱 시트이다"))], HsSelection=[six(("392690", goods, "겉감이 플라스틱 시트이다"))],
+    item = only(chat.turn(skin["no_fact"], SaidSplit=[{"facts": [skin["no_fact"]]}], ChapterSelection=first["ChapterSelection"], RuleStep=[step(("3926", goods, "겉감이 플라스틱 시트이다"), whole=whole)], HsSelection=[six(("392690", goods, "겉감이 플라스틱 시트이다"))],
                           NationalStep=[nation()]))
     assert (item["stage"], item["status"], item["proposal"]) == ("NATIONAL", "HELD", None) and len(item["candidates"]) == 7
 
@@ -277,7 +320,7 @@ def test_db_self_inflating_mattress(package, talk):
 @pytest.mark.parametrize("package", PACKAGES)
 def test_db_notice_codes_are_drawn_on_the_screen(package, talk):
     chat = talk(package, QUESTION, goods=BOWL)
-    chat.turn(ChapterSelection=[chapters("39")], RuleStep=[step(("3924", BOWL, "밥그릇"), ("3926", BOWL, ""), questions=[FOR_PET])],
+    chat.turn(ChapterSelection=[chapters("39")], RuleStep=[step(("3924", BOWL, "밥그릇"), ("3926", BOWL, ""), questions=[FOR_PET], whole=WHOLE)],
               HsSelection=[six(("392410", BOWL, "밥그릇"))])
     raw = [row["code"] for row in chat.result["classification"]["evidence_codes"]]
     app = AppTest.from_function(screen, args=(f"{BASE}.{package}.view.result_view", chat.result | {"question": QUESTION, "seconds": 1.0}, []),
@@ -298,7 +341,7 @@ def test_db_direct_number_lookup_has_no_stage(package, talk):
     assert chat.turn() is None and chat.result["status"] == "ANSWERED"
     view = import_module(f"{BASE}.{package}.view.result_view")
     assert any(doc["id"] == "TARIFF:KOR:330499" for doc in chat.result["documents"]) and not view.main_items(chat.result)
-    assert not view.choice_form_open(chat.result) and chat.model.calls == []
+    assert chat.model.calls == []
 
 
 # ==============================================================
@@ -308,9 +351,9 @@ def test_db_direct_number_lookup_has_no_stage(package, talk):
 @pytest.mark.parametrize("package", PROJECTS)
 def test_db_blocked_turn_keeps_the_previous_state(package, talk, monkeypatch):
     chat = talk(package, QUESTION, goods=BOWL)
-    before = chat.turn(ChapterSelection=[chapters("39")], RuleStep=[step(("3924", BOWL, "밥그릇"), ("3926", BOWL, ""), questions=[FOR_PET])],
+    before = chat.turn(ChapterSelection=[chapters("39")], RuleStep=[step(("3924", BOWL, "밥그릇"), ("3926", BOWL, ""), questions=[FOR_PET], whole=WHOLE)],
                        HsSelection=[six(("392410", BOWL, "밥그릇"))])
     guard = module(package, "trade_guard_service").TradeGuardService
     monkeypatch.setattr(guard, "check_input", lambda service, question: {"status": "BLOCKED", "blocked_reason": "unsafe_input", "answer": "차단"})
-    after = chat.turn({"Q1": 0})
+    after = chat.turn(FOR_PET["yes_fact"])
     assert chat.result["status"] == "BLOCKED" and after == before

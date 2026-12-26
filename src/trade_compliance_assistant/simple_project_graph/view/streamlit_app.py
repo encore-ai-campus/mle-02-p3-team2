@@ -60,4 +60,4 @@ if not tree_screen:
     show_saved_result()                                                                                                                      # 이번 또는 이전 결과
     tree_screen = render_tree_review()                                                                                                                             # 고른 번호를 검토한 결과
 if not tree_screen:                                                                                                                          # 채팅 입력창이 있으면 화면이 아래에 붙어 트리 선택 때 튐
-    render_followup_input()                                                                                                                      # 이번 결과에 질문 칸이 없으면 맨 아래 입력창
+    render_followup_input()                                                                                                                      # 맨 아래 입력창

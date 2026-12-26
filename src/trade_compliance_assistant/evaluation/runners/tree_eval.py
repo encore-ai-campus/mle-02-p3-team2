@@ -326,7 +326,6 @@ def main(argv: list[str] | None = None) -> None:
     from .evaluate import LLM_PRICE, UsageMeter                        # 토큰 단가, 호출 수·토큰 계측
 
     load_project_environment()
-    os.environ["TRADE_CANDIDATE_TREE"] = "1"                           # .env 와 상관없이 트리 상담을 시험
     run: str = f"{datetime.now():%Y%m%d_%H%M%S}_{os.getpid()}"
     os.environ["TRADE_LOG_SUBDIR"] = f"tree_eval/{run}"                # 운영 로그·다른 회차와 섞지 않음
     os.environ["TRADE_DETAIL_LOG"] = "1"                               # 안전 검사가 막은 문장을 나중에 확인 (Git 제외 폴더)

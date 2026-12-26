@@ -31,8 +31,8 @@ from ..model.search_model import HsCandidate                                    
 from ..model.rule_model import ChoiceAnswers, RulePath, SplitQuestion, question_options                                     # 규정 단계 결과와 사용자 답
 from ..model.classification_state_model import STAGE_LABELS, ClassificationCase, ItemState, StageCandidate                  # 분류 단계 상태
 from ..service.hs_code_util import full_code, masked_code, mask_text                                                                   # 번호 표기는 이 함수만 씀
-from ..service.trade_classification_stage_service import (UNKNOWN_ANSWER, answer_choices, condition_text, current_code, current_name,
-                                                          has_new_answer, national_picks, proposals, shown_digits, quote_in)          # 상태에서 읽는 값과 답 묶음
+from ..service.trade_classification_stage_service import (answer_choices, condition_text, current_code, current_name,
+                                                          national_picks, proposals, shown_digits, quote_in)          # 상태에서 읽는 값과 답 묶음
 from ..service.trade_evidence_grade_service import ADVANCE_RULING, GRADE_COLORS, GRADE_LABELS, GRADE_NOTES                  # 근거 등급 이름과 사전심사 안내
 from ..service.trade_rule_navigation_service import rule_navigation_enabled, tidy_choices, without_choices                                                               # 사용자 답 정리와 규정 단계 켜짐 여부
 from ..model.trade_result_model import ScreenResult, TradeResult                                                            # Controller 결과와 화면 저장 결과 자료형
@@ -40,7 +40,7 @@ from ..config import DATA_SOURCE_NOTICE, DATA_SOURCE_TITLE, RULE_MAX_FACTS, RULE
 from .golden_example_view import golden_groups, render_golden_hint, render_golden_source                                    # 예시 질문: 단계별 골든셋 초안 20건 (docs/05_평가/골든셋/ATaR_단계별_초안)
 from ..service.trade_candidate_tree_service import DETAIL_FIELDS, NOT_KNOWN, RATIO, RATIO_QUESTION, path_names
 from ..service.question_intent_service import is_unclear                                                    # 되묻는 답인지
-from .goods_description_view import goods_description, render_goods_description  # 물품 설명 (복사·수정)
+from .goods_description_view import condition_lines, goods_description, render_description_check, render_goods_description  # 물품 설명 (복사·수정)
 from ..service.goods_description_service import sentence_fields  # 고친 문장을 항목에 나눔
 from .form_draft_view import render_form_drafts                                             # 공식 서식 초안 (미리보기·PDF)
 from ..service.trade_form_draft_service import GoodsSource                              # 서식에 넘기는 값
@@ -146,8 +146,6 @@ def keep_previous(request: QuestionRequest, result: ScreenResult) -> bool:
     turns.append({"role": "assistant", "text": OFF_TOPIC_NOTE, "line": "품목분류와 무관한 말", "off_topic": True})                   # 이어서 답한 횟수에 넣지 않음
     st.session_state["turns"] = turns[-CHAT_TURNS:]
     st.session_state["result"] = previous | {"off_topic": True}
-    for key in [key for key in st.session_state if str(key).startswith("free_")]:
-        st.session_state[key] = ""                                                                                          # 질문 칸의 자유 칸에 남은 무관한 말은 비움 (다음에 또 보내지 않게)
     return True
 
 
@@ -206,30 +204,10 @@ def render_user_turn(turn: dict) -> None:
 
 
 def answer_line(row: dict) -> str:
-    if row.get("options"):                                                                                                  # 갈림 질문 답은 질문 칸과 같은 가지 모양으로
-        return tree_answer(row)
     question: str = row.get("question") or ""                                                                               # 무엇에 답했는지 헷갈리지 않게 질문 전체
     badge: str = row["answer"].replace("[", "\\[").replace("]", "\\]")
     answer: str = f":{row.get('color', 'gray')}-badge[{badge}]" + (f" **{markdown_text(row['text'])}**" if row.get("text") else "")
     return f":gray[{markdown_text(question)}]  \n{answer}" if question else answer
-
-
-# ==============================================================
-# 말풍선의 가지: 질문(회색) 아래 보기를 ├ └ 로 모두 보이고, 고른 줄은 선택 표시(●)·굵게(직접 쓴 말은 그 뒤),
-# 나머지는 빈 표시(○)로 흐리게. 색으로 고른 줄을 가리지 않는다(2026-12-22 사용자 요청)
-# ==============================================================
-def tree_answer(row: dict) -> str:
-    options: list[str] = row["options"]
-    lines: list[str] = [f":gray[{markdown_text(row['question'])}]"] if row.get("question") else []
-
-    for index, label in enumerate(options):
-        mark: str = "└" if index == len(options) - 1 else "├"                                                               # 마지막 보기는 끝 가지
-        if label == row.get("picked"):
-            typed: str = f" **{markdown_text(row['text'])}**" if row.get("text") else ""
-            lines.append(f"{mark} ● **{markdown_text(label)}**{typed}")                                                     # 고른 보기: 선택 표시 ●와 굵게, 직접 쓴 말은 뒤에
-        else:
-            lines.append(f":gray[{mark} ○ {markdown_text(label)}]")                                                         # 고르지 않은 보기: 빈 표시 ○, 회색
-    return "  \n".join(lines)
 
 
 def markdown_text(text: str) -> str:
@@ -491,7 +469,7 @@ def render_result(result: ScreenResult) -> None:
         render_candidate_summary(result)                                                                                        # 단계 후보와 근거
 
     if case_of(result):
-        render_choice_form(result)                                                                                          # 물품 사실 질문
+        render_more_facts(result)                                                                                          # 물품 사실 질문
 
     for item in result.get("restrictions", []):                                                                             # 정책상 사용하지 않은 관세 자료 사유는 늘 보임
         st.error(f"사용 제한: {item['message']}")
@@ -1173,18 +1151,21 @@ def known_details(result: ScreenResult, row: dict) -> tuple[list[tuple[str, list
 
 def open_questions(row: dict) -> list[str]:
     details: dict = row.get("details") or {}
-    asks: list[str] = [f"품목번호: {row['reason']}"] if row["verdict"] != "맞음" and row["reason"] else []
+    asks: list[str] = [f"'{line['condition']}' 조건을 고르셨는데 \"{line['fact']}\"라고 알려 주셨어요. 어느 쪽이 맞는지 확인해 주세요."
+                       for line in row.get("conflicts") or []]                                                              # 고른 조건은 어긋날 때만 물음
+    asks += [f"품목번호: {row['reason']}"] if row["verdict"] == "불일치" and row["reason"] else []
 
     if len(row["code"]) < 10:
         asks.append("품목번호: 아직 10자리까지 고르지 않았어요. 신고에는 10자리 번호가 필요해요.")
-    asks += [f"{title}: {question}" for name, (title, question) in DETAIL_FIELDS.items() if not details.get(name)]
+    asks += [f"{title}: {question}" for name, (title, question) in DETAIL_FIELDS.items()
+             if not details.get(name) and name not in (row.get("covers") or [])]
 
     if details.get("material") and not any(RATIO.search(line) for line in details["material"]):
         asks.append(f"배합 비율: {RATIO_QUESTION}")
     return asks
 
 
-REVIEW_TEXT = {"맞음": "알려 준 정보와 어긋나는 점을 찾지 못했음", "확인 필요": "판단할 정보가 더 필요함", "불일치": "알려 준 정보와 다른 점이 있음"}
+REVIEW_TEXT = {"맞음": "알려 준 정보와 어긋나는 점을 찾지 못했음", "확인 필요": "알려 준 정보만으로는 견줄 수 없어 고르신 조건을 따랐음", "불일치": "알려 준 정보와 다른 점이 있음"}
 
 
 # ==============================================================
@@ -1225,9 +1206,16 @@ def render_said(result: ScreenResult, row: dict) -> None:
 
     if rest:
         st.caption(f"설명에 넣지 않은 말: {markdown_text(' / '.join(rest))} (필요하면 위 글에 직접 넣어 주세요)")
-    if filled := [(name, facts) for name, facts in known if facts]:
-        with st.expander("설명에 쓴 사실 (알려 주신 말 그대로)"):
-            st.markdown("\n".join(f"- {name}: {markdown_text(' / '.join(facts))}" for name, facts in filled))
+    item, _ = selected_names(result, row)
+    filled: list[tuple[str, list[str]]] = [(name, facts) for name, facts in known if facts]
+    chosen: list[str] = condition_lines(row, item)
+
+    if filled or chosen:
+        with st.expander("설명에 쓴 사실과 분류 조건"):
+            if filled:
+                st.markdown("알려 주신 말\n" + "\n".join(f"- {name}: {markdown_text(' / '.join(facts))}" for name, facts in filled))
+            if chosen:
+                st.markdown("고르신 번호의 분류 조건\n" + "\n".join(f"- {markdown_text(line)}" for line in chosen) + "\n\n:gray[출처: 관세율표(HSK) 품명]")
 
 
 # ==============================================================
@@ -1254,12 +1242,12 @@ def render_checks(asks: list[str]) -> None:
 # ==============================================================
 # 화면에 보이는 것과 같은 재료를 서식 모듈이 받는 값으로 묶음. text 는 사용자가 고친 최종 물품 설명
 # ==============================================================
-def form_source(result: ScreenResult, row: dict, basis: Basis, text: str, asks: list[str], standards: list[dict]) -> GoodsSource:
+def form_source(result: ScreenResult, row: dict, basis: Basis, text: str, asks: list[str], standards: list[dict], checked: bool) -> GoodsSource:
     item, _ = selected_names(result, row)
     _, rest = known_details(result, row)
     standard: list[tuple[str, list[str]]] = [("관세청 표준품명과 규격 항목 (참고)", standard_lines(standards))] if standards else []
     return GoodsSource(item=item, code=row["code"], verdict=row["verdict"], details=row.get("details") or {},
-                       description=sentence_fields(text, goods_description(row, item)), others=rest, opinion=opinion(basis),
+                       description=sentence_fields(text, goods_description(row, item)) if checked else {}, others=rest, opinion=opinion(basis),
                        appendix=[*basis_sections(basis), *standard, *note_sections(basis)], english=basis.english, questions=asks,
                        requirement=requirement_summary(info) if (info := row_requirement(result, row)) else "")
 
@@ -1288,6 +1276,8 @@ def render_grounds(row: dict, names: list[str], basis: Basis, standards: list[di
     if row.get("quote") and row.get("fact"):
         st.markdown(f"물품과 견준 조건\n- 관세율표의 조건: {markdown_text(row['quote'])}\n- 알려 주신 내용: {markdown_text(row['fact'])}\n"
                     f"- 결과: {REVIEW_TEXT[row['verdict']]}")
+    if row["verdict"] == "확인 필요" and row["reason"]:
+        st.caption(f"번호를 살펴볼 때 참고한 점: {markdown_text(row['reason'])}")
 
     with st.expander("단계별 분류 근거와 출처"):
         st.dataframe([{"단계": level.label, "대조": level.status, "조건(관세율표 품명)": level.name,
@@ -1355,11 +1345,12 @@ def render_selected_card(result: ScreenResult) -> None:
             render_said(result, row)
             st.divider()
             render_checks(asks)
+            checked: bool = render_description_check(row, key)
             render_grounds(row, names, basis, standards)
             render_cases(basis, row["code"])
             render_duties(result, row)
             render_outside(row["code"])
-            render_form_drafts(form_source(result, row, basis, described, asks, standards), key)
+            render_form_drafts(form_source(result, row, basis, described, asks, standards, checked), key)
 
 
 # ==============================================================
@@ -1582,7 +1573,6 @@ def grouped_rules(documents: list[EvidenceDocument]) -> dict[str, list[EvidenceD
     return groups
 
 
-UNKNOWN = "잘 모르겠음"                                                                                                          # 사실로 붙이지 않고 "모르는 것"으로 넘기는 보기
 DOCUMENT_HEADER = "### 확인할 자료"                                                                                              # 모름이 있을 때 답변이 결론 다음에 두는 제목
 HARD_WORDS = re.compile(r"여부|해당|확인|통칙|자료:|근거|품목분류")                                                                         # 서류 이름에 섞이면 코드 문장으로 바꾸는 어려운 말
 DOCUMENT_NAME = re.compile(r"표|서$|서류|도면|사진|라벨|설명서|카탈로그|명세|증명|성적서|사양")                                                       # 서류 이름다운 끝말
@@ -1590,93 +1580,27 @@ DEFAULT_DOCUMENTS = [(r"재질|성분|함량|원료|소재|섬유|%|무엇으로
                      (r"가공|제조|공정|볶|굽|건조|압착|조리|열처리|만들", ["제조공정서"]),                                                          # 어떻게 만들었나
                      (r"기능|용도|작동|구조|회전|전달|부품|장치|기계|움직|쓰", ["제품 설명서", "도면"]),                                                # 무엇을 하나
                      (r"포장|판매|소매|라벨|세트|용량", ["포장 라벨"])]                                                                     # 어떻게 파나
-DIRECT_INPUT = "직접 입력"                                                                                                      # 사실 질문의 직접 입력 보기
-FREE_ANSWER = "덧붙인 말"                                                                                                       # 자유 칸 말의 말풍선 배지
-ANSWER_COLORS = {"예": "green", "아니요": "red", UNKNOWN: "gray", DIRECT_INPUT: "blue", FREE_ANSWER: "blue"}                    # 말풍선 답 배지 색
-FREE_LABEL = "그 밖에 알려 줄 사실이나 궁금한 점 (선택)"                                                                                    # 칸 맨 아래 자유 칸(맨 아래 입력창 대신)
+
+
 # ==============================================================
-# 물품 사실 질문 칸. 질문은 상태가 정한 것만 그리고, 남은 질문이 없으면 맨 아래 입력창을 안내
+# 더 알려 주면 좋은 물품 사실. 상태가 정한 질문을 글로만 보이고, 답은 맨 아래 입력창 하나로 받음
 # ==============================================================
-def render_choice_form(result: ScreenResult) -> None:
+def render_more_facts(result: ScreenResult) -> None:
     if followups_used() >= RULE_MAX_FOLLOWUPS:
         st.info(f"이 상담에서 이어서 답하기를 {RULE_MAX_FOLLOWUPS}번 했어요. 더 확인이 필요하면 관세청 품목분류 사전심사를 권해요.")
         st.button("새 상담 시작", key=f"limit_new_{detail_key(result)}", on_click=new_consultation)
         return
-    if not case_of(result)["questions"]:
-        st.caption("더 알려 줄 사실이나 궁금한 점은 맨 아래 입력창에 써 주세요.")
-        return
-    choice_box(result)
+    questions: list[SplitQuestion] = case_of(result)["questions"]
+
+    if questions:
+        lines: list[str] = [f"- {markdown_text(shown_text(result, row['question']))}" + (f" :gray[(예: {markdown_text(shown_text(result, facts))})]" if facts else "")
+                            for row in questions for facts in [" / ".join(option["fact"] for option in question_options(row))]]
+        st.markdown("**더 좁히려면 알려 주세요** (아는 것만)\n" + "\n".join(lines))
+    st.caption("더 알려 줄 사실이나 궁금한 점은 맨 아래 입력창에 써 주세요.")
 
 
-# ==============================================================
-# 질문 칸 본체. st.fragment 라 보기를 고르면 이 칸만 다시 실행되고(답 개수 버튼도 함께 바뀜),
-# 버튼을 눌러 답을 맡기면 queue_choices 의 st.rerun() 이 화면 전체를 다시 실행해 이어서 답변한다.
-# ==============================================================
-@st.fragment
-def choice_box(result: ScreenResult) -> None:
-    case: ClassificationCase = case_of(result)
-    questions: list[SplitQuestion] = case["questions"]
-    run: str = fingerprint(f"{detail_key(result)}\n{case['turn']}")                                                         # 결과가 바뀌면 위젯도 새로
-    rows: list[dict[str, str]] = []                                                                                         # 말풍선에 남길 답
-    answers: dict[str, int | str] = {}                                                                                      # {질문 ID: 보기 순서 또는 모름}
-    others: dict[str, str] = {}                                                                                             # {질문 ID: 직접 쓴 답}
-
-    with st.container(border=True, key=f"choice_tree_{run}"):
-        st.markdown(TREE_STYLE, unsafe_allow_html=True)
-        st.markdown("**더 좁히려면 물품에 대해 알려 주세요.** 아는 것만 답하세요. 하나만 답해도 이어서 답변해요.")
-        st.caption("보기 옆의 번호는 그 답이면 좁혀질 수 있는 참고 후보예요. 답을 골라도 번호가 정해지는 것은 아니에요.")
-
-        for number, row in enumerate(questions, start=1):
-            key: str = f"{fingerprint(row['question'])}_{run}"
-            labels: dict[str, str] = fact_labels(result, row)
-            asked: str = shown_text(result, row["question"])
-            choice: str | None = st.radio(f"질문 {number} / {len(questions)} · {asked}", list(labels), index=None, key=f"question_{key}",
-                                          format_func=lambda key, shown=labels: lead_label(shown[key]), help=question_tip(result, row) or None)
-            options: list[str] = list(labels.values())
-            typed: str = st.text_input("직접 입력", key=f"other_{key}", label_visibility="collapsed",
-                                       on_change=pick_direct_input, args=(f"question_{key}", f"other_{key}"),
-                                       placeholder="직접 입력 (선택): 보기로 답하기 어려우면 여기에 써 주세요 (예: 겉감만 편물, 면 45%)")
-
-            if choice in (DIRECT_INPUT, None) and typed.strip():
-                others[row["id"]] = typed
-                rows.append(answer_row(DIRECT_INPUT, asked, typed, options, labels[DIRECT_INPUT]))
-            elif choice == UNKNOWN:
-                answers[row["id"]] = UNKNOWN_ANSWER
-                rows.append(answer_row(UNKNOWN, asked, "", options, labels[UNKNOWN]))
-            elif choice not in (None, DIRECT_INPUT):
-                answers[row["id"]] = int(choice)
-                rows.append(answer_row(question_options(row)[int(choice)]["fact"], asked, "", options, labels[choice], "green"))
-        free: str = " ".join(st.text_area(FREE_LABEL, key=f"free_{run}", height=68,
-                                          placeholder="예: 너트에 볼이 미리 끼워져 납품돼요. 사전심사는 얼마나 걸리나요?").split())[:TYPED_FACT_CHARS]
-        unknown: int = sum(value == UNKNOWN_ANSWER for value in answers.values())
-        count: int = len(answers) + len(others)
-        clicked: bool = st.button(send_label(count, unknown, bool(free)), type="primary", disabled=not (count or free),
-                                  key=f"rule_choices_send_{run}")
-    if not clicked:
-        return
-    choices: ChoiceAnswers = answer_choices(case, result.get("choices"), answers, others, free)
-
-    if not has_new_answer(choices):
-        st.info("새로 고른 답이 없어 다시 질문하지 않았습니다.")
-        return
-    note: str = "고른 답: " + " · ".join(f"{row['question']} → {row['answer']}" for row in choices["turn_answers"])
-    queue_choices(choices, note, rows + ([answer_row(FREE_ANSWER, "", free)] if free else []))
-
-
-# ==============================================================
-# 글자 트리: 질문 칸의 보기를 가지(├ └) 모양으로 보이고, 보기마다 "→ 이름(번호) 쪽 후보"를 붙인다.
-# 답한 뒤 "내 답" 말풍선에도 같은 가지가 남고 고른 줄만 색·굵게, 나머지는 흐리게 보인다.
-# 가지 선은 CSS 로 라디오 보기 앞에 붙인다(CSS 가 안 먹어도 보기 글은 그대로 읽힌다)
-# ==============================================================
-TREE_STYLE = """<style>
-[class*="st-key-choice_tree"] [role="radiogroup"] label { position: relative; padding-left: 1.2rem; }
-[class*="st-key-choice_tree"] [role="radiogroup"] label::before { content: "├"; position: absolute; left: 0.1rem; color: rgba(134, 142, 150, 0.9); }
-[class*="st-key-choice_tree"] [role="radiogroup"] > div:last-child label::before { content: "└"; }
-</style>"""                                                                                                                 # 질문 칸 안의 라디오 보기에만 가지 선
-UNKNOWN_LEAD = f"{UNKNOWN} → 확인할 자료를 알려 드려요"                                                                                # 모름 보기 글(모르면 결론 아래 확인할 자료 칸이 뜸)
 NOTICE_TAG = "[관세청 품목분류 고시]"                                                                                                # 보기 글 끝의 관세청 품목분류 고시 표시
 SCHEDULE_TAG = "[관세율표]"                                                                                                     # 고시 없이 관세율표 규정으로 좁힌 후보 (2026-12-22 사용자 요청: 두 근거를 이름으로 구분)
-TAG_PATTERN = r"( \[(?:관세청 품목분류 고시|관세율표)\])?"                                                                               # 보기 글 끝의 근거 표시
 
 
 # ==============================================================
@@ -1696,9 +1620,6 @@ def colored_tag(tag: str | None) -> str:
     return f" :{color}[**\\[{tag.strip()[1:-1]}\\]**]"                                                                      # 대괄호를 글자로 막은 굵은 색 표시
 
 
-LEAD_COLOR = "blue"                                                                                                         # 보기 글에서 이어지는 후보(이름(번호))의 색
-
-
 GENERIC_NAME = re.compile(r"^(?:기타|그 밖의|그밖의)")                                                                              # 소호 이름만으로는 무엇인지 알 수 없는 이름
 
 
@@ -1707,97 +1628,6 @@ def short_name(name: str) -> str:
     text: str = parts[-1] if len(parts) == 1 or not GENERIC_NAME.match(parts[-1]) else parts[0]                             # 끝 이름이 "기타"처럼 뜻이 없으면 호 이름
     text = re.split(r"[\[(（,]", text)[0].strip(" ,ㆍ·").replace("ㆍ", "·")                                                    # 괄호 속 예시·설명과 쉼표 뒤 나열은 빼고 가운뎃점은 읽기 쉬운 점으로
     return text                                                                                                             # 이름은 줄이지 않음 (2026-12-22 사용자 요청)
-
-
-# ==============================================================
-# 보기 글을 화면에 그릴 때: "→ 이름(번호) 쪽 후보"의 이름(번호)만 색·굵게 해 답(예·아니요)과 구별한다.
-# 보기 값(답 처리·말풍선용 글)은 그대로 두고 그리는 글만 바꾼다
-# ==============================================================
-def lead_label(text: str) -> str:
-    found = re.match(rf"^(.*?) → (.+?) 쪽 후보{TAG_PATTERN}$", text)                                                           # "… → 이름(번호) 쪽 후보 [근거]"
-    if not found:                                                                                                           # 직접 입력·모름 보기는 그대로
-        return text                                                                                                         # 그대로
-    name: str = re.sub(r"([\\\[\]*_])", r"\\\1", found.group(2))                                                            # 색 칸을 깨는 글자만 막음
-    tag: str = colored_tag(found.group(3))                                                                                  # 고시 초록·관세율표 회색
-    return f"{found.group(1)} → :{LEAD_COLOR}[**{name}**] 쪽 후보{tag}"                                                        # 이름(번호)만 파랑·굵게, 근거 표시는 색
-
-
-# ==============================================================
-# 사실 질문의 보기 글: {보기 값: 화면 글}. 보기 값은 답 순서이고, 그 답이 가리키는 번호를 참고 후보로 붙인다
-# ==============================================================
-def fact_labels(result: ScreenResult, row: SplitQuestion) -> dict[str, str]:
-    names: dict[str, str] = code_names(result)
-    pairs: list[tuple[int, dict]] = list(enumerate(question_options(row)))                                                  # (답 순서, 답)
-
-    if row.get("stage") in ("SUBHEADING", "NATIONAL"):                                                                      # 고시가 있는 번호 먼저, 기타는 마지막
-        pairs.sort(key=lambda pair: (not pair[1]["code"], not is_backed(result, pair[1]["code"] or "-"), bool(GENERIC_NAME.match(names.get(pair[1]["code"], "")))))
-    labels: dict[str, str] = {}
-
-    for index, option in pairs:
-        code: str = option["code"]
-        shown: str = " ".join(filter(None, [short_name(names.get(code, "")), masked_code(code)])) if code else ""
-        fact: str = shown_text(result, option["fact"])
-        labels[str(index)] = f"{fact} → {shown} 쪽 후보 {source_tag(is_backed(result, code))}" if code else fact
-    return labels | {DIRECT_INPUT: f"{DIRECT_INPUT} (아래 칸에 써 주세요)", UNKNOWN: UNKNOWN_LEAD}
-
-
-# ==============================================================
-# 화면에서 쓸 {번호: 품목명}: 상태의 후보·선정 번호와 규정 단계의 호 이름
-# ==============================================================
-def code_names(result: ScreenResult) -> dict[str, str]:
-    names: dict[str, str] = {row["heading"]: row["name"] for row in (result.get("rule_path") or {}).get("headings") or []}
-
-    for item in (case_of(result) or {}).get("items") or []:
-        for row in [*item["reference_candidates"], *item["candidates"], *item["selected"].values()]:
-            names[row["code"]] = row["name"]
-    return names
-
-
-# ==============================================================
-# 질문의 ? 풍선 글: 보기가 가리키는 번호의 품목명 전체
-# ==============================================================
-def question_tip(result: ScreenResult, row: SplitQuestion) -> str:
-    names: dict[str, str] = code_names(result)
-    codes: list[str] = list(dict.fromkeys(option["code"] for option in question_options(row) if option["code"]))
-    return "  \n".join(f"{masked_code(code)} {names.get(code, '')}" for code in codes)
-
-
-# ==============================================================
-# 이어서 답변 버튼 글: 답한 질문 수(모름 포함)와 자유 칸에 쓴 말이 있는지
-# ==============================================================
-def send_label(count: int, unknowns: int, free: bool) -> str:
-    if not (count or free):
-        return "답한 질문이 없어요"
-    parts: list[str] = ([f"답 {count}개" + (f"(모름 {unknowns}개 포함)" if unknowns else "")] if count else []) + (["덧붙인 말"] if free else [])
-    return " + ".join(parts) + "로 이어서 답변"
-
-
-# ==============================================================
-# 직접 입력 칸에 쓰면 그 질문의 보기를 "직접 입력"으로 바꾼다 (입력 칸 on_change 콜백이라 위젯 값을 바꿀 수 있다)
-# ==============================================================
-def pick_direct_input(radio_key: str, text_key: str) -> None:
-    if (st.session_state.get(text_key) or "").strip():
-        st.session_state[radio_key] = DIRECT_INPUT
-
-
-# ==============================================================
-# 말풍선 답 줄 하나: {answer: 배지 글, color: 배지 색, text: 직접 쓴 말, question: 작게 붙일 질문}
-# ==============================================================
-def answer_row(answer: str, question: str, text: str = "", options: list[str] | None = None, picked: str = "",
-               color: str = "") -> dict:
-    return {"answer": answer, "color": color or ANSWER_COLORS.get(answer, "gray"), "question": question} | (
-        {"text": " ".join(text.split())} if text.strip() else {}) | ({"options": options, "picked": picked} if options else {})
-
-
-# ==============================================================
-# 질문 칸이 화면에 뜨는 결과인지. 뜨면 맨 아래 입력창을 숨긴다
-# ==============================================================
-def choice_form_open(result: ScreenResult) -> bool:
-    reason: str | None = result.get("blocked_reason") or result.get("withheld_reason")
-
-    if result.get("status") == "BLOCKED" or reason == "out_of_scope" or followups_used() >= RULE_MAX_FOLLOWUPS:
-        return False
-    return bool((case_of(result) or {}).get("questions"))
 
 
 # ==============================================================
@@ -1912,7 +1742,7 @@ def render_fact_sidebar(box=None) -> None:
         st.subheader("지금까지 확인된 사실")
 
         if not items:                                                                                                       # 아직 답이 없음
-            st.caption("답변 아래 질문에 답하거나 맨 아래 입력창에 사실을 쓰면 여기에 쌓입니다. 궁금한 점은 사실로 쌓지 않고 그 차례 답변에서 다룹니다.")
+            st.caption("맨 아래 입력창에 사실을 쓰면 여기에 쌓입니다. 궁금한 점은 사실로 쌓지 않고 그 차례 답변에서 다룹니다.")
 
         for kind, value, label in items:                                                                                    # 항목마다 지우기 버튼
             left, right = st.columns([6, 1])
@@ -1976,7 +1806,7 @@ def followup_request() -> QuestionRequest | None:
 
 # ==============================================================
 # 맨 아래 입력창을 지금 결과에 맞춰 그린다. 답변을 만들기 전에 그리면 앞 결과를 보고 숨기거나 보여서 한 차례 늦다
-# 결과가 없거나 실패한 화면, 질문 칸이 떠 있는 화면에서는 그리지 않는다
+# 결과가 없거나 실패한 화면에서는 그리지 않는다
 # ==============================================================
 def render_followup_input() -> None:
     if not rule_navigation_enabled():                                                                                       # 규정 단계를 끄면 입력창을 그리지 않음
@@ -1987,8 +1817,6 @@ def render_followup_input() -> None:
         return
     if followups_used() >= RULE_MAX_FOLLOWUPS:                                                                              # 상한에 닿으면 입력창만 막아 둠
         st.chat_input(f"이어서 답하기는 한 상담에 {RULE_MAX_FOLLOWUPS}번까지예요. 사이드바의 새 상담을 눌러 주세요.", disabled=True)
-        return
-    if choice_form_open(result):                                                                                            # 질문 칸이 떠 있으면 쓰는 곳은 칸 맨 아래 자유 칸 하나로
         return
     st.chat_input("더 알려 줄 사실이나 궁금한 점을 쓰면 이어서 답합니다 (예: 겉감은 폴리에스터예요, 저장 기능도 있나요?)",
                   key="followup_text", on_submit=keep_typed)                                                                # 제출하면 콜백이 말을 맡긴 뒤 스크립트가 다시 실행됨

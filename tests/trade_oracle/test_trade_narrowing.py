@@ -26,18 +26,6 @@ def module(package: str, name: str):
     return import_module(f"{BASE}.{package}.{name}")
 
 
-# ==============================================================
-# 어떤 질문이든 보기는 예·아니요가 아니라 물품 사실 문장이다
-# ==============================================================
-@pytest.mark.parametrize("package", PACKAGES)
-def test_question_offers_the_two_facts(package):
-    view = module(package, "view.result_view")
-    for question in (SPLIT["question"], "매트리스가 플라스틱으로 된 완제품인가요?"):
-        labels = view.fact_labels({}, SPLIT | {"question": question})
-        assert [labels["0"].split(" → ")[0], labels["1"].split(" → ")[0]] == ["플라스틱이 주된 구조예요.", "섬유가 주된 구조예요."]
-        assert view.UNKNOWN in labels and view.DIRECT_INPUT in labels
-
-
 @pytest.mark.parametrize("package", PACKAGES)
 @pytest.mark.parametrize(("question", "expected"), [
     ("플라스틱인가요, 고무인가요?", True), ("주로 통신용인가요 아니면 저장용인가요?", True),
@@ -49,13 +37,12 @@ def test_either_or_detection(package, question, expected):
 
 
 @pytest.mark.parametrize("package", PACKAGES)
-def test_candidates_against_the_picked_answer_are_dropped(package):
+def test_candidates_outside_the_confirmed_chapter_are_dropped(package):
     search = module(package, "service.trade_search_service")
     rows = [ROWS[0], ROWS[1] | {"component": "니트 원단"}]
-    choices = {"facts": [SPLIT["yes_fact"]], "fact_headings": {SPLIT["yes_fact"]: "3926"},
-               "fact_against": {SPLIT["yes_fact"]: "6307"}}
+    choices = {"facts": [SPLIT["yes_fact"]], "confirmed_chapters": ["39"], "rejected_chapters": ["60"]}
 
-    for headings in (["3926"], ["3926", "6001"]):                  # 반대 답의 부(섬유)는 규정 단계가 골랐어도 뺌
+    for headings in (["3926"], ["3926", "6001"]):                  # 아니라고 한 류는 규정 단계가 골랐어도 뺌
         path = {"headings": [{"heading": code} for code in headings]}
         assert [row["hs6"] for row in search.drop_contradicted(rows, choices, path)] == ["392690"]
     assert search.drop_contradicted(rows, {}, {"headings": []}) == rows

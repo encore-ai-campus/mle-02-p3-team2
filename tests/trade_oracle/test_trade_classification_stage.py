@@ -59,14 +59,20 @@ class Talk:
         self.notices = notices or []
         self.case, self.choices = None, {}
 
-    # 다음 차례를 돌림: answers 는 {질문 순서(1부터): 보기 순서 또는 "모름"}
+    # 다음 차례를 돌림: answers 는 {질문 순서(1부터): 답한 사실의 순서 또는 "모름"}, 화면처럼 글로 바꿔 넘김
     def turn(self, answers: dict | None = None, said: str = "", verified: bool = True, **models):
         self.model.answers = {name: list(rows) for name, rows in models.items()}
         self.model.calls.clear()
 
         if self.case:
-            picked = {f"Q{number}": value for number, value in (answers or {}).items()}
-            self.choices = self.stage.answer_choices(self.case, self.choices, picked, None, said)
+            asked = {number: self.case["questions"][number - 1] for number in answers or {}}
+            told = {number: "잘 모르겠어요" if answers[number] == "모름" else row["options"][answers[number]]["fact"] for number, row in asked.items()}
+
+            if told:                                                                                 # 입력창에 글로 답함. 말 나누기 모델의 응답만 정해 둠
+                said = "\n".join(told.values())
+                self.model.answers["SaidSplit"] = [{"facts": [text for number, text in told.items() if answers[number] != "모름"],
+                                                    "unsure": [row["question"] for number, row in asked.items() if answers[number] == "모름"]}]
+            self.choices = self.stage.answer_choices(self.case, self.choices, said)
             self.choices = self.nav.with_said(object(), self.choices)
         asked = self.nav.question_with_facts(self.question, self.choices)
         navigator = self.nav.RuleNavigator(object(), HEADINGS, RULES, lambda query: [])
@@ -144,10 +150,10 @@ def test_silicone_pet_bowl_moves_one_stage_at_a_time(package, monkeypatch):
     assert [row["question"] for row in talk.case["questions"]] == [FOR_PET["question"]]
 
     item = only(talk.turn({1: 0}, RuleStep=[step(("3924", BOWL, "반려동물 급식용이다"))], HsSelection=[six(("392410", BOWL, "밥그릇"))]))
-    assert talk.called == ["RuleStep", "HsSelection"]                                                         # 류는 다시 고르지 않음
+    assert talk.called == ["SaidSplit", "RuleStep", "HsSelection"]                                                         # 류는 다시 고르지 않음
     assert (item["stage"], item["status"], item["proposal"]["hsk10"]) == ("DONE", "DONE", "3924100000")
     assert talk.case["questions"] == [] and item["selected"]["HEADING"]["facts"] == ["반려동물 급식용이다"]
-    assert talk.case["history"] == [{"turn": 1, "question": FOR_PET["question"], "answer": "반려동물 급식용이다"}]
+    assert talk.case["history"] == [{"turn": 1, "question": "직접 입력", "answer": "반려동물 급식용이다"}]
 
 
 # ==============================================================
@@ -162,7 +168,7 @@ def test_small_drone_unknown_weight_is_held_then_resumed(package, monkeypatch):
     assert (item["stage"], item["status"]) == ("SUBHEADING", "ASKING") and item["selected"]["HEADING"]["code"] == "8806"
 
     item = only(talk.turn({1: "모름"}, HsSelection=[six(("880621", "소형 드론", "소형 드론"))]))
-    assert talk.called == ["HsSelection"]                                                                     # 호까지는 그대로 이어받음
+    assert talk.called == ["SaidSplit", "HsSelection"]                                                                     # 호까지는 그대로 이어받음
     assert (item["status"], item["hold_reason"], item["proposal"]) == ("HELD", "UNKNOWN_FACT", None)          # 모델이 하나를 골라도 제안하지 않음
     assert [row["code"] for row in item["candidates"]] == ["880621", "880622"] and "SUBHEADING" not in item["selected"]
     assert item["conditions"][0]["status"] == "UNKNOWN" and talk.case["questions"] == []
@@ -188,12 +194,12 @@ def test_self_inflating_mattress_asks_facts_down_to_the_national_code(package, m
     assert (item["stage"], item["status"], item["selected"]) == ("CHAPTER", "ASKING", {})
     assert [row["code"] for row in item["candidates"]] == ["39", "63"]
 
-    item = only(talk.turn({1: 0}, RuleStep=[step(("6306", goods, "겉감이 방직용 섬유 직물이다"))], HsSelection=[six(("630640", goods, "공기 매트리스"))],
+    item = only(talk.turn({1: 0}, ChapterSelection=[chapters("63", "39")], RuleStep=[step(("6306", goods, "겉감이 방직용 섬유 직물이다"))], HsSelection=[six(("630640", goods, "공기 매트리스"))],
                           NationalStep=[nation(("6306401000", goods, ""), ("6306409000", goods, ""), questions=[fiber])]))
     assert (item["stage"], item["status"], item["selected"]["SUBHEADING"]["code"]) == ("NATIONAL", "ASKING", "630640")
 
-    item = only(talk.turn({1: 1}, NationalStep=[nation(("6306409000", goods, "겉감이 폴리에스터이다"))]))
-    assert talk.called == ["NationalStep"] and item["proposal"]["hsk10"] == "6306409000"                      # 앞 단계는 다시 부르지 않음
+    item = only(talk.turn({1: 1}, HsSelection=[six(("630640", goods, "공기 매트리스"))], NationalStep=[nation(("6306409000", goods, "겉감이 폴리에스터이다"))]))
+    assert talk.called == ["SaidSplit", "HsSelection", "NationalStep"] and item["proposal"]["hsk10"] == "6306409000"                      # 앞 단계는 다시 부르지 않음
 
 
 # ==============================================================
@@ -253,7 +259,7 @@ def test_missing_national_codes_and_lookup_failure_are_different(package, monkey
 def test_corrected_answer_restarts_and_clears_lower_stages(package, monkeypatch):
     talk = bowl(package, monkeypatch, "반려동물 밥그릇의 HS 코드는?")
     talk.turn(ChapterSelection=[chapters("39")], RuleStep=[step(("3924", BOWL, "밥그릇"), ("3926", BOWL, ""), questions=[FOR_PET])], HsSelection=[six()])
-    talk.turn({1: 0}, RuleStep=[step(("3924", BOWL, "밥그릇"))], HsSelection=[six(("392410", BOWL, "밥그릇"))])
+    talk.turn({1: 0}, RuleStep=[step(("3924", BOWL, "반려동물 급식용이다"))], HsSelection=[six(("392410", BOWL, "밥그릇"))])
     assert only(talk.case)["status"] == "DONE"
     item = only(talk.turn(said="다시 보니 장식용이에요",
                           SaidSplit=[{"facts": ["장식용 소품이다"], "questions": [], "unknowns": [], "replaces": ["반려동물 급식용이다"]}],
@@ -273,7 +279,7 @@ def test_recheck_goes_back_to_the_rules_once(package, monkeypatch):
     talk.turn(ChapterSelection=[chapters("39")], RuleStep=[step(("3924", BOWL, "밥그릇"))], HsSelection=[six(("392410", BOWL, "밥그릇"), questions=[use])])
     item = only(talk.turn({1: 1}, ChapterSelection=[chapters("39")], RuleStep=[step(("3926", BOWL, "벽에 거는 장식품이다"))],
                           HsSelection=[six(recheck=True), six(("392690", BOWL, "벽에 거는 장식품이다"))]))
-    assert talk.called == ["HsSelection", "ChapterSelection", "RuleStep", "HsSelection"]
+    assert talk.called == ["SaidSplit", "HsSelection", "ChapterSelection", "RuleStep", "HsSelection"]
     assert item["selected"]["HEADING"]["code"] == "3926"
 
 
@@ -482,17 +488,3 @@ def test_two_headings_without_a_question_are_held_not_asked(package, monkeypatch
               HsSelection=[six(("392410", BOWL, "밥그릇"))])
     item = only(talk.turn({1: "모름"}, RuleStep=[step(("3924", BOWL, "밥그릇"))], HsSelection=[six(("392410", BOWL, "밥그릇"))]))
     assert (item["status"], item["hold_reason"]) == ("HELD", "UNKNOWN_FACT") and {row["code"] for row in item["candidates"]} == {"3924", "3926"}
-
-
-# ==============================================================
-# 사용자의 답이 가리킨 번호를 모델이 빼도 후보에 남겨, 모델이 고른 다른 번호로 조용히 끝나지 않는다
-# ==============================================================
-@pytest.mark.parametrize("package", PACKAGES)
-def test_number_led_by_an_answer_is_not_dropped_silently(package, monkeypatch):
-    use = options("음식을 담는 그릇인가요?", ("음식을 담는 그릇이다", "392410"), ("음식을 담지 않는 생활용품이다", "392490"))
-    talk = bowl(package, monkeypatch)
-    first = {"ChapterSelection": [chapters("39")], "RuleStep": [step(("3924", BOWL, "밥그릇"))]}
-    talk.turn(**first, HsSelection=[six(("392410", BOWL, "밥그릇"), questions=[use])])
-    item = only(talk.turn({1: 1}, HsSelection=[six(("392410", BOWL, "밥그릇"))]))
-    assert item["stage"] == "SUBHEADING" and item["proposal"] is None
-    assert {row["code"] for row in item["candidates"]} == {"392410", "392490"}

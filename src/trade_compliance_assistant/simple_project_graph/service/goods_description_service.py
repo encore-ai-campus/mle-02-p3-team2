@@ -1,8 +1,10 @@
 # 원본: simple_project_graph, sync_packages.py 로 복사
 """신고서와 사전심사 신청서에 옮길 물품 설명 문장을 검사하고 완성합니다.
 
-문장은 모델이 쓰고, 이 모듈은 사용자가 말한 사실만 남깁니다. 말하지 않은 낱말·숫자가 섞이거나 안내·질문·분류 판단이
-들어간 문장은 버리고, 그 자리는 사용자가 한 말을 말끝만 바꿔 넣습니다. 물품 이름 목록은 쓰지 않습니다.
+물품의 특성으로 인정하는 것은 두 가지입니다. 사용자가 말한 사실과, 사용자가 고른 번호까지 이어지는 품명의 조건(고른 조건)입니다.
+문장은 모델이 쓰고, 이 모듈은 두 가지에 없는 낱말·숫자가 섞이거나 안내·질문·분류 판단이 들어간 문장을 버립니다.
+버린 자리는 사용자가 한 말을 말끝만 바꾸거나 고른 조건의 품명을 이어서 채웁니다. 사용자가 말한 사실과 충돌하는 조건은 쓰지 않습니다.
+물품 이름 목록은 쓰지 않습니다.
 """
 
 import re  # 문장·낱말 나누기
@@ -53,6 +55,29 @@ def said_clauses(source: str) -> tuple[str, str]:
                 continue
             (negative if NEGATIVE.search(clause) else plain).append(clause.strip())
     return "\n".join(plain), "\n".join(negative)
+
+
+# ==============================================================
+# 고른 번호까지 이어지는 품명을 설명에 쓸 조건으로 다듬음. levels: [(단계, 품명)]
+#   제외·다른 번호를 적은 괄호는 빼고, '기타'처럼 혼자서는 뜻이 없는 품명은 넣지 않음. 반환: [{label, name, text}] name 은 원래 품명
+# ==============================================================
+EMPTY_NAME = re.compile(r"(?:기타|그\s*밖의\s*것)?")
+BRACKET = re.compile(r"\s*[(\[][^()\[\]]*(?:제외|제\s*\d+\s*(?:호|류|부))[^()\[\]]*[)\]]")
+
+
+def path_conditions(levels: list[tuple[str, str]]) -> list[dict]:
+    rows: list[dict] = []
+
+    for label, name in levels:
+        text: str = either(" ".join(BRACKET.sub("", name).split()).strip(" :;,."))
+
+        if not EMPTY_NAME.fullmatch(text) and all(row["text"] != text for row in rows):  # 소호와 세번의 품명이 같으면 한 번만
+            rows.append({"label": label, "name": name, "text": text})
+    return rows
+
+
+def conditions_text(conditions: list[dict]) -> str:
+    return "\n".join(row["text"] for row in conditions)
 
 
 # ==============================================================
@@ -109,6 +134,89 @@ def problem(text: str, plain: str, negative: str) -> str:
 
 
 # ==============================================================
+# 고른 조건을 담은 문장을 쓸 수 있는지. 쓸 수 없으면 이유, 있으면 빈 글
+#   허용하는 낱말: 고른 조건과 사용자가 그렇다고 한 말. "채우지 않은"처럼 부정한 조건의 낱말은 부정하는 말과 함께만 씀
+# ==============================================================
+CLASS_WRITING = "중 가운데 속 속하 속한 종류 일종 아닌 형태 가진 갖는 이루어진 만든 해당"
+CLAUSE_END = re.compile(r"[,;.]|(?<=[가-힣])(?:고|며|면서)\s")
+
+
+def class_problem(text: str, conditions: list[dict], plain: str) -> str:
+    names: str = conditions_text(conditions)
+    pieces: list[str] = [piece for piece in re.split(r"[()\n,;]|(?<=[가-힣])(?:고|며)\s", names) if piece.strip()]
+    positive: str = "\n".join([plain, CLASS_WRITING, *(piece for piece in pieces if not NEGATIVE.search(piece))])
+    everything: str = f"{plain}\n{names}\n{CLASS_WRITING}"
+
+    if not formal_end(text):
+        return "말끝"
+    if (found := GUIDANCE.search(text)) and found[0] not in everything:
+        return "안내 문구"
+    if (found := LEGAL.search(text)) and (re.search(r"\d", found[0]) or found[0] not in names):
+        return "분류 판단"
+    if strange_words(text, everything):
+        return "말하지도 고르지도 않은 낱말"
+    for word in strange_words(text, positive):                                  # 부정한 조건에만 있는 낱말
+        rest: str = CLAUSE_END.split(text[text.index(word):])[0]
+
+        if not NEGATIVE.search(rest):
+            return "부정한 조건"
+    if NEGATIVE.search(text) and not NEGATIVE.search(names):
+        return "고르지 않은 부정"
+    if conditions and len(conditions[-1]["text"]) <= LONG_NAME and not told_already(conditions[-1]["text"], text) and not any(told_word(word, text) for word in condition_words(conditions[-1]["text"])):
+        return "가장 자세한 조건이 빠짐"
+    return ""
+
+
+# ==============================================================
+# 품명이 여러 물품을 늘어놓은 것("초콜릿과 초콜릿 과자")이면 물품 하나를 가리키도록 "또는"으로 이음
+# ==============================================================
+LONG_NAME = 40
+
+
+def either(name: str) -> str:
+    return re.sub(r"(?<=[가-힣)])(?<!이)[과와]\s(?=\S)", " 또는 ", name)
+
+
+# ==============================================================
+# 모델 문장을 다듬음: 늘어놓은 품명은 "또는"으로, 빠뜨린 상위 조건은 품명 그대로 앞에 붙임
+#   상위 조건이 길거나 "그 밖의"로 시작하면 붙여도 물품이 더 분명해지지 않아 붙이지 않음
+# ==============================================================
+def with_upper(text: str, conditions: list[dict]) -> str:
+    text, last = either(text), conditions[-1]["text"]
+    upper: list[str] = [row["text"] for row in conditions[:-1] if row["label"] != "류" and len(row["text"]) <= LONG_NAME
+                        and last not in row["text"] and not row["text"].startswith("그 밖의") and not told_already(row["text"].split("ㆍ")[0], text)]
+    return " 중 ".join([*upper, text])
+
+
+# ==============================================================
+# 첫 문장에 없는 물품 이름을 앞에 붙임: 텀블러 → "텀블러로서 진공 플라스크임."
+# ==============================================================
+def with_name(text: str, name: str) -> str:
+    last: int = (ord(name[-1]) - 0xAC00) % 28 if "가" <= name[-1] <= "힣" else 0
+    return f"{name}{'로서' if last in (0, 8) else '으로서'} {text}"
+
+
+def condition_words(text: str) -> list[str]:
+    return [word for word in re.findall(r"[가-힣]{2,}", text) if not known_word(word, "")]
+
+
+def told_word(word: str, text: str) -> bool:
+    return word[:max(2, len(word) - 1)] in text                                 # 조사가 달라도 같은 낱말
+
+
+# ==============================================================
+# 모델의 문장을 쓸 수 없을 때: 고른 조건의 품명을 위에서 아래로 이음. 품명을 바꾸거나 더하지 않음
+# ==============================================================
+def path_sentence(conditions: list[dict]) -> str:
+    names: list[str] = [row["text"] for row in conditions if row["label"] != "류" and not re.search(r"제\s*\d+\s*(?:호|류|부)", row["text"])]
+    names = [name for name in names if len(name) <= LONG_NAME]                  # 여러 물품을 늘어놓은 긴 품명은 어느 물품인지 알려 주지 못해 뺌
+
+    if not names:
+        return ""
+    return formal(" 중 ".join([*names[:-1], re.sub(r"\s*것$", " 것", names[-1])]))
+
+
+# ==============================================================
 # 사용자가 한 말의 말끝만 신고서 말투로 바꿈
 # ==============================================================
 def formal(text: str) -> str:
@@ -129,33 +237,53 @@ def formal(text: str) -> str:
         return text[:found.start()] + chr(0xAC00 + (first * 21 + vowel) * 28 + 16) + "."
     if formal_end(text):
         return text + "."
-    return text + (" 것임." if re.search(r"(?:는|만든|된|한)$", text) else "임.")
+    return text + (" 것임." if re.search(r"(?:는|만든|된|한|운)$", text) else "임.")
 
 
 # ==============================================================
-# 사용자가 한 말이 이미 쓴 문장에 들어 있는지: 첫 낱말이 있고, 낱말의 앞 두 글자와 숫자가 절반 넘게 보이면 들어 있다고 봄
+# 사용자가 한 말이 이미 쓴 문장에 들어 있는지: 낱말의 앞 두 글자와 숫자가 첫 낱말까지 절반 넘게, 또는 넷 중 셋 넘게 보이면 들어 있다고 봄
 # ==============================================================
 def told_already(fact: str, text: str) -> bool:
     marks: list[str] = [word[:2] if "가" <= word[0] <= "힣" else word for word in re.findall(r"[가-힣]{2,}|[A-Za-z0-9.%]+", fact)]
-    return bool(marks) and marks[0] in text and sum(mark in text for mark in marks) * 2 >= len(marks)
+    hits: int = sum(mark in text for mark in marks)
+    return bool(marks) and (marks[0] in text and hits * 2 >= len(marks) or hits * 4 >= len(marks) * 3)
 
 
 # ==============================================================
 # 물품 설명 한 벌. sentences: 모델 문장 [(항목, 글)], details: 항목마다 사용자가 한 말
-#   반환: [{field, text, by}] by 는 model(문장을 새로 씀)·said(한 말을 그대로 옮김)
+#   conditions: 고른 번호의 조건 (충돌하는 것은 뺀 것), summary: 그 조건과 물품을 합쳐 모델이 쓴 첫 문장
+#   반환: [{field, text, by}] by 는 class(고른 조건을 담음)·path(품명을 이음)·model(말한 사실로 새로 씀)·said(한 말을 그대로 옮김)
 # ==============================================================
-def describe(sentences: list[tuple[str, str]], details: dict[str, list[str]], name: str, source: str) -> list[dict]:
+SUBJECT = re.compile(r"^(?:물품|품목|제품|품명|형태|종류)(?:의 (?:종류|형태|명칭|이름))?[은는]\s+")
+
+
+def describe(sentences: list[tuple[str, str]], details: dict[str, list[str]], name: str, source: str,
+             conditions: list[dict] | None = None, summary: str = "") -> list[dict]:
     plain, negative = said_clauses(source)
     plain = f"{name}\n{plain}"
     tidy: list[tuple[str, str]] = [(field, DOUBLE_TOPIC.sub("", " ".join(text.split())).rstrip(" .") + ".") for field, text in sentences if text.strip()]
     kept: list[tuple[str, str]] = [(field, text) for field, text in dict.fromkeys(tidy) if not problem(text, plain, negative)]
-    whole: str = " ".join(text for _, text in kept)
     rows: list[dict] = []
+
+    if conditions:
+        summary = " ".join(summary.split()).rstrip(" .") + "." if summary.strip() else ""
+        fits: bool = bool(summary) and not class_problem(summary, conditions, plain)
+        first: str = with_upper(summary, conditions) if fits else path_sentence(conditions)
+        bare = lambda text: "".join(SUBJECT.sub("", text).split()).removesuffix(".").removesuffix("임")
+        kept = [(field, text) for field, text in kept if not first or bare(text) != "".join(name.split())
+                and not (field == "form" and told_already(SUBJECT.sub("", text), first))]                      # 첫 문장이나 물품 이름만 되풀이한 것
+
+        if first and name.strip() and not told_already(name, first) and name.strip() not in first and not any(name.strip() in text for _, text in kept):
+            first = with_name(first, name.strip())
+        rows += [{"field": "form", "text": first, "by": "class" if fits else "path"}] if first else []
+    whole: str = " ".join([*(row["text"] for row in rows), *(text for _, text in kept)])
+    said: list[str] = [" ".join(text.split()) for texts in details.values() for text in texts]
 
     for field in FIELD_ORDER:
         rows += [{"field": field, "text": text, "by": "model"} for found, text in kept if found == field]
         rows += [{"field": field, "text": formal(text), "by": "said"} for text in details.get(field) or []  # 문장에서 빠진 사실
-                 if not told_already(text, whole) and not UNSURE.search(text) and not ASKING.search(text)]
+                 if not told_already(text, whole) and not any(text != other and " ".join(text.split()) in other for other in said)  # 더 긴 말의 토막
+                 and not UNSURE.search(text) and not ASKING.search(text)]
 
         if field == "form" and name and not rows:
             rows.append({"field": "form", "text": f"{name.strip()}임.", "by": "said"})

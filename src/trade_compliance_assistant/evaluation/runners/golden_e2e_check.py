@@ -114,18 +114,32 @@ def run_turn(item_id: str, state_file: Path, question: str, choices: dict | None
 
 
 # ==============================================================
-# 화면의 질문 칸과 같은 입구(answer_choices)로 고른 답을 앞의 답에 이어 붙임
+# 화면의 입력창과 같은 입구(answer_choices)로 답을 글로 적어 앞의 답에 이어 붙임
 #   입력: 앞 결과, 답 JSON. 반환: 다음 차례에 넘길 답
 # ==============================================================
 def next_choices(result: dict, answer: dict, screen: SimpleNamespace | None = None) -> dict:
     screen = screen or load_screen("simple_project")
-    answers: dict = dict(answer.get("q") or {}) | dict.fromkeys(answer.get("unknown") or [], screen.stage.UNKNOWN_ANSWER)
-    return screen.stage.answer_choices(result.get("classification"), result.get("choices"), answers, answer.get("other"), answer.get("free") or "")
+    case: dict | None = result.get("classification")
+    lines: list[str] = []
+
+    for row in (case or {}).get("questions") or []:
+        picked: int | None = (answer.get("q") or {}).get(row["id"])
+        text: str = (answer.get("other") or {}).get(row["id"]) or (row["options"][picked]["fact"] if picked is not None else "")
+
+        if row["id"] in (answer.get("unknown") or []):
+            text = "잘 모르겠어요"
+        if text:
+            lines.append(f"({row['question']}) {text}")
+    said: str = "\n".join([*lines, *([answer["free"]] if answer.get("free") else [])])
+    return screen.stage.answer_choices(case, result.get("choices"), said)
 
 
 # ==============================================================
 # 화면이 보는 "이번 상담의 답변 수"를 맞춤: 이어서 답하기 상한과 마무리 카드 표시가 여기에 달림
 # ==============================================================
+UNKNOWN = "잘 모르겠음"
+
+
 def set_screen_turns(count: int) -> None:
     import streamlit                                                                                            # 화면 함수가 읽는 session_state (화면 없이도 값은 남음)
 
@@ -150,7 +164,7 @@ def fact_answer(question: dict, targets: list[str]) -> int | None:
 def pick_answer(screen: SimpleNamespace, result: dict, row: dict, unknown_only: bool) -> tuple[dict | None, list[dict]]:
     questions: list[dict] = (result.get("classification") or {}).get("questions") or []
 
-    if not questions or not screen.view.choice_form_open(result):
+    if not questions or screen.view.followups_used() >= screen.max_followups:
         return None, []
     levels: list[list[str]] = [row["기대_10자리"].split("또는"), [row["기대_6자리"]], [row["기대_호"]], [row["기대_류"].strip().zfill(2)]]  # 자세한 번호부터
     listed: list[list[str]] = [[code for text in texts if (code := re.sub(r"\D", "", text))] for texts in levels]
@@ -166,7 +180,7 @@ def pick_answer(screen: SimpleNamespace, result: dict, row: dict, unknown_only: 
         else:
             answer["q"][question["id"]] = index
         asked.append({"kind": "사실", "key": f"사실:{' '.join(question['question'].split())}", "text": question["question"],
-                      "picked": screen.view.UNKNOWN if index is None else question["options"][index]["fact"]})
+                      "picked": UNKNOWN if index is None else question["options"][index]["fact"]})
     return answer, asked
 
 
@@ -234,13 +248,13 @@ def run_dialogue(screen: SimpleNamespace, row: dict, *, evidence_lacking: str = 
                 record["stopped"] = f"같은 질문이 다시 나옴: {record['repeated']}"
                 break
             seen |= {item["key"] for item in asked}
-            record["unknowns"] += sum(item["picked"] == view.UNKNOWN for item in asked)
+            record["unknowns"] += sum(item["picked"] == UNKNOWN for item in asked)
             if record["turns"] >= limit:
                 record["stopped"] = f"차례 상한 {limit} 에 닿음"
                 break
             choices = next_choices(result, answer, screen)
 
-            if not screen.stage.has_new_answer(choices):
+            if not choices.get("said"):
                 record["stopped"] = "새로 고른 답이 없어 화면이 다시 묻지 않음"
                 break
         record |= final_state(screen, result)
