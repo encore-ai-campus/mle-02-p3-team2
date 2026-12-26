@@ -12,7 +12,8 @@ from collections.abc import Callable
 from dataclasses import dataclass, field                                                                                    # 화면 질문 요청 값을 담는 데이터 클래스
 import hashlib                                                                                                              # 위젯 키에 붙일 결과 지문
 import html                                                                                                                 # 마우스 풍선(title) 글 이스케이프
-import logging                                                                                                              # 화면 실행 예외를 종류만 남겨 진단
+import logging                                                                                                          # 화면 실행 예외를 종류만 남겨 진단
+import os                                                                                                              # 화면의 LLM 선택 표시 여부
 import re                                                                                                                   # 확인할 자료 줄의 류 번호·서류 이름 고르기
 from datetime import date                                                                                                   # CLIP 해설 주소에 넣을 적용 연도
 from typing import NamedTuple
@@ -26,7 +27,7 @@ from ..detail_log import log_exception, write                                   
 from ..service.trade_answer_service import readable_answer                                                                  # 근거 ID를 읽을 수 있는 표시용 인용으로 변환
 from ..service.data_usage_service import KOREA_ONLY_NOTICE, foreign_rate_notice
 from ..repository.trade_repository import date_text                                                                         # DB 기준일 문자열을 날짜 표시 형식으로 변환
-from ..llm_provider import LLM_LABELS, LOCAL, answer_llm                                                                                       # 답변 LLM 선택과 RAGAS 채점 LLM
+from ..llm_provider import LLM_LABELS, LOCAL, OPENAI, answer_llm, local_settings                                                                                       # 답변 LLM 선택과 RAGAS 채점 LLM
 from ..service.ragas_score_service import score_answer                                                                      # 답변 하나의 RAGAS 채점
 from ..model.evidence_model import EvidenceDocument                                                                         # 근거 문서 자료형
 from ..model.graph_model import GraphTrace                                                                                  # 그래프 탐색 결과 자료형
@@ -220,11 +221,28 @@ def markdown_text(text: str) -> str:
 
 
 # ==============================================================
-# 사이드바의 답변 LLM 선택. 고른 값을 이번 실행의 answer_llm 에 넣어 그 뒤의 모든 LLM 호출이 따르게 함 (기본 OpenAI API)
+# 공개 배포에서 모르는 사용자가 OpenAI 비용을 만들지 않게, TRADE_SHOW_OPENAI=true 일 때만 LLM 선택을 보임
+# ==============================================================
+def openai_selectable() -> bool:
+    return os.getenv("TRADE_SHOW_OPENAI", "").strip().lower() == "true"
+
+
+# ==============================================================
+# 답변 LLM 을 이번 실행의 answer_llm 에 넣어 그 뒤의 모든 LLM 호출이 따르게 함.
+# 공개 화면은 Hyemi GPU Server 하나만 표시해 고정하고, 접속 설정이 없으면 OpenAI 로 넘어가지 않고 화면을 멈춤
 # ==============================================================
 def select_answer_llm() -> None:
-    llm: str = st.sidebar.radio("답변 LLM", list(LLM_LABELS), format_func=LLM_LABELS.get, key="answer_llm", horizontal=True,
-                                help="속도를 비교할 때 바꿔요. 안전 검사도 고른 LLM 으로 해요. 임베딩은 항상 OpenAI API 예요. 다음 질문부터 적용돼요.")
+    if not openai_selectable():
+        try:
+            local_settings()
+        except ValueError:
+            answer_llm.set(LOCAL)
+            st.error("지금은 질문을 받을 수 없어요. 로컬 LLM 접속 설정이 없어요.")
+            st.stop()
+    options: list[str] = [LOCAL, OPENAI] if openai_selectable() else [LOCAL]                                                # OpenAI 는 뒤에 붙는 선택지
+    llm: str = st.sidebar.radio("답변 LLM", options, format_func=LLM_LABELS.get,
+                                key="answer_llm", horizontal=True,
+                                help="안전 검사도 고른 LLM 으로 해요. 임베딩은 항상 OpenAI API 예요. 다음 질문부터 적용돼요.")
     answer_llm.set(llm)
 
 
@@ -245,8 +263,11 @@ def render_ragas(result: ScreenResult) -> None:
 
     if result.get("status") != "ANSWERED" or not answer or not contexts:                                                    # 채점할 답변·근거가 없으면 버튼을 두지 않음
         return
-    llm: str = st.radio("RAGAS 채점 LLM", list(LLM_LABELS), index=list(LLM_LABELS).index(LOCAL), format_func=LLM_LABELS.get,  # 기본은 로컬 LLM
-                        key="ragas_llm", horizontal=True, help="채점에만 쓰고 답변에는 영향이 없어요. 임베딩은 항상 OpenAI API 예요.")
+    llm: str = LOCAL                                                                                                        # 선택을 숨기면 로컬 LLM 으로만 채점
+
+    if openai_selectable():
+        llm = st.radio("RAGAS 채점 LLM", list(LLM_LABELS), index=list(LLM_LABELS).index(LOCAL), format_func=LLM_LABELS.get,
+                       key="ragas_llm", horizontal=True, help="채점에만 쓰고 답변에는 영향이 없어요. 임베딩은 항상 OpenAI API 예요.")
     key: str = hashlib.sha256(f"{llm}\n{result.get('question', '')}\n{answer}".encode()).hexdigest()[:16]
     scores: dict[str, dict] = st.session_state.setdefault("ragas_scores", {})
 
