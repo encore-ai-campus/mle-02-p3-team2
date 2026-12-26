@@ -1,6 +1,8 @@
 # Neo4j 독립 GraphRAG 설계
 
-Neo4j 그래프 DB를 쓰는 두 패키지 `simple_graph`(기본)와 `simple_project_graph`(실전)의 검색, 고정 Cypher, 관계 탐색, 관세율 JSON(M3) 조회를 설명해요. 기준은 `main` 커밋 `960ada7`의 소스예요. Oracle RDB 기반 RAG는 [RAG 설계](Oracle_RAG_설계.md)에 있어요.
+> **최종 갱신 2026-12-26 (`707b3de6`).** 조회 문장, 노드·관계, 후보 트리 조회를 현재 소스에 맞췄어요. 규모 수치는 표시한 날짜의 기록값이에요.
+
+Neo4j 그래프 DB를 쓰는 두 패키지 `simple_graph`(기본)와 `simple_project_graph`(실전)의 검색, 고정 Cypher, 관계 탐색, 관세율 JSON(M3) 조회를 설명해요. 기준은 `707b3de6` 소스예요. Oracle RDB 기반 RAG는 [RAG 설계](Oracle_RAG_설계.md)에 있어요.
 
 > **실전형 `simple_project_graph`의 최종 조회 방식 (2026-12-20).** 검색 구조(벡터 + BM25 + RRF)와 관계 탐색 4종의 경로 모양은 두 패키지에 공통이지만, `simple_project_graph`는 정책·관세율 원천을 묶음 A `select_plan_bundle`, 벡터 인덱스 검색·RRF·근거 결정 고르기·결정 원문을 묶음 B `select_search_bundle`, 관계 탐색 4종·새 결정 고르기·결정 원문을 묶음 D `select_graph_bundle` 한 번씩으로 읽어요. 비교 질문과 넓힌 재검색은 1차 통합 Cypher `select_fused_chunks`·`select_decisions`를 써요. 쿼리별 실행 순서·반환 구조·실제 결과와 실측 성능은 [simple_project_graph 데이터 조회 상세설계](simple_project_graph/simple_project_graph_데이터_조회_상세설계.md)에 있어요.
 
@@ -28,7 +30,7 @@ flowchart LR
 ## 1. 목적과 용어
 
 - **GraphRAG(그래프 기반 검색 증강 생성):** 문서 조각(청크)을 검색하는 일반 RAG에 더해, 관세청 품목분류 고시(「수출입물품 등에 대한 품목분류 변경고시」, 관세청고시 제2026-55호 별표 685건)·HS 번호·규정 같은 업무 개체를 **노드(점)와 관계(선)로 저장**하고 그 연결을 따라가 질문과 직접 관련은 없지만 연결된 근거까지 찾아요.
-- **Cypher(사이퍼):** Neo4j의 조회 언어예요. 이 프로젝트의 Cypher는 [`trade_repository.cypher`](../../simple_project_graph/repository/trade_repository.cypher)에 **고정 문장 15개**로 미리 적혀 있고, 코드는 그 문장에 값만 바인드해요. **LLM은 Cypher를 만들지 않아요.**
+- **Cypher(사이퍼):** Neo4j의 조회 언어예요. 이 프로젝트의 Cypher는 [`trade_repository.cypher`](../../simple_project_graph/repository/trade_repository.cypher)에 **고정 문장 20개**(`simple_graph`도 20개)로 미리 적혀 있고, 코드는 그 문장에 값만 바인드해요. **LLM은 Cypher를 만들지 않아요.**
 - **Multi-hop(여러 단계 관계 탐색):** 관계를 두 번 이상 연달아 따라가는 탐색이에요. 예: 결정 A → 인용한 종전공문 → 같은 종전공문을 인용한 결정 B.
 - **M3 관세율 모델:** 관세율의 상세와 구성 요소를 국가별 세부 품목 코드 노드(`TCA_TARIFF_CODE`)의 `rates_json` 속성(JSON 문자열)으로 저장하는 방식이에요. 세율 한 줄마다 노드를 만들지 않아 규모가 작아요. 나머지 업무 데이터(결정, HS 계층, 규정, 문서·청크, 이용 정책)는 노드와 관계예요.
 - **독립 GraphRAG:** 질문에 답하는 동안 Neo4j만 읽어요. 실행 중 Oracle에 접속하지 않고 Neo4j 장애 때 Oracle로 대체하지도 않아요.
@@ -41,7 +43,7 @@ flowchart LR
 
 ## 2. 데이터 모형
 
-M3 그래프의 모델 표지는 `m3_20261218`이에요(`build_tca_graph.py`의 `MODEL_VERSION`). 노드 라벨 17개마다 키 제약(`NODE KEY`)이 하나씩 있고, 인덱스는 연번·HS 코드·세번 코드·이용 판정 최신 여부의 일반 인덱스 4개와 청크 벡터 인덱스 `TCA_CHUNK_EMBEDDING`(1536차원, 코사인) 1개예요. 라벨·관계 정의는 [`build_tca_graph.py`](../../tools/data_pipeline/build_tca_graph.py)의 `NODE_KEYS`·`RELATIONSHIPS`가 정본이에요.
+M3 그래프의 모델 표지는 `m3_20261218`이에요(`build_tca_graph.py`의 `MODEL_VERSION`). 기본 모델의 노드 라벨은 17개이고, 뒤에 수입 요건 `TCA_CSTM_CFRM`(2026-12-23)과 표준품명 `TCA_STANDARD_ITEM`(2026-12-26)이 더해졌어요. 기본 라벨 17개마다 키 제약(`NODE KEY`)이 하나씩 있고, 인덱스는 연번·HS 코드·세번 코드·이용 판정 최신 여부의 일반 인덱스 4개와 청크 벡터 인덱스 `TCA_CHUNK_EMBEDDING`(1536차원, 코사인) 1개예요. 라벨·관계 정의는 [`build_tca_graph.py`](../../tools/data_pipeline/build_tca_graph.py)의 `NODE_KEYS`·`RELATIONSHIPS`가 정본이에요.
 
 질의가 쓰는 부분만 두 그림으로 나누었어요(`RELATIONSHIPS`의 관계 정의는 35개이고 관계 이름은 25종이에요).
 
@@ -65,8 +67,12 @@ flowchart TD
     DE -->|"TCA_REPLACED_BY"| DE
     DE -->|"TCA_EVIDENCED_BY"| LO
     DE -->|"TCA_CITES_RULE"| RU
+    CF["TCA_CSTM_CFRM<br/>수입 요건(세관장 확인)"]
+    SI["TCA_STANDARD_ITEM<br/>표준품명·필수 규격"]
+    HC -->|"TCA_REQUIRES_CONFIRM"| CF
+    HC -->|"TCA_HAS_STANDARD_ITEM"| SI
     classDef db fill:#cbd5f3,stroke:#3f51a8,color:#121a45
-    class DE,IT,H6,HC,PR,LO,RU db
+    class DE,IT,H6,HC,PR,LO,RU,CF,SI db
 ```
 
 ### 2.2 세율·청크·이용 정책 (검색과 정형 조회의 대상)
@@ -97,7 +103,7 @@ flowchart TD
 ```
 
 - 결정·청크 노드는 근거 문서의 원천 파일(`source_artifact_id`)을 따라가며, 모든 조회는 이용 정책이 허용한 원천 파일 ID 목록으로 걸러요.
-- 노드·관계 건수는 2026-12-18 적재 때의 기록값이에요(노드 86,064, 관계 258,915, 청크 임베딩 887건). 이 문서를 쓰는 동안 Neo4j에 접속하지 않았으므로 현재 값을 새로 확인한 것은 아니에요.
+- 노드·관계 건수의 마지막 기록은 2026-12-26 표준품명 적재 뒤의 노드 96,787, 관계 283,818이에요(2026-12-18 기본 적재는 86,064 / 258,915, 청크 임베딩 887건). 이 문서를 쓰며 Neo4j에 접속하지 않았어요. 추가분의 설계는 [수입 요건](../03_데이터베이스/Neo4j_수입요건_그래프_설계.md)·[표준품명](../03_데이터베이스/Neo4j_표준품명_그래프_설계.md)에 있어요.
 
 ## 3. 검색: Neo4j 벡터 + Python BM25 + RRF
 
@@ -140,7 +146,7 @@ flowchart TD
 
 ## 4. 고정 Cypher와 관계 탐색
 
-[`trade_repository.cypher`](../../simple_project_graph/repository/trade_repository.cypher)의 15개 문장은 모두 읽기 전용이에요(`READ_ACCESS`, `execute_read`). 2026-12-20 묶음 적용으로 관계 탐색 4종의 개별 문장은 묶음 D의 갈래가 되었어요.
+[`trade_repository.cypher`](../../simple_project_graph/repository/trade_repository.cypher)의 20개 문장은 모두 읽기 전용이에요(`READ_ACCESS`, `execute_read`). 2026-12-20 묶음 적용으로 관계 탐색 4종의 개별 문장은 묶음 D의 갈래가 되었어요.
 
 | 호출 ID (`name:`) | 한글 역할 | 쓰는 곳 |
 |---|---|---|
@@ -155,8 +161,32 @@ flowchart TD
 | `select_decision_ids_by_entry`, `select_decisions`, `select_decision_items` | 질문의 연번으로 결정 ID, 결정 원문, 결정 품목 | `case_documents`·`decision_documents` |
 | `select_hs_headings` | 기준일에 유효한 한국 HSK 판본의 HS 6자리·호 품명 | 품명 BM25 |
 | `select_rate_codes` | HS6별 세번 노드의 `rates_json`과 묶음 상수 | `rates_for` |
+| `select_heading_sixes`, `select_national_codes` | 호 아래 6자리(5자리 묶음 이름 포함), 6자리 아래 한국 10자리 | `rule_agent`의 후보 트리·단계 판단, 결과 화면 |
+| `select_item_names` | 질문 낱말이 품목 이름에 있는지 | 질문 분석(의도가 불분명할 때) |
+| `select_customs_confirm` | 6자리의 수입 요건 조회 기록과 요건 줄 | 결과 정리, 번호를 고른 뒤 이어 묻기 |
+| `select_standard_items` | 10자리의 관세청 표준품명과 규격 항목 | 상세 정보·공식 서식 화면 |
 
-### 4.1 관계 탐색 4종 (Multi-hop)
+### 4.1 후보 트리 조회 (2026-12-26)
+
+물품 하나를 묻는 상담에서는 `rule_agent`가 호를 좁힌 뒤 그 아래 번호를 그래프에서 읽어 트리를 만들어요. 화면에서 펼치고 고를 때는 다시 조회하지 않아요.
+
+```mermaid
+flowchart LR
+    R["rule_agent<br/>좁힌 4자리 호"] -->|"select_heading_sixes"| S["6자리<br/>(5자리 묶음 이름 포함)"]
+    S -->|"select_national_codes"| N["한국 10자리"]
+    N --> T["후보 트리"]
+    T -->|"고른 10자리"| X["결과 화면<br/>select_customs_confirm · select_standard_items · 세율"]
+    classDef agent fill:#d2e6ff,stroke:#4a90d9,color:#0e2a47
+    classDef search fill:#d3f0da,stroke:#4aa56a,color:#0f3320
+    classDef ctrl fill:#e8dcff,stroke:#8b6fd0,color:#231a3d
+    class R agent
+    class S,N search
+    class T,X ctrl
+```
+
+계층 사이의 중간 분류 가운데 일부(5자리 묶음, 7~9자리)는 아직 트리에 모두 보이지 않아요. 개선은 진행 중이에요. 상담 흐름은 [시스템 아키텍처 3.0](시스템_아키텍처.md#30-상담-흐름-후보-트리와-이어-묻기)에 있어요.
+
+### 4.2 관계 탐색 4종 (Multi-hop)
 
 | 탐색 | 따라가는 경로 | 단계 수 | 확정 여부 |
 |---|---|---|---|
@@ -261,7 +291,7 @@ flowchart TD
 | `check_candidate_history` | 후보를 확정 이력처럼 쓴 문장 검출 | 답변·그래프 → 문제 목록 | [verification](../../simple_project_graph/service/trade_verification_service.py) |
 | `build_tca_graph.py`, `verify_tca_graph.py` | 그래프 구축, 정합성 대조 | Oracle → Neo4j, 대조 결과 | [tools/data_pipeline](../../tools/data_pipeline/) |
 
-기본판 `simple_graph`는 같은 Repository·Cypher·`TradeGraphSearchService` 구조를 독립 파일로 가지며([repository](../../simple_graph/repository/trade_repository.py)), Verification·Guardrails 대신 `code_check`를 써요.
+기본판 `simple_graph`는 같은 Repository·Cypher·`TradeGraphSearchService` 구조를 독립 파일로 가지며([repository](../../simple_graph/repository/trade_repository.py)), Verification·Guardrails 대신 `code_check`를 쓰고, 관계 탐색 4종을 묶지 않고 각각 호출해요.
 
 ## 9. 제한과 미확인
 

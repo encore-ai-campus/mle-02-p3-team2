@@ -1,5 +1,7 @@
 # simple_project 데이터 조회 상세설계 (Oracle 통합 SQL 실전형)
 
+> **최종 갱신 2026-12-26 (`707b3de6`).** 파라미터 원문 블록을 현재 소스와 대조했어요. 실행 결과·건수·시간은 문서를 처음 쓸 때(2026-12-19~24)의 기록이에요. 뒤에 더해진 조회와 호출 지점은 [3.90](#390-2026-12-26-기준-추가변경-조회)에 있어요.
+
 `simple_project` 패키지가 질문 하나를 처리할 때 **어떤 SQL을, 어떤 순서로, 어떤 조건과 값으로 실행하는지**를 최종 소스 기준으로 설명해요. 이 패키지는 Oracle 23ai 위에서 검색·근거 결정·정책 조회를 묶음 SQL로 처리하는 **실전형**이에요. 질문 하나에서 데이터를 많이 읽는 큰 쿼리는 묶음 A `select_plan_bundle`(정책 + 관세율 원천), 묶음 B `select_search_bundle`(검색 + 근거 결정 고르기 + 결정 원문), 관세율 `select_rates` 세 개이고, 요청 끝에 정책 확인 `select_usage_policy`가 한 번 더 돌아요. 질문 유형에 따라 필요 없는 쿼리는 건너뛰어요(1.2절). 네 패키지의 간략한 비교는 [데이터 조회 상세설계 종합 안내](../데이터_조회_상세설계.md)에 있어요.
 
 문서 목차: [한눈에 보기 (데이터 조회 설계)](simple_project_데이터_조회_설계.md) · [종합 안내](../데이터_조회_상세설계.md) · [simple_project LangGraph 요약 흐름도](simple_project_LangGraph_요약흐름도.md) · [LangGraph 상세 흐름도](simple_project_LangGraph_상세흐름도.md) · [실제 값 실행 쿼리 파일](실행쿼리/) · [실행 결과 파일](실행결과/) · [README](../../README.md) · [Oracle RAG 설계](../Oracle_RAG_설계.md) · [Multi-Agent 설계](../Multi-Agent_설계.md) · [Guardrails·Verification 설계](../Guardrails_Verification_설계.md) · [Oracle 테이블 정의서](../../03_데이터베이스/Oracle_테이블_정의서.md) · [통합 쿼리 전후 비교](../../05_평가/검색_성능_비교/통합쿼리_전후_비교.md)
@@ -539,10 +541,7 @@ Python 분리 방식: `TradeRepository.plan_bundle`이 `row_type`을 보고 `USA
 
 <!-- query-source: sql simple_project select_search_bundle -->
 ```sql
--- ============================================================================
--- 조회명 : select_search_bundle (묶음 B: 검색 + 근거 결정 고르기 + 결정 원문)
--- 구분   : 현재 구현 [소스] simple_project/repository/trade_repository.sql (name: select_search_bundle)
--- ============================================================================
+-- name: select_search_bundle
 -- 묶음 B: 통합 검색(select_fused_chunks 와 같은 계산) + 근거 결정 고르기(Python case_documents 의 순서·중복 제거·상한) + 결정 원문·번호 항목(select_decisions 와 같은 컬럼).
 -- 검색어 1개·비교 대상 없음·넓힌 재검색 아님일 때만 쓴다. 그 밖(비교·재검색)은 select_fused_chunks × 검색어 → select_decisions 를 쓴다.
 -- 입력: select_fused_chunks 의 바인드 + :ENTRIES_JSON 질문에 적힌 연번, :ARTIFACT_IDS_JSON 결정 원문 허용 원천, :MAX_CASES 근거 결정 상한
@@ -641,7 +640,8 @@ SELECT 'DECISION',                                                     -- 행 �
        D.DCSN_STATUS_CD, D.STATUS_CHANGED_ON, D.SUCCESSOR_ENTRY_RAW,
        D.HEADING_RESULT_CD, D.REVIEW_STATE, D.GOODS_DESC, D.DCSN_REASON,
        L.SOURCE_LOCATOR,
-       DBMS_LOB.SUBSTR(X.EXTRACTED_BODY, LEAST(L.END_OFFSET - L.START_OFFSET, 32000), L.START_OFFSET + 1),
+       CASE WHEN L.LOC_KIND <> 'PAGE' THEN
+            DBMS_LOB.SUBSTR(X.EXTRACTED_BODY, LEAST(L.END_OFFSET - L.START_OFFSET, 32000), L.START_OFFSET + 1) END,
        S.SOURCE_KEY, X.CANONICAL_URL,
        (SELECT JSON_ARRAYAGG(JSON_OBJECT('CODE_ROLE_CODE' VALUE I.CD_ROLE_CD, 'HS_CODE_RAW' VALUE I.HS_CD_RAW,
                                          'HS6_CODE' VALUE I.HS6_CD, 'CURRENT_MATCH_CODE' VALUE I.CURRENT_MATCH_CD
@@ -1672,7 +1672,11 @@ WITH USABLE AS (
              X.VALID_START_DATE DESC
     FETCH FIRST 1 ROWS ONLY
 )
-SELECT SUBSTR(C.HS_CD, 1, 6) AS HS6, C.HS_CD AS HS_CODE, C.NM_KO AS NAME_KO
+SELECT SUBSTR(C.HS_CD, 1, 6) AS HS6, C.HS_CD AS HS_CODE, C.NM_KO AS NAME_KO,
+       (SELECT JSON_ARRAYAGG(G.NM_KO ORDER BY LENGTH(G.HS_CD) RETURNING VARCHAR2(4000))  -- 6자리와 10자리 사이 중간 묶음 이름 (위에서부터)
+          FROM TRADE_COMPLIANCE_ASSISTANT.TCA_HS_CD G
+         WHERE G.TERRITORY_KIND_CD = C.TERRITORY_KIND_CD AND G.TERRITORY_ID = C.TERRITORY_ID AND G.HS_EDITION_ID = C.HS_EDITION_ID
+           AND LENGTH(G.HS_CD) BETWEEN 7 AND 9 AND C.HS_CD LIKE G.HS_CD || '%') AS GROUP_NAMES
 FROM EDITION E
 JOIN USABLE U
   ON U.TERRITORY_KIND_CD = E.TERRITORY_KIND_CD AND U.TERRITORY_ID = E.TERRITORY_ID AND U.HS_EDITION_ID = E.HS_EDITION_ID
@@ -1867,6 +1871,66 @@ ORDER BY HS_CD, LAW_NM, AGENCY_NM
 **실제 실행 결과.** 이 환경에서 실행한 기록은 없어요(시험은 가짜 저장소).
 
 **다음 단계로 넘기는 값.** `{6자리: {..., items: [{hs_cd, law_cd, law_nm, agency_cd, agency_nm, doc_nm, start_date}]}}`. 화면의 수입 요건 줄과 자세히 보기가 써요.
+
+### 3.90 2026-12-26 기준 추가·변경 조회
+
+아래 두 문장은 2026-12-25~26에 더해졌어요. 모두 읽기 전용이고 `simple_project/repository/trade_repository.sql` 가 원문이에요. 이 절의 쿼리는 문서를 쓰며 실행하지 않아 실측 결과가 없어요.
+
+#### 3.90.1 `select_item_names`: 질문 낱말이 품목 이름에 있는지 확인
+
+| 항목 | 내용 |
+|---|---|
+| 실행 시점·조건 | `planner` 의 질문 분석에서 의도가 불분명할 때만 (`needs_names`) |
+| 호출 | `TradePlannerService.analyze` → `TradeRepository.item_names` |
+| 다음 단계 | 이름이 있으면 그 이름을 알려 주고 질문 분석을 한 번 더 해요. 없다고 의도를 바꾸지는 않아요 |
+
+<!-- query-source: sql simple_project select_item_names -->
+```sql
+-- name: select_item_names
+-- 질문 속 말이 들어 있는 품목분류명 (의도가 불분명한 질문에서 물품 이름인지 볼 때만 사용). 짧은 이름부터
+SELECT DISTINCT C.NM_KO AS NAME, LENGTH(C.NM_KO) AS NAME_LENGTH
+FROM TRADE_COMPLIANCE_ASSISTANT.TCA_HS_CD C
+JOIN JSON_TABLE(:WORDS_JSON, '$[*]' COLUMNS (WORD VARCHAR2(200 CHAR) PATH '$')) W
+  ON INSTR(C.NM_KO, W.WORD) > 0
+WHERE EXISTS (SELECT 1 FROM TRADE_COMPLIANCE_ASSISTANT.TCA_HS_CD_EVD V
+              WHERE V.TERRITORY_KIND_CD = C.TERRITORY_KIND_CD AND V.TERRITORY_ID = C.TERRITORY_ID
+                AND V.HS_EDITION_ID = C.HS_EDITION_ID AND V.HS_CD = C.HS_CD
+                AND V.SOURCE_ARTIFACT_ID IN (SELECT Z.ID FROM JSON_TABLE(:ARTIFACT_IDS_JSON, '$[*]' COLUMNS (ID VARCHAR2(20) PATH '$')) Z))
+ORDER BY NAME_LENGTH, NAME
+FETCH FIRST 8 ROWS ONLY
+```
+
+#### 3.90.2 `select_standard_items`: 관세청 표준품명과 규격 항목
+
+| 항목 | 내용 |
+|---|---|
+| 실행 시점·조건 | 고른 10자리 번호의 상세 정보·서식을 화면에서 만들 때. 번호별로 프로세스 캐시 |
+| 호출 | `standard_items` (`trade_form_reference_service.py`) → `TradeRepository.standard_item_lines` |
+| 다음 단계 | 신고할 때 적는 항목을 알려 주는 참고 자료예요. 번호를 정하는 근거나 이 물품의 사실로 쓰지 않아요 |
+
+<!-- query-source: sql simple_project select_standard_items -->
+```sql
+-- name: select_standard_items
+-- 관세청 표준품명과 규격 줄 (HSK 10자리 정확 조회). 테이블: TCA_STANDARD_ITEM_NM, TCA_STANDARD_ITEM_SPEC (관세청 표준품명 파일)
+-- 정책이 허용한 원천 파일과 기준일에 유효한 줄만. 규격이 없는 품명은 규격 열이 빈 한 줄. 순서는 원천 파일의 줄 순서
+SELECT N.ITEM_NM_NO AS ITEM_NO, N.ITEM_NM AS ITEM_NAME, N.NM_KO AS NAME_KO, N.NM_EN AS NAME_EN,
+       S.SOURCE_SPEC_NO AS SPEC_NO, S.SOURCE_SPEC_ORDER AS SPEC_ORDER, S.SPEC_NM_KO AS SPEC_NAME, S.SPEC_VALUE AS SPEC_VALUE,
+       S.DETAIL_TEXT AS DETAIL, S.USAGE_RAW AS USAGE_NOTE
+FROM TRADE_COMPLIANCE_ASSISTANT.TCA_STANDARD_ITEM_NM N
+JOIN TRADE_COMPLIANCE_ASSISTANT.TCA_STANDARD_ITEM_SPEC S
+  ON S.TERRITORY_KIND_CD = N.TERRITORY_KIND_CD AND S.TERRITORY_ID = N.TERRITORY_ID AND S.HS_EDITION_ID = N.HS_EDITION_ID
+ AND S.HS_CD = N.HS_CD AND S.ITEM_NM_NO = N.ITEM_NM_NO
+WHERE N.HS_CD = :HS_CODE
+  AND S.SOURCE_ARTIFACT_ID IN (SELECT Z.ID FROM JSON_TABLE(:ARTIFACT_IDS_JSON, '$[*]' COLUMNS (ID VARCHAR2(20) PATH '$')) Z)
+  AND :AS_OF_DATE BETWEEN S.VALID_START_DATE AND S.VALID_END_DATE
+ORDER BY N.ITEM_NM_NO, S.SHEET_NO, S.ROW_NO
+```
+
+#### 3.90.3 기존 조회의 호출 지점 변화
+
+- `select_heading_sixes`·`select_national_codes`: 화면 표시용만이 아니라 **`rule_agent` 가 후보 트리와 분류 단계를 만들 때** 불러요.
+- 수입 요건 조회(`select_customs_confirm_checks`·`select_customs_confirm_items`): 결과 정리(Controller) 외에, 번호를 고른 뒤 **이어 묻는 차례의 `answer_agent`** 도 불러요.
+- `[실행쿼리](실행쿼리/)` 의 파일과 앞 절의 실행 결과 가운데 `select_search_bundle`, `select_national_codes` 은 원문이 바뀌기 전 값이에요.
 
 ## 4. 실제 값을 넣은 실행 쿼리
 

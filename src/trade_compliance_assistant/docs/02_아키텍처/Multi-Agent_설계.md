@@ -1,6 +1,6 @@
 # Multi-Agent 설계
 
-질문 한 건을 여러 역할(Agent)이 나누어 처리하는 방식을 설명해요. 기준은 `main` 커밋 `960ada7`의 소스예요([아키텍처 7절](시스템_아키텍처.md#7-제한과-미구현)).
+질문 한 건을 여러 역할(Agent)이 나누어 처리하는 방식을 설명해요. 최종 갱신은 2026-12-26(`main` `707b3de6` 소스)이에요. 7절의 예시 흐름은 규정 단계를 넣기 전(2026-12-18)에 쓴 것이에요.
 
 문서 목차: [README](../README.md) · [아키텍처](시스템_아키텍처.md) · [RAG 설계](Oracle_RAG_설계.md) · [GraphRAG 설계](Neo4j_GraphRAG_설계.md) · [Guardrails 설계](Guardrails_Verification_설계.md) · [평가](../05_평가/평가_검증결과.md)
 
@@ -45,11 +45,11 @@ flowchart LR
 
 ### A. 실제 구현 그래프 (LangGraph에서 추출)
 
-- **추출 방법:** 커밋 `960ada7`의 소스를 별도 폴더에 풀어, 서비스 객체를 빈 대역(`unittest.mock.MagicMock`)으로 채워 `TradeWorkflowService.build().get_graph().draw_mermaid()`만 호출했어요. `build()`는 노드와 Edge를 등록하고 `compile()`만 하며 질문을 실행하지 않으므로 **유료 API·Oracle·Neo4j 접속 없이** 생성돼요(LangGraph 1.2.24, `langchain-core` 1.6.7).
-- **원본과 다른 점:** 출력 텍스트는 그대로이고 색상을 위한 `classDef`·`class` 줄만 뒤에 덧붙였어요. 점선은 조건부 Edge(`add_conditional_edges`), 실선은 일반 Edge(`add_edge`)예요. 조건부 Edge는 **가능한 도착지**를 모두 그리며, 어느 Edge를 타는지는 `after_input`과 `after_supervisor`가 State를 보고 정해요.
-- **Supervisor가 State를 보고 정하는 규칙**은 이 그림에 나오지 않아요. 규칙은 아래 B 그림과 4절에 있어요.
+- **추출 방법:** 2026-12-26 `707b3de6` 소스에서 `TradeWorkflowService.build(빈 객체).get_graph().draw_mermaid()` 를 불렀어요. `build()`는 노드와 Edge 를 등록하고 `compile()`만 하므로 **유료 API·Oracle·Neo4j 접속 없이** 생성돼요. 서비스 객체는 만들지 않고 `__new__` 로 빈 객체만 썼어요.
+- **원본과 다른 점:** 색상용 `classDef`·`class` 줄을 뒤에 덧붙였어요. 점선은 조건부 Edge(`add_conditional_edges`), 실선은 일반 Edge(`add_edge`)예요.
+- **Supervisor 의 배정 규칙**은 이 그림에 나오지 않아요. 4절에 있어요.
 
-**`simple_project_graph` (Neo4j 실전판, `graph_agent` 포함)**
+**`simple_project_graph` (Neo4j 실전판)**
 
 ```mermaid
 ---
@@ -64,6 +64,7 @@ graph TD;
 	planner(planner)
 	retrieval_agent(retrieval_agent)
 	graph_agent(graph_agent)
+	rule_agent(rule_agent)
 	data_agent(data_agent)
 	answer_agent(answer_agent)
 	verification_agent(verification_agent)
@@ -77,12 +78,14 @@ graph TD;
 	input_guard -.-> supervisor;
 	planner --> supervisor;
 	retrieval_agent --> supervisor;
+	rule_agent --> supervisor;
 	supervisor -.-> answer_agent;
 	supervisor -.-> data_agent;
 	supervisor -.-> graph_agent;
 	supervisor -.-> output_guard;
 	supervisor -.-> planner;
 	supervisor -.-> retrieval_agent;
+	supervisor -.-> rule_agent;
 	supervisor -.-> verification_agent;
 	verification_agent --> supervisor;
 	output_guard --> __end__;
@@ -93,12 +96,12 @@ graph TD;
 	classDef agent fill:#d2e6ff,stroke:#4a90d9,color:#0e2a47
 	classDef guard fill:#ffd6d6,stroke:#d86a6a,color:#4a1212
 	class supervisor,planner sup
-	class retrieval_agent,graph_agent,data_agent,answer_agent agent
+	class retrieval_agent,graph_agent,rule_agent,data_agent,answer_agent agent
 	class input_guard,verification_agent,output_guard guard
 ```
 
 <details>
-<summary><code>simple_project</code> (Oracle 실전판)의 추출 그래프: <code>graph_agent</code> 노드만 없다</summary>
+<summary><code>simple_project</code> (Oracle 실전판)의 추출 그래프: <code>graph_agent</code> 노드만 없어요</summary>
 
 ```mermaid
 ---
@@ -112,6 +115,7 @@ graph TD;
 	supervisor(supervisor)
 	planner(planner)
 	retrieval_agent(retrieval_agent)
+	rule_agent(rule_agent)
 	data_agent(data_agent)
 	answer_agent(answer_agent)
 	verification_agent(verification_agent)
@@ -124,11 +128,13 @@ graph TD;
 	input_guard -.-> supervisor;
 	planner --> supervisor;
 	retrieval_agent --> supervisor;
+	rule_agent --> supervisor;
 	supervisor -.-> answer_agent;
 	supervisor -.-> data_agent;
 	supervisor -.-> output_guard;
 	supervisor -.-> planner;
 	supervisor -.-> retrieval_agent;
+	supervisor -.-> rule_agent;
 	supervisor -.-> verification_agent;
 	verification_agent --> supervisor;
 	output_guard --> __end__;
@@ -139,13 +145,13 @@ graph TD;
 	classDef agent fill:#d2e6ff,stroke:#4a90d9,color:#0e2a47
 	classDef guard fill:#ffd6d6,stroke:#d86a6a,color:#4a1212
 	class supervisor,planner sup
-	class retrieval_agent,data_agent,answer_agent agent
+	class retrieval_agent,rule_agent,data_agent,answer_agent agent
 	class input_guard,verification_agent,output_guard guard
 ```
 
 </details>
 
-추출 결과의 읽는 법: `__start__ → input_guard`, `input_guard`는 통과하면 `supervisor`로 차단·보류면 `__end__`로 가요. 모든 업무 Agent는 일반 Edge로 `supervisor`에 돌아와요. `supervisor`는 `planner`·`retrieval_agent`·`graph_agent`·`data_agent`·`answer_agent`·`verification_agent` 또는 `output_guard`(소스의 `finish`)를 고르고, `output_guard → __end__`로 끝나요. 노드는 `simple_project_graph` 11개(START·END 포함), `simple_project` 10개이며 Edge는 각각 17개, 15개예요.
+노드는 START·END 를 포함해 `simple_project_graph` 12개, `simple_project` 11개이고 Edge 는 19개, 17개예요.
 
 ### B. 이해하기 쉬운 설명 그래프
 
@@ -165,6 +171,7 @@ flowchart TD
         PL["planner<br/>plan_work: 질문 분석·검색 계획"]
         RE["retrieval_agent<br/>retrieval_work: 사례·규정 검색"]
         GR["graph_agent (graph)<br/>graph_work: 고정 Cypher 관계 탐색"]
+        RU["rule_agent<br/>rule_work: 후보 트리 또는 규정 단계"]
         DA["data_agent<br/>data_work: HS 후보·관세율 조회"]
         AN["answer_agent<br/>answer_work: 근거로 답변 생성"]
     end
@@ -179,6 +186,7 @@ flowchart TD
     SU -->|"질문 분석"| PL
     SU -->|"사례·규정 검색"| RE
     SU -->|"관계 탐색"| GR
+    SU -->|"HS 번호를 좁힘"| RU
     SU -->|"HS 후보·관세율"| DA
     SU -->|"답변 쓰기"| AN
     SU -->|"답변 검증"| VE
@@ -186,6 +194,7 @@ flowchart TD
     PL --> SU
     RE --> SU
     GR --> SU
+    RU --> SU
     DA --> SU
     AN --> SU
     VE --> SU
@@ -196,7 +205,7 @@ flowchart TD
     classDef guard fill:#ffd6d6,stroke:#d86a6a,color:#4a1212
     class S,E ctrl
     class SU,PL sup
-    class RE,GR,DA,AN agent
+    class RE,GR,RU,DA,AN agent
     class IG,OG,VE guard
 ```
 
@@ -211,7 +220,7 @@ flowchart TD
 
 1. `AGENT_STATE`에 선언된 **쓰기 가능 키 집합**에 없는 키를 쓰면 `RuntimeError`로 중단해요(State 계약 위반을 숨기지 않아요).
 2. 배정 이유(`route_reason`), 쓴 키, 소요 시간을 `agent_log`에 덧붙이고, `steps`에 실행 순서를 쌓아요. 두 항목과 `verification_history`는 `operator.add` reducer로 **누적**되고 나머지 항목은 새 값으로 교체돼요.
-3. 근거 문서가 생겼으면 문서 ID를, 검증이면 판정 코드를, graph 패키지의 그래프 탐색이면 탐색 상태와 경로 수를 Langfuse span 메타데이터에 남겨요(원문은 남기지 않아요).
+3. 근거 문서가 생겼으면 문서 ID를, 검증이면 판정 코드를, graph 패키지의 그래프 탐색이면 탐색 상태와 경로 수를 추적 구간(MLflow·Langfuse) 메타데이터에 남겨요(원문은 남기지 않아요).
 
 ## 3. 공유 State (`TradeState`)
 
@@ -219,7 +228,8 @@ State는 `total=False`라서 처음부터 모든 키가 있지 않아요. Superv
 
 | 구분 | 주요 키 | 쓰는 쪽 |
 |---|---|---|
-| 입력 | `question`, `search_only` | `Workflow.run` |
+| 입력 | `question`, `search_only`, `choices`(고른 번호·알려 준 사실·직전 답 목록) | `Workflow.run` |
+| 상담·분류 | `classification`(분류 상태와 후보 트리), `rule_path`, `badge`, `branch_points`, `code_lists`, `search_reuse`(다음 차례에 검색 재사용) | Rule Agent·Workflow |
 | Supervisor 제어 | `next_agent`, `route_reason`, `supervisor_steps`, `status`, `withheld_reason`, `blocked_reason`, `recovery`, `recovery_count`, `previous_problems`, `replan` | Supervisor·입력 Guardrails·Answer·출력 검사 |
 | Planner 산출 | `analysis`, `reference`(기준일), `plan`(`SearchPlan`), `restrictions`(데이터 사용 제한) | Planner |
 | Retrieval 산출 | `evidence`, `chunk_hits`, `target_candidates`, `code_names` | Retrieval Agent |
@@ -236,49 +246,42 @@ State는 `total=False`라서 처음부터 모든 키가 있지 않아요. Superv
 
 ```mermaid
 flowchart TD
-    A["decide(state)"] --> B{"앞 단계에서 끝내기로<br/>이미 정했나? (status)"}
-    B -->|"예"| FIN1["끝냄: 앞 단계에서 이미 정함"]
-    B -->|"아니오"| C{"배정을 12번 넘게 했나?<br/>(무한 반복 방지)"}
-    C -->|"예"| FIN2["끝냄: 보류<br/>반복 한도 초과 (step_limit)"]
-    C -->|"아니오"| D{"처음 들어온 질문인가?<br/>(질문 분석 전, analysis 없음)"}
-    D -->|"예"| PLN["planner"]
-    D -->|"아니오"| P{"물품 없이 FTA·관세<br/>절차만 묻나? (procedure)"}
-    P -->|"예"| FIN0["끝냄: 답변 완료<br/>고정 절차 안내 + 물품 묻기"]
-    P -->|"아니오"| E{"무역·관세 질문이 아닌가?<br/>(in_scope 거짓)"}
-    E -->|"예"| FIN3["끝냄: 보류<br/>업무 범위 밖 (out_of_scope)"]
-    E -->|"아니오"| F{"다시 검색하라는<br/>표시가 있나? (replan)"}
-    F -->|"예"| PLN
-    F -->|"아니오"| G{"사례·규정 검색이 필요한데<br/>아직 안 했나? (plan.search, evidence)"}
-    G -->|"예"| RET["retrieval_agent"]
-    G -->|"아니오"| H{"(graph) 관계를 묻는데<br/>아직 탐색 안 했나? (plan.graph)"}
-    H -->|"예"| GRA["graph_agent"]
-    H -->|"아니오"| I{"HS 후보·관세율이 필요한데<br/>아직 조회 안 했나? (plan.data, tariffs)"}
-    I -->|"예"| DAT["data_agent"]
-    I -->|"아니오"| J{"근거만 달라는<br/>검색 전용 요청인가?"}
-    J -->|"예"| FIN4["끝냄: 근거만 반환"]
-    J -->|"아니오"| K{"비교 대상 중 근거 못 찾은 것이 있고<br/>아직 다시 검색하기 전인가?"}
-    K -->|"예"| PLN2["planner: 다시 검색<br/>(다시 하기 한 번 사용)"]
-    K -->|"아니오"| L{"찾은 근거가 하나도 없나?<br/>(documents)"}
-    L -->|"예 · 사용 제한 때문은 아님 · 다시 검색하기 전"| PLN2
-    L -->|"예 · 그 밖"| FIN5["끝냄: 보류<br/>사용 제한 또는 근거 부족"]
-    L -->|"아니오"| M{"아직 답변을 안 썼나?"}
-    M -->|"예"| ANS["answer_agent<br/>(근거를 묶고 답변 쓰기)"]
-    M -->|"아니오"| N{"아직 답변 검증을 안 했나?"}
-    N -->|"예"| VER["verification_agent<br/>답변 검증"]
-    N -->|"아니오"| O["검증 판정에 따라 끝내거나 다시 하기<br/>(after_verification, 4.1)"]
+    A["decide(state)"] --> B{"이미 끝내기로 했거나<br/>12번 넘게 배정했나?"}
+    B -->|"예"| F1["끝냄"]
+    B -->|"아니오"| C{"분석 전인가?"}
+    C -->|"예"| PL["planner"]
+    C -->|"아니오"| D{"뜻이 불분명 · 절차만 질문 ·<br/>업무 범위 밖?"}
+    D -->|"예"| F2["끝냄: 되묻기 · 고정 안내 · 보류"]
+    D -->|"아니오"| E{"후보 트리를 물어볼 차례인가?<br/>(is_asking)"}
+    E -->|"예"| F3["끝냄: 트리 표시<br/>답변 LLM·검증 없음"]
+    E -->|"아니오"| G{"남은 조회가 있나?<br/>(pending_work)"}
+    G -->|"replan"| PL
+    G -->|"검색"| RE["retrieval_agent"]
+    G -->|"관계 탐색"| GR["graph_agent"]
+    G -->|"번호 좁히기"| RU["rule_agent"]
+    G -->|"후보·세율"| DA["data_agent"]
+    G -->|"없음"| H{"고른 번호를<br/>검토한 차례인가?"}
+    H -->|"예 · 이어 물은 말이 있음"| AN["answer_agent"]
+    H -->|"예 · 그 밖"| F4["끝냄: 검토 결과<br/>(검증 Agent 를 거치지 않음)"]
+    H -->|"아니오"| I{"근거 확인"}
+    I -->|"근거 없음 · 비교 대상 빠짐"| PL
+    I -->|"다시 찾아도 없음"| F5["끝냄: 보류"]
+    I -->|"답변 전"| AN
+    I -->|"검증 전"| VE["verification_agent"]
+    I -->|"검증 뒤"| J["after_verification (4.1)"]
     classDef ctrl fill:#e8dcff,stroke:#8b6fd0,color:#231a3d
     classDef sup fill:#fff1b8,stroke:#d4a72c,color:#3a2e00
     classDef agent fill:#d2e6ff,stroke:#4a90d9,color:#0e2a47
     classDef guard fill:#ffd6d6,stroke:#d86a6a,color:#4a1212
-    class FIN0,FIN1,FIN4 ctrl
-    class A,B,C,D,PLN,E,F,G,H,I,J,K,PLN2,L,M,N,O sup
-    class RET,GRA,DAT,ANS agent
-    class FIN2,FIN3,FIN5,VER guard
+    class F1,F3,F4 ctrl
+    class A,B,C,D,E,G,H,I,J,PL sup
+    class RE,GR,RU,DA,AN agent
+    class F2,F5,VE guard
 ```
 
-- `pending_work`가 위의 `replan`, 검색, (graph) 그래프 탐색, 데이터 조회 네 규칙을 묶은 함수예요. 그래프 탐색은 검색 뒤, 관세율 조회 앞에서 배정돼요.
-- 질문 하나에서 각 Agent는 보통 한 번 실행해요. 복구가 일어나면 필요한 State 항목을 `None`으로 되돌려(`RESEARCH_KEYS`, `ANSWER_KEYS`) 같은 규칙이 해당 Agent를 다시 배정해요.
-- `search_only`(검색 전용)는 근거를 모은 뒤 답변 Agent로 보내지 않고 종료해요. 입력 Guardrails는 검색 전용에서도 실행돼요.
+- 검색 전용(`search_only`)은 조회를 마치면 답변 없이 끝나요.
+- 질문 하나에서 각 Agent 는 보통 한 번 실행해요. 복구 때는 State 항목을 지워(`RESEARCH_KEYS`, `ANSWER_KEYS`) 같은 규칙이 다시 배정해요.
+- 기본판은 같은 순서에서 검증 Agent 자리에 `code_check` 가 있고 복구가 없어요.
 
 ### 4.1 검증 판정 뒤의 종료와 복구 (`after_verification`)
 
@@ -318,6 +321,7 @@ flowchart TD
 | `plan_work` → `TradePlannerService.plan` / `replan` | Planner: 질문 분석, 기준일·사용 제한 확인, 검색 계획. 근거 부족 때는 검색문 재작성 | `question`(`previous_problems`) → `analysis`, `reference`, `plan`, `restrictions` | [project](../../simple_project/service/trade_planner_service.py), [project_graph](../../simple_project_graph/service/trade_planner_service.py) |
 | `retrieval_work` → `TradeSearchService.find_evidence` | Retrieval Agent: 관세청 품목분류 고시(「수출입물품 등에 대한 품목분류 변경고시」, 관세청고시 제2026-55호 별표 685건)·해석 규정 검색(벡터+BM25+RRF) | `analysis`, `plan` → `evidence`, `chunk_hits`, `code_names`, `target_candidates` | [project](../../simple_project/service/trade_search_service.py), [project_graph](../../simple_project_graph/service/trade_search_service.py) |
 | `graph_work` → `TradeGraphSearchService.explore` (graph만) | Graph Agent: 결정 사이의 관계를 고정 Cypher 4종으로 탐색 | `analysis`, `plan.graph`, `evidence` → `graph`, `graph_documents`, `gaps` | [project_graph](../../simple_project_graph/service/trade_workflow_service.py), [search](../../simple_project_graph/service/trade_graph_search_service.py) |
+| `rule_work` → `TreeRuleNavigator`(후보 트리) 또는 규정 단계, `ClassificationStageService` | Rule Agent: 류 → 주 → 호를 좁히고 트리·조건·근거 배지를 만들어요 | `analysis`, `evidence`, `choices` → `classification`, `rule_path`, `hs_candidates`, `badge` | [project](../../simple_project/service/trade_candidate_tree_service.py), [project_graph](../../simple_project_graph/service/trade_candidate_tree_service.py) |
 | `data_work` → `TradeSearchService.hs_candidates`, `tariffs` | Data Agent: HS 6자리 후보 선택(LLM, 후보 안에서만), 관세율 정확 조회 | `analysis`, `plan`, `reference`, `restrictions` → `hs_candidates`, `tariffs`, `gaps`, `target_evidence` | [project](../../simple_project/service/trade_workflow_service.py), [project_graph](../../simple_project_graph/service/trade_workflow_service.py) |
 | `answer_work` → `TradeAnswerService.build_prompt`, `generate` | Answer Agent: 근거로 답변 작성. 답변 전 검색 자료 안전 검사(`check_documents`) | `documents`, `hs_candidates`, `gaps` 등 → `answer`, `grounds` | [project](../../simple_project/service/trade_answer_service.py), [project_graph](../../simple_project_graph/service/trade_answer_service.py) |
 | `verification_work` → `TradeVerificationService.review` | Verification Agent: 답변이 근거·정책과 맞는지 판정 | `answer`, `grounds`, `documents` → `verification`, `verification_history` | [project](../../simple_project/service/trade_verification_service.py), [project_graph](../../simple_project_graph/service/trade_verification_service.py) |
@@ -434,7 +438,7 @@ sequenceDiagram
 ## 9. 제한
 
 - Supervisor는 규칙이라 새 질문 유형을 넣으려면 `make_plan`과 `decide`를 고쳐야 해요.
-- Agent 사이 병렬 실행은 없어요. 한 번에 한 노드만 실행해요.
+- 그래프 노드는 한 번에 하나만 실행해요. 다만 실전판은 입력 검사 중에 질문 분석을, 검색 중에 규정 단계를 스레드로 미리 시작해요.
 - 소스 일부 주석에는 Oracle 시절 표현이 남아 있어요([아키텍처 7절](시스템_아키텍처.md#7-제한과-미구현)).
 
 ## 10. 장단점

@@ -1,5 +1,7 @@
 # simple 데이터 조회 상세설계 (Oracle 기본형 RAG)
 
+> **최종 갱신 2026-12-26 (`707b3de6`).** 파라미터 원문 블록을 현재 소스와 대조했어요. 실행 결과·건수·시간은 문서를 처음 쓸 때(2026-12-19~24)의 기록이에요. 뒤에 더해진 조회와 호출 지점은 [3.90](#390-2026-12-26-기준-추가변경-조회)에 있어요.
+
 `simple` 패키지가 질문 하나를 처리할 때 **어떤 SQL을, 어떤 순서로, 어떤 조건과 값으로 실행하는지**를 실제 소스 기준으로 설명해요. 이 문서만 읽어도 `simple`의 데이터 조회 과정 전체를 이해할 수 있게 썼어요. 네 패키지의 간략한 비교는 [데이터 조회 상세설계 종합 안내](../데이터_조회_상세설계.md)에 있어요.
 
 문서 목차: [한눈에 보기 (데이터 조회 설계)](simple_데이터_조회_설계.md) · [종합 안내](../데이터_조회_상세설계.md) · [simple LangGraph 요약 흐름도](simple_LangGraph_요약흐름도.md) · [LangGraph 상세 흐름도](simple_LangGraph_상세흐름도.md) · [실제 값 실행 쿼리 파일](실행쿼리/) · [README](../../README.md) · [Oracle RAG 설계](../Oracle_RAG_설계.md) · [Multi-Agent 설계](../Multi-Agent_설계.md) · [Oracle 테이블 정의서](../../03_데이터베이스/Oracle_테이블_정의서.md) · [평가 검증결과](../../05_평가/평가_검증결과.md)
@@ -514,45 +516,26 @@ ORDER BY D.NOTICE_ENTRY_NO                                                      
 
 <!-- query-source: sql simple select_decisions -->
 ```sql
--- ============================================================================
--- 조회명 : select_decisions (결정 메타데이터 + 원문)
--- 목적   : 결정 ID의 메타데이터와 결정 원문(문서 전문의 위치 범위를 잘라 온 본문)을 읽는다
--- 입력   : :IDS_JSON (결정 ID 배열), :ARTIFACT_IDS_JSON (허용 원천 ID 배열)
--- 반환   : 결정 메타데이터, 위치 표기, 원문(최대 32,000자), 출처 키, 원문 URL
--- 구분   : 현재 구현 [소스] simple/repository/trade_repository.sql (name: select_decisions)
--- ============================================================================
-SELECT D.CLSF_DCSN_ID AS CLASSIFICATION_DECISION_ID, D.NOTICE_ENTRY_NO,         -- 결정 ID, 고시 연번
-       D.ITEM_NM AS ITEM_NAME, D.DCSN_REF_NO AS DECISION_REF_NO,                -- 품목명, 결정 고시 번호
-       D.PUBLISHED_ON, D.MEETING_LABEL, D.AGENCY_NM AS AGENCY_NAME,             -- 공표일, 회의 표기, 기관명
-       D.DCSN_STATUS_CD AS DECISION_STATUS_CODE, D.STATUS_CHANGED_ON,           -- 결정 상태 코드, 상태 변경일
-       D.SUCCESSOR_ENTRY_RAW, D.HEADING_RESULT_CD AS HEADING_RESULT_CODE,       -- 후속 연번 원문, 호 결과 코드
-       D.REVIEW_STATE, D.GOODS_DESC AS GOODS_DESCRIPTION,                       -- 검토 상태, 물품 설명
-       D.DCSN_REASON AS DECISION_REASON, L.SOURCE_LOCATOR,                      -- 결정 이유, 원문 위치 표기
-       DBMS_LOB.SUBSTR(X.EXTRACTED_BODY,                                        -- 결정 원문: 문서 전문에서
-                       LEAST(L.END_OFFSET - L.START_OFFSET, 32000),             -- 위치 범위 길이(최대 32,000자)만큼
-                       L.START_OFFSET + 1) AS LOCATION_BODY,                    -- 위치 시작부터 잘라 온다
-       S.SOURCE_KEY, X.CANONICAL_URL                                            -- 출처 키, 원문 URL
-FROM   TRADE_COMPLIANCE_ASSISTANT.TCA_CLSF_DCSN D                               -- 관세청 품목분류 고시
-JOIN   TRADE_COMPLIANCE_ASSISTANT.TCA_DATA_SOURCE S                             -- 데이터 출처
-       ON S.DATA_SOURCE_ID = D.DATA_SOURCE_ID                                   -- 결정의 출처
-JOIN   TRADE_COMPLIANCE_ASSISTANT.TCA_CLSF_DCSN_EVD E                           -- 결정과 근거 위치의 연결
-       ON E.CLSF_DCSN_ID = D.CLSF_DCSN_ID                                       -- 같은 결정
-      AND E.EVD_ROLE = 'DECISION_TEXT'                                          -- 결정 본문 근거만
-JOIN   TRADE_COMPLIANCE_ASSISTANT.TCA_DOC_LOC L                                 -- 문서 위치 (원문 범위)
-       ON L.DOC_ID = E.DOC_ID                                                   -- 근거가 있는 문서
-      AND L.LOC_NO = E.LOC_NO                                                   -- 근거가 있는 위치
-JOIN   TRADE_COMPLIANCE_ASSISTANT.TCA_DOC X                                     -- 문서 (전문 보관)
-       ON X.DOC_ID = E.DOC_ID                                                   -- 같은 문서
-WHERE  D.CLSF_DCSN_ID IN (                                                      -- 요청한 결정 ID
-           SELECT Y.ID
-           FROM   JSON_TABLE(:IDS_JSON, '$[*]'
-                             COLUMNS (ID VARCHAR2(20) PATH '$')) Y
-       )
-  AND  L.SOURCE_ARTIFACT_ID IN (                                                -- 허용된 원천 파일만
-           SELECT Z.ID
-           FROM   JSON_TABLE(:ARTIFACT_IDS_JSON, '$[*]'
-                             COLUMNS (ID VARCHAR2(20) PATH '$')) Z
-       )
+-- name: select_decisions
+-- 결정 원문(LOCATION_BODY)은 위치 테이블에 본문이 없어 문서 전문(EXTRACTED_BODY)의 위치 범위에서 잘라 온다 (START_OFFSET 은 0 기준).
+-- 원문을 연번으로 나누지 못한 결정은 근거 위치가 쪽(PAGE, 목차)이라 본문을 NULL 로 돌려준다. 목차 글은 결정 원문이 아니다.
+SELECT D.CLSF_DCSN_ID AS CLASSIFICATION_DECISION_ID, D.NOTICE_ENTRY_NO, D.ITEM_NM AS ITEM_NAME,
+       D.DCSN_REF_NO AS DECISION_REF_NO, D.PUBLISHED_ON, D.MEETING_LABEL, D.AGENCY_NM AS AGENCY_NAME,
+       D.DCSN_STATUS_CD AS DECISION_STATUS_CODE, D.STATUS_CHANGED_ON, D.SUCCESSOR_ENTRY_RAW,
+       D.HEADING_RESULT_CD AS HEADING_RESULT_CODE, D.REVIEW_STATE, D.GOODS_DESC AS GOODS_DESCRIPTION,
+       D.DCSN_REASON AS DECISION_REASON, L.SOURCE_LOCATOR,
+       CASE WHEN L.LOC_KIND <> 'PAGE' THEN
+            DBMS_LOB.SUBSTR(X.EXTRACTED_BODY, LEAST(L.END_OFFSET - L.START_OFFSET, 32000), L.START_OFFSET + 1) END AS LOCATION_BODY,
+       S.SOURCE_KEY, X.CANONICAL_URL
+FROM TRADE_COMPLIANCE_ASSISTANT.TCA_CLSF_DCSN D
+JOIN TRADE_COMPLIANCE_ASSISTANT.TCA_DATA_SOURCE S ON S.DATA_SOURCE_ID = D.DATA_SOURCE_ID
+JOIN TRADE_COMPLIANCE_ASSISTANT.TCA_CLSF_DCSN_EVD E
+  ON E.CLSF_DCSN_ID = D.CLSF_DCSN_ID AND E.EVD_ROLE = 'DECISION_TEXT'
+JOIN TRADE_COMPLIANCE_ASSISTANT.TCA_DOC_LOC L ON L.DOC_ID = E.DOC_ID AND L.LOC_NO = E.LOC_NO
+JOIN TRADE_COMPLIANCE_ASSISTANT.TCA_DOC X ON X.DOC_ID = E.DOC_ID
+WHERE D.CLSF_DCSN_ID IN
+      (SELECT Y.ID FROM JSON_TABLE(:IDS_JSON, '$[*]' COLUMNS (ID VARCHAR2(20) PATH '$')) Y)
+  AND L.SOURCE_ARTIFACT_ID IN (SELECT Z.ID FROM JSON_TABLE(:ARTIFACT_IDS_JSON, '$[*]' COLUMNS (ID VARCHAR2(20) PATH '$')) Z)
 ```
 
 처리 순서: (1) 요청한 결정 ID로 결정·출처를 읽어요. (2) 결정 본문 근거 위치와 문서 위치를 이어 원문의 시작·끝 오프셋을 얻어요. (3) 허용 원천 파일의 위치만 남겨요. (4) `DBMS_LOB.SUBSTR`로 문서 전문에서 그 범위(최대 32,000자)를 잘라 `LOCATION_BODY`로 돌려줘요. 정렬 지정은 없고 Python이 요청한 ID 순서로 다시 놓아요.
@@ -952,6 +935,66 @@ ORDER BY HS_CD, LAW_NM, AGENCY_NM
 **실제 실행 결과.** 이 환경에서 실행한 기록은 없어요(시험은 가짜 저장소).
 
 **다음 단계로 넘기는 값.** `{6자리: {..., items: [{hs_cd, law_cd, law_nm, agency_cd, agency_nm, doc_nm, start_date}]}}`. 화면의 수입 요건 줄과 자세히 보기가 써요.
+
+### 3.90 2026-12-26 기준 추가·변경 조회
+
+아래 두 문장은 2026-12-25~26에 더해졌어요. 모두 읽기 전용이고 `simple/repository/trade_repository.sql` 가 원문이에요. 이 절의 쿼리는 문서를 쓰며 실행하지 않아 실측 결과가 없어요.
+
+#### 3.90.1 `select_item_names`: 질문 낱말이 품목 이름에 있는지 확인
+
+| 항목 | 내용 |
+|---|---|
+| 실행 시점·조건 | `planner` 의 질문 분석에서 의도가 불분명할 때만 (`needs_names`) |
+| 호출 | `TradePlannerService.analyze` → `TradeRepository.item_names` |
+| 다음 단계 | 이름이 있으면 그 이름을 알려 주고 질문 분석을 한 번 더 해요. 없다고 의도를 바꾸지는 않아요 |
+
+<!-- query-source: sql simple select_item_names -->
+```sql
+-- name: select_item_names
+-- 질문 속 말이 들어 있는 품목분류명 (의도가 불분명한 질문에서 물품 이름인지 볼 때만 사용). 짧은 이름부터
+SELECT DISTINCT C.NM_KO AS NAME, LENGTH(C.NM_KO) AS NAME_LENGTH
+FROM TRADE_COMPLIANCE_ASSISTANT.TCA_HS_CD C
+JOIN JSON_TABLE(:WORDS_JSON, '$[*]' COLUMNS (WORD VARCHAR2(200 CHAR) PATH '$')) W
+  ON INSTR(C.NM_KO, W.WORD) > 0
+WHERE EXISTS (SELECT 1 FROM TRADE_COMPLIANCE_ASSISTANT.TCA_HS_CD_EVD V
+              WHERE V.TERRITORY_KIND_CD = C.TERRITORY_KIND_CD AND V.TERRITORY_ID = C.TERRITORY_ID
+                AND V.HS_EDITION_ID = C.HS_EDITION_ID AND V.HS_CD = C.HS_CD
+                AND V.SOURCE_ARTIFACT_ID IN (SELECT Z.ID FROM JSON_TABLE(:ARTIFACT_IDS_JSON, '$[*]' COLUMNS (ID VARCHAR2(20) PATH '$')) Z))
+ORDER BY NAME_LENGTH, NAME
+FETCH FIRST 8 ROWS ONLY
+```
+
+#### 3.90.2 `select_standard_items`: 관세청 표준품명과 규격 항목
+
+| 항목 | 내용 |
+|---|---|
+| 실행 시점·조건 | 고른 10자리 번호의 상세 정보·서식을 화면에서 만들 때. 번호별로 프로세스 캐시 |
+| 호출 | `standard_items` (`trade_form_reference_service.py`) → `TradeRepository.standard_item_lines` |
+| 다음 단계 | 신고할 때 적는 항목을 알려 주는 참고 자료예요. 번호를 정하는 근거나 이 물품의 사실로 쓰지 않아요 |
+
+<!-- query-source: sql simple select_standard_items -->
+```sql
+-- name: select_standard_items
+-- 관세청 표준품명과 규격 줄 (HSK 10자리 정확 조회). 테이블: TCA_STANDARD_ITEM_NM, TCA_STANDARD_ITEM_SPEC (관세청 표준품명 파일)
+-- 정책이 허용한 원천 파일과 기준일에 유효한 줄만. 규격이 없는 품명은 규격 열이 빈 한 줄. 순서는 원천 파일의 줄 순서
+SELECT N.ITEM_NM_NO AS ITEM_NO, N.ITEM_NM AS ITEM_NAME, N.NM_KO AS NAME_KO, N.NM_EN AS NAME_EN,
+       S.SOURCE_SPEC_NO AS SPEC_NO, S.SOURCE_SPEC_ORDER AS SPEC_ORDER, S.SPEC_NM_KO AS SPEC_NAME, S.SPEC_VALUE AS SPEC_VALUE,
+       S.DETAIL_TEXT AS DETAIL, S.USAGE_RAW AS USAGE_NOTE
+FROM TRADE_COMPLIANCE_ASSISTANT.TCA_STANDARD_ITEM_NM N
+JOIN TRADE_COMPLIANCE_ASSISTANT.TCA_STANDARD_ITEM_SPEC S
+  ON S.TERRITORY_KIND_CD = N.TERRITORY_KIND_CD AND S.TERRITORY_ID = N.TERRITORY_ID AND S.HS_EDITION_ID = N.HS_EDITION_ID
+ AND S.HS_CD = N.HS_CD AND S.ITEM_NM_NO = N.ITEM_NM_NO
+WHERE N.HS_CD = :HS_CODE
+  AND S.SOURCE_ARTIFACT_ID IN (SELECT Z.ID FROM JSON_TABLE(:ARTIFACT_IDS_JSON, '$[*]' COLUMNS (ID VARCHAR2(20) PATH '$')) Z)
+  AND :AS_OF_DATE BETWEEN S.VALID_START_DATE AND S.VALID_END_DATE
+ORDER BY N.ITEM_NM_NO, S.SHEET_NO, S.ROW_NO
+```
+
+#### 3.90.3 기존 조회의 호출 지점 변화
+
+- `select_heading_sixes`·`select_national_codes`: 화면 표시용만이 아니라 **`rule_agent` 가 후보 트리와 분류 단계를 만들 때** 불러요.
+- 수입 요건 조회(`select_customs_confirm_checks`·`select_customs_confirm_items`): 결과 정리(Controller) 외에, 번호를 고른 뒤 **이어 묻는 차례의 `answer_agent`** 도 불러요.
+- `[실행쿼리](실행쿼리/)` 의 파일과 앞 절의 실행 결과 가운데 `select_decisions` 은 원문이 바뀌기 전 값이에요.
 
 ## 4. 실제 값을 넣은 실행 쿼리
 

@@ -1,5 +1,7 @@
 # simple_project_graph 데이터 조회 상세설계 (Neo4j 통합 Cypher 실전형)
 
+> **최종 갱신 2026-12-26 (`707b3de6`).** 파라미터 원문 블록을 현재 소스와 대조했어요. 실행 결과·건수·시간은 문서를 처음 쓸 때(2026-12-19~24)의 기록이에요. 뒤에 더해진 조회와 호출 지점은 [3.90](#390-2026-12-26-기준-추가변경-조회)에 있어요.
+
 `simple_project_graph` 패키지가 질문 하나를 처리할 때 **어떤 Cypher를, 어떤 순서로, 어떤 조건과 값으로 실행하는지**를 최종 소스 기준으로 설명해요. 이 패키지는 Neo4j 위에서 검색·근거 결정·관계 탐색을 묶음 Cypher로 처리하는 **실전형 GraphRAG**예요. 질문 하나에서 데이터를 많이 읽는 큰 쿼리는 묶음 A `select_plan_bundle`(정책 + 관세율 원천), 묶음 B `select_search_bundle`(검색 + 근거 결정 고르기 + 결정 원문), 묶음 D `select_graph_bundle`(관계 탐색 4종 + 새 결정 고르기 + 결정 원문), 관세율 `select_rate_codes`이고, 요청 끝에 정책 확인 `select_usage_policy`가 한 번 더 돌아요. 질문 유형에 따라 필요 없는 쿼리는 건너뛰어요(1.2절). 네 패키지의 간략한 비교는 [데이터 조회 상세설계 종합 안내](../데이터_조회_상세설계.md)에 있어요.
 
 문서 목차: [한눈에 보기 (데이터 조회 설계)](simple_project_graph_데이터_조회_설계.md) · [종합 안내](../데이터_조회_상세설계.md) · [simple_project_graph LangGraph 요약 흐름도](simple_project_graph_LangGraph_요약흐름도.md) · [LangGraph 상세 흐름도](simple_project_graph_LangGraph_상세흐름도.md) · [실제 값 실행 쿼리 파일](실행쿼리/) · [README](../../README.md) · [Neo4j GraphRAG 설계](../Neo4j_GraphRAG_설계.md) · [Multi-Agent 설계](../Multi-Agent_설계.md) · [Guardrails·Verification 설계](../Guardrails_Verification_설계.md) · [통합 쿼리 전후 비교](../../05_평가/검색_성능_비교/통합쿼리_전후_비교.md)
@@ -646,10 +648,7 @@ Python 분리 방식: `TradeRepository.search_bundle`이 `chunks`를 `fused_rows
 
 <!-- query-source: cypher simple_project_graph select_graph_bundle -->
 ```cypher
-// ============================================================================
-// 조회명 : select_graph_bundle (묶음 D: 관계 탐색 4종 + 새 결정 고르기 + 결정 원문)
-// 구분   : 현재 구현 [소스] simple_project_graph/repository/trade_repository.cypher (name: select_graph_bundle)
-// ============================================================================
+// name: select_graph_bundle
 // 묶음 D: 관계 탐색 4종 + 허용 원천 걸러내기 + 새 결정 고르기(탐색 종류 번갈아) + 결정 원문. 계획에 없는 탐색은 $traversals 에 이름이 없어 0행
 // TRAVERSE: 계획에 없는 탐색은 $traversals 에 이름이 없어 0행
 CALL () {
@@ -659,7 +658,7 @@ CALL () {
     CALL (a) {
         MATCH (a)-[:TCA_CITES_PRIOR]->(p:TCA_PRIOR_REF)<-[:TCA_CITES_PRIOR]-(b:TCA_DECISION)
         WHERE b <> a
-        RETURN b, 'TCA_CITES_PRIOR' AS via, collect(DISTINCT p.ref_key) AS shared
+        RETURN b, 'TCA_CITES_PRIOR' AS via, collect(DISTINCT coalesce(p.ref_label, p.ref_key)) AS shared
         UNION
         MATCH (a)-[r:TCA_REPLACED_BY]-(b:TCA_DECISION)
         RETURN b, CASE WHEN startNode(r) = a THEN 'TCA_REPLACED_BY' ELSE 'TCA_REPLACES' END AS via, [] AS shared
@@ -1504,7 +1503,13 @@ ORDER BY CASE WHEN $as_of_date >= e.valid_start_date AND $as_of_date <= e.valid_
 LIMIT 1
 MATCH (c:TCA_HS_CODE)-[:TCA_IN_EDITION]->(e)
 WHERE c.level = 10 AND c.source_artifact_id IN $artifact_ids AND substring(c.hs_code, 0, 6) IN $hs6_codes
-RETURN substring(c.hs_code, 0, 6) AS hs6, c.hs_code AS hs_code, c.nm_ko AS name_ko
+CALL (c) {
+    // 6자리와 10자리 사이의 묶음 이름 (위에서 아래 순서). 화면에서 중간 단계를 보여 줄 때 씀
+    OPTIONAL MATCH path = (:TCA_HS_CODE {level: 6})-[:TCA_PARENT_OF*1..5]->(c)
+    RETURN [n IN nodes(path)[1..-1] | n.nm_ko] AS group_names
+    LIMIT 1
+}
+RETURN substring(c.hs_code, 0, 6) AS hs6, c.hs_code AS hs_code, c.nm_ko AS name_ko, group_names
 ORDER BY hs_code
 ```
 
@@ -1621,6 +1626,54 @@ RETURN hs6, size(codes) AS checked, total, items
 **실제 실행 결과 (2026-12-23, 실제 Neo4j).** `851713` checked 1/1·요건 6줄, `854233` checked 4/4·0줄, `242400` checked 0/1(확인 필요). HS 6자리 5,613개 전체에서 `simple` 의 Oracle 조회와 화면 문구·요건 줄·순서가 같았어요.
 
 **다음 단계로 넘기는 값.** `{6자리: {checked, total, items}}`. `checked` 가 0 이면 화면은 `확인 필요`예요.
+
+### 3.90 2026-12-26 기준 추가·변경 조회
+
+아래 두 문장은 2026-12-25~26에 더해졌어요. 모두 읽기 전용이고 `simple_project_graph/repository/trade_repository.cypher` 가 원문이에요. 이 절의 쿼리는 문서를 쓰며 실행하지 않아 실측 결과가 없어요.
+
+#### 3.90.1 `select_item_names`: 질문 낱말이 품목 이름에 있는지 확인
+
+| 항목 | 내용 |
+|---|---|
+| 실행 시점·조건 | `planner` 의 질문 분석에서 의도가 불분명할 때만 (`needs_names`) |
+| 호출 | `TradePlannerService.analyze` → `TradeRepository.item_names` |
+| 다음 단계 | 이름이 있으면 그 이름을 알려 주고 질문 분석을 한 번 더 해요. 없다고 의도를 바꾸지는 않아요 |
+
+<!-- query-source: cypher simple_project_graph select_item_names -->
+```cypher
+// name: select_item_names
+// 질문 속 말이 들어 있는 품목분류명 (의도가 불분명한 질문에서 물품 이름인지 볼 때만 사용). 짧은 이름부터
+MATCH (c:TCA_HS_CODE)
+WHERE c.source_artifact_id IN $artifact_ids AND any(word IN $words WHERE c.nm_ko CONTAINS word)
+RETURN DISTINCT c.nm_ko AS name, size(c.nm_ko) AS name_length
+ORDER BY name_length, name
+LIMIT 8
+```
+
+#### 3.90.2 `select_standard_items`: 관세청 표준품명과 규격 항목
+
+| 항목 | 내용 |
+|---|---|
+| 실행 시점·조건 | 고른 10자리 번호의 상세 정보·서식을 화면에서 만들 때. 번호별로 프로세스 캐시 |
+| 호출 | `standard_items` (`trade_form_reference_service.py`) → `TradeRepository.standard_item_lines` |
+| 다음 단계 | 신고할 때 적는 항목을 알려 주는 참고 자료예요. 번호를 정하는 근거나 이 물품의 사실로 쓰지 않아요 |
+
+<!-- query-source: cypher simple_project_graph select_standard_items -->
+```cypher
+// name: select_standard_items
+// 관세청 표준품명과 규격 줄 (HSK 10자리 정확 조회). 규격 줄은 품명 노드의 specs_json 에 원천 파일의 줄 순서대로 있고 spec_columns 가 열 이름
+// (적재: tools/data_pipeline/load_standard_item_graph.py, 설계: docs/03_데이터베이스/Neo4j_표준품명_그래프_설계.md)
+MATCH (:TCA_HS_CODE {hs_code: $hs_code})-[:TCA_HAS_STANDARD_ITEM]->(n:TCA_STANDARD_ITEM)
+WHERE n.source_artifact_id IN $artifact_ids
+RETURN n.item_nm_no AS item_no, n.item_nm AS item_name, n.nm_ko AS name_ko, n.nm_en AS name_en, n.spec_columns AS spec_columns, n.specs_json AS specs_json
+ORDER BY item_no
+```
+
+#### 3.90.3 기존 조회의 호출 지점 변화
+
+- `select_heading_sixes`·`select_national_codes`: 화면 표시용만이 아니라 **`rule_agent` 가 후보 트리와 분류 단계를 만들 때** 불러요.
+- 수입 요건 조회(`select_customs_confirm`): 결과 정리(Controller) 외에, 번호를 고른 뒤 **이어 묻는 차례의 `answer_agent`** 도 불러요.
+- `[실행쿼리](실행쿼리/)` 의 파일과 앞 절의 실행 결과 가운데 `select_graph_bundle`, `select_national_codes` 은 원문이 바뀌기 전 값이에요.
 
 ## 4. 실제 값을 넣은 실행 쿼리
 

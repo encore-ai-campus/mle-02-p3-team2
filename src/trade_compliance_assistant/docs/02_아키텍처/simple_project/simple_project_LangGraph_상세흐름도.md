@@ -1,6 +1,8 @@
 # `simple_project` LangGraph 상세 흐름도 (Oracle 실전판)
 
-`simple_project` 패키지의 LangGraph 노드마다 **하는 일, 판단 주체, Supervisor 조건 분기와 종료·복구**를 그린 상세 흐름도예요. 대표 실행 순서만 보려면 [simple_project LangGraph 요약 흐름도](simple_project_LangGraph_요약흐름도.md)를 봐요. 기준은 2026-12-21 `main` 소스(`e5edc07`, 규정 단계 `rule_agent`와 이어서 답하기를 `simple`에서 옮김)이에요.
+> **최종 갱신 2026-12-26 (`707b3de6`).** 본문과 그림을 현재 소스에 맞췄어요. 갈림 질문 방식의 옛 설명은 접어 둔 '이전 설계'에만 있어요.
+
+`simple_project` 패키지의 LangGraph 노드마다 **하는 일, 판단 주체, Supervisor 조건 분기와 종료·복구**를 그린 상세 흐름도예요. 대표 실행 순서만 보려면 [simple_project LangGraph 요약 흐름도](simple_project_LangGraph_요약흐름도.md)를 봐요. 기준은 `707b3de6`(2026-12-26) 소스예요.
 
 문서 목차: [요약 흐름도](simple_project_LangGraph_요약흐름도.md) · [README](../../README.md) · [LangGraph 흐름도 종합](../LangGraph_흐름도.md) · [Multi-Agent 설계](../Multi-Agent_설계.md)
 
@@ -19,10 +21,121 @@
 - 단계 앞 꼬리표는 누가 판단하는지예요: **[LLM]** 채팅 모델(`gpt-6-luna`, 안전 검사 NeMo Guardrails 포함), **[DB]** 읽기 전용 SQL·Cypher 조회, **[코드]** Python 규칙·계산, **[임베딩]** 검색문을 벡터로 바꾸기(판단 없음).
 - 끝나는 상태: **답변 완료**(`ANSWERED`), **답변 보류**(`WITHHELD`, 근거 부족·업무 범위 밖·검사 실패 등), **차단**(`BLOCKED`, 위험한 요청·자료·답변), **근거만 반환**(`SEARCH_ONLY`).
 - 규정 단계(`rule_agent`)는 환경변수 `TRADE_RULE_NAVIGATION`이 `0`이 아니면 켜져 있어요(기본 켬). 끄면 `rule_agent`를 건너뛰고 예전 경로와 같아요.
-- 사용자가 갈림 질문에 답하거나 입력창에 사실을 쓰면 **그래프를 처음부터 다시 돌려요.** 멈췄다가 이어 가지 않아요. 그래서 그림 맨 위에 "그래프에 들어가기 전" 단계가 있어요.
+- 화면에서 번호를 고르거나 입력창에 사실·질문을 쓰면 **그래프를 처음부터 다시 돌려요.** 멈췄다가 이어 가지 않아요. 앞 차례의 검색 결과는 같은 물품이면 다시 써요.
 - 색상은 프로젝트 공통 범례([README](../../README.md#핵심-구성도))를 따라요.
 
 ## 1. 상세 흐름도
+
+### 1.1 상담 고리
+
+[요약 흐름도 1.1절](simple_project_LangGraph_요약흐름도.md#11-상담-고리-후보-트리와-이어-묻기)에 있어요. 아래는 그 안의 '그래프 한 번 실행'이에요.
+
+### 1.2 그래프 한 번 실행
+
+```mermaid
+flowchart TD
+    S(["시작"])
+    S --> IG["input_guard<br/>[LLM] 질문 검사 · planner 를 미리 시작"]
+    IG -->|"차단"| OG
+    IG -->|"통과"| D0
+    D0{"질문 분석 전?"}
+    D0 -->|"예"| PL["planner<br/>[LLM] 분석 · [DB] 사용 제한 · [코드] 계획"]
+    PL --> D1
+    D0 -->|"아니요"| D1
+    D1{"불분명·절차 질문·<br/>업무 범위 밖?"}
+    D1 -->|"예: 되묻기·안내·보류"| OG
+    D1 -->|"아니요"| D2
+    D2{"후보 트리의<br/>답을 기다리나?"}
+    D2 -->|"예: 트리를 보여 주고 끝"| OG
+    D2 -->|"아니요"| D3
+    D3{"검색이 남았나?"}
+    D3 -->|"예"| RA["retrieval_agent<br/>[임베딩]·[DB]·[코드] 사례·규정 검색<br/>같은 물품이면 앞 결과 재사용"]
+    D3 -->|"아니요"| D5
+    D5{"규정 단계가 남았나?"}
+    D5 -->|"예"| RU["rule_agent<br/>[LLM]·[DB] 후보 트리 또는 단계 판단"]
+    D5 -->|"아니요"| D6
+    D6{"관세율이 남았나?"}
+    D6 -->|"예"| DA["data_agent<br/>[DB] 관세율 · [코드] 세율 판정"]
+    D6 -->|"아니요"| D7
+    D7{"검색 전용 요청?"}
+    D7 -->|"예: 근거만"| OG
+    D7 -->|"아니요"| D8
+    D8{"고른 번호의<br/>검토 결과가 있나?"}
+    D8 -->|"예"| D9{"이어 물은 것이 있고<br/>아직 안 답했나?"}
+    D9 -->|"예"| FU["answer_agent<br/>[LLM] 검토 결과·수입 요건 안에서 답함"]
+    D9 -->|"아니요: 정해진 형식으로 표시"| OG
+    D8 -->|"아니요"| D10
+    D10{"근거가 있나?"}
+    D10 -->|"예"| D11{"답변이 있나?"}
+    D11 -->|"아니요"| AN["answer_agent<br/>[LLM] 근거로 답변"]
+    D11 -->|"예"| CK["verification_agent<br/>[코드]·[LLM] 검증"]
+    D10 -->|"아니요: 한 번 다시 검색, 그래도 없으면 보류"| PL
+    CK -->|"통과 또는 보류"| OG
+    CK -.->|"근거 부족: 다시 검색"| PL
+    CK -.->|"근거와 다름: 다시 쓰기"| AN
+    OG["output_guard<br/>[LLM] 최종 답변·트리 문구 검사"] --> E(["끝"])
+    class D0,D1,D2,D3,D5,D6,D7,D8,D9,D10,D11,PL sup
+    class RA,RU,DA,AN,FU agent
+    class S,E ctrl
+    class CK,IG,OG guard
+    classDef ctrl fill:#e8dcff,stroke:#8b6fd0,color:#231a3d
+    classDef sup fill:#fff1b8,stroke:#d4a72c,color:#3a2e00
+    classDef agent fill:#d2e6ff,stroke:#4a90d9,color:#0e2a47
+    classDef guard fill:#ffd6d6,stroke:#d86a6a,color:#4a1212
+```
+
+마름모는 `supervisor` 가 위에서부터 확인하는 순서예요. 상자의 노드는 일을 마치면 항상 `supervisor` 로 돌아와 처음 마름모부터 다시 확인해요(그림에서는 화살표를 생략했어요). `answer_agent` 뒤에는 검토 결과가 있으면 그대로 끝나고, 없으면 `verification_agent` 로 가요.
+
+### 1.3 rule_agent 안의 순서
+
+```mermaid
+flowchart TD
+    IN(["rule_agent 시작"]) --> U{"트리를 쓰는 물품?<br/>세트·결합·비교·검색 전용·정보 부족이 아님"}
+    U -->|"아니요"| ST["단계 판단<br/>류 → 주 → 호 → 소호 → 세번"]
+    U -->|"예"| S{"번호를 골라 보냈나?"}
+    S -->|"아니요"| NAV["[LLM] 류·주·호 좁히기<br/>TreeRuleNavigator"]
+    S -->|"예"| Q{"묻기만 했나?"}
+    Q -->|"예"| SAME["앞 검토 결과 유지"]
+    Q -->|"아니요"| RV["[LLM] 고른 번호 검토<br/>[코드] 판정 확인"]
+    RV --> C{"새 사실이 고른 번호와<br/>안 맞고 횟수가 남았나?"}
+    C -->|"아니요"| OUT(["후보·분류 상태를 State 에"])
+    C -->|"예"| NAV
+    NAV --> DB["[DB] 호 아래 6자리(select_heading_sixes)<br/>6자리 아래 10자리(select_national_codes)"]
+    DB --> TR["트리 구성 · [코드] 검사"]
+    TR --> OUT
+    SAME --> OUT
+    ST --> OUT
+    class IN,OUT ctrl
+    class U,S,Q,C sup
+    class ST,NAV,SAME,RV,DB,TR agent
+    classDef ctrl fill:#e8dcff,stroke:#8b6fd0,color:#231a3d
+    classDef sup fill:#fff1b8,stroke:#d4a72c,color:#3a2e00
+    classDef agent fill:#d2e6ff,stroke:#4a90d9,color:#0e2a47
+    classDef guard fill:#ffd6d6,stroke:#d86a6a,color:#4a1212
+```
+
+## 2. 노드별 판단 주체
+
+| 노드 | 하는 일 | LLM | DB | 코드 |
+|---|---|---|---|---|
+| `input_guard` | 질문·직접 입력 원문 검사. 주제 검사가 업무 밖이라 해도 질문 분석이 업무 질문이면 계속 | 검사 | | 차단 안내 |
+| `supervisor` | 다음 노드·종료 결정, 답변 전 근거 묶기, 복구 판단, 배정 12회 한도 | | | `decide` |
+| `planner` | 질문 분석, 기준일, 사용 제한, 실행 계획 | 질문 분석 | Oracle (의도가 불분명하면 `select_item_names`) | 계획 |
+| `retrieval_agent` | 고시·해석 규정 검색, 같은 물품이면 앞 결과 재사용 | | Oracle 검색·결정 원문 | BM25·RRF |
+| `rule_agent` | 후보 트리 구성, 고른 번호 검토, (트리를 안 쓰는 물품) 단계 판단 | 류·호 좁히기, 번호 검토 | Oracle `select_heading_sixes`·`select_national_codes` | 목록 밖 값·근거 없는 판정 버리기 |
+| `data_agent` | HS 후보와 관세율 (고른 10자리 반영) | 후보를 골라야 할 때만 | Oracle 관세율 | 세율 표 |
+| `answer_agent` | 답변 작성, 번호를 고른 뒤 이어 묻기 | 답변 | 이어 묻기 때 수입 요건 | 문서 검사 (Guardrails) |
+| `verification_agent` | 코드 검사와 의미 검증, 복구 종류 결정. 이어 묻기·검토 결과 표시는 거치지 않음 | 의미 검증 | | 인용·세율·번호 검사 |
+| `output_guard` | 최종 답변과 트리 화면 문구 검사, 근거 등급 확정 | 검사 | | 배지 |
+
+## 이전 설계
+
+<details>
+<summary>갈림 질문 방식의 상세 흐름도와 판단 주체 표 (2026-12-21~24)</summary>
+
+> **현행이 아니에요.** 갈림 질문에 답하던 2026-12-21~24 설계의 기록이에요. 후보 트리 방식이 들어오기 전 화면과 흐름을 설명해요.
+
+### (이전) 이전 상세 흐름도
 
 ```mermaid
 flowchart TD
@@ -162,7 +275,7 @@ flowchart TD
 - 검증에 실패했을 때 다시 하는 것은 질문당 한 번뿐이에요(`MAX_RECOVERY = 1`). "다시 검색"과 "다시 쓰기"가 이 한 번을 함께 써요. 다시 검색은 찾은 근거·관세율·답변을 지우고 planner부터, 다시 쓰기는 답변과 판정만 지우고 answer_agent부터 해요.
 - 정해진 문장으로 만든 답(정형 답변)이 검증에서 틀렸다고 나오면 LLM 답변으로 한 번 바꿔요(`template_fallback`). 이 전환은 위의 한 번에 세지 않아요([Multi-Agent 설계 8절](../Multi-Agent_설계.md#8-l2-정형-답변-관세-직접-질의)).
 
-## 2. 노드별 판단 주체
+### (이전) 이전 노드별 판단 주체
 
 | 노드 | 하는 일 | LLM | DB (SQL) | 코드 |
 |---|---|---|---|---|
@@ -183,6 +296,8 @@ flowchart TD
 2026-12-24부터 소호 아래 세번이 여러 개면 세번 고르기 1번이 더해지고, 소호·세번 질문에만 답한 차례는 앞 단계 호출을 건너뛰어요. 규정 단계 안의 모델 호출은 류 고르기와 한 번에 묻기 2번(류를 옮기면 3번)에 HS 후보 고르기 1번이에요. 이 패키지는 예전에도 `data_agent`에서 HS 후보를 골랐으므로 2~3번 늘어요. 다시 검색 뒤에는 앞의 경로를 쓰므로 후보 고르기 1번만 다시 해요. 입력창에 쓴 말이 있으면 그래프 밖에서 1번 더 불러요. 검증 모델은 질문 끝의 `[사용자가 답한 사실]`·`[이번 차례]`와 `[규정 단계]`를 근거로 봐요. 근거 등급 A는 검증이 "근거와 일치"일 때만 남고, 보류·차단이면 답변 전체 근거 등급은 보류예요.
 
 2026-12-22 화면 구성 변경 뒤 확인: 위 그림의 노드·마름모·끝내는 조건은 그대로예요. 새 로직은 위 표의 `rule_agent` 안과 그래프 밖 줄에 들어갔어요([요약 흐름도 2절](simple_project_LangGraph_요약흐름도.md)).
+
+</details>
 
 ## 3. 관련 문서
 

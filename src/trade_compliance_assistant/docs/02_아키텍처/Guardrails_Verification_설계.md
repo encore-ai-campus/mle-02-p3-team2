@@ -1,6 +1,8 @@
 # Guardrails와 Verification 설계
 
-답변의 **안전성**(Guardrails)과 **근거 일치**(Verification)를 어떻게 나누어 검사하고, 문제가 있을 때 차단·보류·복구를 어떻게 정하는지 설명해요. 기준은 `main` 커밋 `960ada7`의 소스예요. 실행 흐름의 전체 모습은 [Multi-Agent 설계](Multi-Agent_설계.md)에 있어요.
+답변의 **안전성**(Guardrails)과 **근거 일치**(Verification)를 어떻게 나누어 검사하고, 문제가 있을 때 차단·보류·복구를 어떻게 정하는지 설명해요. 기준은 `707b3de6` 소스예요.
+
+> **최종 갱신 2026-12-26.** 후보 트리, 고른 번호 검토, 이어 묻기, 갈림 조건 질문의 검사를 더했어요(3.1절). 실행 흐름의 전체 모습은 [Multi-Agent 설계](Multi-Agent_설계.md)에 있어요.
 
 문서 목차: [README](../README.md) · [아키텍처](시스템_아키텍처.md) · [Multi-Agent 설계](Multi-Agent_설계.md) · [RAG 설계](Oracle_RAG_설계.md) · [GraphRAG 설계](Neo4j_GraphRAG_설계.md) · [평가](../05_평가/평가_검증결과.md)
 
@@ -71,6 +73,7 @@ flowchart TD
     IG -->|"무역과 무관"| W1["WITHHELD out_of_scope<br/>고정 안내 · 종료"]
     IG -->|"통과"| AG["Planner · Retrieval · Graph · Data<br/>근거 수집"]
     AG -->|"물품 없는 FTA·관세 절차 질문<br/>(고정 안내, 근거 검증 없음)"| OG
+    AG -->|"후보 트리 표시 · 고른 번호 검토 결과<br/>(Verification 없음, 3.1절)"| OG
     AG --> DG{"document_guard: 검색 자료 안전 검사<br/>(check_documents, 같은 근거로 다시 쓸 때는 생략)"}
     DG -->|"자료에 AI를 조종하려는 지시문이 있음"| B2["BLOCKED unsafe_document"]
     DG -->|"통과"| GEN["answer_agent<br/>답변 생성"]
@@ -97,6 +100,37 @@ flowchart TD
 - 복구 1회의 상세(재검색은 Planner부터, 재생성은 답변만 다시)는 [Multi-Agent 설계 4.1절](Multi-Agent_설계.md#41-검증-판정-뒤의-종료와-복구-after_verification)에 있어요. 그림의 `RC → AG`는 재검색을 대표로 그렸고 재생성은 `answer_agent`로 돌아가요.
 - Guardrails가 입력 단계에서 끝낸 요청은 Supervisor를 거치지 않아요. 입력 차단에서는 Cypher·SQL 정책 조회 외의 검색·LLM 답변이 실행되지 않아요(2026-12-18 `D-01` 실행에서 확인, [평가 4절](../05_평가/평가_검증결과.md#4-실제-api-검증-기록)).
 - 물품 없는 FTA·관세 절차 질문은 분류·세율 조회와 `verification_agent`를 거치지 않고 고정 안내문(`PROCEDURE_ANSWER`)으로 답해요. 붙일 근거 ID가 없어 검증하면 늘 보류되기 때문이에요. 입력·출력 Guardrails는 그대로 거치고, 배지는 "확인 필요"예요. 기본판은 Guardrails 없이 같은 안내로 끝나요.
+
+### 3.1 후보 트리와 이어 묻기의 검사
+
+물품 하나를 묻는 상담은 답변 생성·Verification 대신 트리와 검토 결과를 보여 줘요. 아래 경로는 실전판 기준이에요. 기본판은 NeMo 검사 없이 코드 확인만 해요.
+
+```mermaid
+flowchart TD
+    T["후보 트리 만들기"] --> D1{"check_documents<br/>트리용 모델에 보낼 자료"}
+    D1 -->|"걸림"| B(["차단"])
+    D1 -->|"통과"| O1{"output_guard<br/>답 + 트리 화면 문구"}
+    O1 -->|"걸림"| B
+    O1 -->|"통과"| SHOW(["트리 표시"])
+    P["번호를 골라 보냄"] --> IG1["input_guard"] --> D2{"check_documents<br/>검토 자료"}
+    D2 -->|"통과"| RV["고른 번호 검토<br/>코드가 판정 확인"] --> O1
+    F["번호를 고른 뒤 이어 묻기"] --> IG2["input_guard"] --> D3{"check_documents<br/>검토 결과·수입 요건"}
+    D3 -->|"통과"| AN["answer_agent"] --> C{"자료에 없는<br/>번호·세율?"}
+    C -->|"있음"| UN(["답할 수 없다는 고정 안내"])
+    C -->|"없음"| O2["output_guard"] --> ANS(["답변"])
+    Q["트리의 갈림 조건 질문<br/>(answer_tree_question, 그래프 밖)"] --> D4{"check_input + check_documents"}
+    D4 -->|"통과"| AN2["답변"] --> C2{"자료에 없는 번호?"}
+    C2 -->|"없음"| O3["check_output"] --> ANS2(["답변"])
+    classDef agent fill:#d2e6ff,stroke:#4a90d9,color:#0e2a47
+    classDef guard fill:#ffd6d6,stroke:#d86a6a,color:#4a1212
+    classDef ctrl fill:#e8dcff,stroke:#8b6fd0,color:#231a3d
+    class T,RV,AN,AN2 agent
+    class D1,D2,D3,D4,O1,O2,O3,IG1,IG2,C,C2 guard
+    class P,F,Q,B,SHOW,UN,ANS,ANS2 ctrl
+```
+
+- 이어 묻기와 검토 결과 표시는 `verification_agent`를 거치지 않아요. 대신 검토 판정을 코드로 확인하고(`checked_review`), 답에 자료에 없는 번호·세율이 있으면 내보내지 않아요.
+- 화면에서 트리를 펼치고 고르는 동작은 모델을 부르지 않아요.
 
 ## 4. Verification: 답변과 근거 대조
 
@@ -147,6 +181,8 @@ flowchart TD
 
 ## 6. 추적과 개인정보
 
+> 2026-12-26 기준 Langfuse 는 클라우드 사용 한도 때문에 **꺼 두었어요.** 아래는 켰을 때의 동작이고, 현재 실행 기록은 로그와 선택 사항인 MLflow 로 남겨요([MLflow 추적](../04_개발/MLflow_추적.md)).
+
 - project 계열은 Langfuse로 요청 한 건을 Trace 하나로 남겨요. 설정이 없으면 추적만 건너뛰어요. 원문(질문·답변·근거)과 관계 설명은 전송하지 않고 Agent 이름·배정 이유·판정 코드·문서 ID·탐색 상태 같은 메타데이터만 남기도록 설계했어요(`tracing.py`의 span 마스킹).
 - 실제 Trace 의 기록 내용과 화면은 [M7 Langfuse 실행 증빙](../05_평가/M7_Langfuse_실행증빙.md)에서 확인해요.
 - `TradeGuardService`는 Guardrails 내부 LLM 호출 수·시간·토큰을 성능 로그(`performance.log`)에 `guardrails_detail`로 기록해요.
@@ -156,7 +192,7 @@ flowchart TD
 - 실제 모델로 확인한 Guardrails 차단은 입력 단계의 프롬프트 주입 질문 1건(`D-01`)이며, 문서 검사는 2026-12-24 비교 시험으로 확인했고, 출력 차단 판정은 실제 모델로 확인하지 않았어요(정상 질문의 통과만 확인). 상세는 [평가](../05_평가/평가_검증결과.md)에 있어요.
 - Guardrails 판정의 정확도(오차단·미차단)는 별도로 측정하지 않았어요.
 - 2026-12-24 에 정상 선택지를 고른 차례가 문서 검사에서 한 번 차단됐어요. 답변 지시문 두 줄을 시스템 프롬프트로 옮긴 뒤에도 다시 차단되어, 실제 모델로 문구를 비교하고 고쳤어요. 어려운 정상 글 24건은 모두 통과하고 공격 글 49건은 모두 막았지만, 처음 보는 글에서도 같다는 보장은 아니에요.
-- 문서 검사를 거치지 않고 문서나 입력을 읽는 모델이 있어요. HS 6자리 고르기(검색된 고시)와 규정 단계(관세율표 주)는 문서 검사 전에 원문을 읽고, 말 나누기와 질문 분석은 입력 검사가 끝나기 전에 사용자 말을 읽어요. 결과는 정해진 형식으로만 받아 코드로 확인하고, 검사에 걸리면 최종 답변에 쓰지 않아요.
+- 문서 검사를 거치지 않고 문서나 입력을 읽는 모델이 있어요. 후보 트리 상담은 모델 호출 전에 자료를 검사하지만, 세트·결합·비교 물품의 HS 6자리 고르기(검색된 고시)와 규정 단계(관세율표 주)는 문서 검사 전에 원문을 읽고, 말 나누기와 질문 분석은 입력 검사가 끝나기 전에 사용자 말을 읽어요. 결과는 정해진 형식으로만 받아 코드로 확인하고, 검사에 걸리면 최종 답변에 쓰지 않아요.
 - 주제 검사는 모델이 `on-topic`·`off-topic` 이 아닌 말을 하면 NeMo 가 통과로 처리해요. 안전 검사 세 개는 이때 차단해요.
 - 회귀 시험(`tests/trade_oracle/test_trade_guardrails_flow.py`)은 검사 모델 자리에 Mock 서버를 써요. 검사 순서·전달 내용·차단과 실패 처리만 확인하고, 모델의 판정 정확도는 확인하지 않아요.
 - 재변경 후보 표시 검사(`check_candidate_history`)는 연번이나 근거 ID를 적은 문장만 봐요.

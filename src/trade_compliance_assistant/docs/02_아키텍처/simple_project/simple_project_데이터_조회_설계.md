@@ -12,6 +12,37 @@
 
 ## 1. 한눈에 보기
 
+### 1.0 지금 상담에서 조회가 일어나는 때 (2026-12-26)
+
+```mermaid
+flowchart LR
+    Q["질문"] --> P["planner<br/>검색 계획 · 품목 이름 확인"]
+    P --> S["retrieval_agent<br/>근거 검색"]
+    S --> R["rule_agent<br/>후보 트리 조회"]
+    R --> T["후보 트리 표시<br/>펼치고 고를 때는 조회 없음"]
+    T -->|"이 번호로 정리하기"| V["같은 그래프를 다시 실행<br/>앞 차례 검색 결과 재사용 · 고른 번호 검토"]
+    V --> C["결과 정리<br/>수입 요건 · 10자리 세번 · 정책 재확인"]
+    C --> D["상세 정보·서식<br/>주·결정·세율 · 표준품명"]
+    D -->|"이어 묻기"| V
+    P -.-> DB[("Oracle")]
+    S -.-> DB
+    R -.-> DB
+    C -.-> DB
+    D -.-> DB
+    classDef sup fill:#fff1b8,stroke:#d4a72c,color:#3a2e00
+    classDef agent fill:#d2e6ff,stroke:#4a90d9,color:#0e2a47
+    classDef ctrl fill:#e8dcff,stroke:#8b6fd0,color:#231a3d
+    classDef db fill:#cbd5f3,stroke:#3f51a8,color:#121a45
+    class P sup
+    class S,R,V agent
+    class Q,T,C,D ctrl
+    class DB db
+```
+
+- 앞 차례의 근거 검색 결과는 물품·검색 계획·사용 정책이 같으면 다시 조회하지 않아요(`search_reuse`).
+- 상세 정보·서식의 주·결정 원문은 별도 Repository 로 한 번 읽어 프로세스 캐시에 둬요(`load_reference`).
+- 쿼리 원문과 호출 지점은 [상세설계](simple_project_데이터_조회_상세설계.md)에 있어요. 아래 1.1절부터의 호출 수·실측은 후보 트리 도입 전(2026-12-19~22) 기록이에요.
+
 ### 1.1 대표 실행 흐름
 
 분류와 관세율을 함께 묻는 질문(예: "마이크 달린 블루투스 이어폰을 한국으로 수입할 때 HS 코드와 관세율")을 기준으로 한 처리 순서예요. **모든 쿼리가 질문마다 도는 것은 아니에요.** 단계 4·7·9의 Python·LLM 처리는 DB 조회가 아니라서 쿼리 사이를 더 합칠 수 없어요. 질문 유형별로 실제 도는 쿼리는 1.2절에 있어요.
@@ -48,7 +79,7 @@
 - 질문이 "HS 번호 + 품명" 직접 관세율 형식이면 `direct_analysis`가 품명 확인을 위해 묶음 A를 `["KOR"]`로 먼저 읽고, `select_rates`도 그 자리에서 한 번 실행해요. 이어서 같은 조건의 세율 조회는 `_last_rates`를 재사용해 다시 실행하지 않아요.
 - 묶음 A에 없는 관세 영역의 세율을 물을 때만 `select_tariff_artifacts`로 그 영역의 원천을 보충해요. 요청 영역은 계획 단계에서 묶음 A에 넣으므로 보통은 실행되지 않아요.
 - 비교 질문과 넓힌 재검색이 묶음 B를 쓰지 않는 이유: 검색어별 순위를 Python `merge_hits`가 다시 합치거나 `matching_hits`가 비교 대상 품명을 결정 원문과 대조해야 해서, 검색과 결정 고르기를 SQL 한 문장에 넣을 수 없어요.
-- 규정 단계 `rule_agent`(2026-12-21 `main` `e5edc07`, 환경변수 `TRADE_RULE_NAVIGATION=0`이면 끔)는 **새 SQL가 없어요.** 호 이름은 초기화 때 읽어 둔 품명 행에서, 부·류의 주 원문은 읽어 둔 규정 청크에서 가져와요. 그래서 위 표의 순서·횟수는 규정 단계를 켜도 같아요. 후보 풀이 바뀌는 점은 [상세설계](simple_project_데이터_조회_상세설계.md)의 품명 행 절을 봐요.
+- 규정 단계 `rule_agent` 는 후보 트리와 분류 단계를 만들 때 **`select_heading_sixes`·`select_national_codes` 를 불러요.** 호 이름과 부·류의 주 원문은 초기화 때 읽어 둔 품명 행·규정 청크를 써요. `TRADE_RULE_NAVIGATION=0` 이면 끔. 아래 1.4절의 순서·횟수 표는 이 조회들이 더해지기 전의 기준이에요.
 - `input_guard`·`output_guard`·`answer_agent`·`verification_agent`는 DB를 조회하지 않아요. 출처 표시와 영역 이름은 초기화 쿼리의 캐시를 써요.
 
 ### 1.3 호출 구조
@@ -61,9 +92,9 @@ flowchart TD
     SV["supervisor.decide<br/>다음 Agent 선택 · 재검색 판단 (규칙)"]:::sup
     PL["planner<br/>TradePlannerService.plan · replan"]:::sup
     RA["retrieval_agent<br/>TradeSearchService.find_evidence"]:::agent
-    RU["rule_agent<br/>규정 단계 · DB 조회 없음<br/>(읽어 둔 품명 행·규정 청크 재사용)"]:::agent
+    RU["rule_agent<br/>후보 트리·분류 단계<br/>호 아래 6자리·10자리 조회"]:::agent
     DA["data_agent<br/>hs_candidates · tariffs"]:::agent
-    AN["answer_agent · verification_agent<br/>DB 조회 없음"]:::agent
+    AN["answer_agent · verification_agent<br/>이어 묻기 때만 수입 요건 조회"]:::agent
     RP["TradeRepository<br/>select(name, 바인드)"]:::search
     DB[("Oracle<br/>TRADE_COMPLIANCE_ASSISTANT")]:::db
     UI --> CT
@@ -77,7 +108,8 @@ flowchart TD
     SV --> AN
     PL -->|"select_plan_bundle (묶음 A)<br/>정책 + 관세율 원천"| RP
     RA -->|"select_search_bundle (묶음 B)<br/>(비교·재검색) select_fused_chunks · select_decision_ids_by_entry · select_decisions"| RP
-    DA -->|"select_rates"| RP
+    RU -->|"select_heading_sixes · select_national_codes"| RP
+DA -->|"select_rates"| RP
     RP --> DB
     classDef ctrl fill:#e4d7f5,stroke:#7e57c2,color:#2a1052
     classDef sup fill:#fff1b8,stroke:#d4a72c,color:#3a2e00

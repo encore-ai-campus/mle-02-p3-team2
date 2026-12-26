@@ -1,6 +1,8 @@
 # Oracle RDB 기반 RAG 설계
 
-Oracle 관계형 DB(RDB)를 쓰는 두 패키지 `simple`(기본)과 `simple_project`(실전)의 검색·정형 조회 방식을 설명해요. 기준은 `main` 커밋 `960ada7`의 소스예요. Neo4j를 쓰는 GraphRAG는 [GraphRAG 설계](Neo4j_GraphRAG_설계.md)에 있어요.
+Oracle 관계형 DB(RDB)를 쓰는 두 패키지 `simple`(기본)과 `simple_project`(실전)의 검색·정형 조회 방식을 설명해요. 기준은 `707b3de6` 소스예요.
+
+> **최종 갱신 2026-12-26.** 후보 트리 상담의 조회(5.1절)와 대표 실행 예시(6절)를 현재 소스에 맞췄어요. Neo4j를 쓰는 GraphRAG는 [GraphRAG 설계](Neo4j_GraphRAG_설계.md)에 있어요.
 
 > **실전형 `simple_project`의 최종 조회 방식 (2026-12-20).** 아래 검색 구조(벡터 + BM25 + RRF)는 두 패키지에 공통이지만, `simple_project`는 벡터 거리·RRF·상위 후보·근거 결정 고르기·결정 원문을 묶음 SQL `select_search_bundle` 한 번으로, 정책과 관세율 원천을 `select_plan_bundle` 한 번으로 읽어요. 비교 질문과 넓힌 재검색은 1차 통합 SQL `select_fused_chunks`·`select_decisions`를 써요. 쿼리별 실행 순서·반환 구조·실제 결과와 실측 성능은 [simple_project 데이터 조회 상세설계](simple_project/simple_project_데이터_조회_상세설계.md)에 있어요. BM25(Kiwi)와 정책 판정은 두 패키지 모두 Python이에요.
 
@@ -57,6 +59,8 @@ flowchart LR
 | HS 6자리 후보 선택 | `hs_candidates`: 후보를 SQL·BM25로 모은 뒤 **LLM이 후보 안에서만** 선택(`HsSelection`) | 사용 | 사용(비교 질문이면 대상별 참고 사례 연번도 받음) | search |
 | LLM 재순위화(re-ranking) | 없음. 2026-12-11 커밋 `e312b98`에서 제거했어요. `reranking_skipped` 필드는 결과 모델에 남은 흔적이에요 | 없음 | 없음 | — |
 | 고급 RAG(Query Rewriting, Query Decomposition, HyDE, Corrective RAG) | `advanced_search_service.py` 코드는 있으나 어떤 Workflow·Controller에도 연결되지 않음. `technique` 인자를 주면 `NotImplementedError` | **미연결** | **미연결** | [advanced](../../simple_project/service/advanced_search_service.py) |
+| 후보 트리 번호 조회 | `heading_sixes`·`national_codes` → SQL `select_heading_sixes`·`select_national_codes` | 사용 | 사용 | repository |
+| 품목 이름 확인 · 수입 요건 · 표준품명 | `select_item_names`, `select_customs_confirm_checks`·`select_customs_confirm_items`, `select_standard_items` | 사용 | 사용 | repository |
 | 그래프 관계 탐색 | 없음 | 없음 | 없음 | — |
 
 두 Neo4j 패키지(`simple_graph`, `simple_project_graph`)도 같은 검색 코드(`Corpus`, `rrf_fusion`)를 별도 파일로 복사해 쓰며, 다른 점은 벡터 검색과 정형 조회를 Oracle SQL 대신 Neo4j 벡터 인덱스와 Cypher로 한다는 것뿐이에요([GraphRAG 설계 3절](Neo4j_GraphRAG_설계.md#3-검색-neo4j-벡터--python-bm25--rrf)).
@@ -188,6 +192,27 @@ flowchart TD
 4. 관세율 **수치는 SQL이 가져온 표에서만** 나와요. 답변 본문에 세율 숫자를 쓰지 않는 것이 규칙이며(`TradeVerificationService`의 `CLAIM_PROMPT`와 `check_answer`가 확인), 화면은 조회한 표를 그대로 보여 줘요.
 5. 근거 문서의 ID(`CASE:`, `RULE:`, `TARIFF:`)를 답변이 인용하고, 인용 ID·HS 번호·날짜가 근거에 있는지 코드가 검사해요([Guardrails 설계 4절](Guardrails_Verification_설계.md#4-verification-답변과-근거-대조)).
 
+### 5.1 후보 트리와의 연결 (HS 번호 없이 물품 하나를 물을 때)
+
+위 그림의 `hs_candidates (LLM)` 단계는 세트·결합·비교 물품의 경로예요. 물품 하나는 `rule_agent`가 후보 트리를 만들고 **사용자가 번호를 골라요.**
+
+```mermaid
+flowchart TD
+    EV["evidence<br/>고시 · 해석 규정"] --> RU["rule_agent<br/>류 → 주 → 호 좁히기"]
+    RU -->|"select_heading_sixes"| S6["6자리"]
+    S6 -->|"select_national_codes"| N10["한국 10자리"]
+    N10 --> TR["화면: 후보 트리"]
+    TR -->|"이 번호로 정리하기"| RV["rule_agent<br/>고른 번호 검토"]
+    RV --> RES["검토 결과 · 요약"]
+    RES -->|"관세율 (select_rates)<br/>수입 요건 · 표준품명"| DT["상세 정보 · 공식 서식"]
+    classDef agent fill:#d2e6ff,stroke:#4a90d9,color:#0e2a47
+    classDef search fill:#d3f0da,stroke:#4aa56a,color:#0f3320
+    classDef ctrl fill:#e8dcff,stroke:#8b6fd0,color:#231a3d
+    class RU,RV agent
+    class EV,S6,N10 search
+    class TR,RES,DT ctrl
+```
+
 ## 6. 대표 질문과 실행 예시
 
 **질문: "립스틱을 한국으로 수입하려는데 어떤 HS 코드로 분류되나요? 관세율도 알려 주세요."** (`simple_project`). 소스 규칙에서 도출한 예시 흐름이며 실제 실행 기록이 아니에요. Agent의 호출·복귀는 [Multi-Agent 설계](Multi-Agent_설계.md)가 정본이고, 여기서는 검색과 정형 조회의 연결만 봐요.
@@ -200,7 +225,7 @@ sequenceDiagram
     end
     box rgba(74,165,106,0.20) 검색 기술
     participant RE as TradeSearchService.find_evidence
-    participant DA as TradeSearchService.hs_candidates · tariffs
+    participant DA as rule_agent · data_agent
     end
     box rgba(123,131,145,0.20) 외부·사용자
     participant OA as OpenAI
@@ -217,12 +242,11 @@ sequenceDiagram
     RE->>RE: BM25 (메모리) 후 RRF 결합
     RE->>OR: 관세청 품목분류 고시·규정 원문 JOIN 조회
     RE-->>SU: evidence (CASE, RULE)
-    SU->>DA: HS 후보·관세율 필요
-    DA->>DA: 근거 사례가 결정한 HS6와 품명 BM25 검색으로 후보 풀 구성
-    DA->>OA: 후보 안에서 HS6 선택 (자유 생성 아님)
-    DA->>OR: 선택된 HS6·기준일로 관세율 JOIN 조회
-    DA-->>SU: hs_candidates, tariffs
-    Note over SU: 이후 answer_agent, verification_agent, output_guard 순
+    SU->>DA: rule_agent: 류·호 좁히기 (LLM)
+    DA->>OR: 호 아래 6자리·10자리 조회
+    DA-->>SU: 후보 트리
+    Note over SU: 첫 차례는 트리를 보여 주고 끝 (관세율 조회·답변 생성 없음)
+    Note over SU: 번호를 골라 보내면 검색 결과를 재사용하고, 검토 뒤 data_agent 가 관세율 JOIN 조회
 ```
 
 - 선택 조건: 질문에 연번이 있으면 해당 결정을 직접 읽고, 규칙으로 분석되는 코드+관세율 질문은 검색을 생략해요(`plan.search`가 비어 있음).
