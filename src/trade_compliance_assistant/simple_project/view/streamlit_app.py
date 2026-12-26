@@ -26,6 +26,7 @@ select_answer_llm()                                                             
 # ==============================================================
 request = render_question_form("한국 수입 품목분류·관세율 (Multi-Agent RAG)")                                                                                                      # 화면을 그리고 버튼이 눌린 재실행에서만 질문 요청을 받음 (아니면 None)
 facts_box = st.sidebar.container()                                                                                                           # 확인된 사실 자리만 먼저 잡음 (내용은 이번 답변을 만든 뒤에 그림)
+progress_box = st.container()                                # 진행 칸 자리를 늘 잡아 둠. 칸이 사라질 때 아래 화면의 자리가 밀려 트리가 겹쳐 보이지 않게
 typed = followup_request()                                                                                                                   # 맨 아래 입력창에 방금 제출한 사실이나 궁금한 점
 auto = auto_answer_request()                                                                                                                 # 사이드바 자동 답 버튼을 누른 재실행에서만 이어서 답하기 요청 (연속형·실사용 대화 예시)
 request = request or typed or auto or pending_request()                                                                                      # 결과 화면에서 고른 답·뺀 답으로 다시 질문한 경우
@@ -35,7 +36,7 @@ if request is not None:                                                         
     previous: dict = st.session_state.get("result") or {}                                                                                    # 앞 결과 (같은 상담에서 이어서 답할 때만 그 검색 결과를 넘김)
     reuse = (previous.get("search_reuse") if request.choices is not None and previous.get("question") == request.question                    # 같은 물품인지는 Workflow 가 다시 확인하고, 바뀌었으면 처음부터 찾는다
              else None)
-    board = StepBoard(st.status(PROGRESS_TITLE, expanded=True))                                                                              # 단계별 진행 칸 (끝나면 접혀서 남음)
+    board = StepBoard(progress_box.status(PROGRESS_TITLE, expanded=True))                                                                              # 단계별 진행 칸 (끝나면 접혀서 남음)
 
     try:                                                                                                                                     # Controller 실패를 화면 전체 중단이 아닌 오류 표시로 바꿈
         result = answer_trade_question(request.question, search_only=request.search_only, choices=request.choices,
@@ -52,5 +53,4 @@ tree_screen: bool = render_candidate_tree()                                     
 if not tree_screen:
     show_saved_result()                                                                                                                      # 이번 또는 이전 결과
     tree_screen = render_tree_review()                                                                                                                             # 고른 번호를 검토한 결과
-if not tree_screen:                                                                                                                          # 채팅 입력창이 있으면 화면이 아래에 붙어 트리 선택 때 튐
-    render_followup_input()                                                                                                                      # 맨 아래 입력창
+render_followup_input(choosing=tree_screen)  # 물품 정보와 질문을 받는 하나뿐인 입력창. 트리를 고를 때는 화면이 튀지 않게 글 끝에 이어 붙임

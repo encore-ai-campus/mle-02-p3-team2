@@ -164,7 +164,7 @@ def test_controller_tells_setup_and_result_steps_and_never_breaks():
     source = Path(controller.__file__).read_text(encoding="utf-8")
     assert source.index("tell(progress, SETUP_STEP)") < source.index("workflow.run(") < source.index("tell(progress, RESULT_STEP)")
     app = (Path(controller.__file__).parents[1] / "view" / "streamlit_app.py").read_text(encoding="utf-8")
-    assert "StepBoard(st.status(" in app and "progress=board" in app
+    assert "StepBoard(progress_box.status(" in app and "progress=board" in app
 
 
 # ==============================================================

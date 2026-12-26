@@ -264,7 +264,7 @@ def answer_tree_question(question: str, case: dict, picks: dict, key: str, asked
             if found is None:
                 status = "WITHHELD"
                 return plain_reply(BRANCH_FAILED)
-            reply: BranchReply = branch_reply(found, history or [])
+            reply: BranchReply = branch_reply(found, history or [], question)
 
             if unknown_numbers(reply_text(reply), context):
                 status = "WITHHELD"

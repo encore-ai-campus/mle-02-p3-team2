@@ -13,6 +13,7 @@ from ..model.agent_state_model import SearchPlan, SupervisorUpdate, TradeState  
 from .question_intent_service import UNCLEAR_ANSWER, is_unclear                                        # 되묻는 문장 (네 패키지 같음)
 from .trade_answer_service import PROCEDURE_ANSWER, PROCEDURE_SOURCE                                       # 물품 없는 FTA·관세 절차 질문의 고정 안내문
 from .trade_candidate_tree_service import intermediate_answer, is_asking, review_answer
+from .trade_followup_service import follow_questions
 
 
 # ==============================================================
@@ -82,7 +83,10 @@ def decide(state: TradeState) -> SupervisorUpdate:
 
     # 고른 번호의 검토는 정해진 형식으로 보여 줌 (자유 답변을 만들지 않음)
     if ((case or {}).get("tree") or {}).get("review"):
-        return finish("고른 번호 검토 결과를 정해진 형식으로 보여 줌", status="ANSWERED", answer=review_answer(case), assemble=True)
+
+        if follow_questions(state.get("choices")) and state.get("answer") is None:
+            return send("answer_agent", "번호를 고른 뒤 이어서 물은 것에 답함", assemble=True)
+        return finish("고른 번호 검토 결과를 정해진 형식으로 보여 줌", status="ANSWERED", answer=state.get("answer") or review_answer(case), assemble=True)
     if not (state.get("evidence") or state.get("graph_documents") or state.get("tariffs")):                # 새 그래프 연결도 Oracle 원문을 읽은 경우에만 답변 가능 근거에 포함
         restricted = bool(state.get("restrictions") or (plan["search"] and state.get("restricted_data")))  # 관세율 제한 또는 검색 자료 제한이 있는지로 보류 분류를 정함
         return finish("답할 근거가 없음", status="WITHHELD", assemble=True,                                       # 근거가 없으면 최종 안내 문구 생성 노드로 종료

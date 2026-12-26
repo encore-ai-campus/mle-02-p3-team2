@@ -104,7 +104,7 @@ def test_sidebar_and_input_are_drawn_after_the_answer(package):
     source: str = (ROOT / package / "view" / "streamlit_app.py").read_text(encoding="utf-8")
     answered: int = source.index("save_result(request, result)")
 
-    for call in ("\nrender_fact_sidebar(facts_box)", "render_followup_input()"):
+    for call in ("\nrender_fact_sidebar(facts_box)", "render_followup_input(choosing=tree_screen)"):
         assert source.rindex(call) > answered, call
 
 

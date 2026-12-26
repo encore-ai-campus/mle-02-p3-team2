@@ -79,8 +79,12 @@ def test_selected_card_offers_preview_copy_and_download(package, without_db):
                                    "analysis": {"topics": ["classification"], "importers": [], "unsupported_countries": []},
                                    "choices": {"facts": ["도자기로 만들었어요"], "case": case}}
     app.run()
+    assert not app.exception and not app.code                                   # 서식은 버튼을 눌러야 팝업으로 열림
+    press = lambda: next(button for button in app.button if button.label == "공식 서식 작성").click().run()
+    press()
     assert not app.exception and "품목분류 사전심사 신청서·물품설명서 초안" in app.code[-1].value
-    app.toggle(key=next(toggle.key for toggle in app.toggle if toggle.key.startswith("form_pdf_"))).set_value(True).run()
+    app.toggle(key=next(toggle.key for toggle in app.toggle if toggle.key.startswith("form_pdf_"))).set_value(True)
+    press()
     assert not app.exception and not app.error
     if has_forms():
         assert app.get("download_button")

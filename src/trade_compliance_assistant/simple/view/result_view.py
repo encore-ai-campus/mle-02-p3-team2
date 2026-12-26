@@ -38,13 +38,14 @@ from ..service.trade_rule_navigation_service import rule_navigation_enabled, tid
 from ..model.trade_result_model import ScreenResult, TradeResult                                                            # Controller 결과와 화면 저장 결과 자료형
 from ..config import DATA_SOURCE_NOTICE, DATA_SOURCE_TITLE, RULE_MAX_FACTS, RULE_MAX_FOLLOWUPS                              # 화면에 표시할 데이터 출처·이용 조건
 from .golden_example_view import golden_groups, render_golden_hint, render_golden_source                                    # 예시 질문: 단계별 골든셋 초안 20건 (docs/05_평가/골든셋/ATaR_단계별_초안)
-from ..service.trade_candidate_tree_service import DETAIL_FIELDS, NOT_KNOWN, RATIO, RATIO_QUESTION, path_names
+from ..service.trade_candidate_tree_service import DETAIL_FIELDS, NOT_KNOWN, RATIO, RATIO_QUESTION, is_asking, path_names, selection_record
 from ..service.question_intent_service import is_unclear                                                    # 되묻는 답인지
 from .goods_description_view import condition_lines, goods_description, render_description_check, render_goods_description  # 물품 설명 (복사·수정)
 from ..service.goods_description_service import sentence_fields  # 고친 문장을 항목에 나눔
-from .form_draft_view import render_form_drafts                                             # 공식 서식 초안 (미리보기·PDF)
+from .form_draft_view import form_dialog                                             # 공식 서식 초안 (미리보기·PDF)
 from ..service.trade_form_draft_service import GoodsSource                              # 서식에 넘기는 값
 from ..service.trade_form_basis_service import Basis, basis_sections, build_basis, note_sections, note_units, opinion  # 분류 근거 정리
+from ..service.trade_followup_service import follow_questions, only_asks
 from ..service.trade_form_reference_service import (STANDARD_SOURCE, clip_links, korean_rate_rows, load_reference, standard_items, standard_lines,
                                                     standard_questions)           # 문서 설명용 읽기 조회
 from .question_kind_view import render_auto_answers                                                                         # 연속형 대화 자동 답 (docs/SCREEN_QUESTION_KINDS.json)
@@ -276,7 +277,6 @@ def show_saved_result() -> None:
                 render_user_turn(turn)
             elif index == len(turns) - 1 and result:                                                                        # 최신 답변은 전체 결과
                 render_result(result)
-                render_ragas(result)
             else:
                 render_previous_answer(turn)
 
@@ -435,11 +435,12 @@ def render_result(result: ScreenResult) -> None:
     for line in (result.get("choices") or {}).get("turn_changes") or []:                                                    # 이번 답이 앞 답과 달라 앞 답을 지웠으면 그 사실을 먼저 알림
         st.warning(line)                                                                                                    # 앞 답을 말없이 무시하지 않게 (2026-12-22 사용자 시험)
     picked: bool = status == "ANSWERED" and bool(reviewed_rows(result))                                      # 사용자가 번호를 고른 차례: 카드 하나로 보임
+    asked: bool = picked and bool(follow_questions(result.get("choices")))                                                  # 번호를 고른 뒤 이어서 물은 차례: 답을 카드 아래에 보임
     if status != "BLOCKED" and reason != "out_of_scope" and not picked:
         render_progress(result)                                                                                             # 물품마다 지금 단계
 
     remainder: str = ""                                                                                                     # 자세히 보기에 넣을 답변 나머지
-    unknowns: list[str] = (result.get("choices") or {}).get("turn_unknowns") or []                                          # 이번 차례에 잘 모르겠다고 한 것
+    unknowns: list[str] = [] if asked else (result.get("choices") or {}).get("turn_unknowns") or []                                          # 이번 차례에 잘 모르겠다고 한 것
     documents: list[str] = document_lines("", unknowns)[0]                                                                  # 답변이 없어도(검색 전용) 모름이 있으면 자료 안내
 
     if status != "SEARCH_ONLY":                                                                                             # 검색 전용 결과에는 답변이 없음
@@ -451,6 +452,10 @@ def render_result(result: ScreenResult) -> None:
             render_withheld_help(result)
         elif picked:
             render_selected_card(result)
+
+            if asked:                                                                                                       # 화면이 맨 아래로 내려가므로 답은 입력창 가까이에 둠
+                st.info(readable, title="물어보신 것에 대한 답")
+                remainder = ""
         elif conclusion and not conclusion.lstrip().startswith(("#", "|", "-")):                                            # 일반 문장인 첫 단락만 강조 카드로
             st.info(conclusion + (f"\n\n{line}" if (line := conclusion_rate_line(result)) else ""), title="핵심 결론")          # 관세율 조회 결과가 있으면 후보 세율 한 줄(DB 값)
         else:
@@ -468,13 +473,13 @@ def render_result(result: ScreenResult) -> None:
         render_final_card(result)                                                                                               # 최종 제안 또는 보류 (상태가 정함)
         render_candidate_summary(result)                                                                                        # 단계 후보와 근거
 
-    if case_of(result):
+    if case_of(result) and (not picked or followups_used() >= RULE_MAX_FOLLOWUPS):
         render_more_facts(result)                                                                                          # 물품 사실 질문
 
     for item in result.get("restrictions", []):                                                                             # 정책상 사용하지 않은 관세 자료 사유는 늘 보임
         st.error(f"사용 제한: {item['message']}")
 
-    if st.toggle("자세히 보기 (답변 전문·검증·후보 이유·관세율·근거·주 원문)", key=f"details_{detail_key(result)}"):                               # 긴 내용은 펼칠 때만
+    if st.toggle("개발·평가용 정보 (실행 기록·검증·검색 근거·RAGAS 채점)" if picked else "자세히 보기 (답변 전문·검증·후보 이유·관세율·근거·주 원문·RAGAS 채점)", key=f"details_{detail_key(result)}"):                               # 긴 내용은 펼칠 때만
         if remainder.strip():                                                                                               # 답변의 나머지 본문
             st.subheader("답변 전문")
             st.markdown(remainder)
@@ -502,6 +507,7 @@ def render_result(result: ScreenResult) -> None:
         render_graph(result.get("graph"))                                                                                   # 그래프 관계 표시와 DB에서 실제 읽은 증거를 함께 확인 (그래프가 없는 결과는 그리지 않음)
         render_sources(result)                                                                                              # 실제 답변에 인용된 자료의 출처 및 URL 표시
         render_evidence(result)                                                                                             # 검색 원문과 검색 순위 추적 영역 표시
+        render_ragas(result)                                                                                                # 누를 때만 채점
 
 
 # ==============================================================
@@ -509,6 +515,13 @@ def render_result(result: ScreenResult) -> None:
 # ==============================================================
 def detail_key(result: ScreenResult) -> str:
     return fingerprint(f"{result.get('question', '')}\n{result.get('seconds', '')}\n{result.get('choices', '')}")
+
+
+# ==============================================================
+# 고른 번호 카드의 키. 묻기만 한 차례에는 상담 차례 수가 그대로라 사용자가 고친 물품 설명이 남음
+# ==============================================================
+def card_key(result: ScreenResult, row: dict) -> str:
+    return fingerprint(f"{result.get('question', '')}\n{case_of(result)['turn']}\n{row['code']}")
 
 
 # ==============================================================
@@ -1157,6 +1170,8 @@ def open_questions(row: dict) -> list[str]:
 
     if len(row["code"]) < 10:
         asks.append("품목번호: 아직 10자리까지 고르지 않았어요. 신고에는 10자리 번호가 필요해요.")
+    if row.get("asks"):                                                                                                    # 이 물품에 맞춘 질문이 있으면 공통 질문은 쓰지 않음
+        return [*asks, *row["asks"]]
     asks += [f"{title}: {question}" for name, (title, question) in DETAIL_FIELDS.items()
              if not details.get(name) and name not in (row.get("covers") or [])]
 
@@ -1176,7 +1191,6 @@ def render_outside(code: str) -> None:
 
     if not links:
         return
-    st.markdown("**외부 참고자료**")
     name, button = st.columns([3, 1], vertical_alignment="center")
     name.markdown(f"WCO HS 해설서 (제{code[:4]}호)  \n관세청 CLIP에서 직접 열람")
     button.link_button("원문 조회", links["note"], width="stretch")
@@ -1199,29 +1213,24 @@ def row_basis(result: ScreenResult, row: dict) -> Basis:
 
 
 # ==============================================================
-# 설명에 쓴 사용자 말과, 설명에 들어가지 않은 말
+# 설명에 쓴 사용자 말과 고른 번호의 분류 조건
 # ==============================================================
 def render_said(result: ScreenResult, row: dict) -> None:
-    known, rest = known_details(result, row)
-
-    if rest:
-        st.caption(f"설명에 넣지 않은 말: {markdown_text(' / '.join(rest))} (필요하면 위 글에 직접 넣어 주세요)")
+    known, _ = known_details(result, row)
     item, _ = selected_names(result, row)
     filled: list[tuple[str, list[str]]] = [(name, facts) for name, facts in known if facts]
     chosen: list[str] = condition_lines(row, item)
 
-    if filled or chosen:
-        with st.expander("설명에 쓴 사실과 분류 조건"):
-            if filled:
-                st.markdown("알려 주신 말\n" + "\n".join(f"- {name}: {markdown_text(' / '.join(facts))}" for name, facts in filled))
-            if chosen:
-                st.markdown("고르신 번호의 분류 조건\n" + "\n".join(f"- {markdown_text(line)}" for line in chosen) + "\n\n:gray[출처: 관세율표(HSK) 품명]")
+    if filled:
+        st.markdown("알려 주신 말\n" + "\n".join(f"- {name}: {markdown_text(' / '.join(facts))}" for name, facts in filled))
+    if chosen:
+        st.markdown("고르신 번호의 분류 조건\n" + "\n".join(f"- {markdown_text(line)}" for line in chosen) + "\n\n:gray[출처: 관세율표(HSK) 품명]")
 
 
 # ==============================================================
 # 추가 확인 사항. 물품 설명에는 넣지 않고 따로 보임
 # ==============================================================
-CHECKS_SHOWN = 5  # 바로 보이는 줄 수. 나머지는 펼쳐 봄
+CHECKS_SHOWN = 3  # 카드에 바로 보이는 줄 수. 전체는 상세 정보에서 봄
 
 
 def check_lines(row: dict, basis: Basis, standards: list[dict]) -> list[str]:
@@ -1231,12 +1240,8 @@ def check_lines(row: dict, basis: Basis, standards: list[dict]) -> list[str]:
 def render_checks(asks: list[str]) -> None:
     if not asks:
         return
-    bullets = lambda rows: "\n".join(f"- {markdown_text(text)}" for text in rows)
-    st.warning("**추가 확인 사항**\n\n" + bullets(asks[:CHECKS_SHOWN]))
-
-    if asks[CHECKS_SHOWN:]:
-        with st.expander(f"추가 확인 사항 {len(asks) - CHECKS_SHOWN}개 더 보기"):
-            st.markdown(bullets(asks[CHECKS_SHOWN:]))
+    more: str = f"\n\n그 밖에 {len(asks) - CHECKS_SHOWN}개는 '상세 정보 보기'에 있어요." if len(asks) > CHECKS_SHOWN else ""
+    st.warning("**추가 확인 사항**\n\n" + "\n".join(f"- {markdown_text(text)}" for text in asks[:CHECKS_SHOWN]) + more)
 
 
 # ==============================================================
@@ -1264,66 +1269,143 @@ def row_requirement(result: ScreenResult, row: dict) -> dict | None:
 
 
 # ==============================================================
-# 분류 근거: 관세율표 품목명, 법령의 주, 물품과 견준 조건. 항목마다 출처를 붙이고 원문은 펼쳐 봄
+# 분류 근거: 관세율표 품목명, 물품과 견준 조건, 단계별 대조표, 설명에 쓴 사실, 고른 기록
 # ==============================================================
-def render_grounds(row: dict, names: list[str], basis: Basis, standards: list[dict]) -> None:
-    st.markdown("**분류 근거**")
+def render_grounds(result: ScreenResult, row: dict, item: str, names: list[str], basis: Basis) -> None:
     st.markdown("관세율표 품목명\n" + "\n".join(f"{'    ' * depth}- {markdown_text(name)}" for depth, name in enumerate(names))
                 + f"\n\n:gray[출처: {markdown_text(basis.sources[0])}]")
-    units: str = "\n".join(f"- {note['unit']}{' (이 호를 직접 적은 규정이 있음)' if note['mentions'] else ''}" for note in basis.notes)
-    st.markdown("관련 법령 및 주 규정\n" + (units or "- 확인한 주 원문이 없어요.") + "\n\n:gray[출처: 관세법 별표 관세율표]")
 
     if row.get("quote") and row.get("fact"):
         st.markdown(f"물품과 견준 조건\n- 관세율표의 조건: {markdown_text(row['quote'])}\n- 알려 주신 내용: {markdown_text(row['fact'])}\n"
                     f"- 결과: {REVIEW_TEXT[row['verdict']]}")
     if row["verdict"] == "확인 필요" and row["reason"]:
         st.caption(f"번호를 살펴볼 때 참고한 점: {markdown_text(row['reason'])}")
-
-    with st.expander("단계별 분류 근거와 출처"):
-        st.dataframe([{"단계": level.label, "대조": level.status, "조건(관세율표 품명)": level.name,
-                       "견준 기록": " ".join([*level.conflicts, *level.confirmed]) or "-",
-                       "같은 자리의 다른 갈래": ", ".join(level.others) or "-"} for level in basis.levels], hide_index=True, width="stretch")
-
-        for title, found in basis_sections(basis)[2:]:  # 규정·결정·출처·없는 자료 (앞의 두 항목은 위 표)
-            st.caption(f"**{title}**  \n" + "  \n".join(markdown_text(line.strip()) for line in found))
-
-    if standards:
-        with st.expander("관세청 표준품명과 규격 항목 (참고)"):
-            st.markdown("\n".join(("- " if not line.startswith("    ") else "    - ") + markdown_text(line.strip(" ·"))
-                                  for line in standard_lines(standards)[:-1]))
-            st.caption(f"신고할 때 적는 항목을 알려 주는 자료예요. 번호를 정하는 근거로 쓰지 않아요.  \n출처: {STANDARD_SOURCE}")
-
-    if basis.notes:
-        with st.expander("통칙과 주 원문"):
-            for title, found in note_sections(basis):
-                st.caption(f"**{title}**  \n" + "  \n".join(markdown_text(line) for line in found if line.strip()))
-
-
-def render_cases(basis: Basis, code: str) -> None:
-    st.markdown("**관련 품목분류 결정 사례**\n" + ("\n".join(f"- {markdown_text(line)}" for line in basis.cases[:3])
-                                                or f"- {masked_code(code[:6])}로 결정한 변경고시 사례를 찾지 못했어요.")
-                + "\n\n:gray[출처: 관세청 수출입물품 등에 대한 품목분류 변경고시]")
-
-
-def render_duties(result: ScreenResult, row: dict) -> None:
-    rates: list = korean_rates(result, row["code"][:6]) or korean_rate_rows(row["code"])
-    info: dict | None = row_requirement(result, row)
-    rate: str = f"기본세율 {plain_rate(rates, 'A')} · WTO협정세율 {plain_rate(rates, 'C')}" if rates else "확인 필요 (조회한 세율이 없어요)"
-    need: str = requirement_summary(info).removeprefix("수입 요건 ") if info else "확인 필요 (조회한 요건이 없어요)"
-    kinds: str = "".join(f"\n    - 다른 세율: {markdown_text(kind)}" for kind in other_rate_kinds(rates))                       # 조건에 따라 달라지는 세율이 있음을 알림
-    higher: str = f"\n    - {markdown_text(WTO_HIGHER_NOTE)}" if wto_higher(rates) else ""
-    st.markdown(f"**관세율 및 수입 요건**\n- 세율 (한국 수입 기준): {rate}{kinds}{higher}\n- 수입 요건: {markdown_text(need)}\n\n"
-                ":gray[출처: 관세청 품목번호별 관세율표, 세관장확인대상물품]")
+    st.dataframe([{"단계": level.label, "대조": level.status, "조건(관세율표 품명)": level.name,
+                   "견준 기록": " ".join([*level.conflicts, *level.confirmed]) or "-",
+                   "같은 자리의 다른 갈래": ", ".join(level.others) or "-"} for level in basis.levels], hide_index=True, width="stretch")
+    render_said(result, row)
+    render_selection_record(case_of(result), item)
 
 
 # ==============================================================
-# 고른 번호 카드: 번호와 품목명 → 물품 설명 → 추가 확인 사항 → 분류 근거 → 결정 사례 → 세율·요건 → 외부 자료 → 서식 초안
-#   물품 설명은 사용자가 고친 글이 그대로 서식으로 넘어감
+# 무엇 중에서 골랐는지 (고친 것은 '다시 고르기'로)
+# ==============================================================
+def render_selection_record(case: ClassificationCase, item: str) -> None:
+    for record in selection_record(case):
+        if record["name"] != item:
+            continue
+        lines: list[str] = []
+
+        for depth, code, name, chosen in record["rows"]:
+            text: str = f"{code} {markdown_text(name)}"
+            lines.append(f"{'    ' * depth}- {'✔ **' + text + '**' if chosen else text}")
+        st.markdown("무엇 중에서 골랐는지\n" + "\n".join(lines))
+
+        if record["others"]:
+            st.caption("다른 후보였던 호: " + " · ".join(f"{code} {markdown_text(name[:24])}{'…' if len(name) > 24 else ''}" for code, name in record["others"]))
+
+
+# ==============================================================
+# 관련 법령: 통칙과 부·류의 주 원문, 단계별로 확인한 규정
+# ==============================================================
+def render_laws(basis: Basis) -> None:
+    units: str = "\n".join(f"- {note['unit']}{' (이 호를 직접 적은 규정이 있음)' if note['mentions'] else ''}" for note in basis.notes)
+    st.markdown((units or "- 확인한 주 원문이 없어요.") + "\n\n:gray[출처: 관세법 별표 관세율표]")
+
+    for title, found in basis_sections(basis)[2:]:                                                                          # 규정·결정·출처·없는 자료
+        st.caption(f"**{title}**  \n" + "  \n".join(markdown_text(line.strip()) for line in found))
+
+    for title, found in note_sections(basis) if basis.notes else []:
+        with st.expander(title):
+            st.caption("  \n".join(markdown_text(line) for line in found if line.strip()))
+
+
+def render_cases(basis: Basis, code: str) -> None:
+    st.markdown(("\n".join(f"- {markdown_text(line)}" for line in basis.cases) or f"- {masked_code(code[:6])}로 결정한 변경고시 사례를 찾지 못했어요.")
+                + "\n\n:gray[출처: 관세청 수출입물품 등에 대한 품목분류 변경고시]")
+
+
+# ==============================================================
+# 고른 번호의 한국 세율 행. 이번 상담에서 조회하지 않았으면 DB 에서 한 번 읽고 재사용
+# ==============================================================
+def row_rates(result: ScreenResult, row: dict) -> list:
+    return korean_rates(result, row["code"][:6]) or korean_rate_rows(row["code"])
+
+
+# 요약 카드에 넣을 짧은 세율. 번호마다 다르면 값을 고르지 않음
+def short_rate(rates: list, kind: str) -> str:
+    values: set[str] = {rate["value"].removeprefix("종가 ") for rate in rates if rate["rate_kind"] == kind or (len(kind) > 1 and rate["rate_kind"].startswith(kind))}
+    return next(iter(values)) if len(values) == 1 else "번호별로 다름" if values else "자료 없음"
+
+
+def requirement_count(info: dict | None) -> str:
+    if not info or not info.get("checked"):
+        return "확인 필요"
+    count: int = len(requirement_groups(info.get("items") or []))
+    return f"{count}건" if count else "대상 아님" if info["checked"] >= int(info.get("total") or 0) else "확인 필요"
+
+
+def render_figures(result: ScreenResult, row: dict) -> None:
+    rates: list = row_rates(result, row)
+    figures: list[tuple[str, str]] = [("기본세율", short_rate(rates, "A")), ("WTO 협정세율", short_rate(rates, "C")),
+                                      ("한미 FTA 세율", short_rate(rates, "FUS")), ("수입 요건", requirement_count(row_requirement(result, row)))]
+
+    for column, (label, value) in zip(st.columns(len(figures)), figures):
+        column.metric(label, value, border=True)
+
+
+def render_duties(result: ScreenResult, row: dict) -> None:
+    rates: list = row_rates(result, row)
+
+    if not rates:
+        st.markdown("확인 필요 (조회한 세율이 없어요)")
+        return
+    table([{"HSK": full_code(rate["national_code"]), "세율 종류": rate.get("rate_kind_name") or rate["rate_kind"], "부호": rate["rate_kind"], "세율": rate["value"],
+            "유효 시작": date_text(rate["valid_start"]), "유효 종료": date_text(rate["valid_end"]), "자료 기준일": date_text(rate["source_as_of"])} for rate in rates])
+    notes: list[str] = [*other_rate_kinds(rates), *([WTO_HIGHER_NOTE] if wto_higher(rates) else [])]
+    st.markdown("한국 수입 기준이에요. 협정세율은 원산지 기준을 채우고 증명을 갖추어 수입신고 때 신청해야 적용돼요.\n"
+                + "\n".join(f"- {markdown_text(note)}" for note in notes) + "\n\n:gray[출처: 관세청 품목번호별 관세율표]")
+
+
+# ==============================================================
+# 상세 정보 팝업. 이미 만든 결과만 보여 주어 모델을 부르지 않고, 열고 닫아도 상담·고른 번호·고친 설명은 그대로임
+# ==============================================================
+@st.dialog("상세 정보", width="large")
+def detail_dialog(result: ScreenResult, row: dict, item: str, names: list[str], basis: Basis, standards: list[dict], asks: list[str]) -> None:
+    st.markdown(f"**{masked_code(row['code'])} {markdown_text(names[-1])}**")
+    grounds, laws, cases, duties, needs, checks, outside = st.tabs(["분류 근거", "법령·주 규정", "결정 사례", "관세율·FTA", "수입 요건", "추가 확인 사항", "외부 참고자료"])
+
+    with grounds:
+        render_grounds(result, row, item, names, basis)
+    with laws:
+        render_laws(basis)
+    with cases:
+        render_cases(basis, row["code"])
+    with duties:
+        render_duties(result, row)
+    with needs:
+        info: dict | None = row_requirement(result, row)
+        st.markdown(markdown_text(requirement_summary(info).removeprefix("수입 요건 ")) if info else "확인 필요 (조회한 요건이 없어요)")
+        render_requirements({"requirements": {row["code"][:6]: info}} if info else {})
+    with checks:
+        st.markdown("\n".join(f"- {markdown_text(text)}" for text in asks) or "더 확인할 것이 없어요.")
+
+        if standards:
+            st.markdown("**관세청 표준품명과 규격 항목 (참고)**\n" + "\n".join(("- " if not line.startswith("    ") else "    - ") + markdown_text(line.strip(" ·"))
+                                                                    for line in standard_lines(standards)[:-1]))
+            st.caption(f"신고할 때 적는 항목을 알려 주는 자료예요. 이 물품의 확인된 규격이 아니고, 번호를 정하는 근거로 쓰지 않아요.  \n출처: {STANDARD_SOURCE}")
+    with outside:
+        render_outside(row["code"])
+
+
+# ==============================================================
+# 고른 번호 카드: 번호와 품목명 → 세율·요건 요약 → 물품 설명 → 추가 확인 사항 요약 → 상세 정보·공식 서식 버튼
+#   긴 내용은 팝업으로 엶. 물품 설명은 사용자가 고친 글이 그대로 서식으로 넘어감
 # ==============================================================
 def render_selected_card(result: ScreenResult) -> None:
     for index, row in enumerate(reviewed_rows(result)):
         item, names = selected_names(result, row)
-        key: str = f"{index}_{detail_key(result)}"
+        key: str = f"{index}_{card_key(result, row)}"
 
         with st.container(border=True, key=f"selected_card_{key}"):
             st.markdown(f"**{markdown_text(item)} · 고르신 번호**")
@@ -1341,16 +1423,19 @@ def render_selected_card(result: ScreenResult) -> None:
             standards: list[dict] = standard_items(row["code"])
             basis: Basis = row_basis(result, row)
             asks: list[str] = check_lines(row, basis, standards)
-            described: str = render_goods_description(row, item, key)
-            render_said(result, row)
-            st.divider()
-            render_checks(asks)
+            render_figures(result, row)
+            described: str = render_goods_description(row, item, key, fingerprint(f"{result.get('question', '')}\n{row['item_id']}\n{row['code']}"))
+
+            if rest := known_details(result, row)[1]:
+                st.caption(f"설명에 넣지 않은 말: {markdown_text(' / '.join(rest))} (필요하면 위 글에 직접 넣어 주세요)")
             checked: bool = render_description_check(row, key)
-            render_grounds(row, names, basis, standards)
-            render_cases(basis, row["code"])
-            render_duties(result, row)
-            render_outside(row["code"])
-            render_form_drafts(form_source(result, row, basis, described, asks, standards, checked), key)
+            render_checks(asks)
+            detail, form = st.columns(2)
+
+            if detail.button("상세 정보 보기", key=f"detail_open_{key}", width="stretch", help="분류 근거, 법령, 결정 사례, 관세율, 수입 요건, 확인 사항, 외부 자료"):
+                detail_dialog(result, row, item, names, basis, standards, asks)
+            if form.button("공식 서식 작성", key=f"form_open_{key}", width="stretch", help="사전심사 신청서와 수입신고서 초안의 미리보기와 내려받기"):
+                form_dialog(form_source(result, row, basis, described, asks, standards, checked), key)
 
 
 # ==============================================================
@@ -1665,11 +1750,14 @@ TYPED_FACT_CHARS = 200                                                          
 # 이번 요청과 결과를 대화에 덧붙인다. 새 질문(choices 가 None)이면 앞 대화를 비우고 시작
 # ==============================================================
 def add_turns(request: QuestionRequest, result: ScreenResult) -> None:
+    if request.choices is None:                                                                                             # 새 질문이면 앞 상담에서 고친 물품 설명을 잇지 않음
+        st.session_state.pop("goods_kept", None)
     turns: list[dict[str, str]] = [] if request.choices is None else list(st.session_state.get("turns") or [])              # 새 질문이면 새 대화
     turns.append({"role": "user", "text": request.note or request.question}
                  | ({"answers": request.answers} if request.answers else {}))                                               # 사용자 말풍선: 질문, 고른 답(답 줄), 직접 쓴 사실
     number: int = sum(turn["role"] == "assistant" for turn in turns) + 1                                                    # 몇 번째 답변인지
-    turns.append({"role": "assistant", "text": turn_summary(result), "line": turn_line(result, number)})                    # 이전 답변으로 접힐 때 보일 글
+    turns.append({"role": "assistant", "text": turn_summary(result), "line": turn_line(result, number)}                    # 이전 답변으로 접힐 때 보일 글
+                 | ({"asked_only": True} if result.get("status") == "ANSWERED" and only_asks(result.get("choices")) else {}))         # 묻기만 한 차례는 이어서 답한 횟수에 넣지 않음
     st.session_state["turns"] = turns[-CHAT_TURNS:]
 
 
@@ -1765,7 +1853,7 @@ def render_fact_sidebar(box=None) -> None:
 # 이번 상담에서 이어서 답한 횟수 (첫 답변 뒤의 답변 수)
 # ==============================================================
 def followups_used() -> int:
-    answers: int = sum(turn["role"] == "assistant" and not turn.get("off_topic") for turn in st.session_state.get("turns") or [])  # 이번 상담의 답변 수
+    answers: int = sum(turn["role"] == "assistant" and not turn.get("off_topic") and not turn.get("asked_only") for turn in st.session_state.get("turns") or [])  # 이번 상담의 답변 수
     return max(0, answers - 1)
 
 
@@ -1783,7 +1871,7 @@ def queue_choices(choices: ChoiceAnswers, note: str, answers: list[dict[str, str
 # 새 상담: 대화·결과·맡긴 답·질문 칸을 비운다 (버튼 콜백이라 위젯 값도 바꿀 수 있다)
 # ==============================================================
 def new_consultation() -> None:
-    for key in ("turns", "result", "pending_choices", "pending_note", "pending_answers"):                   # 상담 상태와 고른 10자리를 비움
+    for key in ("goods_kept", "turns", "result", "pending_choices", "pending_note", "pending_answers"):                   # 상담 상태와 고른 10자리를 비움
         st.session_state.pop(key, None)
     st.session_state["question_text"] = ""                                                                                  # 새 물품을 바로 쓸 수 있게 질문 칸을 비움
 
@@ -1796,11 +1884,30 @@ def keep_typed() -> None:
 
 
 # ==============================================================
+# 트리를 고르는 중인지와 그 트리의 키. 고르는 중에 입력창에 쓴 말은 트리 상담이 받음 (candidate_tree_view)
+# ==============================================================
+def tree_run(result: ScreenResult) -> str:
+    return fingerprint(f"{result.get('question', '')}\n{result['classification']['turn']}")
+
+
+def tree_open() -> bool:
+    result: ScreenResult = st.session_state.get("result") or {}
+
+    if "error" in result or not result.get("classification"):
+        return False
+    return is_asking(result["classification"]) or st.session_state.get("tree_reopen") == tree_run(result)
+
+
+# ==============================================================
 # 맨 아래 입력창에 직접 쓴 문장("겉감은 폴리에스터예요")으로 같은 상담의 이어서 답하기 요청을 만든다
 # 입력창은 render_followup_input 이 답변을 만든 뒤에 그리므로 여기서는 맡겨 둔 말만 꺼낸다. 반환: 요청 또는 None
 # ==============================================================
 def followup_request() -> QuestionRequest | None:
     text: str = st.session_state.pop("typed_said", "") or ""                                                                # 제출한 말 (한 번 꺼내면 지움, 중복 실행 방지)
+
+    if text and tree_open():
+        st.session_state["tree_typed"] = text
+        return None
     return said_request(text) if text else None                                                                             # 입력창 말을 사실·질문·모름으로 나눌 이어서 답하기 요청으로
 
 
@@ -1808,17 +1915,19 @@ def followup_request() -> QuestionRequest | None:
 # 맨 아래 입력창을 지금 결과에 맞춰 그린다. 답변을 만들기 전에 그리면 앞 결과를 보고 숨기거나 보여서 한 차례 늦다
 # 결과가 없거나 실패한 화면에서는 그리지 않는다
 # ==============================================================
-def render_followup_input() -> None:
+def render_followup_input(choosing: bool = False) -> None:
     if not rule_navigation_enabled():                                                                                       # 규정 단계를 끄면 입력창을 그리지 않음
         return
     result: ScreenResult = st.session_state.get("result") or {}                                                             # 최근 결과
 
     if not result.get("question") or "error" in result:                                                                     # 이어 갈 상담이 없음
         return
+    place = st.container() if choosing else st                                                                              # 트리에서는 화면 끝에 이어 붙임 (아래에 고정하면 고를 때 화면이 튐)
     if followups_used() >= RULE_MAX_FOLLOWUPS:                                                                              # 상한에 닿으면 입력창만 막아 둠
-        st.chat_input(f"이어서 답하기는 한 상담에 {RULE_MAX_FOLLOWUPS}번까지예요. 사이드바의 새 상담을 눌러 주세요.", disabled=True)
+        place.chat_input(f"이어서 답하기는 한 상담에 {RULE_MAX_FOLLOWUPS}번까지예요. 사이드바의 새 상담을 눌러 주세요.", disabled=True)
         return
-    st.chat_input("더 알려 줄 사실이나 궁금한 점을 쓰면 이어서 답합니다 (예: 겉감은 폴리에스터예요, 저장 기능도 있나요?)",
+    place.chat_input("물품 정보나 궁금한 점을 써 주세요 (예: 겉감은 폴리에스터예요, 두 번호는 뭐가 달라요?)" if choosing
+                     else "더 알려 줄 물품 정보나 궁금한 점을 쓰면 이어서 답합니다 (예: 겉감은 폴리에스터예요, 한미 FTA 세율은 얼마예요?)",
                   key="followup_text", on_submit=keep_typed)                                                                # 제출하면 콜백이 말을 맡긴 뒤 스크립트가 다시 실행됨
 
 

@@ -45,3 +45,4 @@ model/search_model.py                          | simple_project
 model/candidate_tree_model.py                  | simple_project,simple_graph,simple
 service/trade_candidate_tree_service.py        | simple_project,simple_graph,simple
 service/question_intent_service.py              | simple_project,simple_graph,simple
+service/trade_followup_service.py               | all

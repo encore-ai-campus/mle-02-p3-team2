@@ -138,6 +138,7 @@ def problem(text: str, plain: str, negative: str) -> str:
 #   허용하는 낱말: 고른 조건과 사용자가 그렇다고 한 말. "채우지 않은"처럼 부정한 조건의 낱말은 부정하는 말과 함께만 씀
 # ==============================================================
 CLASS_WRITING = "중 가운데 속 속하 속한 종류 일종 아닌 형태 가진 갖는 이루어진 만든 해당"
+CHAINED = re.compile(r"[가-힣)]\s(?:중|가운데)(?:에서)?\s|로서의\s")                 # "~ 중 ~ 중 ~임", "~로서의 ~인"
 CLAUSE_END = re.compile(r"[,;.]|(?<=[가-힣])(?:고|며|면서)\s")
 
 
@@ -153,6 +154,8 @@ def class_problem(text: str, conditions: list[dict], plain: str) -> str:
         return "안내 문구"
     if (found := LEGAL.search(text)) and (re.search(r"\d", found[0]) or found[0] not in names):
         return "분류 판단"
+    if CHAINED.search(text) and not CHAINED.search(f"{plain}\n{names}"):
+        return "품명을 이어 붙임"
     if strange_words(text, everything):
         return "말하지도 고르지도 않은 낱말"
     for word in strange_words(text, positive):                                  # 부정한 조건에만 있는 낱말
@@ -179,21 +182,33 @@ def either(name: str) -> str:
 
 # ==============================================================
 # 모델 문장을 다듬음: 늘어놓은 품명은 "또는"으로, 빠뜨린 상위 조건은 품명 그대로 앞에 붙임
-#   상위 조건이 길거나 "그 밖의"로 시작하면 붙여도 물품이 더 분명해지지 않아 붙이지 않음
+#   특성은 물품 앞에, 종류는 "~로서"로 붙임. 상위 조건이 길거나 "그 밖의"로 시작하면 붙여도 물품이 더 분명해지지 않아 붙이지 않음
 # ==============================================================
 def with_upper(text: str, conditions: list[dict]) -> str:
     text, last = either(text), conditions[-1]["text"]
-    upper: list[str] = [row["text"] for row in conditions[:-1] if row["label"] != "류" and len(row["text"]) <= LONG_NAME
-                        and last not in row["text"] and not row["text"].startswith("그 밖의") and not told_already(row["text"].split("ㆍ")[0], text)]
-    return " 중 ".join([*upper, text])
+    missing: list[str] = [row["text"] for row in conditions[:-1] if row["label"] != "류" and len(row["text"]) <= LONG_NAME
+                          and last not in row["text"] and not row["text"].startswith("그 밖의") and not told_already(row["text"].split("ㆍ")[0], text)]
+    traits, kinds = split_names(missing)
+    text = " ".join([*traits, text])
+
+    if not kinds:
+        return text
+    return f"{text.rstrip(' .')}. {kinds[-1]}에 속함." if ROLE.search(text) else f"{as_role(kinds[-1])}, {text}"
 
 
 # ==============================================================
 # 첫 문장에 없는 물품 이름을 앞에 붙임: 텀블러 → "텀블러로서 진공 플라스크임."
 # ==============================================================
 def with_name(text: str, name: str) -> str:
+    return f"{name}임. {text}" if ROLE.search(text) else f"{as_role(name)} {text}"
+
+
+ROLE = re.compile(r"[가-힣]로서[\s,]")
+
+
+def as_role(name: str) -> str:
     last: int = (ord(name[-1]) - 0xAC00) % 28 if "가" <= name[-1] <= "힣" else 0
-    return f"{name}{'로서' if last in (0, 8) else '으로서'} {text}"
+    return f"{name}{'로서' if last in (0, 8) else '으로서'}"
 
 
 def condition_words(text: str) -> list[str]:
@@ -205,15 +220,70 @@ def told_word(word: str, text: str) -> bool:
 
 
 # ==============================================================
-# 모델의 문장을 쓸 수 없을 때: 고른 조건의 품명을 위에서 아래로 이음. 품명을 바꾸거나 더하지 않음
+# 모델의 문장을 쓸 수 없을 때: 고른 조건으로 "(종류)로서, (특성) (물품)임."을 만듦. 품명에 없는 말은 더하지 않음
 # ==============================================================
-def path_sentence(conditions: list[dict]) -> str:
+def path_sentence(conditions: list[dict], name: str = "") -> str:
     names: list[str] = [row["text"] for row in conditions if row["label"] != "류" and not re.search(r"제\s*\d+\s*(?:호|류|부)", row["text"])]
-    names = [name for name in names if len(name) <= LONG_NAME]                  # 여러 물품을 늘어놓은 긴 품명은 어느 물품인지 알려 주지 못해 뺌
+    names = [text for text in names if len(re.sub(r"\s*[(\[][^()\[\]]*[)\]]", "", text)) <= LONG_NAME]                  # 여러 물품을 늘어놓은 긴 품명은 어느 물품인지 알려 주지 못해 뺌
+    traits, kinds = split_names(names)
 
-    if not names:
+    if not names or not (kinds or name.strip()):
         return ""
-    return formal(" 중 ".join([*names[:-1], re.sub(r"\s*것$", " 것", names[-1])]))
+    traits_last: bool = bool(traits) and bool(re.search(r"\s것$", LIMIT.sub("", names[-1])))         # 맨 아래 조건이 특성이면 사용자가 말한 물품을 꾸밈
+    head: str = name.strip() if name.strip() and (traits_last or not kinds) else kinds.pop()
+    pieces: list[str] = PIECE.split(head)
+    fitting: list[str] = [name.strip()] if name.strip() in pieces else [piece for piece in pieces if name.strip() and piece.endswith(name.strip())]
+    head = fitting[0] if len(fitting) == 1 else head                            # 늘어놓은 품명 가운데 사용자가 말한 물품
+    upper: str = f"{as_role(kinds[0])}, " if kinds else ""
+    return upper + " ".join([*(f"{kind}인" for kind in kinds[1:]), *traits, head]) + "임."
+
+
+# ==============================================================
+# 품명을 물품의 특성과 종류로 나눔: "속을 채우지 않은 것" → 특성 "속을 채우지 않은", "주방용 목제가구" → 종류
+#   한정하는 괄호는 특성으로 떼고, 더 자세한 품명이 이미 알려 주는 종류는 빼서 같은 말을 되풀이하지 않음
+# ==============================================================
+PIECE = re.compile(r"\s또는\s|ㆍ|,\s*")
+LIMIT = re.compile(r"\s*[(\[]([^()\[\]]+?)(?:으로|로)\s*한정[^()\[\]]*[)\]]$")
+
+
+def split_names(names: list[str]) -> tuple[list[str], list[str]]:
+    traits: list[str] = []
+    kinds: list[str] = []
+
+    for name in names:
+        if limit := LIMIT.search(name):
+            name = name[:limit.start()].strip()
+            traits.append(re.sub(r"\s*것$", "", limit[1]) if limit[1].endswith("것") else f"{limit[1]}의")
+        name = re.sub(r"(^|ㆍ|[한된은는]\s)그\s*밖의\s+(?!것)", r"\g<1>", name)
+        name = re.sub(r"\s*(?:와|과|또는|및)\s*그\s*(?:부분품|부속품)[^,]*$", "", name)
+
+        name = re.sub(r"\s*[(\[][^()\[\]]*[)\]]$", "", name)                       # "(향기가 있는지에 상관없다)" 같은 풀이는 물품을 설명하지 않음
+
+        if EMPTY_NAME.fullmatch(name):
+            continue
+        if re.search(r"\s것$", name):
+            traits.append(re.sub(r"\s*것$", "", name))
+        else:
+            kinds.append(name)
+    kinds = [kind for index, kind in enumerate(kinds) if not any(told_already(kind, later) or later in PIECE.split(kind) for later in kinds[index + 1:])]
+    kinds = [kind for index, kind in enumerate(kinds) if index in (0, len(kinds) - 1) or not all(piece in kinds[0] for piece in PIECE.split(kind))]
+    traits = sorted(dict.fromkeys(traits), key=lambda trait: trait.endswith("의"))                          # "막대 모양의"는 물품 이름 바로 앞에
+    return [trait for trait in traits if not any(trait in kind for kind in kinds)], kinds
+
+
+# ==============================================================
+# "~다" 앞 글자를 "~ㅁ/음"으로. 소다·캐나다처럼 "다"로 끝나는 이름일 수 있으면 빈 글
+# ==============================================================
+def plain_end(last: str) -> str:
+    code, final = ord(last), (ord(last) - 0xAC00) % 28
+
+    if not final:
+        return chr(code + 16) if last in "이하되니크지리르" else ""
+    if final in (4, 8):                                              # ㄴ다 → ㅁ, ㄹ다 → ㄻ
+        return chr(code + (12 if final == 4 else 2))
+    if last in "볍겁껍럽렵롭":                                       # 가볍다 → 가벼움
+        return chr(code - 17) + "움"
+    return last + "음"
 
 
 # ==============================================================
@@ -231,6 +301,9 @@ def formal(text: str) -> str:
         return text[:found.start()] + (chr(ord(found[1]) + 2) if (ord(found[1]) - 0xAC00) % 28 == 8 else found[1] + "음") + "."
     if (found := re.search(r"([가-힣])니다$", text)) and (ord(found[1]) - 0xAC00) % 28 == 17:  # 담깁니다 → 담김
         return text[:found.start()] + chr(ord(found[1]) - 1) + "."
+    if found := re.search(r"([가-힣])다$", text):                                          # 둥글다 → 둥긂, 움직인다 → 움직임, 가볍다 → 가벼움
+        if made := plain_end(re.sub(r"는다$", "다", text)[-2]):
+            return re.sub(r"는?다$", "", text)[:-1] + made + "."
     if (found := re.search(r"([가-힣])요$", text)) and not (ord(found[1]) - 0xAC00) % 28:  # 움직여요 → 움직임, 들어가요 → 들어감
         first, vowel = divmod((ord(found[1]) - 0xAC00) // 28, 21)
         vowel = {6: 20, 14: 13, 9: 8}.get(vowel, 18 if vowel == 4 and first in (1, 4, 10, 15) else vowel)     # ㅕ→ㅣ, ㅝ→ㅜ, ㅘ→ㅗ, 커→크
@@ -268,10 +341,10 @@ def describe(sentences: list[tuple[str, str]], details: dict[str, list[str]], na
     if conditions:
         summary = " ".join(summary.split()).rstrip(" .") + "." if summary.strip() else ""
         fits: bool = bool(summary) and not class_problem(summary, conditions, plain)
-        first: str = with_upper(summary, conditions) if fits else path_sentence(conditions)
+        first: str = with_upper(summary, conditions) if fits else path_sentence(conditions, name)
         bare = lambda text: "".join(SUBJECT.sub("", text).split()).removesuffix(".").removesuffix("임")
         kept = [(field, text) for field, text in kept if not first or bare(text) != "".join(name.split())
-                and not (field == "form" and told_already(SUBJECT.sub("", text), first))]                      # 첫 문장이나 물품 이름만 되풀이한 것
+                and not (field == "form" and told_already(SUBJECT.sub("", text), first)) and not repeats(text, first)]                      # 첫 문장이나 물품 이름만 되풀이한 것
 
         if first and name.strip() and not told_already(name, first) and name.strip() not in first and not any(name.strip() in text for _, text in kept):
             first = with_name(first, name.strip())
@@ -297,6 +370,13 @@ def left_out(rows: list[dict], source: str) -> list[str]:
     text: str = description_text(rows)
     said: list[str] = [line for part in said_clauses(source) for line in part.split("\n")]
     return [line for line in dict.fromkeys(said) if len(line) > 2 and not PURPOSE.search(line) and not told_already(line, text)]
+
+
+# 첫 문장이 이미 말한 것뿐인 문장인지: "재질은 폴리에스터 100%임."
+def repeats(text: str, first: str) -> bool:
+    marks: list[str] = re.findall(r"[가-힣]{2,}|[A-Za-z0-9.%]+", re.sub(r"^\S+[은는]\s+", "", text.rstrip(" .")))
+    marks = [mark[:2] if "가" <= mark[0] <= "힣" else mark for mark in marks if not known_word(mark, "")]
+    return bool(marks) and all(mark in first for mark in marks)
 
 
 def description_text(rows: list[dict]) -> str:
