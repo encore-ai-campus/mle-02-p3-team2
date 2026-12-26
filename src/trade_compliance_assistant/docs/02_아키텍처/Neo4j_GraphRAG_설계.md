@@ -272,7 +272,7 @@ flowchart TD
 | 질의 실행 | Controller → Workflow → `TradeRepository`(Neo4j) | 없음. 시험이 Oracle 세션 생성을 감시하고 즉시 실패하게 한 상태에서 0건을 확인 | [repository](../../simple_project_graph/repository/trade_repository.py) |
 | 그래프 구축 | Oracle(읽기 전용) → `build_tca_graph.py` → Neo4j `MERGE` 적재 | 읽기 전용 | [build_tca_graph.py](../../tools/data_pipeline/build_tca_graph.py) |
 | 정합성 대조 | Oracle 원본과 Neo4j 적재 결과를 집합 단위로 비교(X1~X12) | 읽기 전용 | [verify_tca_graph.py](../../tools/data_pipeline/verify_tca_graph.py), [snapshot_tca_graph.py](../../tools/data_pipeline/snapshot_tca_graph.py) |
-| 질의 대조 시험 | 같은 입력에서 Neo4j Repository와 Oracle Repository의 결과 비교 | 읽기 전용(시험에서만) | [시험](../../../../../tests/trade_oracle/test_trade_tca_project_graph_retrieval.py) |
+| 질의 대조 시험 | 같은 입력에서 Neo4j Repository와 Oracle Repository의 결과 비교 | 읽기 전용(시험에서만) | [시험](../../../../tests/trade_oracle/test_trade_tca_project_graph_retrieval.py) |
 
 - 대조 결과(실제 시험 통과)는 [평가 3절](../05_평가/평가_검증결과.md#3-oracle과-neo4j-일치-대조-실측)에 있어요.
 - 구축 도구는 `build_tca_graph.py`가 기본 dry-run이고 `--execute`와 DB 이름 확인 값이 있어야 써요. TCA 외 노드·관계는 읽기만 해요.

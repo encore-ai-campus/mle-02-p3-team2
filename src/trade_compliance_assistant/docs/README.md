@@ -561,7 +561,7 @@ Oracle 설계 문서의 내용은 2026-12-11 에 Oracle 에 적용했습니다 (
 ## 미해결 과제 (2026-12-15)
 
 - **신규 환경 시드 91·99·100번 (대체 SQL 작성, 미실행):** 현행 절차는 [구축 절차](04_실행가이드/Oracle_신규환경_구축절차.md) 에 정리했고 99번의 대체인 117번과 60번의 대체인 123번을 만들었어요. 데이터 적재 프로그램이 현행 스키마와 맞지 않는 문제는 남아 있어요.
-- (원래 기록) `database/oracle/trade_compliance_assistant/` 의 91·99·100번 SQL 은 이전 테이블 이름(`TCA_CUSTOMS_TERRITORY_COUNTRY` 등)을 참조해 현행 스키마에서 실행되지 않아요(ORA-00942). 같은 폴더 README 는 신규 환경에서 99번을 쓰라고 안내하지만 지금은 맞지 않아요. 현행 이름의 시드와 안내 정정이 필요해요. [과제 Q5](../../../../research/trade_compliance_assistant/VALID_TIME_DATA_QUALITY_TASKS.md)
+- (원래 기록) `database/oracle/trade_compliance_assistant/` 의 91·99·100번 SQL 은 이전 테이블 이름(`TCA_CUSTOMS_TERRITORY_COUNTRY` 등)을 참조해 현행 스키마에서 실행되지 않아요(ORA-00942). 같은 폴더 README 는 신규 환경에서 99번을 쓰라고 안내하지만 지금은 맞지 않아요. 현행 이름의 시드와 안내 정정이 필요해요. 과제 Q5 (별도 보관 자료, 이 저장소에 없음)
 - 그 밖의 유효기간 데이터 품질 과제 Q1~Q4 도 같은 문서에 있어요.
 
 - [Oracle_채번표준화_조사_실행.md](06_작업이력/DB표준화/Oracle_채번표준화_조사_실행.md): PK·공통 채번 함수 표준화 조사, 실행 결과, DB 구조 동결 (2026-12-15)
