@@ -22,11 +22,13 @@ mlflow_trace.py                                | all
 safe_mlflow.py                                 | all
 service/trade_classification_lock_service.py   | all
 service/ragas_score_service.py                 | all
+service/goods_description_service.py          | all
 service/trade_form_draft_service.py           | all
 service/trade_form_pdf_service.py             | all
 service/trade_form_hwpx_service.py            | all
 service/trade_form_basis_service.py           | all
 service/trade_form_reference_service.py       | all
+view/goods_description_view.py                | all
 view/form_draft_view.py                        | all
 
 # simple_project 와 simple_project_graph 만 같은 파일 (기본판 simple·simple_graph 는 일부러 다르거나 파일이 없음)

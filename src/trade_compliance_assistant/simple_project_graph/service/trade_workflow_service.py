@@ -49,7 +49,7 @@ from .trade_classification_stage_service import ClassificationStageService, SixS
 from .trade_verification_service import TradeVerificationService                                                          # 생성 답변의 근거와 정책 검증
 from .trade_evidence_grade_service import ADVANCE_RULING, GRADE_LABELS, GRADE_NOTES, answer_badge, branch_points, final_grades, grade_candidates  # 근거 등급·갈림 지점·사전심사 안내
 from .trade_candidate_tree_service import (TreeRuleNavigator, apply_picks, apply_selection, ask_review, build_nodes, candidate_rows, checked_review, closer_checker,
-                                           checked_tree, is_asking, keep_goods, review_content, review_rows, screen_text, similar_cases, with_details)
+                                           checked_tree, is_asking, keep_goods, review_content, review_rows, screen_text, similar_cases, description_reference, with_details)
 from .trade_rule_navigation_service import WHOLE_KINDS, fact_source
 from .trade_rule_navigation_service import RuleNavigator, question_with_facts, tidy_choices, with_said                    # 규정 단계(류 → 주 → 호)와 사용자 답 붙이기
 from ..detail_log import write                                                                                           # 후보 트리를 다시 찾은 사유 기록
@@ -860,13 +860,14 @@ class TradeWorkflowService:
         tree: dict = before["tree"]
         source: str = fact_source(state["question"])
         content: str = review_content(before, tree, tree["selected"], source)
+        reference: str = description_reference(before, tree["selected"], state.get("evidence"))  # 물품 설명을 쓸 때 참고할 공식 자료
 
-        if blocked := self.guard.check_documents(content):
+        if blocked := self.guard.check_documents(f"{content}\n\n{reference}"):
             return {"status": blocked["status"], "blocked_reason": blocked["blocked_reason"], "answer": blocked["answer"]}
         review: list[dict] = checked_review(ask_review(self.search.client, content), tree, tree["selected"], source,
                                             closer_checker(self.search.client, tree, source))
         choices: ChoiceAnswers = state.get("choices") or {}
-        review = with_details(self.search.client, before, source, review)          # 신고서에 옮길 물품 설명
+        review = with_details(self.search.client, before, source, review, reference)          # 신고서에 옮길 물품 설명
         case: dict = apply_selection(before, tree, review) | {
             "turn": before["turn"] + 1, "facts": list(choices.get("facts") or []),
             "history": [*before["history"], *({"turn": before["turn"], **row} for row in choices.get("turn_answers") or [])]}

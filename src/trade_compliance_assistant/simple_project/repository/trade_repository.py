@@ -26,7 +26,7 @@ from ..model.tariff_model import RateSqlRow, TariffRateRow                      
 from ..performance import add_sql                                                                                                          # 요청별 Oracle 호출 횟수·시간 누적
 from ..config import (SHOWN_FTA_PREFIXES, CASE_TEXT_LIMIT, DB_SCHEMA, DENIED_DB_USERS, MAX_RATE_ROWS, MAX_TARIFF_LINES, RRF_C,
                      sql_log_path)                                                                                                         # 스키마·허용되지 않는 계정·근거 발췌 및 관세 행 수 제한
-from ..service.data_usage_service import (CLSF_DECISION, EMBEDDING_PATH, HS_CODE, RAG_PATH, RULE_DOC, SQL_PATH,
+from ..service.data_usage_service import (CLSF_DECISION, EMBEDDING_PATH, HS_CODE, RAG_PATH, RULE_DOC, SQL_PATH, STANDARD_ITEM,
                                  DataUsagePolicy)                                                                                          # 데이터 사용 정책 판정
 
 logger = logging.getLogger(__name__)
@@ -477,6 +477,14 @@ class TradeRepository:
             found.setdefault(row["hs6"], {"checked": 0, "items": []})["items"].append(
                 {key: row[key] for key in ("hs_cd", "law_cd", "law_nm", "agency_cd", "agency_nm", "doc_nm", "start_date")})
         return found
+
+    # ==============================================================
+    # 관세청 표준품명과 규격 줄 (HSK 10자리 정확 조회, 정책이 허용한 원천, 기준일에 유효한 줄)
+    # 네 패키지가 같은 열 이름과 순서로 돌려준다. 규격이 없는 품명은 규격 열이 비어 있는 한 줄. 분류 판단에는 쓰지 않는다
+    # ==============================================================
+    def standard_item_lines(self, policy: DataUsagePolicy, hs_code: str, as_of: str | None = None) -> list[dict]:
+        return self.select("select_standard_items", {"ARTIFACT_IDS_JSON": id_list(policy.allowed(STANDARD_ITEM, SQL_PATH)), "HS_CODE": hs_code,
+                                                     "AS_OF_DATE": as_of or today_text()})
 
     # ==============================================================
     # HS 6자리 아래 한국 10자리 세번과 품명 (HS_CODE 정책이 허용한 원천, 기준일 판본 하나)

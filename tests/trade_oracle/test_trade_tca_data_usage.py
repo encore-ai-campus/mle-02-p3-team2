@@ -166,7 +166,7 @@ def test_loaded_policy_supports_only_korea_and_keeps_foreign_hs_codes(repository
     assert repository.supported_territories(policy) == {"KOR"}                                                               # 현행 정책이 관세율 지원 국가를 한국으로 제한하는지 확인
     assert len(policy.allowed(TARIFF_RATE, SQL_PATH)) == 1                                                                   # SQL 조회 허용 관세 원천이 예상 한 건인지 확인
     assert len(policy.allowed(HS_CODE, SQL_PATH)) == 4                                                                       # 국내 2 + 미국·대만 2: 관세율 정책과 별도 보존, 4개국 밖 영역 자료는 정비로 삭제됨
-    for kind in ("FIXED_CHUNK", "STANDARD_ITEM", "STRATEGIC", "TRADE_MEASURE"):                                              # 현행 SQL 조회에서 제외해야 하는 자료 종류 순회
+    for kind in ("FIXED_CHUNK", "STRATEGIC", "TRADE_MEASURE"):                                                               # 현행 SQL 조회에서 제외해야 하는 자료 종류 순회
         assert policy.allowed(kind, SQL_PATH) == []                                                                          # 각 종류가 업무 검색 허용 목록에 들어오지 않는지 확인
 
 

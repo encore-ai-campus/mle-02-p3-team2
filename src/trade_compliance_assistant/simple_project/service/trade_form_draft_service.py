@@ -28,6 +28,7 @@ class GoodsSource:
     code: str                                                                  # 고른 번호 (숫자 4·6·10자리)
     verdict: str                                                               # 검토 결과: 맞음·확인 필요·불일치
     details: dict[str, list[str]] = field(default_factory=dict)                # form·material·process·use·spec
+    description: dict[str, list[str]] | None = None  # 화면에서 확정한 물품 설명 문장 (항목별). 있으면 details 대신 씀
     others: list[str] = field(default_factory=list)                            # 항목에 넣지 못한 사용자 말
     opinion: str = ""                                                          # 분류의견 칸에 넣을 짧은 글
     appendix: list[tuple[str, list[str]]] = field(default_factory=list)        # 별지로 붙일 상세 설명 (제목, 줄)
@@ -90,10 +91,17 @@ def usable_code(source: GoodsSource) -> str:
 
 
 # ==============================================================
+# 물품에 관한 칸에 넣을 글. 화면의 물품 설명이 있으면 그것만 씀 (지운 문장을 되살리지 않고, 모델로 다시 쓰지 않음)
+# ==============================================================
+def goods_facts(source: GoodsSource) -> dict[str, list[str]]:
+    return source.details if source.description is None else source.description
+
+
+# ==============================================================
 # 사전심사 신청서(갑지)와 물품설명서(을지). 글자 수 제한은 확인되지 않아 칸은 요약, 상세는 별지
 # ==============================================================
 def ruling_draft(source: GoodsSource) -> FormDraft:
-    found = source.details.get
+    found = goods_facts(source).get
     spec: list[str] = found("spec") or []
     material: list[str] = found("material") or []
     entries: list[Entry] = [
@@ -105,24 +113,27 @@ def ruling_draft(source: GoodsSource) -> FormDraft:
         entry("price", "㉗ 거래가격", []),
         entry("code", "㉙ 검토 품목번호", [usable_code(source)], FILLED),
         entry("customs", "㉚ 통관예정 세관", []),
-        entry("d1", "1. 품명(모델, 규격 등 포함)", [f"품명: {source.item}", *(f"규격: {line}" for line in spec), "거래품명·상표·모델: 확인 필요"]),
+        entry("d1", "1. 품명(모델, 규격 등 포함)", [f"품명: {source.item}", *(spec if source.description is not None else [f"규격: {line}" for line in spec]), "거래품명·상표·모델: 확인 필요"]),
         entry("d2", "2. 구조 및 형태", list(found("form") or [])),
         entry("d3", "3. 기능 및 용도", list(found("use") or [])),
-        entry("d4", "4. 성분(함량) 및 제조공정", [*(f"성분·재질: {line}" for line in material), *(f"제조공정: {line}" for line in found("process") or [])]),
+        entry("d4", "4. 성분(함량) 및 제조공정", [*(material if source.description is not None else [f"성분·재질: {line}" for line in material]),
+                                                *(found("process") or [] if source.description is not None else [f"제조공정: {line}" for line in found("process") or []])]),
         entry("d5", "5. 제출서류 목록", []),
         entry("d6", "6. 신청인의 분류의견", [source.opinion]),
     ]
     blanks: list[str] = ["① 신청인구분", "③~⑬ 신청인 정보(회사명·대표자·사업자등록번호·연락처 등)", "⑭~㉒ 수출입업체·해외거래처 정보",
                          "㉛~㊲ 신청사유·신속심사·신고이력·견본·비공개 여부", "신청일과 서명"]
+    described: list[tuple[str, list[str]]] = [("물품 설명", [" ".join(line for lines in source.description.values() for line in lines)])] \
+        if source.description else []  # 칸이 좁아 나뉜 설명을 별지 첫머리에 한 번에 보임
     notes: list[str] = [*(f"그 밖에 알려 준 내용: {line}" for line in source.others), *(f"확인할 것: {line}" for line in source.questions)]
-    return FormDraft(RULING, TITLES[RULING], entries, blanks, notes, list(source.appendix))
+    return FormDraft(RULING, TITLES[RULING], entries, blanks, notes, [*described, *source.appendix])
 
 
 # ==============================================================
 # 수입신고서 품명·규격 란. 신고에 필요한 물품 사실만 짧게 옮기고 상담 문구와 분류 근거는 넣지 않음
 # ==============================================================
 def declaration_draft(source: GoodsSource) -> FormDraft:
-    found = source.details.get
+    found = goods_facts(source).get
     english: str = source.english.rstrip(" :;.")
     short: bool = bool(english) and len(english) <= LIMITS["name_en"] and len(english.split()) <= 4 and source.verdict == "맞음"
     spec: list[str] = list(dict.fromkeys([*(found("form") or []), *(found("spec") or []), *(found("use") or [])]))

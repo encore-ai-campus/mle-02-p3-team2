@@ -26,7 +26,7 @@ from ..model.search_model import ChunkRow, HsHeadingRow                         
 from ..model.tariff_model import RateSqlRow, TariffRateRow                                                                                # 관세율 행 자료형
 from ..performance import add_cypher                                                                                                      # 요청별 Cypher 호출 횟수·시간 누적
 from ..config import (SHOWN_FTA_PREFIXES, CASE_TEXT_LIMIT, MAX_RATE_ROWS, MAX_TARIFF_LINES, NEO4J_KEYS, NEO4J_TIMEOUT, cypher_log_path)                       # 표시 상한과 Neo4j 접속 설정 이름·대기 제한
-from ..service.data_usage_service import (CLSF_DECISION, EMBEDDING_PATH, HS_CODE, RAG_PATH, RULE_DOC, SQL_PATH,
+from ..service.data_usage_service import (CLSF_DECISION, EMBEDDING_PATH, GRAPH_PATH, HS_CODE, RAG_PATH, RULE_DOC, SQL_PATH, STANDARD_ITEM,
                                           DataUsagePolicy)                                                                                # 데이터 종류·이용 경로 이름과 정책 판정
 
 logger = logging.getLogger(__name__)                                                                                                      # 근거에서 제외한 결정을 남기는 로거
@@ -254,6 +254,23 @@ class TradeRepository:
     def customs_confirm(self, hs6_codes: list[str], imex: str = "2") -> dict[str, dict]:
         rows = self.select("select_customs_confirm", {"hs6_codes": list(dict.fromkeys(hs6_codes)), "imex": imex, "as_of_date": today_text()})
         return {row["hs6"]: {"checked": row["checked"], "total": row["total"], "items": row["items"]} for row in rows}
+
+    # ==============================================================
+    # 관세청 표준품명과 규격 줄 (HSK 10자리 정확 조회, 정책이 허용한 원천, 기준일에 유효한 줄)
+    # 네 패키지가 같은 열 이름과 순서로 돌려준다. 규격이 없는 품명은 규격 열이 비어 있는 한 줄. 분류 판단에는 쓰지 않는다
+    # ==============================================================
+    def standard_item_lines(self, policy: DataUsagePolicy, hs_code: str, as_of: str | None = None) -> list[dict]:
+        found: list[dict] = []
+
+        for item in self.select("select_standard_items", {"artifact_ids": policy.allowed(STANDARD_ITEM, SQL_PATH, GRAPH_PATH), "hs_code": hs_code}):
+            for line in json.loads(item["specs_json"]):  # 원천 파일의 줄 순서 그대로
+                spec: dict = dict(zip(item["spec_columns"], line))
+
+                if spec["valid_start_date"] <= (as_of or today_text()) <= spec["valid_end_date"]:
+                    found.append({name: item[name] for name in ("item_no", "item_name", "name_ko", "name_en")}
+                                 | {"spec_no": spec["source_spec_no"], "spec_order": spec["source_spec_order"], "spec_name": spec["spec_nm_ko"],
+                                    "spec_value": spec["spec_value"], "detail": spec["detail_text"], "usage_note": spec["usage_raw"]})
+        return found
 
     # ==============================================================
     # HS 6자리 아래 한국 10자리 세번과 품명 (HS_CODE 정책이 허용한 원천, 기준일 판본 하나)
