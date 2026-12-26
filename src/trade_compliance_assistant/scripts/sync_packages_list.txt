@@ -31,6 +31,7 @@ service/trade_form_reference_service.py       | all
 service/trade_rate_guide_service.py           | all
 view/goods_description_view.py                | all
 view/form_draft_view.py                        | all
+view/evaluation_view.py                        | all
 
 # simple_project 와 simple_project_graph 만 같은 파일 (기본판 simple·simple_graph 는 일부러 다르거나 파일이 없음)
 service/advanced_search_service.py             | simple_project
