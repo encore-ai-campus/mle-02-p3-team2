@@ -6,7 +6,7 @@
 
 | 항목 | 값 |
 |---|---|
-| 저장소 · 브랜치 | `encore-ai-campus/mle-02-p3-team2` · `main` |
+| 저장소 · 브랜치 | `darkping1980/mle-02-p3-team2`(fork) · `main` |
 | Main file path | `src/trade_compliance_assistant/simple_project_graph/view/streamlit_app.py` |
 | Python | 3.12 |
 | 의존성 파일 | `src/trade_compliance_assistant/simple_project_graph/view/requirements.txt` |
@@ -59,6 +59,7 @@ aiosql, tiktoken 직접 선언, ragas, deepeval, mlflow, pytest. 일부는 위 �
 
 ## 등록 상태 (2026-12-26)
 
-앱 등록은 아직 안 됐어요. Streamlit 배포 API 가 403 을 돌려줘요: `Deploy keys are disabled for this repository or organization`.
-조직 `encore-ai-campus` 설정에서 배포 키가 꺼져 있고(`deploy_keys_enabled_for_repositories: false`), 조직 소유자만 켤 수 있어요.
-켜진 뒤 위 설정(App URL `mle-02-p3-team2-trade`)으로 다시 Deploy 하면 돼요.
+- 주소: https://mle-02-p3-team2-trade.streamlit.app/
+- 등록 저장소: `darkping1980/mle-02-p3-team2`(팀 저장소의 fork) · `main`. 팀 조직은 배포 키가 꺼져 있어 직접 등록하지 못해요.
+- 팀 `main` 이 바뀌면 `gh repo sync darkping1980/mle-02-p3-team2` 를 실행해야 앱에 반영돼요.
+- Cloud 로그: 전용 `requirements.txt` 로 127개 설치, 첫 화면 표시 확인. Secrets 를 넣기 전이라 질문 처리와 Neo4j 접속은 미확인이에요.

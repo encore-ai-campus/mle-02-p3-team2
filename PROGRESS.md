@@ -79,7 +79,7 @@
 
 ### 12/26
 
-- Streamlit Cloud 배포 설정 추가: `simple_project_graph` 전용 `requirements.txt`(16개), 진입점의 import 경로와 로컬 LLM·RAGAS 숨김 (팀 PR #109, #110). **앱 등록은 미완료**: 조직의 배포 키 비활성화로 Streamlit 이 403 을 돌려줘요. 배포 가이드: `src/trade_compliance_assistant/docs/04_실행가이드/Streamlit_Cloud_배포.md`
+- Streamlit Cloud 배포 설정 추가: `simple_project_graph` 전용 `requirements.txt`(16개), 진입점의 import 경로와 로컬 LLM·RAGAS 숨김 (팀 PR #109, #110). 앱 등록 완료: https://mle-02-p3-team2-trade.streamlit.app/ (fork `darkping1980/mle-02-p3-team2`, 질문 처리는 Secrets 입력 뒤 확인). 배포 가이드: `src/trade_compliance_assistant/docs/04_실행가이드/Streamlit_Cloud_배포.md`
 - FTA 지원 범위를 한미 FTA로 통일: 다른 나라 FTA를 물으면 지원하지 않는다고 안내(네 패키지), 문서의 범위 문구 통일. 관세율 DB와 기본·WTO 세율은 그대로
 - 추가 검증(M5 완료와 따로): 트리 상담 골든셋 v4 90문항을 `simple_project_graph` 로 측정(19회차, 실행 오류 0). 정답 호가 후보에 있는 비율은 첫 질문 61/90, 사실을 알려 준 뒤 67/90. 정보 부족 10문항은 모두 번호를 확정하지 않고 되물음. 정답은 사람 검토 전 ([회차별 결과](src/trade_compliance_assistant/docs/05_평가/트리상담_회차별_결과.md))
 - 찾은 약점: 여러 물품을 한 번에 묻는 질문(첫 질문 3/10)과 세트+복합 물품(2/10). 아직 고치지 않음
