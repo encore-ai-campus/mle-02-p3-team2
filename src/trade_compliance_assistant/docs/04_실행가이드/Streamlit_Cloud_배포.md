@@ -62,4 +62,7 @@ aiosql, tiktoken 직접 선언, ragas, deepeval, mlflow, pytest. 일부는 위 �
 - 주소: https://mle-02-p3-team2-trade.streamlit.app/
 - 등록 저장소: `darkping1980/mle-02-p3-team2`(팀 저장소의 fork) · `main`. 팀 조직은 배포 키가 꺼져 있어 직접 등록하지 못해요.
 - 팀 `main` 이 바뀌면 `gh repo sync darkping1980/mle-02-p3-team2` 를 실행해야 앱에 반영돼요.
-- Cloud 로그: 전용 `requirements.txt` 로 127개 설치, 첫 화면 표시 확인. Secrets 를 넣기 전이라 질문 처리와 Neo4j 접속은 미확인이에요.
+- Cloud 로그: 전용 `requirements.txt` 로 127개 설치.
+- 배포 앱 확인(답변 LLM 은 로컬, 임베딩은 OpenAI): 질문 처리(32초), Neo4j 조회, 후보 트리, 번호 선택 결과(관세율·한미 FTA·수입 요건), 물품 설명, 이어 묻기, 평가 결과 화면, 서식 초안(원본 PDF 가 없으면 안내 문구).
+- 미확인: 답변 LLM 을 OpenAI 로 둔 흐름, 분류 근거·관세율 상세 팝업.
+- Deploy Key: Streamlit 이 fork 에 자동 등록한 읽기 전용 키 1개. 앱이 코드를 가져오는 데 써요.
