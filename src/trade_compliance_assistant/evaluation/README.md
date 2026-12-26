@@ -46,7 +46,7 @@ uv run python -m trade_compliance_assistant.evaluation.runners.regression_check
 
 ## 채점 모델 선택
 
-RAGAS 채점 LLM 만 고를 수 있어요. 서비스 답변과 임베딩은 항상 OpenAI API 예요.
+이 절은 RAGAS 채점 LLM 이에요. 서비스 답변은 기본이 OpenAI API 이고 화면 사이드바에서만 로컬 LLM 으로 바꿀 수 있어요. 임베딩은 항상 OpenAI API 예요.
 
 | 채점하는 곳 | 고르는 방법 | 기본값 |
 |---|---|---|

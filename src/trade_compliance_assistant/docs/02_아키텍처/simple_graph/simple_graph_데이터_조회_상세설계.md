@@ -1,5 +1,7 @@
 # simple_graph 데이터 조회 상세설계 (Neo4j 기본형 GraphRAG)
 
+> **최종 갱신 2026-12-26 (`707b3de6`).** 파라미터 원문 블록을 현재 소스와 대조했어요. 실행 결과·건수·시간은 문서를 처음 쓸 때(2026-12-19~24)의 기록이에요. 뒤에 더해진 조회와 호출 지점은 [3.90](#390-2026-12-26-기준-추가변경-조회)에 있어요.
+
 `simple_graph` 패키지가 질문 하나를 처리할 때 **어떤 Cypher를, 어떤 순서로, 어떤 조건과 값으로 실행하는지**를 실제 소스 기준으로 설명해요. 이 문서만 읽어도 `simple_graph`의 데이터 조회 과정 전체를 이해할 수 있게 썼어요. 네 패키지의 간략한 비교는 [데이터 조회 상세설계 종합 안내](../데이터_조회_상세설계.md)에 있어요.
 
 문서 목차: [한눈에 보기 (데이터 조회 설계)](simple_graph_데이터_조회_설계.md) · [종합 안내](../데이터_조회_상세설계.md) · [simple_graph LangGraph 요약 흐름도](simple_graph_LangGraph_요약흐름도.md) · [LangGraph 상세 흐름도](simple_graph_LangGraph_상세흐름도.md) · [실제 값 실행 쿼리 파일](실행쿼리/) · [README](../../README.md) · [Neo4j GraphRAG 설계](../Neo4j_GraphRAG_설계.md) · [Multi-Agent 설계](../Multi-Agent_설계.md) · [평가 검증결과](../../05_평가/평가_검증결과.md)
@@ -560,50 +562,25 @@ flowchart LR
 
 <!-- query-source: cypher simple_graph reclassification -->
 ```cypher
-// ============================================================================
-// 조회명   : reclassification (재변경 후보 탐색)
-// 목적     : 같은 종전공문을 인용한 다른 결정(후보)과 원천에 기록된 후속·선행 결정(확정)을 찾는다
-// 시작점   : TCA_DECISION (notice_entry_no IN $entries)
-// 탐색 관계 : TCA_CITES_PRIOR 2-hop(후보), TCA_REPLACED_BY 1-hop(확정, 방향 무관)
-// 입력     : $entries, $decision_sources, $limit
-// 반환     : 시작 연번·공표일, 연결 경로 이름, 공통 종전공문, 도착 결정 ID·연번·공표일, 원천 파일 목록
-// 구분     : 현재 구현 [소스] simple_graph/repository/trade_repository.cypher (name: reclassification)
-// ============================================================================
-MATCH (a:TCA_DECISION)                                                          // 시작 결정 (관세청 품목분류 고시)
-      -[:TCA_EVIDENCED_BY]->                                                    // 결정 → 결정 원문 위치 (원천 파일 확인용, hop 아님)
-      (la:TCA_LOC)                                                              // 시작 결정의 원문 위치 (문서 위치)
-WHERE a.notice_entry_no IN $entries                                             // 시작 연번
-  AND la.source_artifact_id IN $decision_sources                                // 허용된 결정 원천 파일만
-CALL (a) {                                                                      // 시작 결정마다 관련 결정을 찾는 서브쿼리
-    MATCH (a)                                                                   // 시작 결정
-          -[:TCA_CITES_PRIOR]->                                                 // [1-hop] 결정 → 종전공문 (인용)
-          (p:TCA_PRIOR_REF)                                                     // 종전공문 번호
-          <-[:TCA_CITES_PRIOR]-                                                 // [2-hop] 종전공문 ← 다른 결정 (같은 종전공문 인용)
-          (b:TCA_DECISION)                                                      // 같은 종전공문을 인용한 결정 (재변경 후보)
-    WHERE b <> a                                                                // 시작 결정 자신은 제외
-    RETURN b,                                                                   // 도착 결정
-           'TCA_CITES_PRIOR' AS via,                                            // 연결 경로 이름 (후보)
-           collect(DISTINCT p.ref_key) AS shared                                // 공통 종전공문 번호 목록
+// name: reclassification
+// 1. 재변경 후보: 같은 종전공문을 인용한 결정(후보), 또는 원천에 후속 결정으로 기록된 결정
+MATCH (a:TCA_DECISION)-[:TCA_EVIDENCED_BY]->(la:TCA_LOC)
+WHERE a.notice_entry_no IN $entries AND la.source_artifact_id IN $decision_sources
+CALL (a) {
+    MATCH (a)-[:TCA_CITES_PRIOR]->(p:TCA_PRIOR_REF)<-[:TCA_CITES_PRIOR]-(b:TCA_DECISION)
+    WHERE b <> a
+    RETURN b, 'TCA_CITES_PRIOR' AS via, collect(DISTINCT coalesce(p.ref_label, p.ref_key)) AS shared
     UNION
-    MATCH (a)                                                                   // 시작 결정
-          -[r:TCA_REPLACED_BY]-                                                 // [1-hop] 결정 ↔ 결정 (원천에 기록된 후속·선행, 방향 무관)
-          (b:TCA_DECISION)                                                      // 후속 또는 선행 결정 (확정)
-    RETURN b,                                                                   // 도착 결정
-           CASE WHEN startNode(r) = a
-                THEN 'TCA_REPLACED_BY'                                          // 시작 결정이 이전 결정이면 후속 결정
-                ELSE 'TCA_REPLACES' END AS via,                                 // 반대 방향이면 선행 결정
-           [] AS shared                                                         // 공통 종전공문 없음
+    MATCH (a)-[r:TCA_REPLACED_BY]-(b:TCA_DECISION)
+    RETURN b, CASE WHEN startNode(r) = a THEN 'TCA_REPLACED_BY' ELSE 'TCA_REPLACES' END AS via, [] AS shared
 }
-MATCH (b)                                                                       // 도착 결정
-      -[:TCA_EVIDENCED_BY]->                                                    // 결정 → 결정 원문 위치 (원천 파일 확인용, hop 아님)
-      (lb:TCA_LOC)                                                              // 도착 결정의 원문 위치
-WHERE lb.source_artifact_id IN $decision_sources                                // 허용된 결정 원천 파일만
-RETURN a.notice_entry_no AS start_entry, a.published_on AS start_date, via,     // 시작 연번, 시작 공표일, 경로 이름
-       shared, b.decision_id AS decision_id, b.notice_entry_no AS entry_no,     // 공통 종전공문, 도착 결정 ID, 도착 연번
-       b.published_on AS published_on,                                          // 도착 공표일
-       [la.source_artifact_id, lb.source_artifact_id] AS sources                // 경로가 닿은 원천 파일 ID (정책 재확인용)
-ORDER BY published_on DESC, entry_no                                            // 최신 공표일, 연번 순
-LIMIT $limit                                                                    // 최대 경로 수 (10)
+MATCH (b)-[:TCA_EVIDENCED_BY]->(lb:TCA_LOC)
+WHERE lb.source_artifact_id IN $decision_sources
+RETURN a.notice_entry_no AS start_entry, a.published_on AS start_date, via, shared,
+       b.decision_id AS decision_id, b.notice_entry_no AS entry_no, b.published_on AS published_on,
+       [la.source_artifact_id, lb.source_artifact_id] AS sources
+ORDER BY published_on DESC, entry_no
+LIMIT $limit
 ```
 
 처리 순서: (1) 시작 연번의 결정을 찾고 원천 파일이 허용된 것만 남겨요. (2) `CALL` 서브쿼리에서 두 경로를 `UNION`해요: 종전공문을 거쳐(2-hop) 같은 종전공문을 인용한 결정, 또는 `TCA_REPLACED_BY`로 직접(1-hop) 이어진 결정. (3) 도착 결정의 원천 파일도 허용 목록인지 확인해요. (4) 공표일 최신순, 최대 10경로만 돌려줘요.
@@ -1068,6 +1045,54 @@ RETURN hs6, size(codes) AS checked, total, items
 **실제 실행 결과 (2026-12-23, 실제 Neo4j).** `851713` checked 1/1·요건 6줄, `854233` checked 4/4·0줄, `242400` checked 0/1(확인 필요). HS 6자리 5,613개 전체에서 `simple` 의 Oracle 조회와 화면 문구·요건 줄·순서가 같았어요.
 
 **다음 단계로 넘기는 값.** `{6자리: {checked, total, items}}`. `checked` 가 0 이면 화면은 `확인 필요`예요.
+
+### 3.90 2026-12-26 기준 추가·변경 조회
+
+아래 두 문장은 2026-12-25~26에 더해졌어요. 모두 읽기 전용이고 `simple_graph/repository/trade_repository.cypher` 가 원문이에요. 이 절의 쿼리는 문서를 쓰며 실행하지 않아 실측 결과가 없어요.
+
+#### 3.90.1 `select_item_names`: 질문 낱말이 품목 이름에 있는지 확인
+
+| 항목 | 내용 |
+|---|---|
+| 실행 시점·조건 | `planner` 의 질문 분석에서 의도가 불분명할 때만 (`needs_names`) |
+| 호출 | `TradePlannerService.analyze` → `TradeRepository.item_names` |
+| 다음 단계 | 이름이 있으면 그 이름을 알려 주고 질문 분석을 한 번 더 해요. 없다고 의도를 바꾸지는 않아요 |
+
+<!-- query-source: cypher simple_graph select_item_names -->
+```cypher
+// name: select_item_names
+// 질문 속 말이 들어 있는 품목분류명 (의도가 불분명한 질문에서 물품 이름인지 볼 때만 사용). 짧은 이름부터
+MATCH (c:TCA_HS_CODE)
+WHERE c.source_artifact_id IN $artifact_ids AND any(word IN $words WHERE c.nm_ko CONTAINS word)
+RETURN DISTINCT c.nm_ko AS name, size(c.nm_ko) AS name_length
+ORDER BY name_length, name
+LIMIT 8
+```
+
+#### 3.90.2 `select_standard_items`: 관세청 표준품명과 규격 항목
+
+| 항목 | 내용 |
+|---|---|
+| 실행 시점·조건 | 고른 10자리 번호의 상세 정보·서식을 화면에서 만들 때. 번호별로 프로세스 캐시 |
+| 호출 | `standard_items` (`trade_form_reference_service.py`) → `TradeRepository.standard_item_lines` |
+| 다음 단계 | 신고할 때 적는 항목을 알려 주는 참고 자료예요. 번호를 정하는 근거나 이 물품의 사실로 쓰지 않아요 |
+
+<!-- query-source: cypher simple_graph select_standard_items -->
+```cypher
+// name: select_standard_items
+// 관세청 표준품명과 규격 줄 (HSK 10자리 정확 조회). 규격 줄은 품명 노드의 specs_json 에 원천 파일의 줄 순서대로 있고 spec_columns 가 열 이름
+// (적재: tools/data_pipeline/load_standard_item_graph.py, 설계: docs/03_데이터베이스/Neo4j_표준품명_그래프_설계.md)
+MATCH (:TCA_HS_CODE {hs_code: $hs_code})-[:TCA_HAS_STANDARD_ITEM]->(n:TCA_STANDARD_ITEM)
+WHERE n.source_artifact_id IN $artifact_ids
+RETURN n.item_nm_no AS item_no, n.item_nm AS item_name, n.nm_ko AS name_ko, n.nm_en AS name_en, n.spec_columns AS spec_columns, n.specs_json AS specs_json
+ORDER BY item_no
+```
+
+#### 3.90.3 기존 조회의 호출 지점 변화
+
+- `select_heading_sixes`·`select_national_codes`: 화면 표시용만이 아니라 **`rule_agent` 가 후보 트리와 분류 단계를 만들 때** 불러요.
+- 수입 요건 조회(`select_customs_confirm`): 결과 정리(Controller) 외에, 번호를 고른 뒤 **이어 묻는 차례의 `answer_agent`** 도 불러요.
+- `[실행쿼리](실행쿼리/)` 의 파일과 앞 절의 실행 결과 가운데 `reclassification` 은 원문이 바뀌기 전 값이에요.
 
 ## 4. 실제 값을 넣은 실행 쿼리
 

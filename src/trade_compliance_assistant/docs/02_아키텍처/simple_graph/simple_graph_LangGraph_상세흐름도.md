@@ -1,6 +1,8 @@
 # `simple_graph` LangGraph 상세 흐름도 (Neo4j 기본판)
 
-`simple_graph` 패키지의 LangGraph 노드마다 **하는 일, 판단 주체, Supervisor 조건 분기와 종료·복구**를 그린 상세 흐름도예요. 대표 실행 순서만 보려면 [simple_graph LangGraph 요약 흐름도](simple_graph_LangGraph_요약흐름도.md)를 봐요. 기준은 2026-12-21 `main` 소스(`e900485`, 규정 단계 `rule_agent`와 이어서 답하기 반영)이에요.
+> **최종 갱신 2026-12-26 (`707b3de6`).** 본문과 그림을 현재 소스에 맞췄어요. 갈림 질문 방식의 옛 설명은 접어 둔 '이전 설계'에만 있어요.
+
+`simple_graph` 패키지의 LangGraph 노드마다 **하는 일, 판단 주체, Supervisor 조건 분기와 종료·복구**를 그린 상세 흐름도예요. 대표 실행 순서만 보려면 [simple_graph LangGraph 요약 흐름도](simple_graph_LangGraph_요약흐름도.md)를 봐요. 기준은 `707b3de6`(2026-12-26) 소스예요.
 
 문서 목차: [요약 흐름도](simple_graph_LangGraph_요약흐름도.md) · [README](../../README.md) · [LangGraph 흐름도 종합](../LangGraph_흐름도.md) · [Multi-Agent 설계](../Multi-Agent_설계.md)
 
@@ -18,12 +20,120 @@
 - 예를 들어 "처음 들어온 질문인가? (질문 분석 전)"는 질문 분석을 할지 말지 고르는 것이 아니에요. 질문 분석은 질문마다 한 번 꼭 해요. 이 확인은 분석이 끝난 뒤 `supervisor`가 다시 불렸을 때 분석을 또 하지 않게 하는 것이에요.
 - 단계 앞 꼬리표는 누가 판단하는지예요: **[LLM]** 채팅 모델(`gpt-6-luna`, 안전 검사 NeMo Guardrails 포함), **[DB]** 읽기 전용 SQL·Cypher 조회, **[코드]** Python 규칙·계산, **[임베딩]** 검색문을 벡터로 바꾸기(판단 없음).
 - 규정 단계(`rule_agent`)는 환경변수 `TRADE_RULE_NAVIGATION`이 `0`이 아니면 켜져 있어요(기본 켬). 끄면 `rule_agent`를 건너뛰고 예전 기준 경로와 같아요.
-- 사용자가 갈림 질문에 답하거나 입력창에 사실을 쓰면 **그래프를 처음부터 다시 돌려요.** 멈췄다가 이어 가지 않아요. 그래서 그림 맨 위에 "그래프에 들어가기 전" 단계가 있고, 맨 아래 "답변 화면"에서 사용자가 답을 고르면 시작으로 돌아가는 화살표가 있어요.
+- 화면에서 번호를 고르거나 입력창에 사실·질문을 쓰면 **그래프를 처음부터 다시 돌려요.** 멈췄다가 이어 가지 않아요. 앞 차례의 검색 결과는 같은 물품이면 다시 써요.
 - **주황 굵은 테두리는 2026-12-21에 더한 단계**다(그래프 전 단계, 규정 단계 `rule_agent`, 이어서 답하기).
 - 끝나는 상태: **답변 완료**(`ANSWERED`), **답변 보류**(`WITHHELD`, 근거 부족·업무 범위 밖·검사 실패 등), **차단**(`BLOCKED`, 위험한 요청·자료·답변), **근거만 반환**(`SEARCH_ONLY`).
 - 색상은 프로젝트 공통 범례([README](../../README.md#핵심-구성도))를 따라요.
 
 ## 1. 상세 흐름도
+
+### 1.1 상담 고리
+
+[요약 흐름도 1.1절](simple_graph_LangGraph_요약흐름도.md#11-상담-고리-후보-트리와-이어-묻기)에 있어요. 아래는 그 안의 '그래프 한 번 실행'이에요.
+
+### 1.2 그래프 한 번 실행
+
+```mermaid
+flowchart TD
+    S(["시작"])
+    S --> D0
+    D0{"질문 분석 전?"}
+    D0 -->|"예"| PL["planner<br/>[LLM] 분석 · [DB] 사용 제한 · [코드] 계획"]
+    PL --> D1
+    D0 -->|"아니요"| D1
+    D1{"불분명·절차 질문·<br/>업무 범위 밖?"}
+    D1 -->|"예: 되묻기·안내·보류"| E
+    D1 -->|"아니요"| D2
+    D2{"후보 트리의<br/>답을 기다리나?"}
+    D2 -->|"예: 트리를 보여 주고 끝"| E
+    D2 -->|"아니요"| D3
+    D3{"검색이 남았나?"}
+    D3 -->|"예"| RA["retrieval_agent<br/>[임베딩]·[DB]·[코드] 사례·규정 검색<br/>같은 물품이면 앞 결과 재사용"]
+    D3 -->|"아니요"| D4
+    D4{"관계 탐색이 남았나?"}
+    D4 -->|"예"| GA["graph_agent<br/>[DB] 고정 Cypher 4종"]
+    D4 -->|"아니요"| D5
+    D5{"규정 단계가 남았나?"}
+    D5 -->|"예"| RU["rule_agent<br/>[LLM]·[DB] 후보 트리 또는 단계 판단"]
+    D5 -->|"아니요"| D6
+    D6{"관세율이 남았나?"}
+    D6 -->|"예"| DA["data_agent<br/>[DB] 관세율 · [코드] 세율 판정"]
+    D6 -->|"아니요"| D7
+    D7{"검색 전용 요청?"}
+    D7 -->|"예: 근거만"| E
+    D7 -->|"아니요"| D8
+    D8{"고른 번호의<br/>검토 결과가 있나?"}
+    D8 -->|"예"| D9{"이어 물은 것이 있고<br/>아직 안 답했나?"}
+    D9 -->|"예"| FU["answer_agent<br/>[LLM] 검토 결과·수입 요건 안에서 답함"]
+    D9 -->|"아니요: 정해진 형식으로 표시"| E
+    D8 -->|"아니요"| D10
+    D10{"근거가 있나?"}
+    D10 -->|"예"| D11{"답변이 있나?"}
+    D11 -->|"아니요"| AN["answer_agent<br/>[LLM] 근거로 답변"]
+    D11 -->|"예"| CK["code_check<br/>[코드] 인용·세율·번호 검사"]
+    D10 -->|"아니요: 보류"| E
+    CK --> E(["끝"])
+    class D0,D1,D2,D3,D5,D6,D7,D8,D9,D10,D11,PL sup
+    class RA,RU,DA,AN,FU,GA,D4 agent
+    class S,E ctrl
+    class CK guard
+    classDef ctrl fill:#e8dcff,stroke:#8b6fd0,color:#231a3d
+    classDef sup fill:#fff1b8,stroke:#d4a72c,color:#3a2e00
+    classDef agent fill:#d2e6ff,stroke:#4a90d9,color:#0e2a47
+    classDef guard fill:#ffd6d6,stroke:#d86a6a,color:#4a1212
+```
+
+마름모는 `supervisor` 가 위에서부터 확인하는 순서예요. 상자의 노드는 일을 마치면 항상 `supervisor` 로 돌아와 처음 마름모부터 다시 확인해요(그림에서는 화살표를 생략했어요). `answer_agent` 뒤에는 검토 결과가 있으면 그대로 끝나고, 없으면 `code_check` 로 가요.
+
+### 1.3 rule_agent 안의 순서
+
+```mermaid
+flowchart TD
+    IN(["rule_agent 시작"]) --> U{"트리를 쓰는 물품?<br/>세트·결합·비교·검색 전용·정보 부족이 아님"}
+    U -->|"아니요"| ST["단계 판단<br/>류 → 주 → 호 → 소호 → 세번"]
+    U -->|"예"| S{"번호를 골라 보냈나?"}
+    S -->|"아니요"| NAV["[LLM] 류·주·호 좁히기<br/>TreeRuleNavigator"]
+    S -->|"예"| Q{"묻기만 했나?"}
+    Q -->|"예"| SAME["앞 검토 결과 유지"]
+    Q -->|"아니요"| RV["[LLM] 고른 번호 검토<br/>[코드] 판정 확인"]
+    RV --> C{"새 사실이 고른 번호와<br/>안 맞고 횟수가 남았나?"}
+    C -->|"아니요"| OUT(["후보·분류 상태를 State 에"])
+    C -->|"예"| NAV
+    NAV --> DB["[DB] 호 아래 6자리(select_heading_sixes)<br/>6자리 아래 10자리(select_national_codes)"]
+    DB --> TR["트리 구성 · [코드] 검사"]
+    TR --> OUT
+    SAME --> OUT
+    ST --> OUT
+    class IN,OUT ctrl
+    class U,S,Q,C sup
+    class ST,NAV,SAME,RV,DB,TR agent
+    classDef ctrl fill:#e8dcff,stroke:#8b6fd0,color:#231a3d
+    classDef sup fill:#fff1b8,stroke:#d4a72c,color:#3a2e00
+    classDef agent fill:#d2e6ff,stroke:#4a90d9,color:#0e2a47
+    classDef guard fill:#ffd6d6,stroke:#d86a6a,color:#4a1212
+```
+
+## 2. 노드별 판단 주체
+
+| 노드 | 하는 일 | LLM | DB | 코드 |
+|---|---|---|---|---|
+| `supervisor` | 다음 노드·종료 결정, 답변 전 근거 묶기 | | | `decide` |
+| `planner` | 질문 분석, 기준일, 사용 제한, 실행 계획 | 질문 분석 | Neo4j (의도가 불분명하면 `select_item_names`) | 계획 |
+| `retrieval_agent` | 고시·해석 규정 검색, 같은 물품이면 앞 결과 재사용 | | Neo4j 검색·결정 원문 | BM25·RRF |
+| `graph_agent` | 관계 탐색 4종, 같은 물품이면 재사용 | | Neo4j 고정 Cypher | 시작 노드·경로 |
+| `rule_agent` | 후보 트리 구성, 고른 번호 검토, (트리를 안 쓰는 물품) 단계 판단 | 류·호 좁히기, 번호 검토 | Neo4j `select_heading_sixes`·`select_national_codes` | 목록 밖 값·근거 없는 판정 버리기 |
+| `data_agent` | HS 후보와 관세율 (고른 10자리 반영) | 후보를 골라야 할 때만 | Neo4j 관세율 | 세율 표 |
+| `answer_agent` | 답변 작성, 번호를 고른 뒤 이어 묻기 | 답변 | 이어 묻기 때 수입 요건 | 문서 검사 |
+| `code_check` | 인용 번호·세율·HS 번호·단정 표현 검사. 이어 묻기·검토 결과 표시는 거치지 않음 | | | 끝나는 상태 |
+
+## 이전 설계
+
+<details>
+<summary>갈림 질문 방식의 상세 흐름도와 판단 주체 표 (2026-12-21~24)</summary>
+
+> **현행이 아니에요.** 갈림 질문에 답하던 2026-12-21~24 설계의 기록이에요. 후보 트리 방식이 들어오기 전 화면과 흐름을 설명해요.
+
+### (이전) 이전 상세 흐름도
 
 ```mermaid
 flowchart TD
@@ -176,7 +286,7 @@ flowchart TD
 - 관계 탐색은 **LLM이 Cypher를 만들지 않아요.** planner가 질문 표현(예: "재변경", "같은 번호", "하위")으로 탐색 종류를 고르고(`GRAPH_WORDS` 정규식), 미리 만들어 둔 Cypher 4개 중 해당하는 것만 실행해요. 탐색 중 오류가 나면 "관계는 확인하지 못했다"는 안내만 남기고 다음 단계로 가요.
 - 관계를 묻는 질문이면 사례 검색도 꼭 해요. 탐색을 시작할 결정을 검색 결과에서 얻기 때문이에요(질문에 HS 코드가 있는 하위 계층 탐색만 예외).
 
-## 2. 노드별 판단 주체
+### (이전) 이전 노드별 판단 주체
 
 | 노드 | 하는 일 | LLM | DB (Cypher) | 코드 |
 |---|---|---|---|---|
@@ -196,6 +306,8 @@ flowchart TD
 2026-12-24부터 소호 아래 세번이 여러 개면 세번 고르기 1번이 더해지고, 소호·세번 질문에만 답한 차례는 앞 단계 호출을 건너뛰어요. 규정 단계 안의 모델 호출은 류 고르기와 한 번에 묻기 2번(류를 옮기면 3번)에 HS 후보 고르기 1번이에요. 관세율도 묻는 질문은 HS 후보 고르기를 예전에도 `data_agent`에서 했으므로 2~3번 늘고, 분류만 묻는 질문은 3~4번 늘어요. 입력창에 쓴 말이 있으면 1번 더 늘어요. Cypher는 있던 것을 그대로 써요.
 
 2026-12-22 규정 단계 고침 뒤 확인: 위 그림의 노드·마름모·끝내는 조건은 그대로예요. 새 규칙은 `rule_agent` 안과 그래프 밖 줄에 들어갔어요([요약 흐름도 2절](simple_graph_LangGraph_요약흐름도.md)).
+
+</details>
 
 ## 3. 관련 문서
 
