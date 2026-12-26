@@ -148,6 +148,11 @@ def guard_params(text: str, package: str) -> dict[str, str]:
     return {}
 
 
+def source_commit(text: str) -> dict[str, str]:                       # 요약에 소스 커밋을 적은 회차만
+    found = re.search(r"소스 커밋: ([0-9a-f]{8})", text)
+    return {"mlflow.source.git.commit": found[1]} if found else {}
+
+
 def tree_rounds() -> Iterator[Record]:
     for folder in sorted(RESULTS.glob("2026*_트리_*차_simple*")):
         items, summary = folder / "문항별.csv", folder / "요약.md"
@@ -168,7 +173,7 @@ def tree_rounds() -> Iterator[Record]:
                          {"round": number, "group": group, "goldenset_version": golden, "n_questions": len(mine), "answer_llm": "local", "judge_llm": "local",
                           "change": re.search(r"바꾼 점: (.+)", text)[1][:400], "steps": re.search(r"단계: (.+)", text)[1]} | guard,
                          ("tree_consult", group, digest(sorted([row["id"], row["question"], row["gold"]] for row in mine)), "local",
-                          *(["final"] if guard else [])), mine, summary)
+                          *(["final"] if guard else [])), mine, summary, source_commit(text))
 
 
 # ==============================================================
@@ -323,7 +328,29 @@ def speeds() -> Iterator[Record]:
                                                                                  for name, row in found["per_question"].items()])
 
 
-READERS: tuple[Callable[[], Iterator[Record]], ...] = (tree_rounds, tree_loads, intents, ragas_runs, consults, guard_models, answer_judges, speeds)
+def search_methods() -> Iterator[Record]:
+    source = SPEED / "벡터_하이브리드_비교결과.json"
+    found: dict = json.loads(source.read_text(encoding="utf-8"))
+    names = {"벡터 단독": "vector", "키워드+벡터(RRF)": "hybrid_rrf", "키워드 단독(참고)": "keyword"}
+
+    for backend, data in found["backends"].items():
+        for label, method in names.items():
+            values, total = data["methods"][label], data["methods"][label]["questions"]
+            rows = [{"id": row["id"], "rank": row["methods"][label]["rank"], "hit_at_5": row["methods"][label]["hit"],
+                     "recall_at_5": row["methods"][label]["recall"], "search_ms": round(row["ms"][label], 1)} for row in data["rows"]]
+            yield Record(f"벡터_하이브리드_비교|{backend}|{method}", "search_compare", data["package"], [source],
+                         {"hit_at_5_rate": values["hit_at_5"] / total, "hit_at_1_rate": values["hit_at_1"] / total, "recall_at_5": values["recall_at_5"],
+                          "mrr": values["mrr"], "not_found": values["not_found"], "db_calls_avg": values["db_calls_per_question"], "errors": len(data["errors"]),
+                          "embedding_calls": 0 if method == "keyword" else found["embedding"]["calls"],
+                          "embedding_cost_usd": 0 if method == "keyword" else found["embedding"]["cost_usd"]}
+                         | {f"search_latency_{key}_s": values["search_ms"][name] / 1000 for key, name in (("mean", "mean"), ("p50", "median"), ("p95", "p95"))},
+                         {"method": method, "backend": backend, "n_questions": total, "answer_llm": "none", "embedding_model": found["embedding"]["model"],
+                          "eval_date": found["run_at"][:10]} | data["constants"],
+                         ("search_compare", backend, digest(sorted(row["id"] for row in data["rows"]))), rows, None,
+                         {"mlflow.source.git.commit": found["git_commit"]})
+
+
+READERS: tuple[Callable[[], Iterator[Record]], ...] = (search_methods, tree_rounds, tree_loads, intents, ragas_runs, consults, guard_models, answer_judges, speeds)
 
 
 # ==============================================================

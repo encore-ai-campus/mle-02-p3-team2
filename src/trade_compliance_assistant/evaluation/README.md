@@ -45,6 +45,17 @@ uv run python -m trade_compliance_assistant.evaluation.runners.regression_check
 - 결과는 `results/<YYYYMMDD>_회귀_<N>차_<패키지>/` 에 쌓여요. 여러 패키지를 돌리면 다른 줄만 모은 `..._패키지비교/` 도 생겨요. 회차는 골든셋 평가와 따로 세요.
 - 아직 실제 모델로 돌린 적은 없어요. 가짜 응답으로 동작만 확인했어요(2026-12-23).
 
+## 로컬 LLM 평가와 검색 비교
+
+```bash
+# 트리 상담 평가를 로컬 LLM 으로만 실행. 임베딩이 아닌 OpenAI 호출은 막고 모델 서버 오류가 나면 멈춤. 인자는 tree_eval 과 같음
+uv run python -m trade_compliance_assistant.evaluation.runners.tree_eval_local --version v3 --group 확인용 --execute
+# 벡터 단독과 키워드+벡터(RRF) 검색 비교. LLM 호출 없음, 유료는 질문 임베딩뿐
+uv run python -m trade_compliance_assistant.evaluation.runners.search_compare --execute
+```
+
+두 결과는 `mlflow_import --execute` 로 등록해요. 모델별 호출 수·토큰은 원본 기록 옆 `*.usage.json` 에 남아요.
+
 ## 채점 모델 선택
 
 이 절은 RAGAS 채점 LLM 이에요. 서비스 답변은 기본이 OpenAI API 이고 화면 사이드바에서만 로컬 LLM 으로 바꿀 수 있어요. 임베딩은 항상 OpenAI API 예요.

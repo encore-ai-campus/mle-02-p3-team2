@@ -74,6 +74,14 @@ def hierarchy() -> dict:
 # ==============================================================
 # MLflow 의 자동 시험 기록. 전체 시험은 한 번에 돌리거나 두 묶음으로 나눠 동시에 돌려, 나눈 것은 합쳐서 한 번으로 셈
 # ==============================================================
+def search_compare() -> dict:
+    source = BASE / "docs" / "05_평가" / "검색_성능_비교" / "벡터_하이브리드_비교결과.json"
+    found: dict = json.loads(source.read_text(encoding="utf-8"))
+    rows: list[dict] = [{"backend": backend, "method": method} | values for backend, data in found["backends"].items() for method, values in data["methods"].items()]
+    return {"measured_on": found["run_at"][:10], "questions": found["questions"], "embedding_calls": found["embedding"]["calls"],
+            "embedding_cost_usd": found["embedding"]["cost_usd"], "rows": rows}
+
+
 def test_runs() -> dict:
     load_dotenv(ROOT / ".env")
     os.environ.setdefault("MLFLOW_HTTP_REQUEST_TIMEOUT", "20")
@@ -120,9 +128,11 @@ def main() -> None:
     sys.stdout.reconfigure(encoding="utf-8")
     before: dict = json.loads(OUT.read_text(encoding="utf-8")) if OUT.exists() else {}
     agents = agent_times()
-    last = max(agents, key=lambda row: row["round"], default=None) or max(before["agent_times"], key=lambda row: row["round"])
+    measured: list[dict] = agents or before["agent_times"]                 # 화면의 대표 정확도는 가장 새 골든셋의 마지막 회차
+    newest: int = max(int(row["golden"][1:]) for row in measured)
+    last = max((row for row in measured if int(row["golden"][1:]) == newest), key=lambda row: row["round"])
     data: dict = {"schema_version": 1, "packages": PACKAGES, "agent_times": agents if len(agents) >= len(before.get("agent_times", [])) else before["agent_times"],
-                  "question_sets": question_sets(), "hierarchy": hierarchy(), "later_changes": later_changes(last["ended_at"])}
+                  "question_sets": question_sets(), "hierarchy": hierarchy(), "later_changes": later_changes(last["ended_at"]), "search_compare": search_compare()}
 
     try:
         data["tests"] = test_runs()
