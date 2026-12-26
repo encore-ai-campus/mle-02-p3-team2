@@ -18,7 +18,7 @@
 flowchart LR
     Q["질문"] --> P["planner<br/>검색 계획 · 품목 이름 확인"]
     P --> S["retrieval_agent<br/>근거 검색"]
-    S --> R["rule_agent<br/>후보 트리 조회"]
+    S --> R["rule_agent<br/>select_code_tree"]
     R --> T["후보 트리 표시<br/>펼치고 고를 때는 조회 없음"]
     T -->|"이 번호로 정리하기"| V["같은 그래프를 다시 실행<br/>앞 차례 검색 결과 재사용 · 고른 번호 검토"]
     V --> C["결과 정리<br/>수입 요건 · 10자리 세번 · 정책 재확인"]
@@ -79,7 +79,7 @@ flowchart LR
 - 질문이 "HS 번호 + 품명" 직접 관세율 형식이면 `direct_analysis`가 품명 확인을 위해 묶음 A를 `["KOR"]`로 먼저 읽고, `select_rates`도 그 자리에서 한 번 실행해요. 이어서 같은 조건의 세율 조회는 `_last_rates`를 재사용해 다시 실행하지 않아요.
 - 묶음 A에 없는 관세 영역의 세율을 물을 때만 `select_tariff_artifacts`로 그 영역의 원천을 보충해요. 요청 영역은 계획 단계에서 묶음 A에 넣으므로 보통은 실행되지 않아요.
 - 비교 질문과 넓힌 재검색이 묶음 B를 쓰지 않는 이유: 검색어별 순위를 Python `merge_hits`가 다시 합치거나 `matching_hits`가 비교 대상 품명을 결정 원문과 대조해야 해서, 검색과 결정 고르기를 SQL 한 문장에 넣을 수 없어요.
-- 규정 단계 `rule_agent` 는 후보 트리와 분류 단계를 만들 때 **`select_heading_sixes`·`select_national_codes` 를 불러요.** 호 이름과 부·류의 주 원문은 초기화 때 읽어 둔 품명 행·규정 청크를 써요. `TRADE_RULE_NAVIGATION=0` 이면 끔. 아래 1.4절의 순서·횟수 표는 이 조회들이 더해지기 전의 기준이에요.
+- 규정 단계 `rule_agent` 는 **후보 트리를 만들 때 `select_code_tree` 를 한 번** 부르고, 세트·비교 물품의 단계 판단에서는 `select_heading_sixes`·`select_national_codes` 를 불러요. 호 이름과 부·류의 주 원문은 초기화 때 읽어 둔 품명 행·규정 청크를 써요. `TRADE_RULE_NAVIGATION=0` 이면 끔. 아래 1.4절의 순서·횟수 표는 이 조회들이 더해지기 전의 기준이에요.
 - `input_guard`·`output_guard`·`answer_agent`·`verification_agent`는 DB를 조회하지 않아요. 출처 표시와 영역 이름은 초기화 쿼리의 캐시를 써요.
 
 ### 1.3 호출 구조
@@ -92,7 +92,7 @@ flowchart TD
     SV["supervisor.decide<br/>다음 Agent 선택 · 재검색 판단 (규칙)"]:::sup
     PL["planner<br/>TradePlannerService.plan · replan"]:::sup
     RA["retrieval_agent<br/>TradeSearchService.find_evidence"]:::agent
-    RU["rule_agent<br/>후보 트리·분류 단계<br/>호 아래 6자리·10자리 조회"]:::agent
+    RU["rule_agent<br/>후보 트리·분류 단계<br/>분류 계층 조회"]:::agent
     DA["data_agent<br/>hs_candidates · tariffs"]:::agent
     AN["answer_agent · verification_agent<br/>이어 묻기 때만 수입 요건 조회"]:::agent
     RP["TradeRepository<br/>select(name, 바인드)"]:::search
@@ -108,7 +108,7 @@ flowchart TD
     SV --> AN
     PL -->|"select_plan_bundle (묶음 A)<br/>정책 + 관세율 원천"| RP
     RA -->|"select_search_bundle (묶음 B)<br/>(비교·재검색) select_fused_chunks · select_decision_ids_by_entry · select_decisions"| RP
-    RU -->|"select_heading_sixes · select_national_codes"| RP
+    RU -->|"select_code_tree (후보 트리)<br/>select_heading_sixes · select_national_codes (세트·비교)"| RP
 DA -->|"select_rates"| RP
     RP --> DB
     classDef ctrl fill:#e4d7f5,stroke:#7e57c2,color:#2a1052

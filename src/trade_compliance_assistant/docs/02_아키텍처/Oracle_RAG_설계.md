@@ -1,6 +1,6 @@
 # Oracle RDB 기반 RAG 설계
 
-Oracle 관계형 DB(RDB)를 쓰는 두 패키지 `simple`(기본)과 `simple_project`(실전)의 검색·정형 조회 방식을 설명해요. 기준은 `707b3de6` 소스예요.
+Oracle 관계형 DB(RDB)를 쓰는 두 패키지 `simple`(기본)과 `simple_project`(실전)의 검색·정형 조회 방식을 설명해요. 기준은 `3a8215ab` 소스예요.
 
 > **최종 갱신 2026-12-26.** 후보 트리 상담의 조회(5.1절)와 대표 실행 예시(6절)를 현재 소스에 맞췄어요. Neo4j를 쓰는 GraphRAG는 [GraphRAG 설계](Neo4j_GraphRAG_설계.md)에 있어요.
 
@@ -59,7 +59,8 @@ flowchart LR
 | HS 6자리 후보 선택 | `hs_candidates`: 후보를 SQL·BM25로 모은 뒤 **LLM이 후보 안에서만** 선택(`HsSelection`) | 사용 | 사용(비교 질문이면 대상별 참고 사례 연번도 받음) | search |
 | LLM 재순위화(re-ranking) | 없음. 2026-12-11 커밋 `e312b98`에서 제거했어요. `reranking_skipped` 필드는 결과 모델에 남은 흔적이에요 | 없음 | 없음 | — |
 | 고급 RAG(Query Rewriting, Query Decomposition, HyDE, Corrective RAG) | `advanced_search_service.py` 코드는 있으나 어떤 Workflow·Controller에도 연결되지 않음. `technique` 인자를 주면 `NotImplementedError` | **미연결** | **미연결** | [advanced](../../simple_project/service/advanced_search_service.py) |
-| 후보 트리 번호 조회 | `heading_sixes`·`national_codes` → SQL `select_heading_sixes`·`select_national_codes` | 사용 | 사용 | repository |
+| 후보 트리 계층 조회 | `code_tree` → SQL `select_code_tree`(`CONNECT BY NOCYCLE`) | 사용 | 사용 | repository |
+| 세트·비교 물품의 번호 조회, 10자리 표시 | `heading_sixes`·`national_codes` → SQL `select_heading_sixes`·`select_national_codes` | 사용 | 사용 | repository |
 | 품목 이름 확인 · 수입 요건 · 표준품명 | `select_item_names`, `select_customs_confirm_checks`·`select_customs_confirm_items`, `select_standard_items` | 사용 | 사용 | repository |
 | 그래프 관계 탐색 | 없음 | 없음 | 없음 | — |
 
@@ -199,9 +200,8 @@ flowchart TD
 ```mermaid
 flowchart TD
     EV["evidence<br/>고시 · 해석 규정"] --> RU["rule_agent<br/>류 → 주 → 호 좁히기"]
-    RU -->|"select_heading_sixes"| S6["6자리"]
-    S6 -->|"select_national_codes"| N10["한국 10자리"]
-    N10 --> TR["화면: 후보 트리"]
+    RU -->|"select_code_tree"| S6["호 아래 계층 전체<br/>PARENT_HS_CD"]
+    S6 --> TR["화면: 후보 트리"]
     TR -->|"이 번호로 정리하기"| RV["rule_agent<br/>고른 번호 검토"]
     RV --> RES["검토 결과 · 요약"]
     RES -->|"관세율 (select_rates)<br/>수입 요건 · 표준품명"| DT["상세 정보 · 공식 서식"]
@@ -209,7 +209,7 @@ flowchart TD
     classDef search fill:#d3f0da,stroke:#4aa56a,color:#0f3320
     classDef ctrl fill:#e8dcff,stroke:#8b6fd0,color:#231a3d
     class RU,RV agent
-    class EV,S6,N10 search
+    class EV,S6 search
     class TR,RES,DT ctrl
 ```
 

@@ -1,6 +1,6 @@
 # simple_project 데이터 조회 상세설계 (Oracle 통합 SQL 실전형)
 
-> **최종 갱신 2026-12-26 (`707b3de6`).** 파라미터 원문 블록을 현재 소스와 대조했어요. 실행 결과·건수·시간은 문서를 처음 쓸 때(2026-12-19~24)의 기록이에요. 뒤에 더해진 조회와 호출 지점은 [3.90](#390-2026-12-26-기준-추가변경-조회)에 있어요.
+> **최종 갱신 2026-12-26 (`3a8215ab`).** 파라미터 원문 블록을 현재 소스와 대조했어요. 실행 결과·건수·시간은 문서를 처음 쓸 때(2026-12-19~24)의 기록이에요. 뒤에 더해진 조회와 호출 지점은 [3.90](#390-2026-12-26-기준-추가변경-조회)과 [3.91](#391-select_code_tree-후보-트리의-계층을-db-관계로-한-번에-읽기-2026-12-26-3a8215ab)에 있어요.
 
 `simple_project` 패키지가 질문 하나를 처리할 때 **어떤 SQL을, 어떤 순서로, 어떤 조건과 값으로 실행하는지**를 최종 소스 기준으로 설명해요. 이 패키지는 Oracle 23ai 위에서 검색·근거 결정·정책 조회를 묶음 SQL로 처리하는 **실전형**이에요. 질문 하나에서 데이터를 많이 읽는 큰 쿼리는 묶음 A `select_plan_bundle`(정책 + 관세율 원천), 묶음 B `select_search_bundle`(검색 + 근거 결정 고르기 + 결정 원문), 관세율 `select_rates` 세 개이고, 요청 끝에 정책 확인 `select_usage_policy`가 한 번 더 돌아요. 질문 유형에 따라 필요 없는 쿼리는 건너뛰어요(1.2절). 네 패키지의 간략한 비교는 [데이터 조회 상세설계 종합 안내](../데이터_조회_상세설계.md)에 있어요.
 
@@ -1928,9 +1928,74 @@ ORDER BY N.ITEM_NM_NO, S.SHEET_NO, S.ROW_NO
 
 #### 3.90.3 기존 조회의 호출 지점 변화
 
-- `select_heading_sixes`·`select_national_codes`: 화면 표시용만이 아니라 **`rule_agent` 가 후보 트리와 분류 단계를 만들 때** 불러요.
+- `select_heading_sixes`·`select_national_codes`: 화면 표시와 **세트·비교 물품의 단계 판단**에서 불러요. 후보 트리 구성은 2026-12-26부터 3.91절의 `select_code_tree` 를 써요.
 - 수입 요건 조회(`select_customs_confirm_checks`·`select_customs_confirm_items`): 결과 정리(Controller) 외에, 번호를 고른 뒤 **이어 묻는 차례의 `answer_agent`** 도 불러요.
 - `[실행쿼리](실행쿼리/)` 의 파일과 앞 절의 실행 결과 가운데 `select_search_bundle`, `select_national_codes` 은 원문이 바뀌기 전 값이에요.
+
+### 3.91 `select_code_tree`: 후보 트리의 계층을 DB 관계로 한 번에 읽기 (2026-12-26, `3a8215ab`)
+
+| 항목 | 내용 |
+|---|---|
+| 실행 시점 | `rule_agent` 가 후보 트리를 만들 때 한 번 (`TradeWorkflowService.tree_work`). 화면에서 펼치고 고를 때는 조회하지 않아요 |
+| 호출 | `TradeRepository.code_tree(policy, headings, as_of)` |
+| 따라가는 것 | `PARENT_HS_CD` 를 `CONNECT BY NOCYCLE` 로. 5자리와 7~9자리 중간 묶음도 함께 |
+| 반환 | `code`, `parent`(DB 의 부모 번호), `name` |
+| 다음 처리 | `build_nodes(owners, heading_names, rows)` 가 화면용 트리로 바꿔요. 중간 묶음은 번호 없는 이름(`groups`)이 되고, 고를 수 있는 것은 6·10자리뿐이에요 |
+
+```mermaid
+flowchart LR
+    R["rule_agent<br/>좁힌 4자리 호"] -->|"code_tree()"| Q["select_code_tree<br/>호 아래 전체를 한 번에"]
+    Q -->|"code · parent · name"| B["build_nodes<br/>중간 묶음은 groups 로"]
+    B --> T["후보 트리 · 번호 검토 · 물품 설명"]
+    classDef agent fill:#d2e6ff,stroke:#4a90d9,color:#0e2a47
+    classDef search fill:#d3f0da,stroke:#4aa56a,color:#0f3320
+    classDef ctrl fill:#e8dcff,stroke:#8b6fd0,color:#231a3d
+    class R,B agent
+    class Q search
+    class T ctrl
+```
+
+<!-- query-source: sql simple_project select_code_tree -->
+```sql
+-- name: select_code_tree
+-- 호(4자리) 아래 한국 HSK 번호 전체를 부모 관계(PARENT_HS_CD)로 한 번에 읽음. 5·7~9자리 중간 묶음도 함께 (화면의 후보 트리, 물품 설명, 고른 번호 검토용)
+-- 판본은 select_national_codes 와 같게 하나만 쓴다. 고를 수 있는 6·10자리는 HS_CODE 정책이 허용한 원천 파일의 행만, 중간 묶음은 그 이름만 씀
+WITH USABLE AS (
+    SELECT DISTINCT V.TERRITORY_KIND_CD, V.TERRITORY_ID, V.HS_EDITION_ID, V.HS_CD
+    FROM TRADE_COMPLIANCE_ASSISTANT.TCA_HS_CD_EVD V
+    WHERE V.SOURCE_ARTIFACT_ID IN (SELECT Z.ID FROM JSON_TABLE(:ARTIFACT_IDS_JSON, '$[*]' COLUMNS (ID VARCHAR2(20) PATH '$')) Z)
+), EDITION AS (
+    SELECT X.TERRITORY_KIND_CD, X.TERRITORY_ID, X.HS_EDITION_ID
+    FROM TRADE_COMPLIANCE_ASSISTANT.TCA_HS_EDITION X
+    WHERE X.SCHEME_CD = 'KOREAN_HSK'
+      AND EXISTS (SELECT 1 FROM USABLE U WHERE U.TERRITORY_KIND_CD = X.TERRITORY_KIND_CD
+                  AND U.TERRITORY_ID = X.TERRITORY_ID AND U.HS_EDITION_ID = X.HS_EDITION_ID)
+    ORDER BY CASE WHEN :AS_OF_DATE BETWEEN X.VALID_START_DATE AND X.VALID_END_DATE THEN 0 ELSE 1 END,
+             X.VALID_START_DATE DESC
+    FETCH FIRST 1 ROWS ONLY
+), CODES AS (
+    SELECT C.TERRITORY_KIND_CD, C.TERRITORY_ID, C.HS_EDITION_ID, C.HS_CD, C.PARENT_HS_CD, C.NM_KO
+    FROM EDITION E
+    JOIN TRADE_COMPLIANCE_ASSISTANT.TCA_HS_CD C
+      ON C.TERRITORY_KIND_CD = E.TERRITORY_KIND_CD AND C.TERRITORY_ID = E.TERRITORY_ID AND C.HS_EDITION_ID = E.HS_EDITION_ID
+), TREE AS (
+    SELECT T.*
+    FROM CODES T
+    START WITH LENGTH(T.PARENT_HS_CD) = 2                                                -- 류 바로 아래 번호부터 (호, 호 없이 류에 달린 242400)
+           AND SUBSTR(T.HS_CD, 1, 4) IN (SELECT Y.CODE FROM JSON_TABLE(:HEADINGS_JSON, '$[*]' COLUMNS (CODE VARCHAR2(4) PATH '$')) Y)
+    CONNECT BY NOCYCLE PRIOR T.HS_CD = T.PARENT_HS_CD
+)
+SELECT T.HS_CD AS HS_CODE, T.PARENT_HS_CD AS PARENT_CODE, T.NM_KO AS NAME_KO
+FROM TREE T
+LEFT JOIN USABLE U
+  ON U.TERRITORY_KIND_CD = T.TERRITORY_KIND_CD AND U.TERRITORY_ID = T.TERRITORY_ID
+ AND U.HS_EDITION_ID = T.HS_EDITION_ID AND U.HS_CD = T.HS_CD
+WHERE U.HS_CD IS NOT NULL OR LENGTH(T.HS_CD) NOT IN (6, 10)
+ORDER BY T.HS_CD
+```
+
+- `select_heading_sixes`·`select_national_codes` 는 **없애지 않았어요.** 후보 트리 구성에서만 빠졌고, 세트·비교 물품의 단계 판단과 화면 표시(10자리 세번)에는 계속 써요.
+- 측정(개발 시 읽기 전용, 호 5개 9회 중앙값): 조회 두 번 532ms → 한 번 187ms. 이 문서를 쓰며 다시 실행하지 않았어요. 설명은 [후보 트리 설계 10차 개선](../품목분류_후보트리_설계.md#10차-개선-db-관계로-계층-한-번에-조회-결과-위쪽의-분류-경로-2026-12-26)에 있어요.
 
 ## 4. 실제 값을 넣은 실행 쿼리
 
