@@ -33,7 +33,7 @@ ROOT = Path(__file__).resolve().parents[4]
 RESULTS = BASE / "evaluation" / "results"
 LOGS = ROOT / "logs" / "trade_compliance_assistant"
 SPEED = BASE / "docs" / "05_평가" / "검색_성능_비교"
-EXPERIMENT = "trade-graphrag-eval"
+EXPERIMENT = "무역 - 정확도 및 RAGAS 평가"
 SECRETS = [(re.compile(pattern), mark) for pattern, mark in (
     (r"(?i)\b[a-z]:[\\/]+(?:users|documents and settings)[\\/]+[^\s\"',|)]+", "[PATH]"), (r"/(?:home|Users)/[^\s\"',|)]+", "[PATH]"),
     (r"[\w.+-]+@[\w-]+\.[\w.]+", "[EMAIL]"), (r"\b(?:\d{1,3}\.){3}\d{1,3}(?::\d+)?\b", "[IP]"), (r"\b01[016789]-?\d{3,4}-?\d{4}\b", "[PHONE]"),

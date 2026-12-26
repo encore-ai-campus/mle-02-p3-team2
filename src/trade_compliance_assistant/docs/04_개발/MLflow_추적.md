@@ -14,7 +14,7 @@
 - 접속 정보는 `.env` 에만 넣어요: 서버 주소 `MLFLOW_TRACKING_URI`, 필요하면 접속 키 `MLFLOW_TRACKING_TOKEN`. 코드와 문서에는 기본 주소가 없고, 주소가 비면 기록하지 않아요.
 - SSH 터널로 접속하면 터널을 먼저 열고 주소에 `http://localhost:<터널 포트>` 를 적어요.
 - 화면의 Trace 링크는 `MLFLOW_UI_URL` 이 있을 때만 보여요.
-- 기록할 곳은 `MLFLOW_EXPERIMENT_NAME`(기본 `trade-graphrag-dev`)이에요.
+- 기록할 곳은 `MLFLOW_EXPERIMENT_NAME`(기본 `무역 - Agent 실행 및 오류 분석`)이에요.
 - 모든 기록은 `safe_mlflow.py` 가 마스킹한 뒤 보내요. MLflow 3.18.1 에서만 확인해서, 다른 버전이면 기록을 켜지 않아요.
 - `performance.log`, `trace.jsonl`, 상세 로그, SQL·Cypher 재현 로그는 네 모드 모두에서 그대로 남아요.
 - 서버에 연결하지 못하면 MLflow 만 끄고 상담은 계속해요.
@@ -23,9 +23,11 @@
 
 | Experiment | 담는 것 |
 |---|---|
-| `trade-graphrag-dev` | 화면 상담과 평가 실행의 단계별 기록(Trace) |
-| `trade-graphrag-eval` | 평가 회차의 점수와 문항별 표(Run) |
-| `trade-graphrag-test` | 자동 시험을 돌릴 때마다 통과·실패 수, 시간, 파일별 결과(Run). 실제 모델을 부르는 시험은 단계별 기록(Trace)도 남겨요 |
+| `무역 - Agent 실행 및 오류 분석` | 화면 상담과 평가 실행의 단계별 기록(Trace) |
+| `무역 - 정확도 및 RAGAS 평가` | 평가 회차의 점수와 문항별 표(Run) |
+| `무역 - 자동화 및 회귀 시험` | 자동 시험을 돌릴 때마다 통과·실패 수, 시간, 파일별 결과(Run). 실제 모델을 부르는 시험은 단계별 기록(Trace)도 남겨요 |
+
+2026-12-26 에 영문 이름(`trade-graphrag-dev`·`-eval`·`-test`)을 한글로 바꿨어요. Experiment 번호와 링크는 그대로예요. `.env` 에 옛 이름이 남아 있으면 영문 Experiment 가 새로 생기니 함께 바꿔 주세요. 이름에 띄어쓰기가 있어 큰따옴표로 감싸요.
 
 ## 적용 범위
 
@@ -46,7 +48,7 @@
 - MLflow 화면에서 Run 9개 비교, 문항별 표, 상담 Trace 의 구간을 확인했어요.
 - 확인하지 않은 것: 실제 Langfuse 서버와 동시 전송, 로컬 LLM 의 토큰 기록.
 
-## 끝난 평가 결과 등록 (`trade-graphrag-eval`)
+## 끝난 평가 결과 등록 (`무역 - 정확도 및 RAGAS 평가`)
 
 모델과 DB 를 부르지 않고, 저장된 결과의 지표와 문항별 표만 올려요. `--execute` 가 없으면 목록만 보여 줘요.
 
