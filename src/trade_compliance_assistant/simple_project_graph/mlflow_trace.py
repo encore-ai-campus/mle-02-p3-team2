@@ -21,7 +21,7 @@ from pathlib import Path                                               # 마스�
 from types import ModuleType                                           # 늦게 불러오는 mlflow 타입
 
 logger = logging.getLogger(__name__)
-EXPERIMENT = "trade-graphrag-dev"
+EXPERIMENT = "무역 - Agent 실행 및 오류 분석"
 KINDS = {"agent": "AGENT", "retriever": "RETRIEVER", "guardrail": "GUARDRAIL", "chain": "CHAIN", "llm": "CHAT_MODEL",
          "embedding": "EMBEDDING"}
 SAFE_TEXT = re.compile(r"[\w.\-:+/]{1,80}")                            # 이름·코드·ID. 띄어쓰기가 있는 문장은 보내지 않음

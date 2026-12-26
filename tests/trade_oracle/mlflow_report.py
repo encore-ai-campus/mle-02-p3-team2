@@ -1,4 +1,4 @@
-"""무역 자동 시험을 돌릴 때마다 결과 한 건을 MLflow 의 trade-graphrag-test 에 Run 으로 남깁니다.
+"""무역 자동 시험을 돌릴 때마다 결과 한 건을 MLflow 의 무역 - 자동화 및 회귀 시험 에 Run 으로 남깁니다.
 
 통과·실패·건너뜀 수, 걸린 시간, 시험 파일별 결과, 실패한 시험 이름, Git 커밋만 보냅니다. 오류 메시지와 출력은 보내지 않습니다.
 서버에 연결하지 못하면 알리기만 하고 시험 결과는 바꾸지 않습니다. TRADE_TEST_REPORT=0 이면 남기지 않습니다.
@@ -14,7 +14,7 @@ from urllib.parse import urlparse
 
 from dotenv import load_dotenv
 
-EXPERIMENT = "trade-graphrag-test"
+EXPERIMENT = "무역 - 자동화 및 회귀 시험"
 ANONYMOUS = {"mlflow.user": "trade", "mlflow.source.git.repoURL": "-", "mlflow.source.name": "pytest"}
 started: float = perf_counter()
 results: dict[str, str] = {}                                           # 시험 이름 → passed·failed·skipped

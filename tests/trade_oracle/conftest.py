@@ -18,7 +18,7 @@ from mlflow_report import pytest_runtest_logreport, pytest_sessionfinish        
 os.environ.setdefault("LANGFUSE_TRACING_ENABLED", "false")                                                   # 사용자 환경 설정은 보존하면서 테스트 전송만 기본 비활성화
 # 시험 결과는 모두 Run 으로 남기고(mlflow_report), 단계별 기록(Trace)은 실제 모델 시험(TRADE_LIVE_LLM)만 남김
 os.environ["TRADE_MLFLOW_ENABLED"] = "true" if os.environ.get("TRADE_LIVE_LLM") in ("local", "openai") else "false"
-os.environ["MLFLOW_EXPERIMENT_NAME"] = "trade-graphrag-test"
+os.environ["MLFLOW_EXPERIMENT_NAME"] = "무역 - 자동화 및 회귀 시험"
 os.environ["TRADE_CANDIDATE_TREE"] = "0"                                                                     # 트리 상담이 기본이지만, 기존 질문 칸 흐름의 시험이 그대로 돌게 끔 (트리 시험은 스스로 켬)
 
 
