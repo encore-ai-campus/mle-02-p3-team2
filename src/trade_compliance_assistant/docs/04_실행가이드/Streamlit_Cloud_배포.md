@@ -56,3 +56,9 @@ aiosql, tiktoken 직접 선언, ragas, deepeval, mlflow, pytest. 일부는 위 �
 - 답변 LLM 선택은 `HYEMI_*` 값이 없으면 보이지 않고 OpenAI API 를 써요.
 - RAGAS 채점 버튼은 ragas 가 설치되지 않아 보이지 않아요. 평가 결과 화면은 저장된 JSON 만 읽어요.
 - 공식 서식 원본은 저장소에 없어서 서식 초안은 안내 문구만 나와요.
+
+## 등록 상태 (2026-12-26)
+
+앱 등록은 아직 안 됐어요. Streamlit 배포 API 가 403 을 돌려줘요: `Deploy keys are disabled for this repository or organization`.
+조직 `encore-ai-campus` 설정에서 배포 키가 꺼져 있고(`deploy_keys_enabled_for_repositories: false`), 조직 소유자만 켤 수 있어요.
+켜진 뒤 위 설정(App URL `mle-02-p3-team2-trade`)으로 다시 Deploy 하면 돼요.
