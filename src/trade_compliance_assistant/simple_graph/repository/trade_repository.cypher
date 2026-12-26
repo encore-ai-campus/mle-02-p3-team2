@@ -231,6 +231,23 @@ WHERE n.source_artifact_id IN $artifact_ids
 RETURN n.item_nm_no AS item_no, n.item_nm AS item_name, n.nm_ko AS name_ko, n.nm_en AS name_en, n.spec_columns AS spec_columns, n.specs_json AS specs_json
 ORDER BY item_no
 
+// name: select_code_tree
+// 호(4자리) 아래 한국 HSK 번호 전체를 부모 관계(TCA_PARENT_OF)로 한 번에 읽음. 5·7~9자리 중간 묶음도 함께 (화면의 후보 트리, 물품 설명, 고른 번호 검토용)
+// 판본은 select_national_codes 와 같게 하나만 쓴다. 고를 수 있는 6·10자리는 HS_CODE 정책이 허용한 원천 파일의 행만, 중간 묶음은 그 이름만 씀
+MATCH (e:TCA_HS_EDITION {scheme_cd: 'KOREAN_HSK'})
+WHERE EXISTS { MATCH (x:TCA_HS_CODE)-[:TCA_IN_EDITION]->(e) WHERE x.source_artifact_id IN $artifact_ids }
+WITH e
+ORDER BY CASE WHEN $as_of_date >= e.valid_start_date AND $as_of_date <= e.valid_end_date THEN 0 ELSE 1 END,
+         e.valid_start_date DESC
+LIMIT 1
+MATCH (:TCA_HS_CODE {level: 2})-[:TCA_PARENT_OF]->(h:TCA_HS_CODE)-[:TCA_IN_EDITION]->(e)
+WHERE substring(h.hs_code, 0, 4) IN $headings              // 류 바로 아래 번호부터 (호, 호 없이 류에 달린 242400)
+MATCH (h)-[:TCA_PARENT_OF*0..6]->(c:TCA_HS_CODE)
+WHERE c.source_artifact_id IN $artifact_ids OR NOT c.level IN [6, 10]
+OPTIONAL MATCH (p:TCA_HS_CODE)-[:TCA_PARENT_OF]->(c)
+RETURN c.hs_code AS hs_code, p.hs_code AS parent_code, c.nm_ko AS name_ko
+ORDER BY hs_code
+
 // name: select_national_codes
 // HS 6자리 아래 한국 10자리 세번과 품명 (화면의 "8482.10-□□□□ · 세번 3개" 표기와 10자리 질문용). 판본은 select_hs_headings 와 같게 하나만
 MATCH (e:TCA_HS_EDITION {scheme_cd: 'KOREAN_HSK'})

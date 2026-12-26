@@ -107,6 +107,14 @@ def test_unsupported_summary_is_replaced_by_the_official_names(summary):
     assert not any(word in goods.description_text(rows) for word in ("35", "우유", "1806", "확인", "속을 채운"))
 
 
+def test_a_limit_already_told_is_not_added_again():
+    levels = goods.path_conditions([("호", "코코아를 함유한 조제 식료품"), ("중간 묶음", "기타[블록 모양ㆍ막대(bar) 모양의 것으로 한정한다]"),
+                                    ("소호", "속을 채우지 않은 것"), ("세번", "초콜릿 과자")])
+    told = "코코아를 함유한 조제 식료품으로서, 속을 채우지 않은 블록 모양의 초콜릿 과자임."
+    assert goods.with_upper(told, levels) == told
+    assert "막대(bar) 모양의" in goods.with_upper("코코아를 함유한 조제 식료품으로서, 속을 채우지 않은 초콜릿 과자임.", levels)
+
+
 def test_other_uses_the_upper_name_and_repeated_names_once():
     names = [row["text"] for row in goods.path_conditions([("호", "가구(제9401호의 것은 제외한다)"), ("소호", "주방용 목제가구"), ("세번", "주방용 목제가구"), ("세번", "기타"), ("세번", "그 밖의 것")])]
     assert names == ["가구", "주방용 목제가구"]
@@ -118,6 +126,12 @@ def test_other_uses_the_upper_name_and_repeated_names_once():
     ("침대", ["그 밖의 가구와 그 부분품", "침실용 목제가구", "침대"], "침실용 목제가구로서, 침대임."),
     ("프라이팬", ["식탁용품ㆍ주방용품", "주철로 만든 것(법랑제의 것은 제외한다)"], "식탁용품ㆍ주방용품으로서, 주철로 만든 프라이팬임."),
     ("밥그릇", ["자기제의 식탁용품ㆍ주방용품", "식탁용품과 주방용품", "공기"], "밥그릇임. 자기제의 식탁용품ㆍ주방용품으로서, 공기임."),
+    ("탈취제", ["실내용 방향(芳香) 조제품이나 탈취(脫臭) 조제품(종교적 의식에 사용되는 방향성 조제품을 포함한다)", "기타"], "실내용 방향(芳香) 조제품이나 탈취(脫臭) 조제품임."),
+    ("과자", ["코코아를 함유한 조제 식료품", "기타[블록 모양ㆍ막대(bar) 모양의 것으로 한정한다]", "속을 채우지 않은 것", "초콜릿 과자"],
+     "코코아를 함유한 조제 식료품으로서, 속을 채우지 않은 블록 모양ㆍ막대(bar) 모양의 초콜릿 과자임."),
+    ("서랍", ["그 밖의 가구와 그 부분품", "부분품", "목재로 만든 것"], "가구의 부분품으로서, 목재로 만든 서랍임."),
+    ("모터", ["전동기와 발전기", "그 밖의 다상 교류 전동기", "출력이 750와트를 초과하는 것", "출력이 75킬로와트 이하인 것"],
+     "전동기 또는 발전기로서, 출력이 75킬로와트 이하인 모터임."),
 ])
 def test_conditions_are_joined_as_one_natural_sentence(name, names, sentence):
     rows = goods.describe([], {}, name, name, goods.path_conditions([("호", text) for text in names]))
@@ -158,8 +172,9 @@ def test_new_facts_update_the_draft_but_never_the_edited_text():
 
 
 def chosen_tree() -> dict:
-    nodes = tree_service.build_nodes({"I1": ["1806"]}, {"1806": SNACK[1][1]}, {"1806": [{"code": "180632", "name": SNACK[2][1]}]},
-                                     {"180632": [{"code": "1806321000", "name": SNACK[3][1]}, {"code": "1806329000", "name": "기타"}]})
+    nodes = tree_service.build_nodes({"I1": ["1806"]}, {"1806": SNACK[1][1]}, [
+        {"code": "180632", "parent": "1806", "name": SNACK[2][1]}, {"code": "1806321000", "parent": "180632", "name": SNACK[3][1]},
+        {"code": "1806329000", "parent": "180632", "name": "기타"}])
     return tree_service.checked_tree(None, [{"item_id": "I1", "name": "과자", "stage": "HEADING"}], nodes, {}, "과자")
 
 

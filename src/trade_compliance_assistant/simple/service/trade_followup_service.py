@@ -66,9 +66,12 @@ def only_asks(choices: ChoiceAnswers | None) -> bool:
 
 
 # ==============================================================
-# 새 사실로 다시 검토한 결과가 고른 번호와 맞지 않거나, 더 가까운 번호가 있거나, 고른 조건과 부딪치는지
+# 이어서 새 사실을 말했고, 다시 검토한 결과가 고른 번호와 맞지 않거나, 더 가까운 번호가 있거나, 고른 조건과 부딪치는지
+#   묻기만 한 차례는 앞 검토가 '불일치'여도 후보를 다시 찾지 않고 물은 것에 답함
 # ==============================================================
-def needs_new_tree(case: ClassificationCase | None) -> bool:
+def needs_new_tree(choices: ChoiceAnswers | None, case: ClassificationCase | None) -> bool:
+    if not is_follow_up(choices) or not has_new_facts(choices):
+        return False
     rows: list[dict] = ((case or {}).get("tree") or {}).get("review") or []
     return any(row["verdict"] == "불일치" or row["alternatives"] or row.get("conflicts") for row in rows)
 

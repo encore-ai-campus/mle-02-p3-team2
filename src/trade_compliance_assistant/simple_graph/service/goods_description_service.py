@@ -184,10 +184,13 @@ def either(name: str) -> str:
 # 모델 문장을 다듬음: 늘어놓은 품명은 "또는"으로, 빠뜨린 상위 조건은 품명 그대로 앞에 붙임
 #   특성은 물품 앞에, 종류는 "~로서"로 붙임. 상위 조건이 길거나 "그 밖의"로 시작하면 붙여도 물품이 더 분명해지지 않아 붙이지 않음
 # ==============================================================
+OTHER = re.compile(r"^기타\s*[(\[]")                                             # "기타[막대 모양의 것으로 한정한다]"는 괄호 안의 말로 견줌
+
+
 def with_upper(text: str, conditions: list[dict]) -> str:
     text, last = either(text), conditions[-1]["text"]
     missing: list[str] = [row["text"] for row in conditions[:-1] if row["label"] != "류" and len(row["text"]) <= LONG_NAME
-                          and last not in row["text"] and not row["text"].startswith("그 밖의") and not told_already(row["text"].split("ㆍ")[0], text)]
+                          and last not in row["text"] and not row["text"].startswith("그 밖의") and not told_already(OTHER.sub("", row["text"]).split("ㆍ")[0], text)]
     traits, kinds = split_names(missing)
     text = " ".join([*traits, text])
 
@@ -234,8 +237,13 @@ def path_sentence(conditions: list[dict], name: str = "") -> str:
     pieces: list[str] = PIECE.split(head)
     fitting: list[str] = [name.strip()] if name.strip() in pieces else [piece for piece in pieces if name.strip() and piece.endswith(name.strip())]
     head = fitting[0] if len(fitting) == 1 else head                            # 늘어놓은 품명 가운데 사용자가 말한 물품
-    upper: str = f"{as_role(kinds[0])}, " if kinds else ""
-    return upper + " ".join([*(f"{kind}인" for kind in kinds[1:]), *traits, head]) + "임."
+    clear: list[str] = [kind for kind in kinds if f"그 밖의 {kind}" not in "\n".join(names)]     # "그 밖의 실"은 위의 품명보다 알려 주는 것이 없음
+    kind: str = (clear or kinds[:1] or [""])[-1]                                # 가장 자세한 종류 하나만
+
+    if re.fullmatch(r"부분품|부속품", kind) and len(kinds) > 1:                  # 무엇의 부분품인지
+        kind = f"{kinds[0]}의 {kind}"
+    upper: str = f"{as_role(kind)}, " if kind else ""
+    return upper + " ".join([*traits, head]) + "임."
 
 
 # ==============================================================
@@ -243,7 +251,8 @@ def path_sentence(conditions: list[dict], name: str = "") -> str:
 #   한정하는 괄호는 특성으로 떼고, 더 자세한 품명이 이미 알려 주는 종류는 빼서 같은 말을 되풀이하지 않음
 # ==============================================================
 PIECE = re.compile(r"\s또는\s|ㆍ|,\s*")
-LIMIT = re.compile(r"\s*[(\[]([^()\[\]]+?)(?:으로|로)\s*한정[^()\[\]]*[)\]]$")
+INNER = r"(?:[^()\[\]]|\([^()\[\]]*\))"                                         # 괄호 안의 글자. "막대(bar) 모양"처럼 안쪽 괄호 하나까지
+LIMIT = re.compile(rf"\s*[(\[]({INNER}+?)(?:으로|로)\s*한정{INNER}*[)\]]$")
 
 
 def split_names(names: list[str]) -> tuple[list[str], list[str]]:
@@ -257,7 +266,7 @@ def split_names(names: list[str]) -> tuple[list[str], list[str]]:
         name = re.sub(r"(^|ㆍ|[한된은는]\s)그\s*밖의\s+(?!것)", r"\g<1>", name)
         name = re.sub(r"\s*(?:와|과|또는|및)\s*그\s*(?:부분품|부속품)[^,]*$", "", name)
 
-        name = re.sub(r"\s*[(\[][^()\[\]]*[)\]]$", "", name)                       # "(향기가 있는지에 상관없다)" 같은 풀이는 물품을 설명하지 않음
+        name = re.sub(rf"\s*[(\[]{INNER}*[)\]]$", "", name)                       # "(향기가 있는지에 상관없다)" 같은 풀이는 물품을 설명하지 않음
 
         if EMPTY_NAME.fullmatch(name):
             continue
@@ -268,7 +277,16 @@ def split_names(names: list[str]) -> tuple[list[str], list[str]]:
     kinds = [kind for index, kind in enumerate(kinds) if not any(told_already(kind, later) or later in PIECE.split(kind) for later in kinds[index + 1:])]
     kinds = [kind for index, kind in enumerate(kinds) if index in (0, len(kinds) - 1) or not all(piece in kinds[0] for piece in PIECE.split(kind))]
     traits = sorted(dict.fromkeys(traits), key=lambda trait: trait.endswith("의"))                          # "막대 모양의"는 물품 이름 바로 앞에
+    traits = [trait for index, trait in enumerate(traits) if not any(same_trait(trait, later) for later in traits[index + 1:])]
     return [trait for trait in traits if not any(trait in kind for kind in kinds)], kinds
+
+
+# ==============================================================
+# 아래 단계가 같은 특성을 더 자세히 말하는지: "출력이 50와트를 초과하는" → "출력이 750와트 이하인", "식물성 재료로 만든" → "대나무로 만든"
+# ==============================================================
+def same_trait(upper: str, lower: str) -> bool:
+    first, other = upper.split()[0], lower.split()[0]
+    return first == other and len(first) > 1 and first[-1] in "이가" or upper.endswith("로 만든") and lower.endswith("로 만든")
 
 
 # ==============================================================

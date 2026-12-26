@@ -9,9 +9,9 @@ import streamlit as st                                                          
 from common.query_log_config import configure_terminal_logging
 
 from trade_compliance_assistant.simple.controller.trade_controller import answer_trade_question, warm_up                  # Controller: 질문 한 건 실행 (Ctrl+클릭으로 이동)
-from trade_compliance_assistant.simple.view.candidate_tree_view import render_candidate_tree, render_tree_review
+from trade_compliance_assistant.simple.view.candidate_tree_view import render_candidate_tree, reopen_tree
 from trade_compliance_assistant.simple.view.result_view import (PROGRESS_TITLE, StepBoard, render_question_form,
-                                                                                save_error, save_result, show_saved_result,
+                                                                                save_error, save_result, show_saved_result, tree_open,
                                                                                 auto_answer_request, followup_request, pending_request,
                                                                                 render_fact_sidebar, render_followup_input, select_answer_llm)                  # 입력 폼·결과 저장·결과 표시 함수
 
@@ -47,6 +47,6 @@ if request is not None:                                                         
 render_fact_sidebar(facts_box)                                                                                                               # 지금까지 확인된 사실·지우기·새 상담 (이번 결과 기준)
 tree_screen: bool = render_candidate_tree()                  # 트리 질문이 남으면 대화와 트리만 그림
 if not tree_screen:
-    show_saved_result()
-    tree_screen = render_tree_review()                     # 고른 번호를 검토한 결과
+    show_saved_result(reopen_tree)
+    tree_screen = tree_open()                              # 결과 위쪽에서 다시 고르는 중
 render_followup_input(choosing=tree_screen)  # 물품 정보와 질문을 받는 하나뿐인 입력창. 트리를 고를 때는 화면이 튀지 않게 글 끝에 이어 붙임

@@ -287,6 +287,17 @@ class TradeRepository:
                                                      "AS_OF_DATE": as_of or today_text()})
 
     # ==============================================================
+    # 호(4자리) 아래 분류 계층 전체를 DB 의 부모 관계로 한 번에 읽음 (5·7~9자리 중간 묶음 포함, 번호 순서)
+    # 반환 [{"code": 번호, "parent": DB 의 부모 번호, "name": 품명}]. 화면용 트리로 바꾸는 일은 build_nodes 가 함
+    # ==============================================================
+    def code_tree(self, policy: DataUsagePolicy, headings: list[str], as_of: str | None = None) -> list[dict]:
+        if not headings:
+            return []
+        rows: list[dict] = self.select("select_code_tree", {"ARTIFACT_IDS_JSON": id_list(policy.allowed(HS_CODE, SQL_PATH, RAG_PATH)),
+                                                            "HEADINGS_JSON": json.dumps(headings), "AS_OF_DATE": as_of or today_text()})
+        return [{"code": row["hs_code"], "parent": row["parent_code"] or "", "name": row["name_ko"] or ""} for row in rows]
+
+    # ==============================================================
     # HS 6자리 아래 한국 10자리 세번과 품명 (HS_CODE 정책이 허용한 원천, 기준일 판본 하나)
     # 반환 {HS 6자리: [{"code": 10자리, "name": 품명}]}. 표에 없는 6자리는 빈 목록
     # ==============================================================

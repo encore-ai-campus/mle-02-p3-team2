@@ -48,7 +48,7 @@ from .hs_code_util import masked_code                                           
 from .trade_classification_stage_service import ClassificationStageService, SixStep, StageJudge, StageResult, current_code, evidence_codes, finish_case, national_picks  # 분류 단계 전환과 완료 판단
 from .trade_verification_service import TradeVerificationService                                                          # 생성 답변의 근거와 정책 검증
 from .trade_evidence_grade_service import ADVANCE_RULING, GRADE_LABELS, GRADE_NOTES, answer_badge, branch_points, final_grades, grade_candidates  # 근거 등급·갈림 지점·사전심사 안내
-from .trade_followup_service import (answer_follow_up, follow_context, follow_questions, is_follow_up, needs_new_tree, new_tree_note, only_asks,
+from .trade_followup_service import (answer_follow_up, follow_context, follow_questions, needs_new_tree, new_tree_note, only_asks,
                                       remember_answer)
 from .trade_candidate_tree_service import (TreeRuleNavigator, apply_picks, apply_selection, ask_review, build_nodes, candidate_rows, checked_review, closer_checker,
                                            checked_tree, is_asking, keep_goods, review_content, review_rows, screen_text, similar_cases, description_reference, with_details)
@@ -819,7 +819,7 @@ class TradeWorkflowService:
         if self.tree_submit:                                                                                              # 고른 번호만 검토
             reviewed = self.review_selection(state, analysis, judgment, before, navigator)
 
-            if not can_ask or not is_follow_up(choices) or not needs_new_tree(reviewed.get("classification")):
+            if not can_ask or not needs_new_tree(choices, reviewed.get("classification")):
                 return reviewed
             reason = "이어서 알려 준 사실이 고른 번호와 맞지 않음"
         elif before.get("tree"):
@@ -843,12 +843,8 @@ class TradeWorkflowService:
         if not all(owners.values()):                                                                                      # 호를 찾지 못한 물품이 있으면 트리 없이 판단 결과만 알림 (규정 검토는 다시 하지 않음)
             return reviewed
         headings: list[str] = list(dict.fromkeys(code for codes in owners.values() for code in codes))
-        sixes: dict[str, list[dict]] = self.search.repository.heading_sixes(self.search.policy, headings, as_of)
-        sixes = {code: sixes.get(code) or [{"code": six, "name": name} for six, name in stages.six_names.items() if six.startswith(code)]
-                 for code in headings}
-        nationals: dict[str, list[dict]] = self.search.repository.national_codes(
-            self.search.policy, [row["code"] for rows in sixes.values() for row in rows], as_of)
-        nodes = build_nodes(owners, stages.heading_names, sixes, nationals)
+        rows: list[dict] = self.search.repository.code_tree(self.search.policy, headings, as_of)                          # 호 아래 전체 계층 (조회 1번)
+        nodes = build_nodes(owners, stages.heading_names, rows)
         cases: list = [doc for doc in state.get("evidence") or [] if doc["kind"] == "case"]
         chapters: list[str] = list(dict.fromkeys(code[:2] for code in headings))
         notes: dict[str, str] = {code: "\n".join(navigator.note_text(unit) for unit in navigator.note_units(code)) for code in chapters}
@@ -860,7 +856,7 @@ class TradeWorkflowService:
 
         if reviewed is not None:
             case["tree_note"] = new_tree_note(before, choices)
-        return self.tree_result(state, analysis, judgment, case, path, navigator) | {"code_lists": {"sixes": sixes, "nationals": nationals}}
+        return self.tree_result(state, analysis, judgment, case, path, navigator)
 
     # ==============================================================
     # 고른 번호 검토: 앞 차례의 트리·근거를 그대로 쓰고 모델 1번. 불일치 근거가 있을 때만 다른 후보를 더함
@@ -896,7 +892,7 @@ class TradeWorkflowService:
         nodes: list[dict] = case["tree"]["nodes"]
         lists: dict = {"sixes": {}, "nationals": {}}
 
-        for node in nodes:
+        for node in {row["code"]: row for row in nodes}.values():                                                         # 두 물품이 같은 호를 써도 한 번만
             if len(node["code"]) > 4:
                 group: str = "sixes" if len(node["code"]) == 6 else "nationals"
                 lists[group].setdefault(node["parent"], []).append({"code": node["code"], "name": node["name"]})

@@ -359,21 +359,36 @@ class TreeRuleNavigator(RuleNavigator):
 
 
 # ==============================================================
-# 후보 계층 만들기: 고른 호와 그 아래 소호·세번 (조회 결과만 사용)
-#   owners: {item_id: [호 4자리]}, sixes: {호: [{code,name}]}, nationals: {소호: [{code,name}]}
+# DB 의 분류 계층을 화면용 트리로 바꿈. rows: 고른 호 아래의 [{code, parent, name}] (parent 는 DB 의 부모 번호)
+#   고를 수 있는 호·소호·10자리만 노드로 두고, 그 사이의 5·7~9자리 묶음은 이름만 groups 에 담음 (신고 번호로 고를 수 없음)
+#   owners: {item_id: [호 4자리]}
 # ==============================================================
-def build_nodes(owners: dict[str, list[str]], heading_names: dict[str, str], sixes: dict[str, list[dict]],
-                nationals: dict[str, list[dict]]) -> list[TreeNode]:
+def build_nodes(owners: dict[str, list[str]], heading_names: dict[str, str], rows: list[dict]) -> list[TreeNode]:
+    named: dict[str, dict] = {row["code"]: row for row in rows}
+    below: dict[str, list[dict]] = {}                                               # {호나 소호: 바로 아래에서 고를 수 있는 번호}
     nodes: list[TreeNode] = []
+
+    for row in rows:
+
+        if len(row["code"]) not in (6, 10):
+            continue
+        groups: list[str] = []
+        parent: str = row["parent"]
+
+        while parent in named and len(parent) not in (4, 6):                        # 부모를 따라 묶음을 지나 올라감
+            groups.insert(0, named[parent]["name"])
+            parent = named[parent]["parent"]
+        if parent not in named:
+            parent = row["code"][:4]                                                # 호 없이 류에 바로 달린 번호 (2424.00)
+        below.setdefault(parent, []).append({"code": row["code"], "parent": parent, "name": row["name"], "groups": groups})
 
     for item_id, headings in owners.items():
         for heading in headings:
-            nodes.append({"code": heading, "parent": heading[:2], "name": heading_names.get(heading, ""), "component": item_id})
+            nodes.append({"code": heading, "parent": (named.get(heading) or {}).get("parent") or heading[:2], "name": heading_names.get(heading, ""),
+                          "component": item_id, "groups": []})
 
-            for six in sixes.get(heading) or []:
-                nodes.append({"code": six["code"], "parent": heading, "name": six["name"], "component": item_id})
-                nodes += [{"code": row["code"], "parent": six["code"], "name": row["name"], "component": item_id, "groups": row.get("groups") or []}
-                          for row in nationals.get(six["code"]) or []]
+            for six in below.get(heading) or []:
+                nodes += [row | {"component": item_id} for row in (six, *(below.get(six["code"]) or []))]
     return nodes
 
 
@@ -726,7 +741,7 @@ def intermediate_answer(case: ClassificationCase) -> str:
 
 
 # ==============================================================
-# 화면 트리: 후보 계층 전체(호 → 소호 → 중간 묶음 → 10자리). 펼치기는 화면에서만 처리
+# 화면 트리: 후보 계층 전체(호 → 중간 묶음 → 소호 → 중간 묶음 → 10자리). 펼치기는 화면에서만 처리
 #   10자리가 하나뿐인 소호는 그 10자리 한 줄로 보임. 고를 수 있는 것은 소호와 10자리
 #   모델이 만든 질문은 답을 강요하지 않고, 그 번호들이 모이는 가지의 '확인할 점'으로 붙임
 # ==============================================================
@@ -768,7 +783,8 @@ def hierarchy(case: ClassificationCase, tree: CandidateTree, selected: dict) -> 
                         (stack[-1]["children"] if stack else children).append(group)
                         stack.append(group)
                     (stack[-1]["children"] if stack else children).append(view(child))
-            return {"key": node["code"], "label": node["name"], "code": masked_code(target["code"]),
+            label: str = node["name"] or next((row["name"] for row in mine if row["code"] == node["parent"]), "")   # DB 에 이름이 빈 소호(8605.00 등)는 호 이름
+            return {"key": node["code"], "label": label, "code": masked_code(target["code"]),
                     "pick": target["code"] if len(target["code"]) > 4 else "", "hints": hints.get(node["code"], []), "children": children}
 
         chosen: str = selected.get(item["item_id"], "")
@@ -792,9 +808,30 @@ def path_names(tree: CandidateTree, item_id: str, code: str) -> list[str]:
     return found
 
 
+# ==============================================================
+# 고른 번호까지의 전체 경로 [(번호, 이름)]: 류 → 호 → 중간 분류(번호 없이 이름만) → 소호 → 10자리
+#   10자리가 소호와 같은 이름이면 한 줄로 합침
+# ==============================================================
+def path_steps(tree: CandidateTree, item_id: str, code: str) -> list[tuple[str, str]]:
+    named: dict[str, TreeNode] = {node["code"]: node for node in tree["nodes"] if node["component"] == item_id}
+    steps: list[tuple[str, str]] = [(f"{int(code[:2])}류", CHAPTER_NAMES.get(code[:2], ""))]
+
+    for length in (4, 6, 10):
+
+        if len(code) < length or not (node := named.get(code[:length])):
+            continue
+        groups: list[str] = node.get("groups") or []
+
+        if length == 10 and not groups and node["name"] == steps[-1][1]:
+            steps.pop()
+        label: str = f"{code[:4]}호" if length == 4 else masked_code(node["code"]) if length == 10 else f"{code[:4]}.{code[4:6]}"
+        steps += [*(("", name) for name in groups), (label, node["name"])]
+    return steps
+
+
 def outline(tree: CandidateTree, item_id: str) -> str:
     lines: list[str] = []
-    previous: list[str] = []
+    last: dict[str, list[str]] = {}                                                # {상위 번호: 바로 앞 번호의 묶음}
 
     for node in tree["nodes"]:
 
@@ -802,9 +839,10 @@ def outline(tree: CandidateTree, item_id: str) -> str:
             continue
         groups: list[str] = node.get("groups") or []
         base: int = {4: 0, 6: 1, 10: 2}[len(node["code"])]
+        previous: list[str] = last.get(node["parent"], [])
         lines += [f"{'  ' * (base + level)}{name}" for level, name in enumerate(groups) if previous[:level + 1] != groups[:level + 1]]
         lines.append(f"{'  ' * (base + len(groups))}{masked_code(node['code'])}: {node['name']}")
-        previous = groups
+        last[node["parent"]] = groups
     return "\n".join(lines)
 
 
@@ -976,7 +1014,7 @@ def selection_record(case: ClassificationCase) -> list[dict]:
                 below: list[TreeNode] = children_of(mine, six["code"])
                 shown: str = below[0]["code"] if len(below) == 1 else six["code"]     # 10자리가 하나뿐이면 그 번호 한 줄
                 chosen: bool = six["code"] == code[:6]
-                rows.append((1, masked_code(shown), six["name"], chosen))
+                rows.append((1, masked_code(shown), " > ".join([*(six.get("groups") or []), six["name"]]), chosen))
 
                 if chosen and len(below) > 1:
                     rows += [(2, masked_code(node["code"]), " > ".join([*(node.get("groups") or []), node["name"]]), node["code"] == code)

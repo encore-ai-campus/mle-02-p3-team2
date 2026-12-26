@@ -32,9 +32,11 @@ def test_a_question_keeps_the_card_and_a_fact_is_reviewed_again(package):
     assert follow.only_asks({"case": case, "turn_questions": ["한미 FTA 세율은요?"]}) and follow.follow_questions({"case": case, "turn_questions": ["세율은요?"]}) == ["세율은요?"]
     assert not follow.only_asks({"case": case, "turn_questions": ["세율은요?"], "turn_facts": ["플라스틱이에요"]})
     assert not follow.is_follow_up({"case": group_case()[1]}) and follow.follow_questions({"turn_questions": ["세율은요?"]}) == []
-    assert not follow.needs_new_tree(case)
+    told = {"case": case, "turn_facts": ["플라스틱이에요"]}
+    assert not follow.needs_new_tree(told, case)
     clash = case | {"tree": case["tree"] | {"review": [case["tree"]["review"][0] | {"verdict": "불일치"}]}}
-    assert follow.needs_new_tree(clash) and "6912.00-1020" in follow.new_tree_note(clash, {"turn_facts": ["플라스틱이에요"]})
+    assert not follow.needs_new_tree({"case": clash, "turn_questions": ["세율은요?"]}, clash)    # 불일치여도 묻기만 하면 번호를 그대로 둠
+    assert follow.needs_new_tree(told, clash) and "6912.00-1020" in follow.new_tree_note(clash, {"turn_facts": ["플라스틱이에요"]})
 
 
 @pytest.mark.parametrize("package", PACKAGES)
