@@ -67,10 +67,15 @@ def load_all() -> dict:
 # ==============================================================
 def load_reference(units: list[str], hs6: str) -> dict | None:
     try:
-        found: dict = load_all()
+        return read_reference(units, hs6)
     except Exception as error:                                                  # DB 연결·권한 문제여도 화면은 계속 보여 줌
         logging.getLogger(__name__).warning("문서 근거 자료를 읽지 못함: %s", type(error).__name__)
         return None
+
+
+# 실패를 구분해야 하는 화면은 예외를 그대로 받는 이 함수를 씀
+def read_reference(units: list[str], hs6: str) -> dict:
+    found: dict = load_all()
     notes: list[dict] = []
 
     for unit in units:

@@ -13,7 +13,7 @@ from ..model.classification_state_model import ClassificationCase
 from ..service.hs_code_util import masked_code
 from ..service.trade_candidate_tree_service import DONT_KNOW, hierarchy, is_asking, told_facts
 from ..service.trade_followup_service import remember_answer
-from .result_view import (CHAT_TURNS, RULE_MAX_FOLLOWUPS, ScreenResult, followups_used, markdown_text, new_consultation, queue_choices,
+from .result_view import (CHAT_TURNS, RULE_MAX_FOLLOWUPS, ScreenResult, WorkCover, followups_used, markdown_text, new_consultation, queue_choices,
                           render_previous_answer, render_user_turn, run_caption, tree_run)
 
 # 화면 글은 모두 textContent 로만 넣음 (모델·DB 글을 HTML 로 해석하지 않음)
@@ -170,10 +170,14 @@ def tree_box(result: ScreenResult) -> None:
     text: str = st.session_state.pop("tree_typed", "")
 
     if text:
-        with st.spinner("후보와 견주어 답하고 있어요."):
+        cover = WorkCover(st.empty(), f"tree_{run}", "후보와 견주어 답하고 있어요")
+
+        try:
             item_id: str = talked_item(case, text, talks, selected)
             before: list[dict] = [row for row in talks if row["item_id"] == item_id]
             reply: dict = answer_tree_question(text, case, selected, f"item:{item_id}", result.get("question", ""), before)
+        finally:                                                                  # 실패해도 로딩 막을 걷음
+            cover.close()
         talks.append({"question": text, "item_id": item_id} | reply)
 
     for row in talks:
