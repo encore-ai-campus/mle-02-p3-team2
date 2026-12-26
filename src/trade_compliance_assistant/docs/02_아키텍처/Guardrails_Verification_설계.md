@@ -99,7 +99,7 @@ flowchart TD
 
 - 복구 1회의 상세(재검색은 Planner부터, 재생성은 답변만 다시)는 [Multi-Agent 설계 4.1절](Multi-Agent_설계.md#41-검증-판정-뒤의-종료와-복구-after_verification)에 있어요. 그림의 `RC → AG`는 재검색을 대표로 그렸고 재생성은 `answer_agent`로 돌아가요.
 - Guardrails가 입력 단계에서 끝낸 요청은 Supervisor를 거치지 않아요. 입력 차단에서는 Cypher·SQL 정책 조회 외의 검색·LLM 답변이 실행되지 않아요(2026-12-18 `D-01` 실행에서 확인, [평가 4절](../05_평가/평가_검증결과.md#4-실제-api-검증-기록)).
-- 물품 없는 FTA·관세 절차 질문은 분류·세율 조회와 `verification_agent`를 거치지 않고 고정 안내문(`PROCEDURE_ANSWER`)으로 답해요. 붙일 근거 ID가 없어 검증하면 늘 보류되기 때문이에요. 입력·출력 Guardrails는 그대로 거치고, 배지는 "확인 필요"예요. 기본판은 Guardrails 없이 같은 안내로 끝나요.
+- 물품 없는 FTA·관세 절차 질문(다른 나라 FTA를 물은 질문 포함)은 분류·세율 조회와 `verification_agent`를 거치지 않고 고정 안내문(`PROCEDURE_ANSWER`)으로 답해요. 붙일 근거 ID가 없어 검증하면 늘 보류되기 때문이에요. 입력·출력 Guardrails는 그대로 거치고, 배지는 "확인 필요"예요. 기본판은 Guardrails 없이 같은 안내로 끝나요.
 
 ### 3.1 후보 트리와 이어 묻기의 검사
 

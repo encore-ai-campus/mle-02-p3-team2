@@ -31,6 +31,7 @@ from .trade_classification_lock_service import asked_before
 from .trade_classification_stage_service import HOLD_TEXTS, quote_in
 from .trade_form_basis_service import Level, apply_answers, build_levels
 from .trade_form_reference_service import spec_names, standard_items
+from .trade_rate_guide_service import asks_other_fta
 from .trade_rule_navigation_service import (FACTS_HEADER, STEP_PROMPT, UNKNOWN_HEADER, ChapterSelection, HeadingPick, NoteCheck,
                                             RuleNavigator, chapter_row, fact_source, split_facts, squash)
 
@@ -1162,7 +1163,7 @@ def checked_details(found: GoodsDetails | None, item_id: str, source: str) -> di
 
 
 # ==============================================================
-# 모델이 물은 추가 확인 사항. 질문이 아니거나 번호·분류를 묻는 줄은 버림. 반환: ["항목: 질문"]
+# 모델이 물은 추가 확인 사항. 질문이 아니거나 번호·분류, 지원하지 않는 다른 나라 FTA 를 묻는 줄은 버림. 반환: ["항목: 질문"]
 # ==============================================================
 MAX_ASKS = 5
 ASK_CHARS = 100
@@ -1172,7 +1173,7 @@ def checked_asks(found: "list[GoodsAsk]") -> list[str]:
     rows: list[tuple[str, str]] = [(" ".join(line.topic.split()).strip(" :"), " ".join(line.question.split())) for line in found]
     kept: list[str] = [f"{topic}: {question}" for topic, question in rows
                        if topic and len(topic) <= 20 and 5 <= len(question) <= ASK_CHARS and question.endswith(("?", "요", "요."))
-                       and not LEGAL.search(question)]
+                       and not LEGAL.search(question) and not asks_other_fta(question)]
     return list(dict.fromkeys(kept))[:MAX_ASKS]
 
 

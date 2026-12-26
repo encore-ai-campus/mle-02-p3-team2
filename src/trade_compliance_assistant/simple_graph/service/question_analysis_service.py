@@ -22,6 +22,7 @@ from ..llm_provider import create_local_chat_model, is_local_answer  # 화면에
 from ..performance import PerformanceCallback                                                                                   # LLM 호출 시간·토큰 측정 callback                                                                                               # 질문 분석과 답변 생성에 쓸 채팅 모델 이름
 from ..model.agent_state_model import QuestionReference                                                                         # 기준일 정보 자료형
 from .question_intent_service import INTENT_PROMPT, NAMES_HEADER, Intent, settle_intents, topics_for  # 의도 기준 (네 패키지 같음)
+from .trade_rate_guide_service import FROM_PARTNER, asks_other_fta
 
 logger = logging.getLogger(__name__)                                                                                            # LLM 실패를 예외 원문 없이 기록하는 모듈 로거
 StructuredAnswer = TypeVar("StructuredAnswer", bound=BaseModel)
@@ -138,9 +139,11 @@ class QuestionAnalysis(BaseModel):
 #   입력: 원문 대조를 마친 분석 결과, 질문 전체(뒤에 붙은 사용자 답 포함). 반환: 절차 안내로 답할지
 # ==============================================================
 def procedure_only(result: QuestionAnalysis, question: str) -> bool:
-    if not result.procedure or result.hs_codes or result.entry_numbers or result.unsupported_countries:
+    if result.hs_codes or result.entry_numbers or EXPORT_WORDS.search(question):
         return False
-    if EXPORT_WORDS.search(question) or not set(result.importers) <= {"KOR", "USA"}:                                            # 한미 FTA 의 미국을 수입국으로 잘못 뽑아도 안내함
+    if asks_other_fta(question):  # 물품 없이 다른 나라 FTA 를 물으면 한미 FTA 만 지원한다고 안내
+        return all(GENERIC_GOODS.fullmatch(FROM_PARTNER.sub("", name)) for name in [result.goods, *result.components])
+    if not result.procedure or result.unsupported_countries or not set(result.importers) <= {"KOR", "USA"}:                                            # 한미 FTA 의 미국을 수입국으로 잘못 뽑아도 안내함
         return False
     return all(GENERIC_GOODS.fullmatch(name) for name in [result.goods, *result.components])                                    # 남은 이름이 모두 "미국산 물품" 같은 말뿐인지
 

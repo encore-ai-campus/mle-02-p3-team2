@@ -177,7 +177,7 @@ flowchart LR
 | 벡터 검색 | **Oracle SQL** `VECTOR_DISTANCE(..., COSINE)` (`select_chunks_by_vector`, 문서 종류마다 1회) |
 | 순위 결합(RRF) | **Python 메모리**(`rrf_fusion`) |
 | 결정 원문·품목 | SQL 2회(`select_decisions`, `select_decision_items`) |
-| 관세율 | SQL `select_rates`(JOIN, 날짜·협정 조건은 `WHERE`) |
+| 관세율 | SQL `select_rates`(JOIN, 날짜·협정 조건은 `WHERE`). FTA는 조회 뒤 한미 FTA만 남김 |
 | 결정 사이 관계 탐색 | **없음** |
 | LLM 역할 | 질문 분석, 규정 단계(류 고르기, 주·호·갈림 질문), HS 후보 선택(후보 풀 안에서만), 답변 작성, 이어서 답할 때 입력창 말 나누기(입력이 있을 때만). **LLM은 SQL을 만들지 않고** 고정 문장에 값만 바인드해요 |
 

@@ -286,7 +286,7 @@ flowchart LR
 | 벡터 검색·RRF·상위 후보 | **Neo4j Cypher 한 문장** `select_fused_chunks`(검색어마다 1회, 벡터 인덱스 `TCA_CHUNK_EMBEDDING`, 관세청 품목분류 고시(「수출입물품 등에 대한 품목분류 변경고시」, 관세청고시 제2026-55호 별표 685건)·해석 규정을 함께 처리) |
 | 결정 원문·품목 | **Cypher 한 문장** `select_decisions`(번호 항목을 `collect`로 같은 행에 반환). 비교 질문의 후보 확인(`matching_hits`)과 관계 탐색 결과의 원문 조회도 이 문장을 써요 |
 | 관계 탐색 | **고정 관계 탐색 4종**(`reclassification`, `same_hs6`, `same_rule`, `hs_hierarchy`)을 `select_graph_bundle` 한 문장의 `UNION ALL` 갈래로 묶었어요(`TradeRepository.graph_bundle`). 계획에 없는 탐색은 0행이에요 |
-| 관세율 | Cypher `select_rate_codes`가 JSON 속성을 읽고 **Python**이 날짜·협정 조건을 판정 |
+| 관세율 | Cypher `select_rate_codes`가 JSON 속성을 읽고 **Python**이 날짜·협정 조건을 판정. FTA는 조회 뒤 한미 FTA만 남김 |
 | 검증 | `verification_agent`와 입출력 Guardrails는 DB를 조회하지 않아요 |
 | LLM 역할 | 질문 분석, 재검색 검색어 작성, 규정 단계(류 고르기, 주·호·갈림 질문), HS 후보 선택(후보 풀 안에서만), 답변 작성·검증, 이어서 답할 때 입력창 말 나누기(입력이 있을 때만). **LLM은 Cypher를 만들지 않고** 고정 문장에 값만 넣어요. 관계 탐색의 시작 노드도 코드 규칙이 정해요 |
 | 연결되지 않은 코드 | `advanced_search_service.py`는 질문 처리 경로에 연결되지 않았어요 |

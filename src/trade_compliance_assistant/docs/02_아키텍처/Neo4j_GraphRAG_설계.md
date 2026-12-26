@@ -213,7 +213,7 @@ flowchart TD
     CY["select_rate_codes (Cypher)<br/>HS6별 rates_json + 묶음 상수 JSON"]
     JS["rates_for: JSON 해석<br/>묶음 상수와 세율 항목을 합침"]
     VA["기준일·유효기간 검사<br/>시작일·종료일·99991231·START_UNKNOWN"]
-    AG["협정·원산지 조건 검사<br/>한국 원산지 또는 구분 없음만"]
+    AG["협정·원산지 조건 검사<br/>한국 원산지 또는 구분 없음만<br/>FTA는 한미 FTA만 남김"]
     TD["tariff_document<br/>TARIFF:KOR:330499 세율 문서"]
     VR["Verification: check_tariff_documents<br/>요청 영역·HS·기준일과 다시 대조"]
 

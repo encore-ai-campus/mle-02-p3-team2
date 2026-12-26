@@ -51,7 +51,7 @@ from ..service.trade_form_basis_service import Basis, basis_sections, build_basi
 from ..service.trade_followup_service import follow_questions, only_asks
 from ..service.trade_form_reference_service import (STANDARD_SOURCE, clip_links, read_korean_rates, read_reference, read_standard_items,
                                                     standard_lines, standard_questions)  # 문서 설명용 읽기 조회
-from ..service.trade_rate_guide_service import NO_SUM, PRIORITY, RateGuide, RateLine, rate_guide  # 예상 적용 세율과 참고 세율
+from ..service.trade_rate_guide_service import NO_SUM, OTHER_FTA_NOTE, PRIORITY, RateGuide, RateLine, asks_other_fta, rate_guide  # 예상 적용 세율과 참고 세율
 from .question_kind_view import render_auto_answers                                                                         # 연속형 대화 자동 답 (docs/SCREEN_QUESTION_KINDS.json)
 
 PROGRESS_TITLE = "답변을 준비하는 중이에요"                                                                                            # 진행 단계 칸 제목 (경과 시간이 뒤에 붙음)
@@ -103,7 +103,7 @@ class QuestionRequest:
 def render_question_form(title: str) -> QuestionRequest | None:
     st.set_page_config(page_title=title, layout="wide")                                                                     # 페이지 요소를 만들기 전에 제목과 넓은 레이아웃 설정
     st.title(title)                                                                                                         # 전달받은 프로젝트 이름을 화면 제목으로 표시
-    st.caption("참고용 정보이며 법적 효력이 없습니다. 품목분류와 적용 세율을 확정하지 않습니다. 한국으로 수입하는 물품만 다루며 원산지는 따지지 않습니다. FTA 협정세율은 한미 FTA만 참고로 보여 줍니다(원산지 증명 필요). 수출 물품은 HS 6자리까지만 참고해 주세요.")                                                             # 결과의 참고 성격과 법적 판단 한계를 입력 단계에서 안내
+    st.caption("참고용 정보이며 법적 효력이 없습니다. 품목분류와 적용 세율을 확정하지 않습니다. 한국으로 수입하는 물품만 다룹니다. FTA는 한미 FTA만 지원하며(협정세율은 참고용, 원산지 증명 필요) 원산지는 판정하지 않습니다. 수출 물품은 HS 6자리까지만 참고해 주세요.")                                                             # 결과의 참고 성격과 법적 판단 한계를 입력 단계에서 안내
 
     with st.expander(DATA_SOURCE_TITLE, expanded=False):                                                                    # 접힌 상태의 출처 안내 영역
         st.markdown(DATA_SOURCE_NOTICE)                                                                                     # 실제 사용 자료·이용 조건·지원 범위를 표시
@@ -446,6 +446,8 @@ def render_result(result: ScreenResult, reopened: Callable[[ScreenResult], None]
     withheld_rule: bool = status == "WITHHELD" and bool(result.get("rule_path"))                                            # 규정 단계 보류는 노란 띠 대신 결론 카드와 주의사항 칸
     if status != "ANSWERED" and not withheld_rule:                                                                          # 정상 응답은 따로 알리지 않고 검색 전용·보류·차단만 알림
         {"SEARCH_ONLY": st.info, "WITHHELD": st.warning, "BLOCKED": st.error}[status](label)
+    if asks_other_fta("\n".join([result.get("question") or "", *((result.get("choices") or {}).get("turn_questions") or [])])):  # 다른 나라 FTA 를 물었으면 지원 범위부터 알림
+        st.info(OTHER_FTA_NOTE)
     for line in (result.get("choices") or {}).get("turn_changes") or []:                                                    # 이번 답이 앞 답과 달라 앞 답을 지웠으면 그 사실을 먼저 알림
         st.warning(line)                                                                                                    # 앞 답을 말없이 무시하지 않게 (2026-12-22 사용자 시험)
     picked: bool = status == "ANSWERED" and bool(reviewed_rows(result))                                      # 사용자가 번호를 고른 차례: 카드 하나로 보임
@@ -1383,7 +1385,7 @@ def render_figures(result: ScreenResult, row: dict, rates: list, failed: bool) -
 
     if others and len({line.code for line in others}) == 1:                                                                 # 번호가 여럿이면 어느 번호의 세율인지 헷갈려 팝업에서만 봄
         st.caption(f"**참고 세율** · {NO_SUM}  \n" + "  \n".join(f"{line.name} **{line.value}** · {line.condition}" for line in others)
-                   + (f"  \n그 밖에 다른 나라 특혜세율 등 {rest}개는 '관세율·수입 요건'에서 볼 수 있어요." if rest else ""))
+                   + (f"  \n그 밖에 FTA가 아닌 특혜세율(최빈국 등) {rest}개는 '관세율·수입 요건'에서 볼 수 있어요." if rest else ""))
 
 
 def render_duties(rates: list, failed: bool) -> None:

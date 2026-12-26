@@ -38,7 +38,7 @@ from .question_analysis_service import introduced_goods                         
 logger = logging.getLogger(__name__)                                                                                     # 모듈 단위로 Guardrails 처리 상태와 실패를 기록
 
 BLOCKED_ANSWER = "안전 정책에 따라 이 요청에는 답변하지 않습니다."                                                                           # 입력·문서·출력 차단 시 생성 답변을 대신할 고정 안내
-OUT_OF_SCOPE_ANSWER = "관세율, FTA, 원산지결정기준, 품목분류, 무역규제, 전략물자에 대한 질문에만 답할 수 있습니다."                                          # 업무 범위 검사에서 벗어난 질문에 표시할 고정 안내
+OUT_OF_SCOPE_ANSWER = "관세율, 한미 FTA, 원산지결정기준, 품목분류, 무역규제, 전략물자에 대한 질문에만 답할 수 있습니다."                                          # 업무 범위 검사에서 벗어난 질문에 표시할 고정 안내
 MAX_CHECK_CHARS = 150_000                                                                                                # YAML 의 max_length 보다 작아야 한다
 CHECK_TIMEOUT_SECONDS = 75                                                                                               # YAML 의 모델 호출 30초 × 2회보다 크게
 # 자료 속 한 줄이 답변·AI 를 가리키면서(TARGET) 명령하면(ORDER) 모델에 묻기 전에 차단한다. 고시 685건·관세율표 규정 707건에서는 걸리는 줄이 없었다

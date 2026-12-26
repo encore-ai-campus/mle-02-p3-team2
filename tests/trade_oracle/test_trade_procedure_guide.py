@@ -50,7 +50,11 @@ def workflow(package: str):
     ("연번 473 물품의 FTA 절차", {"entry_numbers": [473]}, False),
     (EXPORT, {}, False),
     ("베트남에 보낼 때 FTA 세율은?", {"importers": ["VNM"]}, False),
-    ("태국 FTA 절차", {"unsupported_countries": ["태국"]}, False),
+    ("태국 FTA 절차", {"unsupported_countries": ["태국"]}, True),
+    ("태국 관세 절차", {"unsupported_countries": ["태국"]}, False),
+    ("한-EU FTA 세율을 받으려면 어떻게 해야 해요?", {"procedure": False}, True),
+    ("베트남에서 만든 물품인데 한-베트남 FTA 원산지 증명은?", {"procedure": False, "goods": "베트남에서 만든 물품"}, True),
+    ("독일산 와인 한-EU FTA 세율은?", {"procedure": False, "goods": "독일산 와인"}, False),
 ])
 def test_only_questions_without_goods_are_procedure_questions(package, question, values, expected):
     service = module(package, "service.question_analysis_service")
@@ -176,3 +180,60 @@ def test_screen_shows_the_guide_and_takes_the_goods(package, monkeypatch):
 
     app.chat_input[0].set_value("미국산 이어폰이에요").run()
     assert app.session_state["sent"] == {"question": "FTA 세율 받는 법", "said": "미국산 이어폰이에요"}
+
+
+# ==============================================================
+# 한미 FTA 가 아닌 FTA 를 물었는지. 한미 FTA, 기본세율, WTO협정세율 질문은 걸리지 않음
+# ==============================================================
+@pytest.mark.parametrize(("question", "expected"), [
+    ("한-EU FTA 세율은?", True), ("한중 FTA랑 RCEP 중 뭐가 유리해?", True), ("RCEP이 뭐예요?", True), ("중국산 텀블러 FTA 세율은?", True),
+    ("다른 나라 FTA도 되나요?", True), ("베트남 협정세율 알려줘", True), ("한·아세안 협정은?", True),
+    ("한미 FTA 세율은?", False), ("한-미 FTA 원산지 증명", False), ("미국산 이어폰 FTA 세율", False), ("중국산 그릇 WTO협정세율은?", False),
+    ("중국산 원목 책장이에요", False), ("FTA 세율 받는 법", False), ("한 중요한 물품이에요", False), ("한일자형 드라이버", False),
+])
+def test_other_fta_questions_are_noticed(question, expected):
+    guide = module("simple", "service.trade_rate_guide_service")
+
+    assert guide.asks_other_fta(question) is expected
+    assert "한미 FTA만" in guide.OTHER_FTA_NOTE
+
+
+# 조회 단계에서 한미 FTA 만 남기고 기본·WTO·할당 같은 관세법 세율은 그대로 둠
+@pytest.mark.parametrize("package", PACKAGES)
+def test_only_korea_us_fta_rates_are_shown(package):
+    shown = module(package, "repository.trade_repository").shown_rate_kind
+
+    assert all(shown(code) for code in ("A", "C", "C2A1", "FUS1", "P1", "W1", "W2", "L", "T1", "I", "R", "E1", "G", "D", "U", "F"))
+    assert not any(shown(code) for code in ("FEU1", "FCN1", "FRCCN1", "FRCJP1", "FAS1", "FVN1", "FGB1", "FIN1", "FCEPA1", "FEFCH1"))
+
+
+# 번호를 고르는 화면은 결과 화면과 따로 그려져 안내가 빠졌던 자리 (2026-12-26 화면 확인). 이어 답하기를 다 쓴 상태라 트리 칸은 그리지 않음
+def tree_app(base: str, question: str):
+    from importlib import import_module
+
+    import streamlit as st
+
+    turns = [{"role": role, "text": question} for _ in range(import_module(f"{base}.config").RULE_MAX_FOLLOWUPS + 1) for role in ("user", "assistant")]
+    st.session_state["turns"] = turns
+    st.session_state["result"] = {"question": question, "status": "ANSWERED", "seconds": 1.0, "notices": [],
+                                  "classification": {"tree": {"nodes": []}, "items": [{"status": "ASKING"}]}}
+    assert import_module(f"{base}.view.candidate_tree_view").render_candidate_tree()
+
+
+@pytest.mark.parametrize("package", PACKAGES)
+@pytest.mark.parametrize(("question", "count"), [("독일산 와인의 한-EU FTA 세율은?", 1), ("미국산 와인의 한미 FTA 세율은?", 0)])
+def test_tree_screen_notices_other_fta(package, question, count):
+    app = AppTest.from_function(tree_app, args=(f"{BASE}.{package}", question), default_timeout=60).run()
+
+    assert not app.exception
+    assert sum("한미 FTA만" in row.value for row in app.info) == count
+
+
+# 모델이 쓴 추가 확인 사항에서 지원하지 않는 FTA 질문만 뺌
+@pytest.mark.parametrize("package", PACKAGES)
+def test_other_fta_checks_are_dropped(package):
+    tree = module(package, "service.trade_candidate_tree_service")
+    asks = [tree.GoodsAsk(topic="원산지 증명", question="한-EU FTA 혜택을 받기 위한 원산지 증명서가 있나요?"),
+            tree.GoodsAsk(topic="원산지 증명", question="한미 FTA 원산지증빙서류가 있나요?")]
+
+    assert tree.checked_asks(asks) == ["원산지 증명: 한미 FTA 원산지증빙서류가 있나요?"]

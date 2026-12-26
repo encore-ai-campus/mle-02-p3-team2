@@ -13,6 +13,7 @@ from ..model.classification_state_model import ClassificationCase
 from ..service.hs_code_util import masked_code
 from ..service.trade_candidate_tree_service import DONT_KNOW, hierarchy, is_asking, told_facts
 from ..service.trade_followup_service import remember_answer
+from ..service.trade_rate_guide_service import OTHER_FTA_NOTE, asks_other_fta
 from .result_view import (CHAT_TURNS, RULE_MAX_FOLLOWUPS, ScreenResult, WorkCover, followups_used, markdown_text, new_consultation, queue_choices,
                           render_previous_answer, render_user_turn, run_caption, tree_run)
 
@@ -208,6 +209,8 @@ def render_talk(row: dict) -> None:
         st.markdown(f"**나:** {markdown_text(row['question'])}")
         st.markdown(row["answer"].replace("~", "\\~"))
 
+        if asks_other_fta(row["question"]):
+            st.info(OTHER_FTA_NOTE)
         if row.get("next"):
             st.markdown(f"💬 **{markdown_text(row['next']['text'])}** (예: {markdown_text(' / '.join([*row['next']['options'], DONT_KNOW]))})")
 
@@ -281,6 +284,8 @@ def render_candidate_tree() -> bool:
                     st.error("이번 요청을 처리하지 못했어요. 앞의 질문 트리를 그대로 보여 드려요.")
                 if result.get("off_topic"):
                     st.warning("이번 말은 품목분류와 관계가 없어 답하지 않았어요.")
+                if asks_other_fta(result.get("question", "")):                      # 다른 나라 FTA 를 물었으면 지원 범위부터 알림
+                    st.info(OTHER_FTA_NOTE)
                 if followups_used() >= RULE_MAX_FOLLOWUPS:
                     st.info("이어서 답할 수 있는 횟수를 다 썼어요. 관세청 품목분류 사전심사를 권해요.")
                     st.button("새 상담 시작", key="tree_new", on_click=new_consultation)
