@@ -25,13 +25,16 @@ NEO4J_USERNAME = ""
 NEO4J_PASSWORD = ""
 NEO4J_DATABASE = ""
 LANGFUSE_TRACING_ENABLED = "false"
+HYEMI_API_KEY = ""
+HYEMI_BASE_URL = ""
+HYEMI_MODEL = ""
 ```
 
-Oracle, MLflow, Langfuse 키, 로컬 LLM(`HYEMI_*`) 값은 넣지 않아요. 답변·임베딩 모델은 코드의 기본값(`config.py`)을 써요.
+Oracle, MLflow, Langfuse 키는 넣지 않아요. 답변은 로컬 LLM(`HYEMI_*`)으로 하고, 임베딩은 OpenAI 를 써요. `TRADE_SHOW_OPENAI` 는 넣지 않아요.
 
 ## 접속 제한
 
-질문마다 OpenAI 비용이 들어요. 저장소가 공개라 앱도 기본이 공개이므로, 앱 설정 **Sharing** 에서
+질문마다 임베딩 비용(OpenAI)이 들고 로컬 LLM 서버를 써요. 저장소가 공개라 앱도 기본이 공개이므로, 앱 설정 **Sharing** 에서
 **Only specific people can view this app** 으로 바꾼 뒤 Secrets 를 넣어요.
 
 ## 의존성 선정
@@ -53,7 +56,8 @@ aiosql, tiktoken 직접 선언, ragas, deepeval, mlflow, pytest. 일부는 위 �
 
 ## 배포 화면에서 다른 점
 
-- 답변 LLM 선택은 `HYEMI_*` 값이 없으면 보이지 않고 OpenAI API 를 써요.
+- 답변 LLM 은 "Hyemi GPU Server"(로컬 LLM) 라디오 버튼 하나만 선택된 채 표시해요. RAGAS 채점 LLM 선택은 보이지 않아요. `HYEMI_*` 값이 없으면 OpenAI 로 넘어가지 않고 질문을 받지 않아요.
+  `TRADE_SHOW_OPENAI=true` 를 넣으면 뒤에 OpenAI API 라디오 버튼이 붙어요.
 - RAGAS 채점 버튼은 ragas 가 설치되지 않아 보이지 않아요. 평가 결과 화면은 저장된 JSON 만 읽어요.
 - 공식 서식 원본은 저장소에 없어서 서식 초안은 안내 문구만 나와요.
 
@@ -64,5 +68,5 @@ aiosql, tiktoken 직접 선언, ragas, deepeval, mlflow, pytest. 일부는 위 �
 - 팀 `main` 이 바뀌면 `gh repo sync darkping1980/mle-02-p3-team2` 를 실행해야 앱에 반영돼요.
 - Cloud 로그: 전용 `requirements.txt` 로 127개 설치.
 - 배포 앱 확인(답변 LLM 은 로컬, 임베딩은 OpenAI): 질문 처리(32초), Neo4j 조회, 후보 트리, 번호 선택 결과(관세율·한미 FTA·수입 요건), 물품 설명, 이어 묻기, 평가 결과 화면, 서식 초안(원본 PDF 가 없으면 안내 문구).
-- 미확인: 답변 LLM 을 OpenAI 로 둔 흐름, 분류 근거·관세율 상세 팝업.
+- 미확인: 분류 근거·관세율 상세 팝업.
 - Deploy Key: Streamlit 이 fork 에 자동 등록한 읽기 전용 키 1개. 앱이 코드를 가져오는 데 써요.

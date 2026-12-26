@@ -15,7 +15,7 @@ from openai import OpenAI                                                       
 
 OPENAI = "openai"                                                                                  # 기본값: OpenAI API
 LOCAL = "local"                                                                                    # 로컬 LLM
-LLM_LABELS = {OPENAI: "OpenAI API", LOCAL: "LOCAL LLM"}                                               # 화면 선택지 이름
+LLM_LABELS = {OPENAI: "OpenAI API", LOCAL: "Hyemi GPU Server"}                                               # 화면 선택지 이름
 LOCAL_TIMEOUT = 180                                                                                # 로컬 LLM 요청 하나의 제한 시간(초). 대기열에서 기다리는 시간 포함
 THINKING_OFF = {"enable_thinking": False}                                                          # 추론 끄기
 LOCAL_ANSWER_TOKENS = 4096                                                                         # 로컬 답변의 출력 한도 (서버가 받는 상한)
