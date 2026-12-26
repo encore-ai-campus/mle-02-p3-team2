@@ -28,6 +28,7 @@ service/trade_form_pdf_service.py             | all
 service/trade_form_hwpx_service.py            | all
 service/trade_form_basis_service.py           | all
 service/trade_form_reference_service.py       | all
+service/trade_rate_guide_service.py           | all
 view/goods_description_view.py                | all
 view/form_draft_view.py                        | all
 

@@ -450,7 +450,11 @@ def test_selected_number_is_shown_as_one_card(package, verdict, without_db):
     assert "고르신 번호" in shown and "6912.00-1020" in shown
     assert "선택하신 항목이 맞는지 확인해 주세요" in shown and shown.count("### 6912.00-1020") == 1
     assert "핵심 결론" not in shown and "분류 근거" not in shown and not app.code and not app.expander     # 긴 내용은 펼쳐 두지 않음
-    assert [metric.label for metric in app.metric] == ["기본세율", "WTO 협정세율", "한미 FTA 세율", "수입 요건"]
+    assert [metric.label for metric in app.metric] == ["수입 요건"] and "관세율을 조회하지 못했어요" in shown       # DB 가 없으면 세율을 지어내지 않음
+    labels = [button.label for button in app.button]
+    assert sum("다시 조회" in label for label in labels) == 5 and not any(button.disabled for button in app.button if button.label in ("분류 근거와 법령", "공식 서식 작성"))
+    assert "조회 중" not in shown                                         # 실패해도 처리 중 표시가 남지 않음
+    assert all(state == "조회 실패" for state, _ in app.session_state["detail_loads"].values())
     assert any("알려 주신 정보와 다른 점" in block.value for block in app.warning) == (verdict == "불일치")
     text = app.text_area[0].value                                        # 복사할 글: 알려 준 사실만 있고 안내·질문·번호·판단은 없음
     assert "도자기로 만들었음." in text and "유리" not in text
@@ -459,9 +463,12 @@ def test_selected_number_is_shown_as_one_card(package, verdict, without_db):
     assert "추가 확인 사항" in checks and ("재질이 달라요" in checks) == (verdict == "불일치")
     press = lambda label: next(button for button in app.button if button.label == label).click().run()
     app.text_area[0].set_value("도자기로 만들었음. 1인용 밥그릇임.").run()
-    press("상세 정보 보기")
-    assert not app.exception and [tab.label for tab in app.tabs] == ["분류 근거", "법령·주 규정", "결정 사례", "관세율·FTA", "수입 요건", "추가 확인 사항", "외부 참고자료"]
-    detail = "\n".join(block.value for block in [*app.markdown, *app.caption])
+    detail = ""
+
+    for title, tabs in (("분류 근거와 법령", ["분류 근거", "법령·주 규정"]), ("관세율·수입 요건", ["관세율·FTA", "수입 요건"]), ("결정 사례", []), ("추가 확인 사항", []), ("외부 참고자료", [])):
+        press(title)
+        assert not app.exception and [tab.label for tab in app.tabs] == tabs
+        detail += "\n".join(block.value for block in [*app.markdown, *app.caption])
     assert "관세율표 품목명" in detail and "무엇 중에서 골랐는지" in detail and "WCO HS 해설서" in detail and "배합 비율" in detail.replace("\\", "") and "도자기로 만들었어요" in detail
     assert app.text_area[0].value == "도자기로 만들었음. 1인용 밥그릇임."          # 팝업을 열어도 고친 글이 남음
     press("공식 서식 작성")                                                       # 고친 글이 두 서식에 그대로 넘어감
