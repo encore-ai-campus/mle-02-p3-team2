@@ -2,7 +2,7 @@
 
 2026-12-15, `ACADEMY_USER` 로 `TRADE_COMPLIANCE_ASSISTANT` 에 공통코드 그룹 29개와 상세 306건을 등록했어요. 사용자가 이번 작업에 한해 `ADMIN` 사용을 승인했으나 `INSERT ANY TABLE` 로 충분해 `ADMIN` 은 쓰지 않았어요. 프로젝트 지침의 `ADMIN` 제한은 그대로예요.
 
-설계 근거는 [설계 제안서 8.7·16절](../../../../../../research/trade_compliance_assistant/COMMON_CODE_DESIGN_PROPOSAL.md), 적용 SQL 은 `database/oracle/trade_compliance_assistant/` 의 `113`(등록)·`114`(사전 점검)·`115`(사후 검증)·`116`(원복, 미실행)이에요.
+설계 근거는 설계 제안서 8.7·16절 (별도 보관 자료, 이 저장소에 없음), 적용 SQL 은 `database/oracle/trade_compliance_assistant/` 의 `113`(등록)·`114`(사전 점검)·`115`(사후 검증)·`116`(원복, 미실행)이에요.
 
 ## 결과
 
@@ -101,4 +101,4 @@
 - `116` 원복은 실행하지 않았어요. `ACADEMY_USER` 에 DELETE 권한이 없으므로 COMMIT 후 원복에는 별도 승인과 권한이 필요해요.
 - 종료된 코드를 신규 입력에서만 막는 "현재 사용 가능" 검사는 적재 프로그램에 아직 없어요.
 - 용도세율 품목별 조건, 부호의 공식 신설·폐지일, `E1A`·`E1B` 구분은 미확인이에요.
-- 신규 환경 구축용 시드 `91`·`99`·`100` 은 이전 테이블 이름을 참조해 실행되지 않는다 (미해결, [SQL README](../../../../../../database/oracle/trade_compliance_assistant/README.md)).
+- 신규 환경 구축용 시드 `91`·`99`·`100` 은 이전 테이블 이름을 참조해 실행되지 않는다 (미해결, [SQL README](../../../../../database/oracle/trade_compliance_assistant/README.md)).
