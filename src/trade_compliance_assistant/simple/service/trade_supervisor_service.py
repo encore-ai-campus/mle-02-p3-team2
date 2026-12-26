@@ -12,6 +12,7 @@ from ..model.agent_state_model import SearchPlan, SupervisorUpdate, TradeState  
 from .question_intent_service import UNCLEAR_ANSWER, is_unclear                                        # 되묻는 문장 (네 패키지 같음)
 from .trade_answer_service import PROCEDURE_ANSWER, PROCEDURE_SOURCE                                       # 물품 없는 FTA·관세 절차 질문의 고정 안내문
 from .trade_candidate_tree_service import intermediate_answer, is_asking, review_answer
+from .trade_followup_service import follow_questions
 
 
 # ==============================================================
@@ -78,7 +79,10 @@ def decide(state: TradeState) -> SupervisorUpdate:
 
     # 고른 번호의 검토는 정해진 형식으로 보여 줌 (자유 답변을 만들지 않음)
     if ((case or {}).get("tree") or {}).get("review"):
-        return finish("고른 번호 검토 결과를 정해진 형식으로 보여 줌", status="ANSWERED", answer=review_answer(case), assemble=True)
+
+        if follow_questions(state.get("choices")) and state.get("answer") is None:
+            return send("answer_agent", "번호를 고른 뒤 이어서 물은 것에 답함", assemble=True)
+        return finish("고른 번호 검토 결과를 정해진 형식으로 보여 줌", status="ANSWERED", answer=state.get("answer") or review_answer(case), assemble=True)
     if not (state.get("evidence") or state.get("tariffs")):                                                # 사용할 검색 근거와 정형 조회 근거가 모두 비어 있음
         restricted = bool(state.get("restrictions") or (plan["search"] and state.get("restricted_data")))  # 정책 때문에 후보가 없는 경우를 단순 검색 실패와 구분
         return finish("답할 근거가 없음", status="WITHHELD", assemble=True,                                       # 근거가 비었어도 정책 제한·검색 실패 원인을 조립해 보류 결과로 반환

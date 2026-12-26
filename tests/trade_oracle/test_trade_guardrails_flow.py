@@ -330,6 +330,7 @@ def failed_screen(name: str, result: dict):
         st.session_state["used"] = view.followups_used()
     view.show_saved_result()
     view.render_fact_sidebar()
+    view.render_followup_input()
 
 
 @pytest.mark.parametrize("package", PACKAGES)
@@ -340,7 +341,7 @@ def test_failed_check_keeps_the_previous_state_on_the_screen(package):
     assert not app.exception and "안전성 검사를 실행하지 못해" in app.error[0].value
     saved = app.session_state["result"]
     assert "error" not in saved and saved["choices"]["facts"] == ["밥그릇이다"] and saved["classification"]["items"] and app.session_state["used"] == 0
-    assert len(app.radio) >= 1                                                                 # 질문에 다시 답할 수 있음
+    assert len(app.chat_input) == 1 and not app.chat_input[0].disabled                         # 맨 아래 입력창으로 다시 답할 수 있음
 
 
 # ==============================================================

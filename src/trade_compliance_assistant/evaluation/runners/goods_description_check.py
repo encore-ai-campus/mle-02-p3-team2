@@ -77,7 +77,7 @@ def check(package: str, llm: str, case: tuple, tree: dict) -> dict:
     text: str = goods.description_text(row["description"])
     plain, _ = goods.said_clauses(said)
     allowed: str = "\n".join([name, said, plain, goods.CLASS_WRITING, *(line["name"] for line in tree_service.chosen_conditions(tree, "I1", code)), "품명"])
-    return {"item": name, "code": code, "said": said, "text": text, "first": row["description"][0]["by"], "conflicts": row["conflicts"], "covers": row["covers"],
+    return {"item": name, "code": code, "said": said, "text": text, "first": row["description"][0]["by"], "conflicts": row["conflicts"], "covers": row["covers"], "asks": row["asks"],
             "conflict_right": bool(row["conflicts"]) == clash, "missing": [word for word in wanted if word not in text],
             "banned": [word for word in banned if word in text], "unknown_words": goods.strange_words(text, allowed)}
 
@@ -105,6 +105,7 @@ def main() -> None:
         passed: bool = row["conflict_right"] and not (row["missing"] or row["banned"] or row["unknown_words"])
         row["passed"] = passed
         print(f"[{'통과' if passed else '확인'}] {row['item']} {row['code']} ({row['said']})\n    {row['first']}: {row['text']}")
+        print("    확인 질문:", " / ".join(row["asks"]) or "없음")
 
         if not passed or row["conflicts"]:
             print("   ", {key: row[key] for key in ("conflicts", "missing", "banned", "unknown_words")})

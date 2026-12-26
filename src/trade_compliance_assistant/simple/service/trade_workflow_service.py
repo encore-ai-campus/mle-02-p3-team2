@@ -25,6 +25,8 @@ from .trade_rule_navigation_service import RuleNavigator, question_with_facts, t
 from .trade_search_service import TradeSearchService, drop_contradicted                                                          # 정책을 적용한 문서 검색과 관세율 조회
 from .trade_classification_stage_service import ClassificationStageService, SixStep, StageResult, finish_case, national_picks  # 분류 단계 전환과 완료 판단
 from ..tracing import traced
+from .trade_followup_service import (answer_follow_up, follow_context, follow_questions, is_follow_up, needs_new_tree, new_tree_note, only_asks,
+                                      remember_answer)
 from .trade_candidate_tree_service import (TreeRuleNavigator, keep_goods, apply_picks, apply_selection, ask_review, build_nodes, candidate_rows,
                                            checked_review, closer_checker, checked_tree, is_asking, review_content, review_rows, similar_cases, description_reference, with_details)
 from .trade_classification_stage_service import StageJudge, evidence_codes
@@ -300,10 +302,15 @@ class TradeWorkflowService:
         if not self.tree_submit and not self.tree_usable(state, analysis):
             return None
         reason: str = "최초 상담" if not before else "트리 없음"
+        reviewed: dict | None = None                                      # 새 사실로 다시 검토한 결과 (트리를 다시 만들지 못하면 이것을 보여 줌)
 
         if self.tree_submit:
-            return self.review_selection(state, analysis, judgment, before, navigator)
-        if before.get("tree"):
+            reviewed = self.review_selection(state, analysis, judgment, before, navigator)
+
+            if not can_ask or not is_follow_up(choices) or not needs_new_tree(reviewed.get("classification")):
+                return reviewed
+            reason = "이어서 알려 준 사실이 고른 번호와 맞지 않음"
+        elif before.get("tree"):
             reason = "원하는 번호가 없어 새 사실로 다시 찾음"
         logger.info("후보 트리 구성: %s", reason)
         write("execution", "candidate_tree_search", {"reason": reason})
@@ -311,7 +318,7 @@ class TradeWorkflowService:
         self.tree_path = path
 
         if path["fallback"] or not path["headings"]:
-            return None
+            return reviewed
         corpus = self.search.corpus
         as_of: str | None = (state.get("reference") or {}).get("evaluated_date")
         stages = ClassificationStageService(self.search.client, corpus.headings, None, None)
@@ -320,7 +327,7 @@ class TradeWorkflowService:
         owners: dict[str, list[str]] = {item["item_id"]: list(dict.fromkeys(row["heading"] for row in path["headings"]
                                                                             if builder.owns(item, row["component"]))) for item in builder.items}
         if not all(owners.values()):                                                                                      # 호를 찾지 못한 물품이 있으면 트리 없이 판단 결과만 알림 (규정 검토는 다시 하지 않음)
-            return None
+            return reviewed
         headings: list[str] = list(dict.fromkeys(code for codes in owners.values() for code in codes))
         sixes: dict[str, list[dict]] = self.search.repository.heading_sixes(self.search.policy, headings, as_of)
         sixes = {code: sixes.get(code) or [{"code": six, "name": name} for six, name in stages.six_names.items() if six.startswith(code)]
@@ -337,9 +344,14 @@ class TradeWorkflowService:
                 "items": builder.items, "questions": [], "changes": [], "carry": {"path": path | {"questions": []}, "rows": []},
                 "history": [*(before.get("history") or []), *({"turn": before.get("turn", 0), **row} for row in choices.get("turn_answers") or [])]}
         case, _ = apply_picks(case, tree, {}, can_ask)
+
+        if reviewed is not None:
+            case["tree_note"] = new_tree_note(before, choices)
         return self.tree_result(state, analysis, judgment, case, path, navigator) | {"code_lists": {"sixes": sixes, "nationals": nationals}}
 
     def review_selection(self, state: TradeState, analysis: QuestionAnalysis, judgment: dict, before: dict, navigator: RuleNavigator) -> dict:
+        if only_asks(state.get("choices")):                               # 묻기만 한 차례: 고른 번호와 물품 설명을 그대로 둠
+            return self.tree_result(state, analysis, judgment, before, before["carry"]["path"], navigator)
         tree: dict = before["tree"]
         source: str = fact_source(state["question"])
         content: str = review_content(before, tree, tree["selected"], source)
@@ -428,11 +440,29 @@ class TradeWorkflowService:
                  "evaluated_date": state["reference"]["evaluated_date"],
                  "document_ids": [doc["id"] for doc in tariffs]})
 
+    # ==============================================================
+    # 번호를 고른 뒤 이어서 물은 것에 답함: 고른 번호의 세율·수입 요건·근거만 보고 모델 1번
+    # ==============================================================
+    def follow_up_answer(self, state: TradeState, questions: list[str]) -> tuple[TradeState, AgentConditions]:
+        case: dict = state["classification"]
+        codes: list[str] = [code[:6] for code in case["tree"]["selected"].values()]
+        requirements: dict | None = None
+
+        try:
+            requirements = self.search.repository.customs_confirm(codes)
+        except Exception as error:                                        # 요건을 못 읽어도 나머지 자료로 답함
+            logger.warning("수입 요건 조회 실패: type=%s", type(error).__name__)
+        context: str = follow_context(case, (state.get("choices") or {}).get("facts") or [], state["documents"], requirements)
+        answer: str = answer_follow_up(self.search.client, context, questions)
+        return {"answer": answer, "classification": remember_answer(case, questions, answer)}, {"questions": len(questions)}
+
                                                                                                                           # ==============================================================
                                                                                                                           # 조립한 근거를 채팅 모델에 전달하고 모델의 보류 신호를 분류
                                                                                                                           # ==============================================================
     def answer_work(self, state: TradeState) -> tuple[TradeState, AgentConditions]:
         self.progress("답변 생성 및 검증 중")                                                                                     # UI 진행 단계 표시; 이 Node 뒤에는 별도 코드 검사가 실행됨
+        if (questions := follow_questions(state.get("choices"))) and (state["classification"].get("tree") or {}).get("review"):
+            return self.follow_up_answer(state, questions)
         gaps = [*(item["message"] for item in state["restrictions"]), *(state.get("gaps") or [])]                         # 정책 제한 및 세율 자료 누락을 모델 입력용 목록으로 합침
         answer: str = self.answer.generate(self.answer.build_prompt(                                                      # 검색 근거·HS 후보·누락 정보를 포함한 프롬프트로 답변 생성
                  state["question"], state["documents"], state.get("hs_candidates") or [], gaps,

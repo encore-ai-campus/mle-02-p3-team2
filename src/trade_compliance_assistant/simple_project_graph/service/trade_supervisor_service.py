@@ -12,6 +12,7 @@
 
 from ..model.agent_state_model import SearchPlan, SupervisorUpdate, TradeState, VerificationReport                                                                                         # State 와 Supervisor 변경값 자료형
 from .trade_candidate_tree_service import intermediate_answer, is_asking, review_answer                                                                                                                     # 중간 상담 판정과 고정 안내문
+from .trade_followup_service import follow_questions
 from .question_intent_service import UNCLEAR_ANSWER, is_unclear                                        # 되묻는 문장 (네 패키지 같음)
 from .trade_answer_service import PROCEDURE_ANSWER                                                                                                                                         # 물품 없는 FTA·관세 절차 질문의 고정 안내문
 
@@ -179,7 +180,10 @@ def decide(state: TradeState) -> SupervisorUpdate:
         return finish("검색 전용 요청", assemble=True)                                                                                                                                           # 답변 생성 없이 모은 근거를 결과에 조립
 
     if ((case or {}).get("tree") or {}).get("review"):                                  # 고른 번호의 검토 차례: 설명문 작성·검증 없이 검토 결과를 보여 줌
-        return finish("고른 번호 검토 결과를 정해진 형식으로 보여 줌", "ANSWERED", answer=review_answer(case), assemble=True)
+
+        if follow_questions(state.get("choices")) and state.get("answer") is None:
+            return send("answer_agent", "번호를 고른 뒤 이어서 물은 것에 답함", assemble=True)
+        return finish("고른 번호 검토 결과를 정해진 형식으로 보여 줌", "ANSWERED", answer=state.get("answer") or review_answer(case), assemble=True)
     missing = [target for target, ids in (state.get("target_evidence") or {}).items() if not ids]                                                                                          # dict 컴프리헨션 입력에서 근거가 없는 비교 대상만 추림
 
     if missing and state.get("answer") is None and state.get("recovery_count", 0) < MAX_RECOVERY:                                                                                          # 아직 답변 전이며 비교 근거가 빠졌고 복구 한도가 남았는지 판정

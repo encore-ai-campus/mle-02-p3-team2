@@ -10,7 +10,7 @@
 JSON 으로 바꿀 수 있는 값만 써서 화면과 평가 도구가 같은 상태를 다음 차례에 넘길 수 있습니다.
 """
 
-from typing import Literal, TypedDict                              # TypedDict 선언과 고정 문자열
+from typing import Literal, NotRequired, TypedDict                              # TypedDict 선언과 고정 문자열
 
 from .rule_model import AnsweredQuestion, RulePath, SplitQuestion  # 규정 단계 경로, 물품 사실 질문, 질문·답 한 건
 
@@ -181,3 +181,5 @@ class ClassificationCase(TypedDict):
     history: list[AnsweredQuestion]                                # 지금까지의 질문과 답
     changes: list[StageChange]                                     # 선정·해제 이력
     carry: StageCarry                                              # 다음 차례에 이어받을 판단
+    asked: NotRequired[list[dict]]                                 # 번호를 고른 뒤 이어서 물은 것과 답 (최근 것만)
+    tree_note: NotRequired[str]                                    # 새 사실로 트리를 다시 만든 까닭

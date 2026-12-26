@@ -43,27 +43,39 @@ def goods_description(row: dict, item: str) -> list[dict]:
 
 
 # ==============================================================
-# 물품 설명 칸. 반환: 지금 칸에 있는 글
+# 물품 설명 칸. same: 상담 차례가 바뀌어도 같은 물품·번호의 키. 반환: 지금 칸에 있는 글
+#   새 사실로 초안이 바뀌면 고치지 않은 글만 바꾸고, 고친 글은 사용자가 누를 때만 바꿈
 # ==============================================================
-def render_goods_description(row: dict, item: str, key: str) -> str:
+def render_goods_description(row: dict, item: str, key: str, same: str) -> str:
     sentences: list[dict] = goods_description(row, item)
     written: str = description_text(sentences)
     box: str = f"goods_text_{key}"
-    st.session_state.setdefault(box, written)
+    kept: dict = st.session_state.setdefault("goods_kept", {})                  # {같은 물품·번호: 고친 글과 그때의 초안}. 칸이 잠시 사라져도 남음
+    mine: dict = kept.get(same) or {}
+
+    if box not in st.session_state:
+        st.session_state[box] = mine["text"] if mine else written               # 새 사실로 초안이 바뀌어도 고친 글을 먼저 보임
     title, button = st.columns([3, 1], vertical_alignment="center")
     title.markdown("**물품 설명 자동 작성**")
 
     with button:
         copy_button(data={"box": box, "text": st.session_state[box]}, key=f"goods_copy_{key}")
     text: str = st.text_area("물품 설명", key=box, height=130, label_visibility="collapsed").strip()
-    st.caption("알려 주신 사실과 고르신 번호의 분류 조건으로 쓴 초안이에요. 실제 물품과 다른 곳은 고쳐 주세요. "
-               "고친 글은 아래 사전심사 신청서와 수입신고서 초안에 그대로 들어가요.")
+    st.caption("알려 주신 사실과 고르신 번호의 분류 조건으로 쓴 초안이에요. 실제 물품과 다른 곳은 고쳐 주세요. 고친 글은 공식 서식에 그대로 들어가요.")
 
     if any(line["by"] == "said" for line in sentences if line["field"] != "form"):
         titles: list[str] = list(dict.fromkeys(DETAIL_FIELDS[line["field"]][0] for line in sentences if line["by"] == "said" and line["field"] != "form"))
         st.caption(f"업무용 문장으로 바꾸지 못해 하신 말씀을 거의 그대로 옮긴 부분: {', '.join(titles)}")
-    if text != written:
-        st.button("자동 작성한 글로 되돌리기", key=f"goods_reset_{key}", on_click=st.session_state.__setitem__, args=(box, written))
+
+    if text == written:
+        kept.pop(same, None)
+    else:
+        kept[same] = {"text": text, "draft": mine["draft"] if mine.get("text") == text else written}
+
+        if kept[same]["draft"] != written:
+            st.info(f"새로 알려 주신 내용으로 초안을 다시 썼어요. 고치신 글은 그대로 두었어요.\n\n새 초안: {written.replace('~', chr(92) + '~')}")
+    # 늘 같은 자리에 두어, 글을 고친 뒤 아래 버튼을 누를 때 화면이 밀리지 않게 함
+    st.button("자동 작성한 글로 바꾸기", key=f"goods_reset_{key}", disabled=text == written, on_click=st.session_state.__setitem__, args=(box, written))
     return text
 
 

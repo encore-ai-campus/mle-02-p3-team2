@@ -51,7 +51,9 @@ def test_a_fact_missing_from_the_sentences_is_added():
 
 @pytest.mark.parametrize("text, formal", [("플라스틱으로 만들었어요", "플라스틱으로 만들었음."), ("손으로 만들어요", "손으로 만듦."), ("냄새를 없애요", "냄새를 없앰."),
                                           ("손으로 밀어 움직여요", "손으로 밀어 움직임."), ("병에 담깁니다", "병에 담김."), ("부엌에서 쓰는", "부엌에서 쓰는 것임."),
-                                          ("안에 종이가 들어 있고", "안에 종이가 들어 있음."), ("220V", "220V임."), ("식당에 팔 거예요", "식당에 팔 것임.")])
+                                          ("안에 종이가 들어 있고", "안에 종이가 들어 있음."), ("220V", "220V임."), ("식당에 팔 거예요", "식당에 팔 것임."),
+                                          ("목이 둥글다", "목이 둥긂."), ("메리야스 편물이다", "메리야스 편물임."), ("무게가 가볍다", "무게가 가벼움."),
+                                          ("물을 담는다", "물을 담음."), ("속을 채우지 않았다", "속을 채우지 않았음."), ("재질은 소다", "재질은 소다임.")])
 def test_spoken_endings_become_document_endings(text, formal):
     assert goods.formal(text) == formal
 
@@ -92,22 +94,67 @@ def snack(summary: str, name: str = "과자", said: str = "과자") -> list[dict
 
 
 def test_chosen_conditions_make_the_first_sentence():
-    rows = snack("코코아를 함유한 조제 식료품 중 속을 채우지 않은 초콜릿 또는 초콜릿 과자임.")
-    assert rows == [{"field": "form", "text": "코코아를 함유한 조제 식료품 중 속을 채우지 않은 초콜릿 또는 초콜릿 과자임.", "by": "class"}]
+    rows = snack("코코아를 함유한 조제 식료품으로서, 속을 채우지 않은 초콜릿 과자임.")
+    assert rows == [{"field": "form", "text": "코코아를 함유한 조제 식료품으로서, 속을 채우지 않은 초콜릿 과자임.", "by": "class"}]
 
 
 @pytest.mark.parametrize("summary", ["", "코코아 35%를 함유한 초콜릿 과자임.", "속을 채운 초콜릿 과자임.", "우유를 넣은 초콜릿 과자임.", "제1806호의 초콜릿 과자임.",
-                                     "초콜릿 과자인지 확인이 필요함.", "조제 식료품임.", "초콜릿 과자예요."])
+                                     "초콜릿 과자인지 확인이 필요함.", "조제 식료품임.", "초콜릿 과자예요.",
+                                     "코코아를 함유한 조제 식료품 중 속을 채우지 않은 것 중 초콜릿 과자임."])
 def test_unsupported_summary_is_replaced_by_the_official_names(summary):
     rows = snack(summary)
-    assert rows[0]["by"] == "path" and "속을 채우지 않은 것 중 초콜릿 또는 초콜릿 과자임." in rows[0]["text"]
+    assert rows[0] == {"field": "form", "text": "초콜릿 또는 코코아를 함유한 조제 식료품으로서, 속을 채우지 않은 초콜릿 과자임.", "by": "path"}
     assert not any(word in goods.description_text(rows) for word in ("35", "우유", "1806", "확인", "속을 채운"))
 
 
 def test_other_uses_the_upper_name_and_repeated_names_once():
     names = [row["text"] for row in goods.path_conditions([("호", "가구(제9401호의 것은 제외한다)"), ("소호", "주방용 목제가구"), ("세번", "주방용 목제가구"), ("세번", "기타"), ("세번", "그 밖의 것")])]
     assert names == ["가구", "주방용 목제가구"]
-    assert goods.describe([], {}, "선반", "선반", goods.path_conditions([("호", "가구"), ("소호", "주방용 목제가구"), ("세번", "기타")]))[0]["text"] == "선반으로서 가구 중 주방용 목제가구임."
+    assert goods.describe([], {}, "선반", "선반", goods.path_conditions([("호", "가구"), ("소호", "주방용 목제가구"), ("세번", "기타")]))[0]["text"] == "선반으로서 주방용 목제가구임."
+
+
+@pytest.mark.parametrize("name, names, sentence", [
+    ("옷", ["티셔츠ㆍ싱글리트와 그 밖의 조끼(메리야스 편물이나 뜨개질 편물로 한정한다)", "면으로 만든 것", "티셔츠"], "옷으로서 면으로 만든 메리야스 편물이나 뜨개질 편물의 티셔츠임."),
+    ("침대", ["그 밖의 가구와 그 부분품", "침실용 목제가구", "침대"], "침실용 목제가구로서, 침대임."),
+    ("프라이팬", ["식탁용품ㆍ주방용품", "주철로 만든 것(법랑제의 것은 제외한다)"], "식탁용품ㆍ주방용품으로서, 주철로 만든 프라이팬임."),
+    ("밥그릇", ["자기제의 식탁용품ㆍ주방용품", "식탁용품과 주방용품", "공기"], "밥그릇임. 자기제의 식탁용품ㆍ주방용품으로서, 공기임."),
+])
+def test_conditions_are_joined_as_one_natural_sentence(name, names, sentence):
+    rows = goods.describe([], {}, name, name, goods.path_conditions([("호", text) for text in names]))
+    assert rows[0]["text"] == sentence and " 중 " not in sentence
+
+
+def test_a_sentence_already_told_by_the_first_one_is_not_repeated():
+    rows = goods.describe([("material", "재질은 폴리에스터 100%임."), ("spec", "크기는 라지임.")], {}, "티셔츠", "폴리에스터 100% 티셔츠예요. 크기는 라지예요",
+                          goods.path_conditions([("소호", "인조섬유로 만든 것"), ("세번", "티셔츠")]), "인조섬유인 폴리에스터 100%로 만든 티셔츠임.")
+    assert [row["field"] for row in rows] == ["form", "spec"]
+
+
+def test_only_clear_questions_about_the_goods_become_checks():
+    asks = [tree_service.GoodsAsk(topic=topic, question=question) for topic, question in (
+        ("한 봉지의 무게", "한 봉지는 몇 g 이에요?"), ("코코아 함량", "코코아는 몇 % 들어 있나요?"), ("번호", "1806.32 가 맞나요?"), ("세율", "관세율은 얼마예요?"), ("", "무엇이에요?"), ("재질", "면"))]
+    assert tree_service.checked_asks(asks) == ["한 봉지의 무게: 한 봉지는 몇 g 이에요?", "코코아 함량: 코코아는 몇 % 들어 있나요?"]
+
+
+def edit_app() -> None:
+    from importlib import import_module
+    import streamlit as st
+    view = import_module("trade_compliance_assistant.simple_project_graph.view.goods_description_view")
+    st.write(view.render_goods_description({"description": [{"field": "form", "text": st.session_state["draft"], "by": "class"}]}, "과자", st.session_state["turn"], "same"))
+
+
+def test_new_facts_update_the_draft_but_never_the_edited_text():
+    from streamlit.testing.v1 import AppTest
+    app = AppTest.from_function(edit_app)
+    app.session_state["draft"], app.session_state["turn"] = "초콜릿 과자임.", "t1"
+    assert app.run().text_area[0].value == "초콜릿 과자임."
+    app.session_state["draft"], app.session_state["turn"] = "초콜릿 과자임. 무게는 90g임.", "t2"
+    assert app.run().text_area[0].value == "초콜릿 과자임. 무게는 90g임." and not app.info        # 고치지 않았으면 새 초안
+    app.text_area[0].set_value("내가 고친 글임.").run()
+    app.session_state["draft"], app.session_state["turn"] = "초콜릿 과자임. 무게는 120g임.", "t3"
+    assert app.run().text_area[0].value == "내가 고친 글임." and "120g" in app.info[0].value       # 고친 글은 그대로, 새 초안은 따로 보임
+    app.button[0].click().run()
+    assert not app.exception and app.text_area[0].value == "초콜릿 과자임. 무게는 120g임." and not app.info
 
 
 def chosen_tree() -> dict:
@@ -133,6 +180,8 @@ def test_only_conflicts_are_asked_again(package):
     row = {"code": "1806321000", "verdict": "확인 필요", "reason": "속을 채웠는지 알려 주세요.", "details": {}, "description": [{"field": "form", "text": "초콜릿 과자임.", "by": "class"}], "covers": ["material"]}
     asks = "\n".join(view.open_questions(row))
     assert "속을 채웠는지" not in asks and "재질" not in asks and "크기" in asks
+    fitted = view.open_questions(row | {"asks": ["한 봉지의 무게: 한 봉지는 몇 g 이에요?"]})
+    assert fitted == ["한 봉지의 무게: 한 봉지는 몇 g 이에요?"]                  # 물품에 맞춘 질문이 있으면 공통 질문은 쓰지 않음
     clash = "\n".join(view.open_questions(row | {"conflicts": [{"condition": "속을 채우지 않은 것", "fact": "땅콩 크림을 채운"}]}))
     assert "속을 채우지 않은 것" in clash and "땅콩 크림을 채운" in clash
 

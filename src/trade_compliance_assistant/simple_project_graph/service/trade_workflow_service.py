@@ -48,6 +48,8 @@ from .hs_code_util import masked_code                                           
 from .trade_classification_stage_service import ClassificationStageService, SixStep, StageJudge, StageResult, current_code, evidence_codes, finish_case, national_picks  # 분류 단계 전환과 완료 판단
 from .trade_verification_service import TradeVerificationService                                                          # 생성 답변의 근거와 정책 검증
 from .trade_evidence_grade_service import ADVANCE_RULING, GRADE_LABELS, GRADE_NOTES, answer_badge, branch_points, final_grades, grade_candidates  # 근거 등급·갈림 지점·사전심사 안내
+from .trade_followup_service import (answer_follow_up, follow_context, follow_questions, is_follow_up, needs_new_tree, new_tree_note, only_asks,
+                                      remember_answer)
 from .trade_candidate_tree_service import (TreeRuleNavigator, apply_picks, apply_selection, ask_review, build_nodes, candidate_rows, checked_review, closer_checker,
                                            checked_tree, is_asking, keep_goods, review_content, review_rows, screen_text, similar_cases, description_reference, with_details)
 from .trade_rule_navigation_service import WHOLE_KINDS, fact_source
@@ -241,8 +243,8 @@ AGENT_STATE = {
                     "target_candidates", "gaps", "classification"),
                    ("hs_candidates", "code_names", "tariffs", "gaps", "target_evidence")),
     "answer_agent": (("question", "analysis", "documents", "hs_candidates", "code_names", "gaps", "restrictions",
-                      "rule_path", "badge", "branch_points", "classification", "recovery", "previous_problems", "plan", "target_evidence", "graph"),
-                     ("answer", "grounds", "status", "blocked_reason", "answer_mode")),
+                      "rule_path", "badge", "branch_points", "classification", "recovery", "previous_problems", "plan", "target_evidence", "graph", "choices"),
+                     ("answer", "grounds", "status", "blocked_reason", "answer_mode", "classification")),
     "verification_agent": (("question", "answer", "grounds", "documents", "hs_candidates", "restrictions",
                             "analysis", "plan", "reference", "target_evidence", "graph"),
                            ("verification", "verification_history")),
@@ -812,10 +814,15 @@ class TradeWorkflowService:
         if not self.tree_usable(state, analysis):
             return None                                                                                                   # 세트·결합·비교·검색 전용은 자동 단계 판단
         reason: str = "최초 상담" if not before else "트리 없음"
+        reviewed: dict | None = None                                      # 새 사실로 다시 검토한 결과 (트리를 다시 만들지 못하면 이것을 보여 줌)
 
         if self.tree_submit:                                                                                              # 고른 번호만 검토
-            return self.review_selection(state, analysis, judgment, before, navigator)
-        if before.get("tree"):
+            reviewed = self.review_selection(state, analysis, judgment, before, navigator)
+
+            if not can_ask or not is_follow_up(choices) or not needs_new_tree(reviewed.get("classification")):
+                return reviewed
+            reason = "이어서 알려 준 사실이 고른 번호와 맞지 않음"
+        elif before.get("tree"):
             reason = "원하는 번호가 없어 새 사실로 다시 찾음"
         logger.info("후보 트리 구성: %s", reason)
         write("execution", "candidate_tree_search", {"reason": reason})
@@ -825,7 +832,7 @@ class TradeWorkflowService:
         if blocked := getattr(navigator, "blocked", None):                                                                # 모델에 보내기 전 문서 안전 검사에 걸림
             return {"status": blocked["status"], "blocked_reason": blocked["blocked_reason"], "answer": blocked["answer"]}
         if path["fallback"] or not path["headings"]:
-            return None
+            return reviewed
         corpus = self.search.corpus
         as_of: str | None = (state.get("reference") or {}).get("evaluated_date")
         stages = ClassificationStageService(self.search.client, corpus.headings, None, None)
@@ -834,7 +841,7 @@ class TradeWorkflowService:
         owners: dict[str, list[str]] = {item["item_id"]: list(dict.fromkeys(row["heading"] for row in path["headings"]
                                                                             if builder.owns(item, row["component"]))) for item in builder.items}
         if not all(owners.values()):                                                                                      # 호를 찾지 못한 물품이 있으면 트리 없이 판단 결과만 알림 (규정 검토는 다시 하지 않음)
-            return None
+            return reviewed
         headings: list[str] = list(dict.fromkeys(code for codes in owners.values() for code in codes))
         sixes: dict[str, list[dict]] = self.search.repository.heading_sixes(self.search.policy, headings, as_of)
         sixes = {code: sixes.get(code) or [{"code": six, "name": name} for six, name in stages.six_names.items() if six.startswith(code)]
@@ -850,12 +857,17 @@ class TradeWorkflowService:
                 "items": builder.items, "questions": [], "changes": [], "carry": {"path": path | {"questions": []}, "rows": []},
                 "history": [*(before.get("history") or []), *({"turn": before.get("turn", 0), **row} for row in choices.get("turn_answers") or [])]}
         case, _ = apply_picks(case, tree, {}, can_ask)
+
+        if reviewed is not None:
+            case["tree_note"] = new_tree_note(before, choices)
         return self.tree_result(state, analysis, judgment, case, path, navigator) | {"code_lists": {"sixes": sixes, "nationals": nationals}}
 
     # ==============================================================
     # 고른 번호 검토: 앞 차례의 트리·근거를 그대로 쓰고 모델 1번. 불일치 근거가 있을 때만 다른 후보를 더함
     # ==============================================================
     def review_selection(self, state: TradeState, analysis: QuestionAnalysis, judgment: dict, before: dict, navigator: RuleNavigator) -> dict:
+        if only_asks(state.get("choices")):                               # 묻기만 한 차례: 고른 번호와 물품 설명을 그대로 둠
+            return self.tree_result(state, analysis, judgment, before, before["carry"]["path"], navigator)
         tree: dict = before["tree"]
         source: str = fact_source(state["question"])
         content: str = review_content(before, tree, tree["selected"], source)
@@ -958,12 +970,33 @@ class TradeWorkflowService:
         return update
 
     # ==============================================================
+    # 번호를 고른 뒤 이어서 물은 것에 답함: 고른 번호의 세율·수입 요건·근거만 보고 모델 1번
+    # ==============================================================
+    def follow_up_answer(self, state: TradeState, questions: list[str]) -> TradeState:
+        case: dict = state["classification"]
+        codes: list[str] = [code[:6] for code in case["tree"]["selected"].values()]
+        requirements: dict | None = None
+
+        try:
+            requirements = self.search.repository.customs_confirm(codes)
+        except Exception as error:                                        # 요건을 못 읽어도 나머지 자료로 답함
+            logger.warning("수입 요건 조회 실패: type=%s", type(error).__name__)
+        context: str = follow_context(case, (state.get("choices") or {}).get("facts") or [], state["documents"], requirements)
+
+        if blocked := self.guard.check_documents(context):
+            return {"status": blocked["status"], "blocked_reason": blocked["blocked_reason"], "answer": blocked["answer"], "grounds": context}
+        answer: str = answer_follow_up(self.search.client, context, questions)
+        return {"answer": answer, "grounds": context, "answer_mode": "llm", "classification": remember_answer(case, questions, answer)}
+
+    # ==============================================================
     # 답변 생성. 근거가 새로 모였을 때만 문서 안의 지시문을 검사한다
     # 근거 자료와 Oracle 문서 ID가 연결된 그래프 관계를 답변 메시지로 구성
     # 최초 생성과 재검색 후에는 전체 근거 문자열로 문서 안전 검사를 한다. 같은 근거를 쓰는 재생성에서는 앞 판정의 문제를 추가한다.
     # 문서 검사를 통과한 뒤에만 근거를 답변 모델에 보낸다. 걸리거나 검사를 못 하면 답변 모델을 부르지 않는다.
     # ==============================================================
     def answer_work(self, state: TradeState) -> TradeState:
+        if (questions := follow_questions(state.get("choices"))) and (state["classification"].get("tree") or {}).get("review"):
+            return self.follow_up_answer(state, questions)
         gaps = [*(item["message"] for item in state.get("restrictions") or []), *(state.get("gaps") or [])]               # 제한·누락 안내를 답변 근거 부족 정보로 합침
         concept = state["plan"]["concept"]                                                                                # 개념 질문에는 품목번호 목록을 주지 않는다
         messages: list[BaseMessage] = self.answer.build_prompt(state["question"], state["documents"], state.get("hs_candidates") or [],

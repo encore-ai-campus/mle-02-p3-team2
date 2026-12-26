@@ -134,7 +134,7 @@ def group_case() -> tuple:
 
 def test_hierarchy_keeps_groups_and_every_branch_stays_selectable():
     tree, case = group_case()
-    item = tree_service.hierarchy(case, tree, {"I1": "6912001020"}, {})["items"][0]
+    item = tree_service.hierarchy(case, tree, {"I1": "6912001020"})["items"][0]
     heading, other = item["nodes"]
     six = heading["children"][0]
 
@@ -290,8 +290,10 @@ def test_every_package_passes_the_conversation_from_the_screen(package):
     base = f"trade_compliance_assistant.{package}"
     view = importlib.import_module(f"{base}.view.candidate_tree_view")
 
-    assert "history" in inspect.signature(view.answer_tree_question).parameters
-    assert "answers.get(asking[1])" in inspect.getsource(view)
+    source = inspect.getsource(view)
+
+    assert "history" in inspect.signature(view.answer_tree_question).parameters and "result.get(\"question\", \"\"), before)" in source
+    assert not any(word in source + view.TREE_JS for word in ("text_area", "text_input", "추가로 알려 줄 물품 사실", "질문 보내기", "다시 찾기"))        # 입력은 맨 아래 입력창 하나
 
 
 def test_history_is_not_mistaken_for_an_order_but_real_orders_still_are():
@@ -331,6 +333,32 @@ def test_told_facts_keep_answers_and_skip_unknown_and_questions():
     assert service.told_facts(talk[:4]) == ["(재질이 뭐예요?) 금속"]
     assert "[사용자가 상담에서 알려 준 사실]\n- (재질이 뭐예요?) 금속" in service.with_history("자료", talk[:4])
     assert service.told_facts([]) == []
+
+
+# ==============================================================
+# 하단 입력창 하나로 받는 말: 스스로 알려 준 사실도 쌓고, 트리를 고르는 중이면 트리 상담이 받음
+# ==============================================================
+def test_facts_told_without_being_asked_are_kept_word_for_word():
+    from trade_compliance_assistant.simple_project_graph.service import trade_candidate_tree_service as service
+
+    said = "밀가루로 구운 비스킷이에요. 두 번호는 뭐가 달라요?"
+    reply = service.branch_reply(branch_answer(facts=["밀가루로 구운 비스킷이에요", "초콜릿을 입힘", "두 번호는 뭐가 달라요?"]), [], said)
+    assert reply["facts"] == ["밀가루로 구운 비스킷이에요"]
+    assert service.told_facts([{"question": said} | reply]) == ["밀가루로 구운 비스킷이에요"]
+
+
+@pytest.mark.parametrize("package", ["simple", "simple_graph", "simple_project", "simple_project_graph"])
+def test_the_bottom_input_goes_to_the_tree_only_while_choosing(package, monkeypatch):
+    import streamlit as st
+    view = importlib.import_module(f"trade_compliance_assistant.{package}.view.result_view")
+    tree, case = built()
+    state = {"typed_said": "도자기예요", "result": {"question": "그릇", "classification": asking_case()}}
+    monkeypatch.setattr(st, "session_state", state)
+    assert view.followup_request() is None and state["tree_typed"] == "도자기예요" and "typed_said" not in state
+    state.update({"typed_said": "세율은요?", "result": {"question": "그릇", "classification": case | {"turn": 2, "tree": tree | {"review": [{"item_id": "I1"}]}}, "choices": {}}})
+    assert view.followup_request().choices["said"] == "세율은요?"
+    state.update({"typed_said": "세율은요?", "tree_reopen": view.tree_run(state["result"])})          # 다시 고르는 중
+    assert view.followup_request() is None
 
 
 @pytest.mark.parametrize("package", ["simple_project", "simple_project_graph"])
@@ -391,21 +419,28 @@ def test_selected_number_is_shown_as_one_card(package, verdict, without_db):
     app.run()
     assert not app.exception
     shown = "\n".join(block.value for block in [*app.markdown, *app.info, *app.warning, *app.success, *app.caption])
-    assert "고르신 번호" in shown and "6912.00-1020" in shown and "도자기로 만들었어요" in shown
+    assert "고르신 번호" in shown and "6912.00-1020" in shown
     assert "선택하신 항목이 맞는지 확인해 주세요" in shown and shown.count("### 6912.00-1020") == 1
-    order = ["고르신 번호", "물품 설명 자동 작성", "추가 확인 사항", "분류 근거", "관련 품목분류 결정 사례", "관세율 및 수입 요건", "외부 참고자료"]
-    heads = [block.value for block in app.main if block.type in ("markdown", "warning")]
-    assert "핵심 결론" not in shown and all(any(name in text for text in heads) for name in order)
+    assert "핵심 결론" not in shown and "분류 근거" not in shown and not app.code and not app.expander     # 긴 내용은 펼쳐 두지 않음
+    assert [metric.label for metric in app.metric] == ["기본세율", "WTO 협정세율", "한미 FTA 세율", "수입 요건"]
     assert any("알려 주신 정보와 다른 점" in block.value for block in app.warning) == (verdict == "불일치")
     text = app.text_area[0].value                                        # 복사할 글: 알려 준 사실만 있고 안내·질문·번호·판단은 없음
     assert "도자기로 만들었음." in text and "유리" not in text
     assert not any(word in text for word in ("확인", "사전심사", "번호", "6912", "분류", "?", "주세요", "재질이 달라요"))
     checks = app.warning[-1].value
-    assert "추가 확인 사항" in checks and "배합 비율" in shown.replace("\\", "") and ("재질이 달라요" in checks) == (verdict == "불일치")
-    app.text_area[0].set_value("도자기로 만들었음. 1인용 밥그릇임.").run()      # 고친 글이 두 서식에 그대로 넘어감
+    assert "추가 확인 사항" in checks and ("재질이 달라요" in checks) == (verdict == "불일치")
+    press = lambda label: next(button for button in app.button if button.label == label).click().run()
+    app.text_area[0].set_value("도자기로 만들었음. 1인용 밥그릇임.").run()
+    press("상세 정보 보기")
+    assert not app.exception and [tab.label for tab in app.tabs] == ["분류 근거", "법령·주 규정", "결정 사례", "관세율·FTA", "수입 요건", "추가 확인 사항", "외부 참고자료"]
+    detail = "\n".join(block.value for block in [*app.markdown, *app.caption])
+    assert "관세율표 품목명" in detail and "무엇 중에서 골랐는지" in detail and "WCO HS 해설서" in detail and "배합 비율" in detail.replace("\\", "") and "도자기로 만들었어요" in detail
+    assert app.text_area[0].value == "도자기로 만들었음. 1인용 밥그릇임."          # 팝업을 열어도 고친 글이 남음
+    press("공식 서식 작성")                                                       # 고친 글이 두 서식에 그대로 넘어감
     assert not app.exception and app.code[-1].value.count("1인용 밥그릇임.") >= 1 and "그릇임. 도자기" not in app.code[-1].value
-    app.radio[0].set_value("declaration").run()
-    assert "1인용 밥그릇임." in app.code[-1].value and "수입신고서 초안" in app.code[-1].value
+    app.radio(key=next(radio.key for radio in app.radio if radio.key.startswith("form_kind_"))).set_value("declaration")
+    press("공식 서식 작성")                                                       # 시험 도구는 팝업만 다시 그리지 못해 버튼을 다시 누름
+    assert "1인용 밥그릇임." in app.code[-1].value and "수입신고서 초안" in app.code[-1].value and app.text_area[0].value == "도자기로 만들었음. 1인용 밥그릇임."
 
 
 def test_details_keep_only_what_the_user_said():
