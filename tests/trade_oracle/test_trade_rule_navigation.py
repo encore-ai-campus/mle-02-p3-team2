@@ -1705,10 +1705,11 @@ def test_final_card_lines_and_open_question_keeps_the_card_away(project, tmp_pat
     result["hs_candidates"][0] |= {"grade": "B", "entries": [148]}
     result["requirements"] = {"190420": {"checked": 2, "total": 2, "items": [{"hs_cd": "1904201000", "law_nm": "식품위생법", "agency_nm": "식약처"}]}}
     picked = done_item("오트밀", "1904209000", "기타")
+    general = importlib.import_module(f"{BASE}.{project}.service.trade_rate_guide_service").GENERAL
     assert view.final_lines(result | {"classification": stage_case(picked)}, picked) == [
         "✓ **최종 제안: 1904.20-9000 기타**", "물품: 오트밀", "근거: :green[**\\[관세청 품목분류 고시\\]**] 연번 148 · 비슷한 물품",
         "세율(한국 수입 기준): 기본세율 5.4% · WTO협정세율 5.4%",
-        f"예상 적용 세율: 기본세율 5.4% :gray[(WTO협정세율이 기본세율과 같아요. 원산지 특혜를 신청하지 않는 일반 수입 기준이에요. {view.NO_SUM})]", "수입 요건: 없음 (DB 기준, 세관장 확인 대상이 아님)", f"다음 단계{view.FINAL_NEXT}"]
+        f"예상 적용 세율: 기본세율 5.4% :gray[(WTO협정세율이 기본세율과 같아요. {general} {view.NO_SUM})]", "수입 요건: 없음 (DB 기준, 세관장 확인 대상이 아님)", f"다음 단계{view.FINAL_NEXT}"]
     other = done_item("오트밀", "1904201000", "볶지 않은 곡물 플레이크를 주로 한 것")
     assert view.final_lines(result | {"classification": stage_case(other)}, other)[5] == "수입 요건: 1개 · 식품위생법(식약처)"
     question = fact_question(1, "볶은 곡물인가요?", ("볶은 곡물이다", "190410"), ("볶지 않은 곡물이다", "190420"), stage="SUBHEADING")

@@ -1,0 +1,1156 @@
+{
+ "exported_at": "2026-12-26T16:17:40+09:00",
+ "schema_version": 1,
+ "packages": {
+  "simple": "simple (Oracle 기본판)",
+  "simple_graph": "simple_graph (Neo4j 기본판)",
+  "simple_project": "simple_project (Oracle 실전판)",
+  "simple_project_graph": "simple_project_graph (Neo4j 실전판)"
+ },
+ "agent_times": [
+  {
+   "round": 1,
+   "package": "simple_project_graph",
+   "golden": "v1",
+   "steps": "tree,unknown,facts,ask,review,ragas / tree",
+   "requests": 137,
+   "ended_at": "2026-12-25 08:21:49",
+   "agents": {
+    "planner": {
+     "count": 124,
+     "latency_mean_s": 2.478,
+     "latency_p50_s": 1.937,
+     "latency_p95_s": 6.193
+    },
+    "retrieval_agent": {
+     "count": 124,
+     "latency_mean_s": 0.815,
+     "latency_p50_s": 0.913,
+     "latency_p95_s": 1.395
+    },
+    "rule_agent": {
+     "count": 124,
+     "latency_mean_s": 16.216,
+     "latency_p50_s": 15.261,
+     "latency_p95_s": 32.401
+    },
+    "data_agent": {
+     "count": 38,
+     "latency_mean_s": 0.317,
+     "latency_p50_s": 0.0,
+     "latency_p95_s": 0.918
+    },
+    "answer_agent": {
+     "count": 31,
+     "latency_mean_s": 12.35,
+     "latency_p50_s": 11.894,
+     "latency_p95_s": 19.142
+    },
+    "verification_agent": {
+     "count": 31,
+     "latency_mean_s": 3.543,
+     "latency_p50_s": 3.999,
+     "latency_p95_s": 7.626
+    }
+   }
+  },
+  {
+   "round": 2,
+   "package": "simple_project_graph",
+   "golden": "v1",
+   "steps": "tree,unknown,facts,ask,review,ragas / tree",
+   "requests": 156,
+   "ended_at": "2026-12-25 09:02:45",
+   "agents": {
+    "planner": {
+     "count": 135,
+     "latency_mean_s": 2.446,
+     "latency_p50_s": 1.624,
+     "latency_p95_s": 6.747
+    },
+    "retrieval_agent": {
+     "count": 135,
+     "latency_mean_s": 0.694,
+     "latency_p50_s": 0.906,
+     "latency_p95_s": 1.217
+    },
+    "rule_agent": {
+     "count": 135,
+     "latency_mean_s": 15.968,
+     "latency_p50_s": 16.595,
+     "latency_p95_s": 30.719
+    },
+    "data_agent": {
+     "count": 35,
+     "latency_mean_s": 0.366,
+     "latency_p50_s": 0.4,
+     "latency_p95_s": 0.955
+    },
+    "answer_agent": {
+     "count": 13,
+     "latency_mean_s": 11.571,
+     "latency_p50_s": 12.591,
+     "latency_p95_s": 16.03
+    },
+    "verification_agent": {
+     "count": 13,
+     "latency_mean_s": 3.285,
+     "latency_p50_s": 3.788,
+     "latency_p95_s": 8.663
+    }
+   }
+  },
+  {
+   "round": 3,
+   "package": "simple_project_graph",
+   "golden": "v2",
+   "steps": "tree,unknown,facts,ask,review,ragas / tree",
+   "requests": 145,
+   "ended_at": "2026-12-25 10:01:21",
+   "agents": {
+    "planner": {
+     "count": 125,
+     "latency_mean_s": 1.537,
+     "latency_p50_s": 1.206,
+     "latency_p95_s": 4.355
+    },
+    "retrieval_agent": {
+     "count": 125,
+     "latency_mean_s": 0.668,
+     "latency_p50_s": 0.912,
+     "latency_p95_s": 1.218
+    },
+    "rule_agent": {
+     "count": 125,
+     "latency_mean_s": 14.742,
+     "latency_p50_s": 14.135,
+     "latency_p95_s": 27.691
+    },
+    "data_agent": {
+     "count": 28,
+     "latency_mean_s": 0.33,
+     "latency_p50_s": 0.201,
+     "latency_p95_s": 0.886
+    },
+    "answer_agent": {
+     "count": 5,
+     "latency_mean_s": 8.641,
+     "latency_p50_s": 9.95,
+     "latency_p95_s": 14.617
+    },
+    "verification_agent": {
+     "count": 5,
+     "latency_mean_s": 3.006,
+     "latency_p50_s": 3.277,
+     "latency_p95_s": 6.639
+    }
+   }
+  },
+  {
+   "round": 4,
+   "package": "simple_project_graph",
+   "golden": "v3",
+   "steps": "tree,unknown,facts,ask,dialog,review,ragas / tree,dialog",
+   "requests": 222,
+   "ended_at": "2026-12-25 10:25:12",
+   "agents": {
+    "planner": {
+     "count": 63,
+     "latency_mean_s": 1.572,
+     "latency_p50_s": 1.095,
+     "latency_p95_s": 5.704
+    },
+    "retrieval_agent": {
+     "count": 63,
+     "latency_mean_s": 0.454,
+     "latency_p50_s": 0.0,
+     "latency_p95_s": 1.414
+    },
+    "rule_agent": {
+     "count": 63,
+     "latency_mean_s": 10.054,
+     "latency_p50_s": 7.884,
+     "latency_p95_s": 22.096
+    },
+    "data_agent": {
+     "count": 24,
+     "latency_mean_s": 0.325,
+     "latency_p50_s": 0.0,
+     "latency_p95_s": 0.898
+    },
+    "answer_agent": {
+     "count": 2,
+     "latency_mean_s": 7.057,
+     "latency_p50_s": 7.057,
+     "latency_p95_s": 10.189
+    },
+    "verification_agent": {
+     "count": 2,
+     "latency_mean_s": 0.002,
+     "latency_p50_s": 0.002,
+     "latency_p95_s": 0.002
+    }
+   }
+  },
+  {
+   "round": 5,
+   "package": "simple_project_graph",
+   "golden": "v3",
+   "steps": "tree,unknown,facts,reask",
+   "requests": 69,
+   "ended_at": "2026-12-25 10:49:58",
+   "agents": {
+    "planner": {
+     "count": 39,
+     "latency_mean_s": 1.835,
+     "latency_p50_s": 0.808,
+     "latency_p95_s": 7.337
+    },
+    "retrieval_agent": {
+     "count": 39,
+     "latency_mean_s": 0.785,
+     "latency_p50_s": 0.0,
+     "latency_p95_s": 3.42
+    },
+    "rule_agent": {
+     "count": 39,
+     "latency_mean_s": 11.226,
+     "latency_p50_s": 11.773,
+     "latency_p95_s": 26.436
+    }
+   }
+  },
+  {
+   "round": 6,
+   "package": "simple_project_graph",
+   "golden": "v3",
+   "steps": "tree,facts,reask",
+   "requests": 57,
+   "ended_at": "2026-12-25 11:04:36",
+   "agents": {
+    "planner": {
+     "count": 27,
+     "latency_mean_s": 2.684,
+     "latency_p50_s": 1.428,
+     "latency_p95_s": 6.499
+    },
+    "retrieval_agent": {
+     "count": 27,
+     "latency_mean_s": 0.874,
+     "latency_p50_s": 0.818,
+     "latency_p95_s": 3.398
+    },
+    "rule_agent": {
+     "count": 27,
+     "latency_mean_s": 15.578,
+     "latency_p50_s": 16.187,
+     "latency_p95_s": 26.682
+    }
+   }
+  },
+  {
+   "round": 7,
+   "package": "simple_project_graph",
+   "golden": "v3",
+   "steps": "tree,facts,review",
+   "requests": 38,
+   "ended_at": "2026-12-25 11:12:01",
+   "agents": {
+    "planner": {
+     "count": 36,
+     "latency_mean_s": 1.879,
+     "latency_p50_s": 0.0,
+     "latency_p95_s": 7.552
+    },
+    "retrieval_agent": {
+     "count": 36,
+     "latency_mean_s": 0.292,
+     "latency_p50_s": 0.0,
+     "latency_p95_s": 1.216
+    },
+    "rule_agent": {
+     "count": 36,
+     "latency_mean_s": 11.927,
+     "latency_p50_s": 9.567,
+     "latency_p95_s": 24.46
+    },
+    "data_agent": {
+     "count": 20,
+     "latency_mean_s": 0.277,
+     "latency_p50_s": 0.0,
+     "latency_p95_s": 0.812
+    }
+   }
+  },
+  {
+   "round": 8,
+   "package": "simple_project_graph",
+   "golden": "v3",
+   "steps": "tree,facts,reask,review",
+   "requests": 89,
+   "ended_at": "2026-12-25 11:28:29",
+   "agents": {
+    "planner": {
+     "count": 53,
+     "latency_mean_s": 1.741,
+     "latency_p50_s": 0.585,
+     "latency_p95_s": 5.782
+    },
+    "retrieval_agent": {
+     "count": 53,
+     "latency_mean_s": 0.477,
+     "latency_p50_s": 0.0,
+     "latency_p95_s": 1.866
+    },
+    "rule_agent": {
+     "count": 53,
+     "latency_mean_s": 14.083,
+     "latency_p50_s": 11.927,
+     "latency_p95_s": 25.388
+    },
+    "data_agent": {
+     "count": 24,
+     "latency_mean_s": 0.437,
+     "latency_p50_s": 0.569,
+     "latency_p95_s": 1.285
+    }
+   }
+  },
+  {
+   "round": 9,
+   "package": "simple_project_graph",
+   "golden": "v3",
+   "steps": "tree,facts,reask",
+   "requests": 65,
+   "ended_at": "2026-12-25 11:41:21",
+   "agents": {
+    "planner": {
+     "count": 30,
+     "latency_mean_s": 3.346,
+     "latency_p50_s": 1.88,
+     "latency_p95_s": 13.016
+    },
+    "retrieval_agent": {
+     "count": 30,
+     "latency_mean_s": 0.579,
+     "latency_p50_s": 0.396,
+     "latency_p95_s": 1.33
+    },
+    "rule_agent": {
+     "count": 30,
+     "latency_mean_s": 19.434,
+     "latency_p50_s": 21.23,
+     "latency_p95_s": 29.938
+    }
+   }
+  },
+  {
+   "round": 10,
+   "package": "simple_project_graph",
+   "golden": "v3",
+   "steps": "tree,facts,reask,review / tree",
+   "requests": 154,
+   "ended_at": "2026-12-25 13:51:24",
+   "agents": {
+    "planner": {
+     "count": 119,
+     "latency_mean_s": 2.128,
+     "latency_p50_s": 1.52,
+     "latency_p95_s": 5.332
+    },
+    "retrieval_agent": {
+     "count": 119,
+     "latency_mean_s": 0.725,
+     "latency_p50_s": 0.896,
+     "latency_p95_s": 1.216
+    },
+    "rule_agent": {
+     "count": 119,
+     "latency_mean_s": 17.418,
+     "latency_p50_s": 16.79,
+     "latency_p95_s": 30.193
+    },
+    "data_agent": {
+     "count": 21,
+     "latency_mean_s": 0.405,
+     "latency_p50_s": 0.0,
+     "latency_p95_s": 1.405
+    },
+    "answer_agent": {
+     "count": 3,
+     "latency_mean_s": 10.009,
+     "latency_p50_s": 11.958,
+     "latency_p95_s": 12.795
+    },
+    "verification_agent": {
+     "count": 3,
+     "latency_mean_s": 1.445,
+     "latency_p50_s": 0.018,
+     "latency_p95_s": 3.874
+    }
+   }
+  },
+  {
+   "round": 11,
+   "package": "simple",
+   "golden": "v3",
+   "steps": "tree,unknown,facts,ask,dialog,reask,review,ragas",
+   "requests": 188,
+   "ended_at": "2026-12-25 15:09:05",
+   "agents": {
+    "planner": {
+     "count": 63,
+     "latency_mean_s": 2.628,
+     "latency_p50_s": 3.178,
+     "latency_p95_s": 5.66
+    },
+    "retrieval_agent": {
+     "count": 63,
+     "latency_mean_s": 1.129,
+     "latency_p50_s": 1.117,
+     "latency_p95_s": 1.412
+    },
+    "rule_agent": {
+     "count": 63,
+     "latency_mean_s": 13.307,
+     "latency_p50_s": 12.388,
+     "latency_p95_s": 24.184
+    },
+    "data_agent": {
+     "count": 10,
+     "latency_mean_s": 0.873,
+     "latency_p50_s": 0.863,
+     "latency_p95_s": 1.085
+    }
+   }
+  },
+  {
+   "round": 12,
+   "package": "simple_graph",
+   "golden": "v3",
+   "steps": "tree,unknown,facts,ask,dialog,reask,review,ragas",
+   "requests": 190,
+   "ended_at": "2026-12-25 15:11:35",
+   "agents": {
+    "planner": {
+     "count": 63,
+     "latency_mean_s": 2.863,
+     "latency_p50_s": 3.265,
+     "latency_p95_s": 6.543
+    },
+    "retrieval_agent": {
+     "count": 63,
+     "latency_mean_s": 1.762,
+     "latency_p50_s": 1.739,
+     "latency_p95_s": 2.035
+    },
+    "rule_agent": {
+     "count": 63,
+     "latency_mean_s": 13.415,
+     "latency_p50_s": 12.496,
+     "latency_p95_s": 24.474
+    },
+    "data_agent": {
+     "count": 11,
+     "latency_mean_s": 1.246,
+     "latency_p50_s": 1.225,
+     "latency_p95_s": 1.532
+    }
+   }
+  },
+  {
+   "round": 13,
+   "package": "simple_project",
+   "golden": "v3",
+   "steps": "tree,unknown,facts,ask,dialog,reask,review,ragas",
+   "requests": 188,
+   "ended_at": "2026-12-25 15:58:40",
+   "agents": {
+    "planner": {
+     "count": 63,
+     "latency_mean_s": 2.165,
+     "latency_p50_s": 0.52,
+     "latency_p95_s": 8.196
+    },
+    "retrieval_agent": {
+     "count": 63,
+     "latency_mean_s": 0.235,
+     "latency_p50_s": 0.0,
+     "latency_p95_s": 0.906
+    },
+    "rule_agent": {
+     "count": 63,
+     "latency_mean_s": 13.449,
+     "latency_p50_s": 13.082,
+     "latency_p95_s": 29.722
+    },
+    "data_agent": {
+     "count": 25,
+     "latency_mean_s": 0.227,
+     "latency_p50_s": 0.0,
+     "latency_p95_s": 0.604
+    },
+    "answer_agent": {
+     "count": 4,
+     "latency_mean_s": 9.268,
+     "latency_p50_s": 9.041,
+     "latency_p95_s": 13.94
+    },
+    "verification_agent": {
+     "count": 4,
+     "latency_mean_s": 2.359,
+     "latency_p50_s": 2.357,
+     "latency_p95_s": 4.709
+    }
+   }
+  },
+  {
+   "round": 14,
+   "package": "simple_project_graph",
+   "golden": "v3",
+   "steps": "tree,unknown,facts,ask,dialog,reask,review,ragas",
+   "requests": 186,
+   "ended_at": "2026-12-25 16:01:56",
+   "agents": {
+    "planner": {
+     "count": 64,
+     "latency_mean_s": 2.183,
+     "latency_p50_s": 1.775,
+     "latency_p95_s": 7.539
+    },
+    "retrieval_agent": {
+     "count": 64,
+     "latency_mean_s": 0.263,
+     "latency_p50_s": 0.0,
+     "latency_p95_s": 1.099
+    },
+    "rule_agent": {
+     "count": 64,
+     "latency_mean_s": 14.378,
+     "latency_p50_s": 12.729,
+     "latency_p95_s": 33.734
+    },
+    "data_agent": {
+     "count": 27,
+     "latency_mean_s": 0.351,
+     "latency_p50_s": 0.0,
+     "latency_p95_s": 0.904
+    },
+    "answer_agent": {
+     "count": 4,
+     "latency_mean_s": 9.454,
+     "latency_p50_s": 9.772,
+     "latency_p95_s": 13.088
+    },
+    "verification_agent": {
+     "count": 4,
+     "latency_mean_s": 1.06,
+     "latency_p50_s": 0.014,
+     "latency_p95_s": 3.57
+    }
+   }
+  },
+  {
+   "round": 15,
+   "package": "simple",
+   "golden": "v3",
+   "steps": "tree,unknown,facts,ask,dialog,reask,review,ragas",
+   "requests": 191,
+   "ended_at": "2026-12-25 18:57:24",
+   "agents": {
+    "planner": {
+     "count": 63,
+     "latency_mean_s": 1.992,
+     "latency_p50_s": 2.549,
+     "latency_p95_s": 3.477
+    },
+    "retrieval_agent": {
+     "count": 63,
+     "latency_mean_s": 1.108,
+     "latency_p50_s": 1.097,
+     "latency_p95_s": 1.323
+    },
+    "rule_agent": {
+     "count": 63,
+     "latency_mean_s": 10.244,
+     "latency_p50_s": 9.612,
+     "latency_p95_s": 16.646
+    },
+    "data_agent": {
+     "count": 10,
+     "latency_mean_s": 0.918,
+     "latency_p50_s": 0.907,
+     "latency_p95_s": 1.119
+    }
+   }
+  },
+  {
+   "round": 16,
+   "package": "simple_graph",
+   "golden": "v3",
+   "steps": "tree,unknown,facts,ask,dialog,reask,review,ragas",
+   "requests": 198,
+   "ended_at": "2026-12-25 20:51:26",
+   "agents": {
+    "planner": {
+     "count": 64,
+     "latency_mean_s": 2.258,
+     "latency_p50_s": 2.72,
+     "latency_p95_s": 3.649
+    },
+    "retrieval_agent": {
+     "count": 64,
+     "latency_mean_s": 1.985,
+     "latency_p50_s": 1.829,
+     "latency_p95_s": 2.243
+    },
+    "rule_agent": {
+     "count": 64,
+     "latency_mean_s": 10.487,
+     "latency_p50_s": 10.07,
+     "latency_p95_s": 17.099
+    },
+    "data_agent": {
+     "count": 10,
+     "latency_mean_s": 1.215,
+     "latency_p50_s": 1.196,
+     "latency_p95_s": 1.738
+    }
+   }
+  },
+  {
+   "round": 17,
+   "package": "simple_project",
+   "golden": "v3",
+   "steps": "tree,unknown,facts,ask,dialog,reask,review,ragas",
+   "requests": 190,
+   "ended_at": "2026-12-25 21:29:35",
+   "agents": {
+    "planner": {
+     "count": 64,
+     "latency_mean_s": 0.618,
+     "latency_p50_s": 0.392,
+     "latency_p95_s": 1.513
+    },
+    "retrieval_agent": {
+     "count": 64,
+     "latency_mean_s": 0.187,
+     "latency_p50_s": 0.0,
+     "latency_p95_s": 0.882
+    },
+    "rule_agent": {
+     "count": 64,
+     "latency_mean_s": 11.234,
+     "latency_p50_s": 10.186,
+     "latency_p95_s": 17.951
+    },
+    "data_agent": {
+     "count": 24,
+     "latency_mean_s": 0.233,
+     "latency_p50_s": 0.0,
+     "latency_p95_s": 0.61
+    }
+   }
+  },
+  {
+   "round": 18,
+   "package": "simple_project_graph",
+   "golden": "v3",
+   "steps": "tree,unknown,facts,ask,dialog,reask,review,ragas",
+   "requests": 190,
+   "ended_at": "2026-12-25 22:08:16",
+   "agents": {
+    "planner": {
+     "count": 64,
+     "latency_mean_s": 0.867,
+     "latency_p50_s": 0.69,
+     "latency_p95_s": 1.719
+    },
+    "retrieval_agent": {
+     "count": 64,
+     "latency_mean_s": 0.261,
+     "latency_p50_s": 0.0,
+     "latency_p95_s": 1.201
+    },
+    "rule_agent": {
+     "count": 64,
+     "latency_mean_s": 11.46,
+     "latency_p50_s": 10.602,
+     "latency_p95_s": 18.356
+    },
+    "data_agent": {
+     "count": 24,
+     "latency_mean_s": 0.315,
+     "latency_p50_s": 0.0,
+     "latency_p95_s": 0.894
+    }
+   }
+  },
+  {
+   "round": 19,
+   "package": "simple_project_graph",
+   "golden": "v4",
+   "steps": "tree,unknown,facts,ask,dialog,reask,review,ragas",
+   "requests": 1012,
+   "ended_at": "2026-12-26 04:27:08",
+   "agents": {
+    "planner": {
+     "count": 513,
+     "latency_mean_s": 3.036,
+     "latency_p50_s": 1.924,
+     "latency_p95_s": 11.64
+    },
+    "retrieval_agent": {
+     "count": 513,
+     "latency_mean_s": 0.774,
+     "latency_p50_s": 0.0,
+     "latency_p95_s": 3.558
+    },
+    "rule_agent": {
+     "count": 513,
+     "latency_mean_s": 14.013,
+     "latency_p50_s": 12.895,
+     "latency_p95_s": 24.85
+    },
+    "data_agent": {
+     "count": 217,
+     "latency_mean_s": 0.312,
+     "latency_p50_s": 0.0,
+     "latency_p95_s": 1.007
+    },
+    "answer_agent": {
+     "count": 54,
+     "latency_mean_s": 11.951,
+     "latency_p50_s": 14.169,
+     "latency_p95_s": 17.949
+    },
+    "verification_agent": {
+     "count": 54,
+     "latency_mean_s": 3.307,
+     "latency_p50_s": 2.902,
+     "latency_p95_s": 7.672
+    }
+   }
+  }
+ ],
+ "question_sets": [
+  {
+   "bundle": "조정용",
+   "questions": 10,
+   "rounds": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10
+   ],
+   "versions": [
+    "v1",
+    "v2",
+    "v3"
+   ]
+  },
+  {
+   "bundle": "전체",
+   "questions": 70,
+   "rounds": [
+    1,
+    2,
+    3,
+    10
+   ],
+   "versions": [
+    "v1",
+    "v2",
+    "v3"
+   ]
+  },
+  {
+   "bundle": "확인용",
+   "questions": 10,
+   "rounds": [
+    1,
+    2,
+    4,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18
+   ],
+   "versions": [
+    "v1",
+    "v3"
+   ]
+  },
+  {
+   "bundle": "단일",
+   "questions": 30,
+   "rounds": [
+    19
+   ],
+   "versions": [
+    "v4"
+   ]
+  },
+  {
+   "bundle": "세트",
+   "questions": 15,
+   "rounds": [
+    19
+   ],
+   "versions": [
+    "v4"
+   ]
+  },
+  {
+   "bundle": "복합",
+   "questions": 15,
+   "rounds": [
+    19
+   ],
+   "versions": [
+    "v4"
+   ]
+  },
+  {
+   "bundle": "세트+복합",
+   "questions": 10,
+   "rounds": [
+    19
+   ],
+   "versions": [
+    "v4"
+   ]
+  },
+  {
+   "bundle": "구성품별",
+   "questions": 10,
+   "rounds": [
+    19
+   ],
+   "versions": [
+    "v4"
+   ]
+  },
+  {
+   "bundle": "정보 부족",
+   "questions": 10,
+   "rounds": [
+    19
+   ],
+   "versions": [
+    "v4"
+   ]
+  }
+ ],
+ "hierarchy": {
+  "measured_on": "2026-12-26",
+  "calls_before": 2,
+  "calls_after": 1,
+  "headings": 5,
+  "repeats": 9,
+  "rows": [
+   {
+    "package": "simple",
+    "before_ms": 329,
+    "after_ms": 209
+   },
+   {
+    "package": "simple_graph",
+    "before_ms": 615,
+    "after_ms": 307
+   },
+   {
+    "package": "simple_project",
+    "before_ms": 532,
+    "after_ms": 187
+   },
+   {
+    "package": "simple_project_graph",
+    "before_ms": 615,
+    "after_ms": 306
+   }
+  ]
+ },
+ "later_changes": [
+  {
+   "at": "2026-12-26 10:22",
+   "title": "변경 내역 반영"
+  },
+  {
+   "at": "2026-12-26 10:37",
+   "title": "고른 번호의 관세율 표시와 표준품명 그래프 문서 추가"
+  },
+  {
+   "at": "2026-12-26 11:10",
+   "title": "고른 번호의 분류 조건까지 합쳐 물품 설명을 자동 작성"
+  },
+  {
+   "at": "2026-12-26 11:40",
+   "title": "예전 품목 선택 방식 제거, 물품 하나는 트리에서만 선택"
+  },
+  {
+   "at": "2026-12-26 12:53",
+   "title": "번호를 고른 뒤 이어 묻기, 입력창 하나로 통합, 결과 화면 요약과 팝업"
+  },
+  {
+   "at": "2026-12-26 13:56",
+   "title": "DB 관계로 분류 계층을 한 번에 조회하고 결과 위쪽에 분류 경로 표시"
+  },
+  {
+   "at": "2026-12-26 14:54",
+   "title": "전체 로딩 표시와 상세 항목별 상태, 예상 적용 세율과 참고 세율 구분"
+  },
+  {
+   "at": "2026-12-26 15:54",
+   "title": "관세율 안내를 현행 법령(관세법 제50조, FTA 관세특례법)과 대조하고 문구 보완"
+  }
+ ],
+ "tests": {
+  "runs": 106,
+  "full": [
+   {
+    "at": "2026-12-25 18:29",
+    "passed": 1715,
+    "failed": 0,
+    "skipped": 304,
+    "seconds": 261.7
+   },
+   {
+    "at": "2026-12-25 22:13",
+    "passed": 1716,
+    "failed": 0,
+    "skipped": 304,
+    "seconds": 195.2
+   },
+   {
+    "at": "2026-12-25 22:34",
+    "passed": 1724,
+    "failed": 16,
+    "skipped": 304,
+    "seconds": 318.8
+   },
+   {
+    "at": "2026-12-25 22:45",
+    "passed": 1740,
+    "failed": 0,
+    "skipped": 304,
+    "seconds": 337.7
+   },
+   {
+    "at": "2026-12-26 00:21",
+    "passed": 1750,
+    "failed": 0,
+    "skipped": 304,
+    "seconds": 330.6
+   },
+   {
+    "at": "2026-12-26 04:44",
+    "passed": 1764,
+    "failed": 0,
+    "skipped": 304,
+    "seconds": 359.9
+   },
+   {
+    "at": "2026-12-26 10:37",
+    "passed": 1781,
+    "failed": 0,
+    "skipped": 304,
+    "seconds": 422.7
+   },
+   {
+    "at": "2026-12-26 11:10",
+    "passed": 1800,
+    "failed": 0,
+    "skipped": 304,
+    "seconds": 271.8
+   },
+   {
+    "at": "2026-12-26 11:39",
+    "seconds": 261.6,
+    "passed": 1736,
+    "failed": 4,
+    "skipped": 304
+   },
+   {
+    "at": "2026-12-26 12:38",
+    "seconds": 274.7,
+    "passed": 1646,
+    "failed": 9,
+    "skipped": 301
+   },
+   {
+    "at": "2026-12-26 12:50",
+    "seconds": 268.7,
+    "passed": 1660,
+    "failed": 1,
+    "skipped": 301
+   },
+   {
+    "at": "2026-12-26 13:17",
+    "seconds": 249.1,
+    "passed": 1667,
+    "failed": 0,
+    "skipped": 301
+   },
+   {
+    "at": "2026-12-26 13:28",
+    "seconds": 264.5,
+    "passed": 1668,
+    "failed": 0,
+    "skipped": 301
+   },
+   {
+    "at": "2026-12-26 13:41",
+    "seconds": 267.9,
+    "passed": 1669,
+    "failed": 0,
+    "skipped": 301
+   },
+   {
+    "at": "2026-12-26 13:51",
+    "seconds": 263.9,
+    "passed": 1669,
+    "failed": 0,
+    "skipped": 301
+   },
+   {
+    "at": "2026-12-26 14:40",
+    "seconds": 266.4,
+    "passed": 1658,
+    "failed": 12,
+    "skipped": 301
+   },
+   {
+    "at": "2026-12-26 14:48",
+    "seconds": 270.3,
+    "passed": 1670,
+    "failed": 0,
+    "skipped": 301
+   },
+   {
+    "at": "2026-12-26 15:53",
+    "seconds": 266.0,
+    "passed": 1693,
+    "failed": 0,
+    "skipped": 301
+   },
+   {
+    "at": "2026-12-26 16:11",
+    "seconds": 267.3,
+    "passed": 1716,
+    "failed": 1,
+    "skipped": 301
+   },
+   {
+    "at": "2026-12-26 16:17",
+    "seconds": 231.0,
+    "passed": 1717,
+    "failed": 0,
+    "skipped": 301
+   }
+  ],
+  "live": [
+   {
+    "at": "2026-12-26 11:47",
+    "passed": 7,
+    "failed": 1,
+    "skipped": 0,
+    "seconds": 199.9
+   },
+   {
+    "at": "2026-12-26 11:52",
+    "passed": 1,
+    "failed": 0,
+    "skipped": 0,
+    "seconds": 61.1
+   },
+   {
+    "at": "2026-12-26 12:56",
+    "passed": 8,
+    "failed": 0,
+    "skipped": 0,
+    "seconds": 223.4
+   },
+   {
+    "at": "2026-12-26 13:34",
+    "passed": 8,
+    "failed": 0,
+    "skipped": 0,
+    "seconds": 221.2
+   },
+   {
+    "at": "2026-12-26 14:53",
+    "passed": 8,
+    "failed": 0,
+    "skipped": 0,
+    "seconds": 223.2
+   },
+   {
+    "at": "2026-12-26 15:53",
+    "passed": 8,
+    "failed": 0,
+    "skipped": 0,
+    "seconds": 239.0
+   },
+   {
+    "at": "2026-12-26 16:11",
+    "passed": 8,
+    "failed": 0,
+    "skipped": 0,
+    "seconds": 228.0
+   }
+  ],
+  "goods": [
+   {
+    "at": "2026-12-26 11:01",
+    "passed": 15
+   },
+   {
+    "at": "2026-12-26 11:02",
+    "passed": 18
+   },
+   {
+    "at": "2026-12-26 11:04",
+    "passed": 18
+   },
+   {
+    "at": "2026-12-26 12:15",
+    "passed": 18
+   },
+   {
+    "at": "2026-12-26 12:20",
+    "passed": 17
+   },
+   {
+    "at": "2026-12-26 12:23",
+    "passed": 18
+   },
+   {
+    "at": "2026-12-26 12:24",
+    "passed": 18
+   },
+   {
+    "at": "2026-12-26 13:14",
+    "passed": 19
+   },
+   {
+    "at": "2026-12-26 13:19",
+    "passed": 19
+   },
+   {
+    "at": "2026-12-26 13:20",
+    "passed": 19
+   }
+  ]
+ }
+}

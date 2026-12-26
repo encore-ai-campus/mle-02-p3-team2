@@ -11,6 +11,7 @@
 | `runners/` | 골든셋 평가(`evaluate.py`), 여러 단계 대화 평가(`golden_e2e_check.py`), 결과 파일 작성(`golden_dialogue_report.py`), 점검 문서 질문으로 회귀 확인(`regression_check.py`) |
 | `notebooks/` | 채점 LLM 연결·채점 시험 Notebook 01~04, Hyemi API 구조화 출력(05)·Thinking(06) 검증, MTP 적용 전후 `simple_project_graph` 성능 시험(07, 기본은 미실행) |
 | `results/` | 실행 결과 `<날짜>_<N>차_<패키지>_<채점모델>/` 와 [RAGAS 실행 기록](results/RAGAS_실행기록.md) |
+| `dashboard/` | 화면의 "실험 및 평가 결과"가 읽는 집계 파일과 [갱신 방법](dashboard/README.md) |
 | `evaluation_controller.py`, `config.py` | 평가 순서와 설정 |
 
 `scoring/` 과 Controller 는 DB 조회와 답변 생성을 하지 않고 전달받은 레코드만 평가해요. 업무 패키지를 실행하는 것은 `runners/` 뿐이에요.

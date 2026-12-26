@@ -51,7 +51,15 @@ def test_missing_information_is_not_decided():
     onion = guide.rate_guide(rows(A="종가 50%", FUS1="종가 0%", FUS8="종가 135%", W1="종가 50%"))
     assert all("어느 선택" in line.condition for line in onion.lines if line.kind.startswith("FUS"))
     fta = next(line for line in guide.rate_guide(rows(A="종가 8%", FUS1="종가 0%")).lines if line.kind == "FUS1")
-    assert "미국" in fta.condition and "원산지 증명" in fta.condition and "신청" in fta.condition
+    assert "미국" in fta.condition and "원산지증빙서류" in fta.condition and "신청" in fta.condition and "높으면 적용하지 않음" in fta.condition
+
+
+# 관세법 제50조(2026-10-02 시행)와 FTA 관세특례법 제5·6·8조(2026-01-02 시행)에서 화면에 꼭 있어야 하는 조건
+def test_guide_keeps_the_conditions_of_the_current_law():
+    assert guide.rate_guide(rows(A="종가 8%", I="종가 20%")).expected is None                      # 덤핑방지관세 자료가 있으면 정하지 않음
+    assert "덤핑방지관세" in guide.rate_guide(rows(A="종가 8%")).reason and "확인이 필요" in guide.GENERAL  # 자료에 없어도 대상일 수 있음
+    assert "1번 세율은 FTA 협정세율보다 먼저" in guide.PRIORITY and "수입신고 수리 전까지" in guide.PRIORITY and "대통령령" in guide.PRIORITY
+    assert guide.PRIORITY.count("https://www.law.go.kr/") == 2
 
 
 def rate_app() -> None:
