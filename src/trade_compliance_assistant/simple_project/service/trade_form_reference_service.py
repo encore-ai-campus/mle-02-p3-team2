@@ -1,8 +1,8 @@
 # 원본: simple_project_graph, sync_packages.py 로 복사
 """문서 설명에 쓸 근거 자료를 읽기만 해서 가져오고, 관세청 공식 조회 주소를 만듭니다.
 
-패키지의 TradeRepository 에 이미 있는 읽기 메서드(자료 사용 정책, 청크, 결정, 품명)만 부릅니다.
-새 쿼리를 만들지 않고, 데이터·스키마를 바꾸지 않으며, 모델을 부르지 않습니다.
+패키지의 TradeRepository 읽기 메서드(자료 사용 정책, 청크, 결정, 품명, 표준품명)만 부릅니다.
+데이터·스키마를 바꾸지 않고, 모델을 부르지 않습니다. WCO HS 해설서는 가져오지 않고 관세청 조회 주소만 만듭니다.
 """
 
 import logging                                                                 # 조회 실패는 종류만 남김
@@ -81,3 +81,93 @@ def load_reference(units: list[str], hs6: str) -> dict | None:
     cases: list[dict] = [case for case in found["cases"]
                          if hs6 in case["decision"].get("decided_hs6", []) and case["decision"].get("status") != "삭제"]
     return {"notes": notes, "cases": cases, "edition": found["edition"], "english": found["english"].get(hs6, "")}
+
+
+# ==============================================================
+# 관세청 표준품명과 규격 항목 (HSK 10자리). 품명마다 규격 이름과 고를 수 있는 값을 묶음
+#   신고할 때 무엇을 적는지 알려 주는 참고 자료이며, 번호를 정하는 근거나 이 물품의 사실로 쓰지 않음
+#   반환: [{name, title, specs: [{name, values}]}]. 자료가 없거나 읽지 못하면 빈 목록
+# ==============================================================
+STANDARD_SOURCE = "관세청, 관세청 표준품명 20260101, 공공데이터포털 (공공누리 제1유형: 출처표시)"
+
+
+@lru_cache(maxsize=256)
+def read_standard_items(code: str) -> tuple[dict, ...]:
+    repository = TradeRepository()
+
+    try:
+        lines: list[dict] = repository.standard_item_lines(repository.load_policy(), code)
+    finally:
+        repository.close()
+    items: dict[str, dict] = {}
+
+    for line in lines:
+        item: dict = items.setdefault(line["item_no"], {"name": line["name_ko"] or "", "title": line["item_name"] or "", "specs": {}})
+
+        if line["spec_name"]:
+            item["specs"].setdefault((line["spec_no"], line["spec_name"]), []).append(line["detail"] or line["spec_value"] or "")
+    return tuple(item | {"specs": [{"name": name, "values": values} for (_, name), values in item["specs"].items()]} for item in items.values())
+
+
+def standard_items(code: str) -> list[dict]:
+    if len(code) != 10:
+        return []
+    try:
+        return list(read_standard_items(code))
+    except Exception as error:  # DB 연결·권한 문제여도 상담은 계속함
+        logging.getLogger(__name__).warning("표준품명을 읽지 못함: %s", type(error).__name__)
+        return []
+
+
+# ==============================================================
+# 고른 번호의 한국 관세율 행. 질문에서 관세율을 묻지 않아 조회한 세율이 없을 때 화면이 읽음 (모델 호출 없음)
+#   반환: 관세율 근거 문서의 세율 행. 10자리면 그 번호의 행만. 자료가 없거나 읽지 못하면 빈 목록
+# ==============================================================
+@lru_cache(maxsize=256)
+def read_korean_rates(code: str) -> tuple[dict, ...]:
+    repository = TradeRepository()
+
+    try:
+        document: dict | None = repository.tariff_document("KOR", code[:6], "", repository.rates(repository.load_policy(), "KOR", code[:6]), code)
+    finally:
+        repository.close()
+    rows: list[dict] = [*document["rates"], *(document.get("hidden_rates") or [])] if document else []
+    return tuple(row for row in rows if len(code) < 10 or row["national_code"] == code)
+
+
+def korean_rate_rows(code: str) -> list[dict]:
+    if len(code) < 6:
+        return []
+    try:
+        return list(read_korean_rates(code))
+    except Exception as error:  # DB 연결·권한 문제여도 화면은 계속 보여 줌
+        logging.getLogger(__name__).warning("관세율을 읽지 못함: %s", type(error).__name__)
+        return []
+
+
+def spec_names(items: list[dict]) -> list[str]:
+    return list(dict.fromkeys(spec["name"] for item in items for spec in item["specs"]))
+
+
+# ==============================================================
+# 표준품명과 규격 항목에서 나온 추가 확인 사항
+# ==============================================================
+def standard_questions(items: list[dict]) -> list[str]:
+    names: list[str] = [item["name"] for item in items if item["name"]]
+    asks: list[str] = []
+
+    if len(names) > 1:
+        asks.append(f"관세청 표준품명: {', '.join(names[:8])}{f' 등 {len(names)}가지' if len(names) > 8 else ''} 가운데 어느 것인지 알려 주세요.")
+    if specs := spec_names(items):
+        asks.append(f"관세청 표준 규격 항목: {', '.join(specs)}")
+    return asks
+
+
+def standard_lines(items: list[dict]) -> list[str]:
+    lines: list[str] = []
+
+    for item in items:
+        lines.append(f"{item['name']} ({item['title']})" if item["title"] and item["title"] != item["name"] else item["name"])
+        lines += [f"    · {spec['name']}: {', '.join(spec['values'][:6])}{f' 등 {len(spec["values"])}가지' if len(spec['values']) > 6 else ''}"
+                  for spec in item["specs"]]
+    return [*lines, f"출처: {STANDARD_SOURCE}"] if lines else []

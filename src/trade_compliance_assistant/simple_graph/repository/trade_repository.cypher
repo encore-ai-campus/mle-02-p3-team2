@@ -223,6 +223,14 @@ CALL (codes) {
 }
 RETURN hs6, size(codes) AS checked, total, items
 
+// name: select_standard_items
+// 관세청 표준품명과 규격 줄 (HSK 10자리 정확 조회). 규격 줄은 품명 노드의 specs_json 에 원천 파일의 줄 순서대로 있고 spec_columns 가 열 이름
+// (적재: tools/data_pipeline/load_standard_item_graph.py, 설계: docs/03_데이터베이스/Neo4j_표준품명_그래프_설계.md)
+MATCH (:TCA_HS_CODE {hs_code: $hs_code})-[:TCA_HAS_STANDARD_ITEM]->(n:TCA_STANDARD_ITEM)
+WHERE n.source_artifact_id IN $artifact_ids
+RETURN n.item_nm_no AS item_no, n.item_nm AS item_name, n.nm_ko AS name_ko, n.nm_en AS name_en, n.spec_columns AS spec_columns, n.specs_json AS specs_json
+ORDER BY item_no
+
 // name: select_national_codes
 // HS 6자리 아래 한국 10자리 세번과 품명 (화면의 "8482.10-□□□□ · 세번 3개" 표기와 10자리 질문용). 판본은 select_hs_headings 와 같게 하나만
 MATCH (e:TCA_HS_EDITION {scheme_cd: 'KOREAN_HSK'})

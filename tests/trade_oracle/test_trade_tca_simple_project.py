@@ -217,7 +217,7 @@ def test_restricted_sources_are_left_out_of_search(repositories, rows):
     repository = repositories[1]                                                                                                  # 정책 필터를 적용할 Project Oracle Repository
     policy = DataUsagePolicy(rows)                                                                                                # 저장된 정책 행의 판정 결과를 메모리 객체로 구성
 
-    for kind in ("FIXED_CHUNK", "STANDARD_ITEM", "STRATEGIC", "TRADE_MEASURE"):                                                   # 현재 SQL 검색에서 허용되지 않는 자료 유형 순회
+    for kind in ("FIXED_CHUNK", "STRATEGIC", "TRADE_MEASURE"):                                                                    # 현재 SQL 검색에서 허용되지 않는 자료 유형 순회
         assert policy.allowed(kind, SQL_PATH) == []                                                                               # 종류별 정책 허용 ID 목록이 비었는지 확인
     before = project_search.TradeSearchService(None, repository, policy).corpus                                                   # 변경 전 검색 코퍼스를 캐시 기준으로 저장
 

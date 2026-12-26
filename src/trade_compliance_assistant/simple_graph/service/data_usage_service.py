@@ -18,6 +18,7 @@ TARIFF_RATE = "TARIFF_RATE"                                                     
 HS_CODE = "HS_CODE"                                                                                             # HS 품명 자료의 정책 판정을 찾는 공통 코드
 CLSF_DECISION = "CLSF_DECISION"                                                                                 # 품목분류 결정 사례 원천을 식별하는 코드
 RULE_DOC = "RULE_DOC"                                                                                           # 해석 규정 원천을 식별하는 코드
+STANDARD_ITEM = "STANDARD_ITEM"                                                                                 # 관세청 표준품명·규격. 번호로 조회만 하며 분류 판단의 단독 근거로 쓰지 않음
 # 공공데이터포털 15051179 의 제공 파일명 '관세청_품목번호별 관세율표_20260211' (2026-12-16 확인). 법적 시행일이 아니다.
 KR_TARIFF_PUBLISHED_AS_OF = {"2026": "20260211"}                                                                # 제공 파일명에서 확인한 공개본 날짜로 실제 법적 시행일과는 구별
 
@@ -33,10 +34,10 @@ EMBEDDING_PATH = "embedding_allowed"                                            
 #   TARIFF_RATE  평가 기준일의 연도에 해당하는 적용 연도 파일만 쓰고, 행의 유효기간은 SQL 이 거른다
 #   HS_CODE      품명·분류 참고에만 쓰고 세율을 붙이지 않는다
 #   RULE_DOC     개정 기준일을 함께 알린다
-# 표준품명·전략물자·무역규제는 조회 기능이 없어 구현하지 않았다.
+# 표준품명은 번호로 조회만 하고 기준일에 유효한 줄만 쓴다(Repository). 전략물자·무역규제는 조회 기능이 없어 구현하지 않았다.
 # endregion
 # --------------------------------------------------------------
-IMPLEMENTED_CONDITIONS = frozenset({TARIFF_RATE, HS_CODE, RULE_DOC})                                            # 조건 판정 코드가 구현된 데이터 종류만 모은 변경 불가 집합
+IMPLEMENTED_CONDITIONS = frozenset({TARIFF_RATE, HS_CODE, RULE_DOC, STANDARD_ITEM})                             # 조건 판정 코드가 구현된 데이터 종류만 모은 변경 불가 집합
 APPLIED_YEAR = re.compile(r"\d{4}")                                                                             # 관세율 적용 연도 값이 4자리 숫자인지 검사
 
 NO_DATA = "NO_DATA"                                                                                             # 적재된 자료가 없음 (정책 제한이 아님)

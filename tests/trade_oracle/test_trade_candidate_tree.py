@@ -404,16 +404,22 @@ def test_selected_number_is_shown_as_one_card(package, verdict, without_db):
                                    "choices": {"facts": ["도자기로 만들었어요"], "case": case}}
     app.run()
     assert not app.exception
-    shown = "\n".join(block.value for block in [*app.markdown, *app.info, *app.warning, *app.success])
+    shown = "\n".join(block.value for block in [*app.markdown, *app.info, *app.warning, *app.success, *app.caption])
     assert "고르신 번호" in shown and "6912.00-1020" in shown and "도자기로 만들었어요" in shown
-    assert "선택하신 항목이 맞는지 확인해 주세요" in shown and shown.count("6912.00-1020") == 1
-    assert "핵심 결론" not in shown and "확인된 내용" in shown and "제조·가공 방법과 주요 공정\\: 어떻게" in shown
+    assert "선택하신 항목이 맞는지 확인해 주세요" in shown and shown.count("### 6912.00-1020") == 1
+    order = ["고르신 번호", "물품 설명 자동 작성", "추가 확인 사항", "분류 근거", "관련 품목분류 결정 사례", "관세율 및 수입 요건", "외부 참고자료"]
+    heads = [block.value for block in app.main if block.type in ("markdown", "warning")]
+    assert "핵심 결론" not in shown and all(any(name in text for text in heads) for name in order)
     assert any("알려 주신 정보와 다른 점" in block.value for block in app.warning) == (verdict == "불일치")
-    text = app.code[0].value                                             # 복사할 글: 확인된 내용과 확인이 필요한 내용이 나뉘고, 말하지 않은 것은 없음
-    known, _, needed = text.partition("■ 확인이 필요한 내용")
-    assert "2. 재질·원재료·성분과 배합 비율\n  - 도자기로 만들었어요" in known and "유리" not in text
-    assert "3. 제조·가공 방법과 주요 공정\n  - 확인 필요" in known and "관세청이 확정한 번호가 아님" in known and "확정 분류가 아닙니다" in needed
-    assert "용도·기능·작동 원리: " in needed and "배합 비율: " in needed and ("재질이 달라요" in needed) == (verdict != "맞음")
+    text = app.text_area[0].value                                        # 복사할 글: 알려 준 사실만 있고 안내·질문·번호·판단은 없음
+    assert "도자기로 만들었음." in text and "유리" not in text
+    assert not any(word in text for word in ("확인", "사전심사", "번호", "6912", "분류", "?", "주세요", "재질이 달라요"))
+    checks = app.warning[-1].value
+    assert "추가 확인 사항" in checks and "배합 비율" in shown.replace("\\", "") and ("재질이 달라요" in checks) == (verdict != "맞음")
+    app.text_area[0].set_value("도자기로 만들었음. 1인용 밥그릇임.").run()      # 고친 글이 두 서식에 그대로 넘어감
+    assert not app.exception and app.code[-1].value.count("1인용 밥그릇임.") >= 1 and "그릇임. 도자기" not in app.code[-1].value
+    app.radio[0].set_value("declaration").run()
+    assert "1인용 밥그릇임." in app.code[-1].value and "수입신고서 초안" in app.code[-1].value
 
 
 def test_details_keep_only_what_the_user_said():

@@ -133,10 +133,10 @@ def expected_cypher() -> str:
                   "WHERE a.model_version = $model_version AND b.model_version = $model_version",
                   f"RETURN a.{NODE_KEYS[start]} AS start, b.{NODE_KEYS[end]} AS end, properties(r) AS props", ""]
     lines += ["// name: live_totals",
-              "// 수입 요건(load_customs_confirm_graph)의 라벨·관계는 이 모델이 아니라서 총 건수에서 뺀다",
-              "MATCH (n) WHERE any(l IN labels(n) WHERE l STARTS WITH 'TCA_') AND NOT n:TCA_CSTM_CFRM WITH count(n) AS nodes",
+              "// 수입 요건(load_customs_confirm_graph)과 표준품명(load_standard_item_graph)의 라벨·관계는 이 모델이 아니라서 총 건수에서 뺀다",
+              "MATCH (n) WHERE any(l IN labels(n) WHERE l STARTS WITH 'TCA_') AND NOT n:TCA_CSTM_CFRM AND NOT n:TCA_STANDARD_ITEM WITH count(n) AS nodes",
               "OPTIONAL MATCH (a)-[r]->(b) WHERE (any(l IN labels(a) WHERE l STARTS WITH 'TCA_') OR any(l IN labels(b) WHERE l STARTS WITH 'TCA_'))"
-              " AND type(r) <> 'TCA_REQUIRES_CONFIRM'",
+              " AND NOT type(r) IN ['TCA_REQUIRES_CONFIRM', 'TCA_HAS_STANDARD_ITEM']",
               "RETURN nodes, count(r) AS relationships", "",
               "// name: live_indexes", "SHOW INDEXES YIELD name, type, state, populationPercent RETURN name, type, state, populationPercent", "",
               "// name: live_constraints", "SHOW CONSTRAINTS YIELD name RETURN name", "",
