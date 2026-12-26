@@ -124,14 +124,14 @@ def test_basis_separates_checked_unchecked_and_conflicting_conditions():
     row = {"item_id": "I1", "code": "6912001020", "verdict": "맞음", "reason": "", "fact": "", "quote": "", "alternatives": []}
     found = basis.build_basis(tree, row, "그릇", None)
     levels = {level.label: level for level in found.levels}
-    assert levels["호"].status == basis.CONFIRMED and levels["세번(HSK 10자리)"].status == basis.UNKNOWN
-    assert any("'공기, 대접과 접시'" in ask and "'가정용품'" in ask for ask in found.questions)     # 그 번호의 갈래에 맞춘 질문
+    assert levels["호"].status == basis.CONFIRMED and levels["세번(HSK 10자리)"].status == basis.CHOSEN
+    assert found.questions == [] and "신청인이 선택한 조건" in basis.opinion(found)                         # 번호를 고르며 인정한 조건은 다시 묻지 않음
     assert any("읽지 못해" in line for line in found.missing)
 
     wrong = basis.build_basis(tree | {"picks": {"Q1": [1]}}, row, "그릇", None)
     assert {level.label: level.status for level in wrong.levels}["호"] == basis.CONFLICT
     skipped = basis.build_basis(tree | {"picks": {"Q1": "모름"}}, row, "그릇", None)
-    assert any(ask.startswith("어떤 재질인가요?") for ask in skipped.questions)
+    assert skipped.questions == [] and skipped.levels[1].status == basis.CHOSEN                      # 번호를 고르며 정해진 갈림
 
 
 @pytest.mark.parametrize("kind", [forms.RULING, forms.DECLARATION])

@@ -101,9 +101,6 @@ DATA_SOURCE_FOOTER = ("데이터 출처: 관세청(공공누리 제1유형)·외
                       "상세: --sources")
 
 # 규정 단계 (류 → 부·류의 주 → 호, 갈림 질문). 켜고 끄기는 환경변수 TRADE_RULE_NAVIGATION (0 이면 끔, 기본 켬)
-# 후보 트리 상담(조건부 질문 트리를 한 번에 제출). 기본 켬, 환경변수 TRADE_CANDIDATE_TREE=0 이면 기존 질문 칸 흐름
-def candidate_tree_enabled() -> bool:
-    return os.environ.get("TRADE_CANDIDATE_TREE", "1").strip() != "0"
 
 
 RULE_MAX_CHAPTERS = 4                                        # 류 고르기에서 남기는 류 수 (구성품이 여럿이면 합쳐서)

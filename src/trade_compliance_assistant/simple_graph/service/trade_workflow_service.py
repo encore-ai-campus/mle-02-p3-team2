@@ -30,7 +30,7 @@ from .trade_candidate_tree_service import (TreeRuleNavigator, keep_goods, apply_
                                            checked_review, closer_checker, checked_tree, is_asking, review_content, review_rows, similar_cases, description_reference, with_details)
 from .trade_classification_stage_service import StageJudge, evidence_codes
 from .trade_rule_navigation_service import WHOLE_KINDS, fact_source
-from ..config import RULE_MAX_FOLLOWUPS, candidate_tree_enabled
+from ..config import RULE_MAX_FOLLOWUPS
 from ..detail_log import write
 from ..model.agent_state_model import (AgentConditions, AgentLogEntry, AgentNode, AgentWork, DataRestriction, ProgressCallback,
                                         SearchPlan, SupervisorUpdate, TradeState)                                       # Agent 공유 자료형. TradeState 는 Supervisor 와 순환하지 않도록 model 에 둔다
@@ -117,7 +117,7 @@ class TradeWorkflowService:
             choices = with_said(self.planner.client, choices)
         choices = tidy_choices(choices) if choices else {}
         chosen_tree: dict = (choices.get("case") or {}).get("tree") or {}
-        self.tree_submit = bool(candidate_tree_enabled() and chosen_tree.get("selected"))
+        self.tree_submit = bool(chosen_tree.get("selected"))
         self.known_analysis = chosen_tree.get("analysis") if self.tree_submit else None
         self.tree_path = None
 
@@ -293,7 +293,7 @@ class TradeWorkflowService:
         cases: list[CaseDocument] = list({doc["id"]: doc for doc in found}.values())                                    # 같은 결정은 한 번만
         corpus = self.search.corpus
         navigator: RuleNavigator = self.navigator(state, analysis)
-        if candidate_tree_enabled() and (update := self.tree_work(state, analysis, navigator)) is not None:
+        if (update := self.tree_work(state, analysis, navigator)) is not None:
             return update, {"tree": True, "candidates": [item["hs6"] for item in update.get("hs_candidates") or []]}
         path: RulePath = self.tree_path or navigator.navigate(state["question"], analysis, state.get("choices"))
         self.progress("품목번호 후보 확인 중")                                                                                   # 후보 선택 단계 진행 표시
@@ -330,8 +330,8 @@ class TradeWorkflowService:
     # 이미 근거에 있는 청크는 빼고 글자 수에도 세지 않는다.
     # ==============================================================
     def tree_usable(self, state: TradeState, analysis: QuestionAnalysis) -> bool:
-        """의사결정 트리 상담을 쓸 수 있는 물품인지 (세트·결합·검색 전용은 기존 흐름)."""
-        return (candidate_tree_enabled() and judge(analysis)["kind"] not in (*WHOLE_KINDS, "insufficient")
+        """의사결정 트리 상담을 쓸 수 있는 물품인지 (세트·결합·검색 전용은 자동 단계 판단)."""
+        return (judge(analysis)["kind"] not in (*WHOLE_KINDS, "insufficient")
                 and not state.get("search_only"))
 
     def navigator(self, state: TradeState, analysis: QuestionAnalysis) -> RuleNavigator:
@@ -369,8 +369,7 @@ class TradeWorkflowService:
         builder.start_items()
         owners: dict[str, list[str]] = {item["item_id"]: list(dict.fromkeys(row["heading"] for row in path["headings"]
                                                                             if builder.owns(item, row["component"]))) for item in builder.items}
-        if not all(owners.values()):
-            self.tree_path = None
+        if not all(owners.values()):                                                                                      # 호를 찾지 못한 물품이 있으면 트리 없이 판단 결과만 알림 (규정 검토는 다시 하지 않음)
             return None
         headings: list[str] = list(dict.fromkeys(code for codes in owners.values() for code in codes))
         sixes: dict[str, list[dict]] = self.search.repository.heading_sixes(self.search.policy, headings, as_of)

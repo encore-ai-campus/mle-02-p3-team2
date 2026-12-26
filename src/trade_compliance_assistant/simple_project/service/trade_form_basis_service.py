@@ -2,7 +2,7 @@
 """고른 번호의 분류 근거를 단계별로 정리합니다.
 
 분류를 다시 판단하지 않습니다. 상담이 이미 가진 값(후보 트리, 사용자가 고른 선택지, 고른 번호 검토)과
-DB 에서 읽은 원문을 문장으로 옮기고, 대조한 기록이 없는 조건은 "확인 필요"로 둡니다.
+DB 에서 읽은 원문을 문장으로 옮깁니다. 말한 사실과 대조한 기록이 없는 조건은 사용자가 번호를 고르며 인정한 조건("고른 조건")으로 두고 다시 묻지 않습니다.
 """
 
 import re                                                                      # 주 원문의 번호 찾기
@@ -12,7 +12,7 @@ from ..model.candidate_tree_model import CandidateTree                         #
 from ..model.hs_chapter_model import CHAPTER_NAMES, section_of                 # 류 이름, 소속 부
 from .hs_code_util import masked_code                                          # 번호 표기
 
-CONFIRMED, UNKNOWN, CONFLICT = "확인됨", "확인 필요", "맞지 않음"
+CONFIRMED, CHOSEN, CONFLICT = "확인됨", "고른 조건", "맞지 않음"
 OTHER = re.compile(r"^(?:기타|그\s*밖의)")                                      # 앞 번호에 해당하지 않는 물품을 담는 품명
 NOT_IN_DB = ["WCO HS 해설서: 저작권 때문에 싣지 않음. 관세청 CLIP 에서 열람", "품목분류 사전심사 개별 회시 사례와 분류위원회 결정 (변경고시 결정만 있음)"]
 
@@ -35,7 +35,7 @@ class Level:
 
     @property
     def status(self) -> str:
-        return CONFLICT if self.conflicts else CONFIRMED if self.confirmed else UNKNOWN
+        return CONFLICT if self.conflicts else CONFIRMED if self.confirmed else CHOSEN
 
 
 @dataclass
@@ -91,7 +91,7 @@ def build_levels(tree: CandidateTree, item_id: str, code: str) -> list[Level]:
 
 
 # ==============================================================
-# 사용자가 질문에서 고른 답을 단계에 붙임. 답하지 않았거나 모른다고 한 질문은 추가 확인으로 남김
+# 사용자가 질문에서 고른 답을 단계에 붙임. 답하지 않은 질문은 고른 번호로도 답이 정해지지 않을 때만 추가 확인으로 남김
 # ==============================================================
 def apply_answers(tree: CandidateTree, item_id: str, code: str, levels: list[Level]) -> list[str]:
     by_length: dict[int, Level] = {len(re.sub(r"\D", "", level.code)) if level.label == "호" else
@@ -107,6 +107,8 @@ def apply_answers(tree: CandidateTree, item_id: str, code: str, levels: list[Lev
         chosen: list[dict] = [question["options"][i] for i in picked if isinstance(i, int) and i < len(question["options"])] \
             if isinstance(picked, list) else []
 
+        if not chosen and any(code.startswith(c) for c in about):                # 번호를 고르며 이미 정해진 갈림
+            continue
         if not chosen:
             options: str = " / ".join(option["fact"] for option in question["options"])
             pending.append(f"{question['text']} (해당하는 것: {options})")
@@ -149,19 +151,7 @@ def build_basis(tree: CandidateTree, row: dict, item: str, reference: dict | Non
     pending: list[str] = apply_answers(tree, row["item_id"], code, basis.levels)
     apply_review(row, basis.levels)
 
-    for level in basis.levels[1:]:                                              # 대조 기록이 없는 조건마다 그 품명에 맞춘 질문
-        if level.status != UNKNOWN:
-            continue
-        where: str = level.label                                                # 화면에 번호를 되풀이하지 않음
-
-        if OTHER.match(level.name) and level.others:
-            basis.questions.append(f"{where} '{level.name}': 물품이 {quoted(level.others)}에 해당하지 않는 이유(재질·형태·용도)를 알려 주세요.")
-        elif level.others:
-            basis.questions.append(f"{where} '{level.name}': 물품이 여기에 해당하고 {quoted(level.others)}에는 해당하지 않음을 "
-                                   "보여 주는 재질·형태·용도를 알려 주세요.")
-        else:
-            basis.questions.append(f"{where} '{level.name}': 물품이 이 품명에 해당함을 보여 주는 사실(명칭·재질·용도)을 알려 주세요.")
-    basis.questions = list(dict.fromkeys(pending + basis.questions))
+    basis.questions = list(dict.fromkeys(pending))
     chapter: str = code[:2]
     edition: str = (reference or {}).get("edition") or ""
     basis.sources = [f"관세율표(HSK) 품명{f' · {edition} 판' if edition else ''}: {masked_code(code)}"]
@@ -204,12 +194,12 @@ def basis_sections(basis: Basis) -> list[tuple[str, list[str]]]:
         levels.append(f"{head}: {level.name}")
         levels += [f"    · {line}" for line in [*level.conflicts, *level.confirmed]]
 
-        if level.status == UNKNOWN:
-            levels.append("    · 물품이 이 조건에 맞는지 견준 기록이 없습니다.")
+        if level.status == CHOSEN:
+            levels.append("    · 사용자가 번호를 고르며 이 물품의 특성으로 선택한 조건입니다.")
         if level.others:
             levels.append(f"    · 같은 자리의 다른 갈래: {quoted(level.others)}")
     summary: list[str] = [f"{status}: " + (", ".join(f"{level.label} '{level.name}'" for level in basis.levels if level.status == status) or "없음")
-                          for status in (CONFIRMED, UNKNOWN, CONFLICT)]
+                          for status in (CONFIRMED, CHOSEN, CONFLICT)]
     notes: list[str] = []
 
     for note in basis.notes:
@@ -239,6 +229,6 @@ def opinion(basis: Basis) -> str:
         lines.append("확인된 조건: " + ", ".join(f"'{level.name}'" for level in done))
     if wrong:
         lines.append("맞지 않는 점이 있는 조건: " + ", ".join(f"'{level.name}'" for level in wrong))
-    if any(level.status == UNKNOWN for level in basis.levels[1:]):
-        lines.append("그 밖의 조건은 확인이 필요합니다.")
+    if chosen := [level for level in basis.levels[1:] if level.status == CHOSEN and not OTHER.fullmatch(level.name.strip())]:
+        lines.append("신청인이 선택한 조건: " + ", ".join(f"'{level.name}'" for level in chosen))
     return "\n".join([*lines, "단계별 근거는 별지를 참조해 주십시오."])

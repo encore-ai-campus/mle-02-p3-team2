@@ -198,7 +198,6 @@ def off_topic_app(module: str):
             "documents": [], "gaps": [], "notices": [], "problems": [], "restrictions": [], "steps": [],
             "hs_candidates": [{"hs6": "071239", "name": "건조한 채소", "component": "버섯", "grade": "C", "basis": "", "reason": ""}]}
         st.session_state["turns"] = [{"role": "user", "text": "말린 버섯"}, {"role": "assistant", "text": "후보는 0712.39입니다."}]
-        st.session_state["free_abc"] = "오늘 서울 날씨 어때?"
         request = view.QuestionRequest(question="말린 버섯", search_only=False, started=perf_counter(), choices={"facts": []},
                                        note="오늘 서울 날씨 어때?")
         view.save_result(request, {"status": "WITHHELD", "withheld_reason": "out_of_scope", "answer": "답하지 않습니다."})
@@ -212,7 +211,7 @@ def test_off_topic_keeps_previous_candidates(package):
 
     assert not app.exception
     assert app.session_state["result"]["hs_candidates"][0]["hs6"] == "071239"
-    assert app.session_state["used"] == 0 and app.session_state["free_abc"] == ""
+    assert app.session_state["used"] == 0
     assert app.session_state["turns"][-2]["text"] == "오늘 서울 날씨 어때?"
     assert any("관련 없는 말" in item.value for item in app.warning)
     assert any("후보는 0712.39-□□□□입니다." in item.value for item in app.info)

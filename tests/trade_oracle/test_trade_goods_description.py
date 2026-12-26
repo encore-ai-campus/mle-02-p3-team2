@@ -1,4 +1,4 @@
-"""물품 설명: 말한 사실만 남기는 검사, 말끝 바꾸기, 서식 전달, 표준품명 정리. 모델을 부르지 않습니다."""
+"""물품 설명: 말한 사실과 고른 번호의 조건만 남기는 검사, 말끝 바꾸기, 서식 전달, 표준품명 정리. 모델을 부르지 않습니다."""
 
 from importlib import import_module
 
@@ -78,3 +78,76 @@ def test_standard_items_become_questions_not_facts():
 
 def test_rates_are_empty_when_the_code_is_short_or_the_db_is_unreachable(without_db):
     assert reference.korean_rate_rows("6911") == [] and reference.korean_rate_rows("6911102000") == []
+
+
+# ==============================================================
+# 고른 번호까지 이어지는 조건: 물품의 특성으로 인정하고, 말한 사실과 충돌할 때만 빼고 물음
+# ==============================================================
+tree_service = import_module(f"{BASE}.trade_candidate_tree_service")
+SNACK = [("류", "코코아와 그 조제품"), ("호", "초콜릿과 코코아를 함유한 그 밖의 조제 식료품"), ("소호(국제 6자리)", "속을 채우지 않은 것"), ("세번(HSK 10자리)", "초콜릿과 초콜릿 과자")]
+
+
+def snack(summary: str, name: str = "과자", said: str = "과자") -> list[dict]:
+    return goods.describe([("form", f"물품은 {name}임.")], {}, name, said, goods.path_conditions(SNACK), summary)
+
+
+def test_chosen_conditions_make_the_first_sentence():
+    rows = snack("코코아를 함유한 조제 식료품 중 속을 채우지 않은 초콜릿 또는 초콜릿 과자임.")
+    assert rows == [{"field": "form", "text": "코코아를 함유한 조제 식료품 중 속을 채우지 않은 초콜릿 또는 초콜릿 과자임.", "by": "class"}]
+
+
+@pytest.mark.parametrize("summary", ["", "코코아 35%를 함유한 초콜릿 과자임.", "속을 채운 초콜릿 과자임.", "우유를 넣은 초콜릿 과자임.", "제1806호의 초콜릿 과자임.",
+                                     "초콜릿 과자인지 확인이 필요함.", "조제 식료품임.", "초콜릿 과자예요."])
+def test_unsupported_summary_is_replaced_by_the_official_names(summary):
+    rows = snack(summary)
+    assert rows[0]["by"] == "path" and "속을 채우지 않은 것 중 초콜릿 또는 초콜릿 과자임." in rows[0]["text"]
+    assert not any(word in goods.description_text(rows) for word in ("35", "우유", "1806", "확인", "속을 채운"))
+
+
+def test_other_uses_the_upper_name_and_repeated_names_once():
+    names = [row["text"] for row in goods.path_conditions([("호", "가구(제9401호의 것은 제외한다)"), ("소호", "주방용 목제가구"), ("세번", "주방용 목제가구"), ("세번", "기타"), ("세번", "그 밖의 것")])]
+    assert names == ["가구", "주방용 목제가구"]
+    assert goods.describe([], {}, "선반", "선반", goods.path_conditions([("호", "가구"), ("소호", "주방용 목제가구"), ("세번", "기타")]))[0]["text"] == "선반으로서 가구 중 주방용 목제가구임."
+
+
+def chosen_tree() -> dict:
+    nodes = tree_service.build_nodes({"I1": ["1806"]}, {"1806": SNACK[1][1]}, {"1806": [{"code": "180632", "name": SNACK[2][1]}]},
+                                     {"180632": [{"code": "1806321000", "name": SNACK[3][1]}, {"code": "1806329000", "name": "기타"}]})
+    return tree_service.checked_tree(None, [{"item_id": "I1", "name": "과자", "stage": "HEADING"}], nodes, {}, "과자")
+
+
+@pytest.mark.parametrize("condition, fact, found", [
+    ("속을 채우지 않은 것", "땅콩 크림을 채운", ["속을 채우지 않은 것"]),
+    ("속을 채우지 않은 것", "잼을 채운", []),                                    # 하지 않은 말
+    ("가죽으로 만든 것", "땅콩 크림을 채운", []),                               # 고르지 않은 조건
+])
+def test_only_proven_conflicts_are_kept(condition, fact, found):
+    row = {"item_id": "I1", "code": "1806321000", "verdict": "확인 필요", "fact": "", "quote": ""}
+    conflicts = tree_service.path_conflicts(chosen_tree(), row, "땅콩 크림을 채운 초콜릿이에요", [tree_service.GoodsConflict(condition=condition, fact=fact)])
+    assert [line["condition"] for line in conflicts] == found
+
+
+@pytest.mark.parametrize("package", ["simple", "simple_graph", "simple_project", "simple_project_graph"])
+def test_only_conflicts_are_asked_again(package):
+    view = import_module(f"trade_compliance_assistant.{package}.view.result_view")
+    row = {"code": "1806321000", "verdict": "확인 필요", "reason": "속을 채웠는지 알려 주세요.", "details": {}, "description": [{"field": "form", "text": "초콜릿 과자임.", "by": "class"}], "covers": ["material"]}
+    asks = "\n".join(view.open_questions(row))
+    assert "속을 채웠는지" not in asks and "재질" not in asks and "크기" in asks
+    clash = "\n".join(view.open_questions(row | {"conflicts": [{"condition": "속을 채우지 않은 것", "fact": "땅콩 크림을 채운"}]}))
+    assert "속을 채우지 않은 것" in clash and "땅콩 크림을 채운" in clash
+
+
+def check_app(module: str, row: dict) -> None:
+    from importlib import import_module
+    import streamlit as st
+    st.write(import_module(module).render_description_check(row, "k"))
+
+
+@pytest.mark.parametrize("conflicts, first", [([], "True"), ([{"condition": "속을 채우지 않은 것", "fact": "땅콩 크림을 채운"}], "False")])
+def test_a_conflicting_draft_goes_to_the_form_only_after_the_check(conflicts, first):
+    from streamlit.testing.v1 import AppTest
+    app = AppTest.from_function(check_app, args=("trade_compliance_assistant.simple_project_graph.view.goods_description_view", {"conflicts": conflicts})).run()
+    assert not app.exception and app.markdown[0].value.strip("`") == first and len(app.checkbox) == len(conflicts)
+
+    if conflicts:
+        assert app.checkbox[0].check().run().markdown[0].value.strip("`") == "True"

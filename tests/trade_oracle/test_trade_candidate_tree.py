@@ -210,15 +210,6 @@ def test_baseline_supervisor_shows_tree_without_generating_an_answer(package):
     assert (update["next_agent"], update["status"]) == ("finish", "ANSWERED")
 
 
-@pytest.mark.parametrize("package", ["simple", "simple_graph", "simple_project", "simple_project_graph"])
-def test_tree_is_on_by_default_and_zero_turns_it_off(package, monkeypatch):
-    config = importlib.import_module(f"trade_compliance_assistant.{package}.config")
-    monkeypatch.delenv("TRADE_CANDIDATE_TREE", raising=False)
-    assert config.candidate_tree_enabled()
-    monkeypatch.setenv("TRADE_CANDIDATE_TREE", "0")
-    assert not config.candidate_tree_enabled()
-
-
 # 네 패키지의 실제 질문 분석 자료형으로 트리 사용 조건을 읽음 (simple 계열에는 비교 대상 항목이 없어 멈춘 적이 있음)
 @pytest.mark.parametrize("package", ["simple", "simple_graph", "simple_project", "simple_project_graph"])
 def test_tree_condition_reads_the_real_analysis(package, monkeypatch):
@@ -226,7 +217,6 @@ def test_tree_condition_reads_the_real_analysis(package, monkeypatch):
     workflow = importlib.import_module(f"{base}.trade_workflow_service")
     analysis = importlib.import_module(f"{base}.question_analysis_service").QuestionAnalysis(goods="민트 맛 초콜릿")
     owner = next(value for value in vars(workflow).values() if hasattr(value, "tree_usable"))
-    monkeypatch.setenv("TRADE_CANDIDATE_TREE", "1")
     assert owner.tree_usable(None, {}, analysis)
     assert not owner.tree_usable(None, {"search_only": True}, analysis)
 
@@ -239,11 +229,8 @@ def test_follow_up_searches_again_from_the_start(package, monkeypatch):
     analysis = importlib.import_module(f"{base}.question_analysis_service").QuestionAnalysis(goods="민트 맛 초콜릿")
     owner = next(value for value in vars(workflow).values() if hasattr(value, "tree_again"))
     service = owner.__new__(owner)
-    monkeypatch.setenv("TRADE_CANDIDATE_TREE", "1")
     assert not service.tree_again({}, analysis) and not service.tree_again({"choices": {"case": None}}, analysis)
     assert service.tree_again({"choices": {"case": {"turn": 1}}}, analysis)
-    monkeypatch.setenv("TRADE_CANDIDATE_TREE", "0")
-    assert not service.tree_again({"choices": {"case": {"turn": 1}}}, analysis)
 
 
 # 물품 하나를 재료·용기로 쪼갠 분석은 물품 하나로 되돌리고, 여러 물품을 늘어놓은 질문은 그대로 둠
@@ -253,7 +240,6 @@ def test_follow_up_searches_again_from_the_start(package, monkeypatch):
     ("볼펜과 지우개", ["볼펜", "지우개"], False), ("볼펜, 지우개", ["볼펜", "지우개"], False),
     ("라면과 수저가 함께 든 상자", ["라면", "수저"], False), ("냉장고", ["냉장고"], False)])
 def test_one_product_is_not_split_into_its_materials(monkeypatch, goods, parts, single):
-    monkeypatch.setenv("TRADE_CANDIDATE_TREE", "1")
     analysis = {"goods": goods, "components": parts, "presentation": {"set_word": False, "packaging": "joined"}}
     kept = tree_service.keep_goods(analysis, None)
 
@@ -415,7 +401,7 @@ def test_selected_number_is_shown_as_one_card(package, verdict, without_db):
     assert "도자기로 만들었음." in text and "유리" not in text
     assert not any(word in text for word in ("확인", "사전심사", "번호", "6912", "분류", "?", "주세요", "재질이 달라요"))
     checks = app.warning[-1].value
-    assert "추가 확인 사항" in checks and "배합 비율" in shown.replace("\\", "") and ("재질이 달라요" in checks) == (verdict != "맞음")
+    assert "추가 확인 사항" in checks and "배합 비율" in shown.replace("\\", "") and ("재질이 달라요" in checks) == (verdict == "불일치")
     app.text_area[0].set_value("도자기로 만들었음. 1인용 밥그릇임.").run()      # 고친 글이 두 서식에 그대로 넘어감
     assert not app.exception and app.code[-1].value.count("1인용 밥그릇임.") >= 1 and "그릇임. 도자기" not in app.code[-1].value
     app.radio[0].set_value("declaration").run()

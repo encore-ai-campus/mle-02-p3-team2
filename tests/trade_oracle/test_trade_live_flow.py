@@ -21,7 +21,6 @@ pytestmark = pytest.mark.skipif(LLM not in ("local", "openai"), reason="TRADE_LI
 
 @pytest.mark.parametrize("package", ("simple", "simple_graph", "simple_project", "simple_project_graph"))
 def test_short_first_word_is_asked_back_and_follow_ups_are_answered(package, monkeypatch):
-    monkeypatch.setenv("TRADE_CANDIDATE_TREE", "1")
     monkeypatch.setenv("TRADE_RULE_NAVIGATION", "1")
     from common.query_log_config import load_project_environment
     from trade_compliance_assistant.evaluation.runners.tree_eval import next_choices
@@ -59,7 +58,6 @@ def test_short_first_word_is_asked_back_and_follow_ups_are_answered(package, mon
 # 첫 후보가 한 류에만 있어도, 사실을 알려 주면 류와 호를 다시 고름 (앞 류에 묶이면 모델을 한 번만 부름)
 @pytest.mark.parametrize("package", ("simple", "simple_graph", "simple_project", "simple_project_graph"))
 def test_new_fact_searches_again_from_the_start(package, monkeypatch):
-    monkeypatch.setenv("TRADE_CANDIDATE_TREE", "1")
     monkeypatch.setenv("TRADE_RULE_NAVIGATION", "1")
     from common.query_log_config import load_project_environment
     from trade_compliance_assistant.evaluation.runners.tree_eval import next_choices

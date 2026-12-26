@@ -53,7 +53,7 @@ from .trade_candidate_tree_service import (TreeRuleNavigator, apply_picks, apply
 from .trade_rule_navigation_service import WHOLE_KINDS, fact_source
 from .trade_rule_navigation_service import RuleNavigator, question_with_facts, tidy_choices, with_said                    # 규정 단계(류 → 주 → 호)와 사용자 답 붙이기
 from ..detail_log import write                                                                                           # 후보 트리를 다시 찾은 사유 기록
-from ..config import HS_NAME_TOP_K, RULE_MAX_FOLLOWUPS, RULE_NOTE_BUDGET, RULE_NOTE_UNITS, candidate_tree_enabled                                                     # 품명 검색·규정 문서 상한
+from ..config import HS_NAME_TOP_K, RULE_MAX_FOLLOWUPS, RULE_NOTE_BUDGET, RULE_NOTE_UNITS                                                     # 품명 검색·규정 문서 상한
 from ..model.rule_model import ChoiceAnswers, RulePath                                                                    # 사용자 답과 규정 단계 결과
 from ..model.evidence_model import RuleDocument                                                                           # 규정 단계가 덧붙이는 부·류의 주 문서
 
@@ -400,7 +400,7 @@ class TradeWorkflowService:
             logger.info("이어서 답하기: 쌓인 사실 %d · 이번 차례 사실 %d · 물은 것 %d · 모르는 것 %d · 류 맞다 %d · 류 아니다 %d",
                         len(choices["facts"]), len(choices.get("turn_facts") or []), len(choices.get("turn_questions") or []),
                         len(choices.get("turn_unknowns") or []), len(choices["confirmed_chapters"]), len(choices["rejected_chapters"]))
-        self.tree_submit = bool(candidate_tree_enabled() and ((choices.get("case") or {}).get("tree") or {}).get("selected"))   # 고른 번호의 검토 차례 (다시 검색하지 않음)
+        self.tree_submit = bool(((choices.get("case") or {}).get("tree") or {}).get("selected"))   # 고른 번호의 검토 차례 (다시 검색하지 않음)
         question = question_with_facts(question, choices)                                                                 # 사용자가 답한 사실은 질문 뒤에 붙여 질문에 적힌 사실로 읽힘
         compile_started = perf_counter()                                                                                  # StateGraph 조립·compile 시간 측정 시작
         graph: CompiledStateGraph = self.build()                                                                          # 요청마다 새로 조립해 compile(재사용하지 않음)
@@ -666,8 +666,8 @@ class TradeWorkflowService:
         return self.tree_usable(state, analysis) and bool((state.get("choices") or {}).get("case"))
 
     def tree_usable(self, state: TradeState, analysis: QuestionAnalysis) -> bool:
-        """의사결정 트리 상담을 쓸 수 있는 물품인지 (세트·결합·비교·검색 전용은 기존 흐름)."""
-        return (candidate_tree_enabled() and judge(analysis)["kind"] not in (*WHOLE_KINDS, "insufficient")
+        """의사결정 트리 상담을 쓸 수 있는 물품인지 (세트·결합·비교·검색 전용은 자동 단계 판단)."""
+        return (judge(analysis)["kind"] not in (*WHOLE_KINDS, "insufficient")
                 and len(analysis.compare_targets) <= 1 and not state.get("search_only"))
 
     # ==============================================================
@@ -765,7 +765,7 @@ class TradeWorkflowService:
         navigator: RuleNavigator = early[0] if early else self.navigator(state, analysis)                                                # 미리 시작했으면 그 탐색 객체(모델 호출 수 포함)
         path: RulePath | None = state.get("rule_path")                                                                    # 재검색이면 앞의 경로
 
-        if candidate_tree_enabled() and state.get("rule_path") is None:                                                  # 후보 트리 상담
+        if state.get("rule_path") is None:                                                  # 후보 트리 상담
             self.tree_path = None
             if (update := self.tree_work(state, analysis, navigator, early)) is not None:
                 return update
@@ -801,7 +801,7 @@ class TradeWorkflowService:
 
     # ==============================================================
     # 후보 트리 상담. 답만 제출한 차례는 저장한 트리에 코드로 적용하고(모델·DB 호출 없음),
-    # 최초 상담이거나 트리로 풀 수 없으면 규정 검토 뒤 트리를 새로 만든다. 트리를 쓸 수 없는 물품이면 None (기존 단계 흐름)
+    # 최초 상담이거나 트리로 풀 수 없으면 규정 검토 뒤 트리를 새로 만든다. 트리를 쓸 수 없는 물품이면 None (자동 단계 판단. 고르는 화면 없이 결과와 더 필요한 사실을 글로 알림)
     # ==============================================================
     def tree_work(self, state: TradeState, analysis: QuestionAnalysis, navigator: RuleNavigator, early: tuple | None) -> dict | None:
         choices: ChoiceAnswers = state.get("choices") or {}
@@ -810,7 +810,7 @@ class TradeWorkflowService:
         can_ask: bool = before.get("turn", 0) < RULE_MAX_FOLLOWUPS
 
         if not self.tree_usable(state, analysis):
-            return None                                                                                                   # 세트·결합·비교·검색 전용은 기존 흐름
+            return None                                                                                                   # 세트·결합·비교·검색 전용은 자동 단계 판단
         reason: str = "최초 상담" if not before else "트리 없음"
 
         if self.tree_submit:                                                                                              # 고른 번호만 검토
@@ -833,8 +833,7 @@ class TradeWorkflowService:
         builder.start_items()
         owners: dict[str, list[str]] = {item["item_id"]: list(dict.fromkeys(row["heading"] for row in path["headings"]
                                                                             if builder.owns(item, row["component"]))) for item in builder.items}
-        if not all(owners.values()):
-            self.tree_path = None                                                                                         # 물품별 호가 비면 기존 흐름으로 다시 검토
+        if not all(owners.values()):                                                                                      # 호를 찾지 못한 물품이 있으면 트리 없이 판단 결과만 알림 (규정 검토는 다시 하지 않음)
             return None
         headings: list[str] = list(dict.fromkeys(code for codes in owners.values() for code in codes))
         sixes: dict[str, list[dict]] = self.search.repository.heading_sixes(self.search.policy, headings, as_of)

@@ -111,8 +111,3 @@ DATA_SOURCE_NOTICE = """
 DATA_SOURCE_TITLE = "데이터 출처 및 이용 조건"
 DATA_SOURCE_FOOTER = ("데이터 출처: 관세청(공공누리 제1유형)·외교부·국가법령정보센터 · 관세율은 한국 수입만 지원 · "
                       "상세: --sources")
-
-
-# 분류 트리 상담 (기본 켬, 환경변수 TRADE_CANDIDATE_TREE=0 이면 기존 질문 칸 흐름)
-def candidate_tree_enabled() -> bool:
-    return os.environ.get("TRADE_CANDIDATE_TREE", "1").strip() != "0"

@@ -101,10 +101,7 @@ class ChoiceAnswers(TypedDict, total=False):
     turn_questions: list[str]                                      # 이번 차례에 사용자가 물은 것
     turn_unknowns: list[str]                                       # 이번 차례에 사용자가 모른다고 한 것
     unknown_facts: list[UnknownFact]                               # 모른다고 답한 질문 (차례를 넘겨 유지)
-    facts: list[str]                                               # 갈림 질문에 예/아니요로 답해 정해진 사실 문장
-    fact_headings: dict[str, str]                                  # {사실 문장: 그 답이 가리킨 번호(4·6·10자리)}. 다음 차례 후보에서 빼지 않는다
-    fact_branches: dict[str, list[str]]                            # {사실 문장: 그 질문의 답들이 가리킨 번호 전부}. 어느 갈래를 정한 사실인지 알 수 있다
-    fact_against: dict[str, str]                                   # {사실 문장: 반대 답이 가리킨 호 4자리}. 두 답이 서로 다른 류로 갈 때만 (그 류는 다시 묻지 않음)
+    facts: list[str]                                               # 사용자가 알려 준 물품 사실 문장
     turn_changes: list[str]                                        # 이번 답이 앞 답과 달라 앞 답을 지운 안내 문장 (화면에 보임)
     turn_answers: list[AnsweredQuestion]                           # 이번 차례의 질문과 답 (상태의 이력에 쌓음)
     case: dict                                                     # 앞 차례의 분류 상태 (ClassificationCase)
@@ -216,8 +213,6 @@ class RulePath(TypedDict):
     notes_used: list[str]                                          # 읽은 부·류의 주 단위 이름
     answered_facts: list[str]                                      # 이번 실행에 사실로 넘어온 사용자 답
     rejected_chapters: list[str]                                   # 사용자가 아니라고 고른 류
-    lead_headings: NotRequired[list[str]]                          # 사용자가 고른 답이 가리킨 호 4자리(류·호 후보에 꼭 남김)
-    settled_chapters: NotRequired[list[str]]                       # 이미 답한 사실이 가른 류(류 확인을 다시 묻지 않음)
     dropped_questions: NotRequired[list[SplitQuestion]]            # 법적 판단을 물어 화면에 내보내지 않은 질문 (확인할 조건으로는 남음)
     notes_cut: NotRequired[list[str]]                              # 원문이 길어 일부만 읽은 주 단위 이름
     whole: NotRequired[WholeJudgment | None]                       # 물품 전체를 한 번호로 볼 수 있는지 (세트·결합·미조립 물품만)

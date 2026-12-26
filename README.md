@@ -264,7 +264,6 @@ TRADE_TCA_INTEGRATION=1 uv run pytest tests/trade_oracle -q -k tca            # 
 ```
 
 - 질문 한 번마다 OpenAI API 요금이 들어요.
-- `TRADE_CANDIDATE_TREE=0`이면 후보 트리 대신 예전의 질문 칸 화면이 나와요. 기본은 켜짐이에요.
 - `TRADE_RULE_NAVIGATION=0`이면 규정 단계 질문(이어서 답하기)이 꺼져요.
 - 새 Oracle 환경을 처음 만들 때는 [Oracle 신규 환경 구축 절차](src/trade_compliance_assistant/docs/04_실행가이드/Oracle_신규환경_구축절차.md)를 따라요.
 
@@ -301,7 +300,7 @@ uv run python -m $E.runners.regression_check                                  # 
 - 고르기 전의 번호는 모두 **잠정 후보**예요. 최종 제안도 관세청의 확정은 아니에요.
 - 근거가 모자라면 답변 대신 `확인 필요` 배지나 보류 안내, 사전심사 안내가 나와요.
 - 후보마다 근거 출처(초록 고시·회색 관세율표)가 붙고, "자세히 보기"에서 어떤 검색 경로를 거쳤는지 볼 수 있어요.
-- 세트·복합 물품과 비교 질문은 트리 대신 답변과 질문 칸으로 이어져요.
+- 세트·복합 물품과 비교 질문은 트리 없이 답변이 나와요. 더 필요한 사실은 글로 알려 주고, 답은 맨 아래 입력창에 써요.
 
 칸 이름·버튼·배지 뜻은 [화면 사용법](src/trade_compliance_assistant/docs/04_실행가이드/화면_사용법.md)에 있어요.
 
@@ -447,7 +446,7 @@ Trace를 따라가며 고친 대표 사례예요. 재현 질문과 Trace ID, 남
 
 3번에서는 "자세히 보기"의 검색 경로를 함께 보여 줘요. 3번과 4번은 발표 전에 꼭 한 번 돌려 봐야 해요.
 
-그래프 질문 두 개를 더 고를 수 있어요: [M3 시연 질문](src/trade_compliance_assistant/docs/05_평가/M3_경로판단_Multi-hop_검증.md). 예전 질문 칸 화면의 시연은 [종류별 질문 화면 테스트](src/trade_compliance_assistant/docs/04_실행가이드/종류별_질문_화면_테스트.md)에 있어요.
+그래프 질문 두 개를 더 고를 수 있어요: [M3 시연 질문](src/trade_compliance_assistant/docs/05_평가/M3_경로판단_Multi-hop_검증.md). 예전 화면(지금은 없앤 질문 칸)의 시연 기록은 [종류별 질문 화면 테스트](src/trade_compliance_assistant/docs/04_실행가이드/종류별_질문_화면_테스트.md)에 있어요.
 
 ## 회고·한계
 

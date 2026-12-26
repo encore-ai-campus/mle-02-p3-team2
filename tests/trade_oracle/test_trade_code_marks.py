@@ -117,9 +117,8 @@ def navigation_on(monkeypatch):
 def test_every_code_on_the_classification_screen_is_masked(package, step, status):
     module = f"{BASE}.{package}.view.result_view"
     view, result = import_module(module), full_result(step, status)
-    labels = list(view.fact_labels(result, result["classification"]["questions"][0]).values()) if result["classification"]["questions"] else ["예"]
     turns = [{"role": "user", "text": "밥그릇"}, {"role": "assistant", "text": view.turn_summary(result), "line": view.turn_line(result, 1)},
-             {"role": "user", "text": "고른 답", "answers": [view.answer_row("음식을 담는다", "음식을 담나요?", "", labels, labels[0], "green")]},
+             {"role": "user", "text": "고른 답", "answers": [{"question": "음식을 담나요?", "answer": "음식을 담는다", "color": "green"}]},
              {"role": "assistant", "text": "", "line": ""}]
     app = AppTest.from_function(screen, args=(module, result, turns), default_timeout=60).run()
     app.toggle[0].set_value(True).run()
