@@ -547,8 +547,34 @@ def hierarchy(data: Snapshot) -> None:
     st.info("계층 조회만 잰 시간이에요. 답변 전체 시간은 LLM 호출이 대부분이라 크게 달라지지 않아요. 가져오는 번호와 품명, 순서는 앞뒤가 같은 것을 확인했고, 분류 정확도는 다시 재지 않았어요.")
 
 
+def regression(data: Snapshot) -> None:
+    before: dict = next(run for run in data.group("pkg_final1") if run["conditions"]["패키지"] == "simple_project_graph")
+    after: dict = next(run for run in data.group("gold_v3") if run["conditions"]["문항묶음"] == "확인용")
+    st.markdown("같은 확인용 10문항을 코드를 바꾸기 전(14회차)과 뒤(20회차)에 잰 값이에요. 두 회차 모두 답변·안전 검사·채점은 로컬 LLM, 임베딩은 OpenAI 예요.")
+    rows: list[dict] = []
+
+    for metric in (HIT4, "사실제공 뒤 4자리 정답후보 포함률", "되묻기 뒤 4자리 정답후보 포함률", *JUDGED, *RAGAS):
+        old, new, unit = before["values"].get(metric), after["values"].get(metric), data.unit(metric)
+        rows.append({"지표": metric, "14회차": show(old, unit), "20회차": show(new, unit), "차이": change(old, new, unit, better_of(metric, data.data["metrics"].get(metric, {})))[0],
+                     "무엇을 재나요": explain(metric)})
+    table(rows)
+    st.caption(f"{SMALL} 한 번씩 잰 값이라 차이의 원인은 단정하지 않아요. 후보 포함률은 최종 분류 정확도가 아니에요. 전체 90문항은 다시 재지 않았어요.")
+
+
+def search(data: Snapshot) -> None:
+    found: dict = data.records["search_compare"]
+    st.markdown(f"분류 결정 검색에서 벡터 단독과 키워드+벡터(RRF)를 같은 질문 {found['questions']}개, 같은 임베딩, 같은 상위 5건 기준으로 비교했어요.")
+    rows: list[dict] = found["rows"]
+    bars([{"항목": row["method"], "구분": row["backend"], "값": row["hit_at_5"] / row["questions"]} for row in rows], "ratio")
+    table([{"DB": row["backend"], "방식": row["method"], "상위 5건에 정답": f"{row['hit_at_5']}/{row['questions']}", "1위가 정답": f"{row['hit_at_1']}/{row['questions']}",
+            "Recall@5": f"{row['recall_at_5']:.3f}", "MRR": f"{row['mrr']:.3f}", "검색 시간 중앙값": show(row["search_ms"]["median"] / 1000, "seconds"),
+            "95백분위": show(row["search_ms"]["p95"] / 1000, "seconds"), "DB 호출": row["db_calls_per_question"]} for row in rows])
+    st.caption(f"측정일 {found['measured_on']} · LLM 호출 없음 · 임베딩 {found['embedding_calls']}회 ${found['embedding_cost_usd']:.6f} (검색 시간에서 뺌)")
+    st.info("하이브리드는 벡터 단독보다 나았지만 키워드 단독보다는 낮았어요. 문항 상당수가 결정 원문의 표현을 바탕으로 해 키워드에 유리해요. 검색 정확도이며 품목분류 정확도가 아니에요.")
+
+
 SECTIONS: dict[str, Callable[[Snapshot], None]] = {
-    "종합 평가 현황": overview, "네 패키지 비교": packages, "정확도·정답후보 포함률": accuracy, "자체 정의 지표": custom, "Multi-turn 상담 품질": multi_turn, "회차별 개선 추이": progress, "RAGAS": ragas,
+    "종합 평가 현황": overview, "최종 코드 회귀 (20회차)": regression, "검색 방식 비교 (벡터·하이브리드)": search, "네 패키지 비교": packages, "정확도·정답후보 포함률": accuracy, "자체 정의 지표": custom, "Multi-turn 상담 품질": multi_turn, "회차별 개선 추이": progress, "RAGAS": ragas,
     "Guardrails": guard, "Agent별 실행 시간": agent_time, "DB 조회": database, "DB 관계 조회 개선": hierarchy, "토큰·비용": cost, "자동·회귀 시험": tests}
 
 

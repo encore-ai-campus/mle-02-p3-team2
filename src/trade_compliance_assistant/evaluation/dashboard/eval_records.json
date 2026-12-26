@@ -1,5 +1,5 @@
 {
- "exported_at": "2026-12-26T16:17:40+09:00",
+ "exported_at": "2026-12-26T20:57:57+09:00",
  "schema_version": 1,
  "packages": {
   "simple": "simple (Oracle 기본판)",
@@ -731,6 +731,40 @@
      "latency_p95_s": 7.672
     }
    }
+  },
+  {
+   "round": 20,
+   "package": "simple_project_graph",
+   "golden": "v3",
+   "steps": "tree,unknown,facts,ask,dialog,reask,review,ragas",
+   "requests": 192,
+   "ended_at": "2026-12-26 20:40:13",
+   "agents": {
+    "planner": {
+     "count": 65,
+     "latency_mean_s": 1.35,
+     "latency_p50_s": 1.806,
+     "latency_p95_s": 2.516
+    },
+    "retrieval_agent": {
+     "count": 65,
+     "latency_mean_s": 0.256,
+     "latency_p50_s": 0.0,
+     "latency_p95_s": 1.179
+    },
+    "rule_agent": {
+     "count": 65,
+     "latency_mean_s": 14.868,
+     "latency_p50_s": 14.798,
+     "latency_p95_s": 21.036
+    },
+    "data_agent": {
+     "count": 26,
+     "latency_mean_s": 0.368,
+     "latency_p50_s": 0.0,
+     "latency_p95_s": 0.975
+    }
+   }
   }
  ],
  "question_sets": [
@@ -784,7 +818,8 @@
     15,
     16,
     17,
-    18
+    18,
+    20
    ],
    "versions": [
     "v1",
@@ -913,10 +948,118 @@
   {
    "at": "2026-12-26 15:54",
    "title": "관세율 안내를 현행 법령(관세법 제50조, FTA 관세특례법)과 대조하고 문구 보완"
+  },
+  {
+   "at": "2026-12-26 18:58",
+   "title": "FTA 지원 범위를 한미 FTA로 통일하고 문서 정합성 정리"
   }
  ],
+ "search_compare": {
+  "measured_on": "2026-12-26",
+  "questions": 31,
+  "embedding_calls": 31,
+  "embedding_cost_usd": 3.2e-05,
+  "rows": [
+   {
+    "backend": "Oracle",
+    "method": "벡터 단독",
+    "hit_at_5": 21,
+    "questions": 31,
+    "recall_at_5": 0.629,
+    "mrr": 0.528,
+    "hit_at_1": 14,
+    "not_found": 8,
+    "search_ms": {
+     "mean": 164.0,
+     "median": 185.8,
+     "p95": 192.4
+    },
+    "db_calls_per_question": 1
+   },
+   {
+    "backend": "Oracle",
+    "method": "키워드+벡터(RRF)",
+    "hit_at_5": 29,
+    "questions": 31,
+    "recall_at_5": 0.9032,
+    "mrr": 0.7618,
+    "hit_at_1": 21,
+    "not_found": 1,
+    "search_ms": {
+     "mean": 168.5,
+     "median": 190.4,
+     "p95": 196.0
+    },
+    "db_calls_per_question": 1
+   },
+   {
+    "backend": "Oracle",
+    "method": "키워드 단독(참고)",
+    "hit_at_5": 30,
+    "questions": 31,
+    "recall_at_5": 0.9194,
+    "mrr": 0.9247,
+    "hit_at_1": 28,
+    "not_found": 1,
+    "search_ms": {
+     "mean": 4.3,
+     "median": 4.2,
+     "p95": 7.1
+    },
+    "db_calls_per_question": 0
+   },
+   {
+    "backend": "Neo4j",
+    "method": "벡터 단독",
+    "hit_at_5": 21,
+    "questions": 31,
+    "recall_at_5": 0.629,
+    "mrr": 0.528,
+    "hit_at_1": 14,
+    "not_found": 8,
+    "search_ms": {
+     "mean": 302.7,
+     "median": 302.8,
+     "p95": 306.8
+    },
+    "db_calls_per_question": 1
+   },
+   {
+    "backend": "Neo4j",
+    "method": "키워드+벡터(RRF)",
+    "hit_at_5": 29,
+    "questions": 31,
+    "recall_at_5": 0.9032,
+    "mrr": 0.7618,
+    "hit_at_1": 21,
+    "not_found": 1,
+    "search_ms": {
+     "mean": 308.1,
+     "median": 308.0,
+     "p95": 309.4
+    },
+    "db_calls_per_question": 1
+   },
+   {
+    "backend": "Neo4j",
+    "method": "키워드 단독(참고)",
+    "hit_at_5": 30,
+    "questions": 31,
+    "recall_at_5": 0.9194,
+    "mrr": 0.9247,
+    "hit_at_1": 28,
+    "not_found": 1,
+    "search_ms": {
+     "mean": 5.4,
+     "median": 5.2,
+     "p95": 8.5
+    },
+    "db_calls_per_question": 0
+   }
+  ]
+ },
  "tests": {
-  "runs": 106,
+  "runs": 120,
   "full": [
    {
     "at": "2026-12-25 18:29",
@@ -1057,6 +1200,20 @@
     "passed": 1717,
     "failed": 0,
     "skipped": 301
+   },
+   {
+    "at": "2026-12-26 18:42",
+    "seconds": 312.2,
+    "passed": 1744,
+    "failed": 8,
+    "skipped": 301
+   },
+   {
+    "at": "2026-12-26 18:57",
+    "seconds": 281.0,
+    "passed": 1764,
+    "failed": 0,
+    "skipped": 301
    }
   ],
   "live": [
@@ -1108,6 +1265,20 @@
     "failed": 0,
     "skipped": 0,
     "seconds": 228.0
+   },
+   {
+    "at": "2026-12-26 18:42",
+    "passed": 8,
+    "failed": 0,
+    "skipped": 0,
+    "seconds": 281.6
+   },
+   {
+    "at": "2026-12-26 18:58",
+    "passed": 8,
+    "failed": 0,
+    "skipped": 0,
+    "seconds": 337.9
    }
   ],
   "goods": [
