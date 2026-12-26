@@ -1,6 +1,6 @@
 # simple_project_graph 데이터 조회 상세설계 (Neo4j 통합 Cypher 실전형)
 
-> **최종 갱신 2026-12-26 (`707b3de6`).** 파라미터 원문 블록을 현재 소스와 대조했어요. 실행 결과·건수·시간은 문서를 처음 쓸 때(2026-12-19~24)의 기록이에요. 뒤에 더해진 조회와 호출 지점은 [3.90](#390-2026-12-26-기준-추가변경-조회)에 있어요.
+> **최종 갱신 2026-12-26 (`3a8215ab`).** 파라미터 원문 블록을 현재 소스와 대조했어요. 실행 결과·건수·시간은 문서를 처음 쓸 때(2026-12-19~24)의 기록이에요. 뒤에 더해진 조회와 호출 지점은 [3.90](#390-2026-12-26-기준-추가변경-조회)과 [3.91](#391-select_code_tree-후보-트리의-계층을-db-관계로-한-번에-읽기-2026-12-26-3a8215ab)에 있어요.
 
 `simple_project_graph` 패키지가 질문 하나를 처리할 때 **어떤 Cypher를, 어떤 순서로, 어떤 조건과 값으로 실행하는지**를 최종 소스 기준으로 설명해요. 이 패키지는 Neo4j 위에서 검색·근거 결정·관계 탐색을 묶음 Cypher로 처리하는 **실전형 GraphRAG**예요. 질문 하나에서 데이터를 많이 읽는 큰 쿼리는 묶음 A `select_plan_bundle`(정책 + 관세율 원천), 묶음 B `select_search_bundle`(검색 + 근거 결정 고르기 + 결정 원문), 묶음 D `select_graph_bundle`(관계 탐색 4종 + 새 결정 고르기 + 결정 원문), 관세율 `select_rate_codes`이고, 요청 끝에 정책 확인 `select_usage_policy`가 한 번 더 돌아요. 질문 유형에 따라 필요 없는 쿼리는 건너뛰어요(1.2절). 네 패키지의 간략한 비교는 [데이터 조회 상세설계 종합 안내](../데이터_조회_상세설계.md)에 있어요.
 
@@ -1671,9 +1671,55 @@ ORDER BY item_no
 
 #### 3.90.3 기존 조회의 호출 지점 변화
 
-- `select_heading_sixes`·`select_national_codes`: 화면 표시용만이 아니라 **`rule_agent` 가 후보 트리와 분류 단계를 만들 때** 불러요.
+- `select_heading_sixes`·`select_national_codes`: 화면 표시와 **세트·비교 물품의 단계 판단**에서 불러요. 후보 트리 구성은 2026-12-26부터 3.91절의 `select_code_tree` 를 써요.
 - 수입 요건 조회(`select_customs_confirm`): 결과 정리(Controller) 외에, 번호를 고른 뒤 **이어 묻는 차례의 `answer_agent`** 도 불러요.
 - `[실행쿼리](실행쿼리/)` 의 파일과 앞 절의 실행 결과 가운데 `select_graph_bundle`, `select_national_codes` 은 원문이 바뀌기 전 값이에요.
+
+### 3.91 `select_code_tree`: 후보 트리의 계층을 DB 관계로 한 번에 읽기 (2026-12-26, `3a8215ab`)
+
+| 항목 | 내용 |
+|---|---|
+| 실행 시점 | `rule_agent` 가 후보 트리를 만들 때 한 번 (`TradeWorkflowService.tree_work`). 화면에서 펼치고 고를 때는 조회하지 않아요 |
+| 호출 | `TradeRepository.code_tree(policy, headings, as_of)` |
+| 따라가는 것 | `TCA_PARENT_OF*0..6` 관계. 5자리와 7~9자리 중간 묶음도 함께 |
+| 반환 | `code`, `parent`(DB 의 부모 번호), `name` |
+| 다음 처리 | `build_nodes(owners, heading_names, rows)` 가 화면용 트리로 바꿔요. 중간 묶음은 번호 없는 이름(`groups`)이 되고, 고를 수 있는 것은 6·10자리뿐이에요 |
+
+```mermaid
+flowchart LR
+    R["rule_agent<br/>좁힌 4자리 호"] -->|"code_tree()"| Q["select_code_tree<br/>호 아래 전체를 한 번에"]
+    Q -->|"code · parent · name"| B["build_nodes<br/>중간 묶음은 groups 로"]
+    B --> T["후보 트리 · 번호 검토 · 물품 설명"]
+    classDef agent fill:#d2e6ff,stroke:#4a90d9,color:#0e2a47
+    classDef search fill:#d3f0da,stroke:#4aa56a,color:#0f3320
+    classDef ctrl fill:#e8dcff,stroke:#8b6fd0,color:#231a3d
+    class R,B agent
+    class Q search
+    class T ctrl
+```
+
+<!-- query-source: cypher simple_project_graph select_code_tree -->
+```cypher
+// name: select_code_tree
+// 호(4자리) 아래 한국 HSK 번호 전체를 부모 관계(TCA_PARENT_OF)로 한 번에 읽음. 5·7~9자리 중간 묶음도 함께 (화면의 후보 트리, 물품 설명, 고른 번호 검토용)
+// 판본은 select_national_codes 와 같게 하나만 쓴다. 고를 수 있는 6·10자리는 HS_CODE 정책이 허용한 원천 파일의 행만, 중간 묶음은 그 이름만 씀
+MATCH (e:TCA_HS_EDITION {scheme_cd: 'KOREAN_HSK'})
+WHERE EXISTS { MATCH (x:TCA_HS_CODE)-[:TCA_IN_EDITION]->(e) WHERE x.source_artifact_id IN $artifact_ids }
+WITH e
+ORDER BY CASE WHEN $as_of_date >= e.valid_start_date AND $as_of_date <= e.valid_end_date THEN 0 ELSE 1 END,
+         e.valid_start_date DESC
+LIMIT 1
+MATCH (:TCA_HS_CODE {level: 2})-[:TCA_PARENT_OF]->(h:TCA_HS_CODE)-[:TCA_IN_EDITION]->(e)
+WHERE substring(h.hs_code, 0, 4) IN $headings              // 류 바로 아래 번호부터 (호, 호 없이 류에 달린 242400)
+MATCH (h)-[:TCA_PARENT_OF*0..6]->(c:TCA_HS_CODE)
+WHERE c.source_artifact_id IN $artifact_ids OR NOT c.level IN [6, 10]
+OPTIONAL MATCH (p:TCA_HS_CODE)-[:TCA_PARENT_OF]->(c)
+RETURN c.hs_code AS hs_code, p.hs_code AS parent_code, c.nm_ko AS name_ko
+ORDER BY hs_code
+```
+
+- `select_heading_sixes`·`select_national_codes` 는 **없애지 않았어요.** 후보 트리 구성에서만 빠졌고, 세트·비교 물품의 단계 판단과 화면 표시(10자리 세번)에는 계속 써요.
+- 측정(개발 시 읽기 전용, 호 5개 9회 중앙값): 조회 두 번 615ms → 한 번 306ms. 이 문서를 쓰며 다시 실행하지 않았어요. 설명은 [후보 트리 설계 10차 개선](../품목분류_후보트리_설계.md#10차-개선-db-관계로-계층-한-번에-조회-결과-위쪽의-분류-경로-2026-12-26)에 있어요.
 
 ## 4. 실제 값을 넣은 실행 쿼리
 

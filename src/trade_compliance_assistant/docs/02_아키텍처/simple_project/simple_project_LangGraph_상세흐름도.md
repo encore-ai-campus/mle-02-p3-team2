@@ -1,8 +1,8 @@
 # `simple_project` LangGraph 상세 흐름도 (Oracle 실전판)
 
-> **최종 갱신 2026-12-26 (`707b3de6`).** 본문과 그림을 현재 소스에 맞췄어요. 갈림 질문 방식의 옛 설명은 접어 둔 '이전 설계'에만 있어요.
+> **최종 갱신 2026-12-26 (`3a8215ab`).** 본문과 그림을 현재 소스에 맞췄어요. 갈림 질문 방식의 옛 설명은 접어 둔 '이전 설계'에만 있어요.
 
-`simple_project` 패키지의 LangGraph 노드마다 **하는 일, 판단 주체, Supervisor 조건 분기와 종료·복구**를 그린 상세 흐름도예요. 대표 실행 순서만 보려면 [simple_project LangGraph 요약 흐름도](simple_project_LangGraph_요약흐름도.md)를 봐요. 기준은 `707b3de6`(2026-12-26) 소스예요.
+`simple_project` 패키지의 LangGraph 노드마다 **하는 일, 판단 주체, Supervisor 조건 분기와 종료·복구**를 그린 상세 흐름도예요. 대표 실행 순서만 보려면 [simple_project LangGraph 요약 흐름도](simple_project_LangGraph_요약흐름도.md)를 봐요. 기준은 `3a8215ab`(2026-12-26) 소스예요.
 
 문서 목차: [요약 흐름도](simple_project_LangGraph_요약흐름도.md) · [README](../../README.md) · [LangGraph 흐름도 종합](../LangGraph_흐름도.md) · [Multi-Agent 설계](../Multi-Agent_설계.md)
 
@@ -100,7 +100,7 @@ flowchart TD
     RV --> C{"새 사실이 고른 번호와<br/>안 맞고 횟수가 남았나?"}
     C -->|"아니요"| OUT(["후보·분류 상태를 State 에"])
     C -->|"예"| NAV
-    NAV --> DB["[DB] 호 아래 6자리(select_heading_sixes)<br/>6자리 아래 10자리(select_national_codes)"]
+    NAV --> DB["[DB] 호 아래 계층 전체<br/>select_code_tree 한 번"]
     DB --> TR["트리 구성 · [코드] 검사"]
     TR --> OUT
     SAME --> OUT
@@ -122,7 +122,7 @@ flowchart TD
 | `supervisor` | 다음 노드·종료 결정, 답변 전 근거 묶기, 복구 판단, 배정 12회 한도 | | | `decide` |
 | `planner` | 질문 분석, 기준일, 사용 제한, 실행 계획 | 질문 분석 | Oracle (의도가 불분명하면 `select_item_names`) | 계획 |
 | `retrieval_agent` | 고시·해석 규정 검색, 같은 물품이면 앞 결과 재사용 | | Oracle 검색·결정 원문 | BM25·RRF |
-| `rule_agent` | 후보 트리 구성, 고른 번호 검토, (트리를 안 쓰는 물품) 단계 판단 | 류·호 좁히기, 번호 검토 | Oracle `select_heading_sixes`·`select_national_codes` | 목록 밖 값·근거 없는 판정 버리기 |
+| `rule_agent` | 후보 트리 구성, 고른 번호 검토, (트리를 안 쓰는 물품) 단계 판단 | 류·호 좁히기, 번호 검토 | Oracle `select_code_tree`(트리), `select_heading_sixes`·`select_national_codes`(세트·비교) | 목록 밖 값·근거 없는 판정 버리기 |
 | `data_agent` | HS 후보와 관세율 (고른 10자리 반영) | 후보를 골라야 할 때만 | Oracle 관세율 | 세율 표 |
 | `answer_agent` | 답변 작성, 번호를 고른 뒤 이어 묻기 | 답변 | 이어 묻기 때 수입 요건 | 문서 검사 (Guardrails) |
 | `verification_agent` | 코드 검사와 의미 검증, 복구 종류 결정. 이어 묻기·검토 결과 표시는 거치지 않음 | 의미 검증 | | 인용·세율·번호 검사 |

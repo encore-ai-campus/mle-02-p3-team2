@@ -1,8 +1,8 @@
 # Neo4j 독립 GraphRAG 설계
 
-> **최종 갱신 2026-12-26 (`707b3de6`).** 조회 문장, 노드·관계, 후보 트리 조회를 현재 소스에 맞췄어요. 규모 수치는 표시한 날짜의 기록값이에요.
+> **최종 갱신 2026-12-26 (`3a8215ab`).** 조회 문장, 노드·관계, 후보 트리 조회를 현재 소스에 맞췄어요. 규모 수치는 표시한 날짜의 기록값이에요.
 
-Neo4j 그래프 DB를 쓰는 두 패키지 `simple_graph`(기본)와 `simple_project_graph`(실전)의 검색, 고정 Cypher, 관계 탐색, 관세율 JSON(M3) 조회를 설명해요. 기준은 `707b3de6` 소스예요. Oracle RDB 기반 RAG는 [RAG 설계](Oracle_RAG_설계.md)에 있어요.
+Neo4j 그래프 DB를 쓰는 두 패키지 `simple_graph`(기본)와 `simple_project_graph`(실전)의 검색, 고정 Cypher, 관계 탐색, 관세율 JSON(M3) 조회를 설명해요. 기준은 `3a8215ab` 소스예요. Oracle RDB 기반 RAG는 [RAG 설계](Oracle_RAG_설계.md)에 있어요.
 
 > **실전형 `simple_project_graph`의 최종 조회 방식 (2026-12-20).** 검색 구조(벡터 + BM25 + RRF)와 관계 탐색 4종의 경로 모양은 두 패키지에 공통이지만, `simple_project_graph`는 정책·관세율 원천을 묶음 A `select_plan_bundle`, 벡터 인덱스 검색·RRF·근거 결정 고르기·결정 원문을 묶음 B `select_search_bundle`, 관계 탐색 4종·새 결정 고르기·결정 원문을 묶음 D `select_graph_bundle` 한 번씩으로 읽어요. 비교 질문과 넓힌 재검색은 1차 통합 Cypher `select_fused_chunks`·`select_decisions`를 써요. 쿼리별 실행 순서·반환 구조·실제 결과와 실측 성능은 [simple_project_graph 데이터 조회 상세설계](simple_project_graph/simple_project_graph_데이터_조회_상세설계.md)에 있어요.
 
@@ -30,7 +30,7 @@ flowchart LR
 ## 1. 목적과 용어
 
 - **GraphRAG(그래프 기반 검색 증강 생성):** 문서 조각(청크)을 검색하는 일반 RAG에 더해, 관세청 품목분류 고시(「수출입물품 등에 대한 품목분류 변경고시」, 관세청고시 제2026-55호 별표 685건)·HS 번호·규정 같은 업무 개체를 **노드(점)와 관계(선)로 저장**하고 그 연결을 따라가 질문과 직접 관련은 없지만 연결된 근거까지 찾아요.
-- **Cypher(사이퍼):** Neo4j의 조회 언어예요. 이 프로젝트의 Cypher는 [`trade_repository.cypher`](../../simple_project_graph/repository/trade_repository.cypher)에 **고정 문장 20개**(`simple_graph`도 20개)로 미리 적혀 있고, 코드는 그 문장에 값만 바인드해요. **LLM은 Cypher를 만들지 않아요.**
+- **Cypher(사이퍼):** Neo4j의 조회 언어예요. 이 프로젝트의 Cypher는 [`trade_repository.cypher`](../../simple_project_graph/repository/trade_repository.cypher)에 **고정 문장 21개**(`simple_graph`도 21개)로 미리 적혀 있고, 코드는 그 문장에 값만 바인드해요. **LLM은 Cypher를 만들지 않아요.**
 - **Multi-hop(여러 단계 관계 탐색):** 관계를 두 번 이상 연달아 따라가는 탐색이에요. 예: 결정 A → 인용한 종전공문 → 같은 종전공문을 인용한 결정 B.
 - **M3 관세율 모델:** 관세율의 상세와 구성 요소를 국가별 세부 품목 코드 노드(`TCA_TARIFF_CODE`)의 `rates_json` 속성(JSON 문자열)으로 저장하는 방식이에요. 세율 한 줄마다 노드를 만들지 않아 규모가 작아요. 나머지 업무 데이터(결정, HS 계층, 규정, 문서·청크, 이용 정책)는 노드와 관계예요.
 - **독립 GraphRAG:** 질문에 답하는 동안 Neo4j만 읽어요. 실행 중 Oracle에 접속하지 않고 Neo4j 장애 때 Oracle로 대체하지도 않아요.
@@ -146,7 +146,7 @@ flowchart TD
 
 ## 4. 고정 Cypher와 관계 탐색
 
-[`trade_repository.cypher`](../../simple_project_graph/repository/trade_repository.cypher)의 20개 문장은 모두 읽기 전용이에요(`READ_ACCESS`, `execute_read`). 2026-12-20 묶음 적용으로 관계 탐색 4종의 개별 문장은 묶음 D의 갈래가 되었어요.
+[`trade_repository.cypher`](../../simple_project_graph/repository/trade_repository.cypher)의 21개 문장은 모두 읽기 전용이에요(`READ_ACCESS`, `execute_read`). 2026-12-20 묶음 적용으로 관계 탐색 4종의 개별 문장은 묶음 D의 갈래가 되었어요.
 
 | 호출 ID (`name:`) | 한글 역할 | 쓰는 곳 |
 |---|---|---|
@@ -161,7 +161,8 @@ flowchart TD
 | `select_decision_ids_by_entry`, `select_decisions`, `select_decision_items` | 질문의 연번으로 결정 ID, 결정 원문, 결정 품목 | `case_documents`·`decision_documents` |
 | `select_hs_headings` | 기준일에 유효한 한국 HSK 판본의 HS 6자리·호 품명 | 품명 BM25 |
 | `select_rate_codes` | HS6별 세번 노드의 `rates_json`과 묶음 상수 | `rates_for` |
-| `select_heading_sixes`, `select_national_codes` | 호 아래 6자리(5자리 묶음 이름 포함), 6자리 아래 한국 10자리 | `rule_agent`의 후보 트리·단계 판단, 결과 화면 |
+| `select_code_tree` | 호 아래 한국 HSK 계층 전체(5·7~9자리 중간 묶음 포함) | `rule_agent`의 후보 트리 |
+| `select_heading_sixes`, `select_national_codes` | 호 아래 6자리, 6자리 아래 한국 10자리 | 세트·비교 물품의 단계 판단, 결과 화면 |
 | `select_item_names` | 질문 낱말이 품목 이름에 있는지 | 질문 분석(의도가 불분명할 때) |
 | `select_customs_confirm` | 6자리의 수입 요건 조회 기록과 요건 줄 | 결과 정리, 번호를 고른 뒤 이어 묻기 |
 | `select_standard_items` | 10자리의 관세청 표준품명과 규격 항목 | 상세 정보·공식 서식 화면 |
@@ -172,19 +173,18 @@ flowchart TD
 
 ```mermaid
 flowchart LR
-    R["rule_agent<br/>좁힌 4자리 호"] -->|"select_heading_sixes"| S["6자리<br/>(5자리 묶음 이름 포함)"]
-    S -->|"select_national_codes"| N["한국 10자리"]
-    N --> T["후보 트리"]
+    R["rule_agent<br/>좁힌 4자리 호"] -->|"select_code_tree"| S["TCA_PARENT_OF*0..6<br/>호 아래 계층 전체"]
+    S --> T["후보 트리<br/>6·10자리만 선택, 중간 묶음은 이름"]
     T -->|"고른 10자리"| X["결과 화면<br/>select_customs_confirm · select_standard_items · 세율"]
     classDef agent fill:#d2e6ff,stroke:#4a90d9,color:#0e2a47
     classDef search fill:#d3f0da,stroke:#4aa56a,color:#0f3320
     classDef ctrl fill:#e8dcff,stroke:#8b6fd0,color:#231a3d
     class R agent
-    class S,N search
+    class S search
     class T,X ctrl
 ```
 
-계층 사이의 중간 분류 가운데 일부(5자리 묶음, 7~9자리)는 아직 트리에 모두 보이지 않아요. 개선은 진행 중이에요. 상담 흐름은 [시스템 아키텍처 3.0](시스템_아키텍처.md#30-상담-흐름-후보-트리와-이어-묻기)에 있어요.
+5자리와 7~9자리 중간 분류는 2026-12-26(`3a8215ab`)부터 트리, 번호 검토, 물품 설명에 모두 나와요. 번호 없이 이름만 보이고 고를 수는 없어요. 전후 대조와 측정은 [후보 트리 설계 10차 개선](품목분류_후보트리_설계.md#10차-개선-db-관계로-계층-한-번에-조회-결과-위쪽의-분류-경로-2026-12-26)에 있어요. 상담 흐름은 [시스템 아키텍처 3.0](시스템_아키텍처.md#30-상담-흐름-후보-트리와-이어-묻기)에 있어요.
 
 ### 4.2 관계 탐색 4종 (Multi-hop)
 
