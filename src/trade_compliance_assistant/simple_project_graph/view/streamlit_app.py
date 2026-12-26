@@ -5,12 +5,22 @@
 """
 
 
+import os                                                                     # 로컬 LLM 설정 여부 확인
+import sys                                                                    # 배포 환경의 import 경로
+from importlib.util import find_spec                                          # RAGAS 설치 여부 확인
+from pathlib import Path                                                      # src 폴더 위치
 from uuid import uuid4                                                                                        # 상담 번호
 
 import streamlit as st                                                                                                                       # 단계별 진행 칸(st.status)
+
+SRC = str(Path(__file__).resolve().parents[3])                                # Streamlit Community Cloud 는 패키지를 설치하지 않으므로 src 를 직접 더함
+if SRC not in sys.path:
+    sys.path.insert(0, SRC)
+
 from common.query_log_config import configure_terminal_logging
 
 from trade_compliance_assistant.simple_project_graph import mlflow_trace
+from trade_compliance_assistant.simple_project_graph.view import result_view
 from trade_compliance_assistant.simple_project_graph.controller.trade_graph_controller import answer_trade_graph_question, warm_up  # Controller: 질문 한 건 실행 (Ctrl+클릭으로 이동)
 from trade_compliance_assistant.simple_project_graph.view.candidate_tree_view import render_candidate_tree, reopen_tree
 from trade_compliance_assistant.simple_project_graph.view.evaluation_view import evaluation_open
@@ -20,12 +30,17 @@ from trade_compliance_assistant.simple_project_graph.view.result_view import (PR
                                                                                 render_fact_sidebar, render_followup_input, select_answer_llm)                  # 입력 폼·결과 저장·결과 표시 함수
 
 APP_LOGGERS = ("trade_compliance_assistant",)
+LOCAL_LLM_KEYS = ("HYEMI_API_KEY", "HYEMI_BASE_URL", "HYEMI_MODEL")
+
+if find_spec("ragas") is None:                                                # 배포 의존성에는 RAGAS 가 없으므로 채점 버튼을 숨김
+    result_view.render_ragas = lambda result: None
 
 if evaluation_open():  # 왼쪽 메뉴에서 평가 결과를 고르면 상담 화면은 그리지 않음
     st.stop()
 configure_terminal_logging(APP_LOGGERS)                                                                                                      # 단계·조회 정보가 로거 기준에 따라 보이도록 기본 수준을 지정
 warm_up()                                                                                                                                    # Streamlit 은 재실행마다 이 줄을 지나지만 준비는 프로세스에서 한 번만 시작
-select_answer_llm()                                                                                                                          # 사이드바의 답변 LLM. 아래의 모든 LLM 호출이 이 선택을 따름
+if all(os.getenv(name) for name in LOCAL_LLM_KEYS):                          # 로컬 LLM 설정이 없는 배포 환경에서는 선택을 보이지 않음
+    select_answer_llm()                                                                                                                          # 사이드바의 답변 LLM. 아래의 모든 LLM 호출이 이 선택을 따름
 
 # ==============================================================
 # 질문 입력 → Controller 호출 → 결과 저장·표시
