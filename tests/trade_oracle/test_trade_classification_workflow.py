@@ -61,6 +61,11 @@ def run(package: str, monkeypatch, models: dict, *, answers=("후보는 3924.10 
 
     class Repository(FakeRepository):
 
+        def code_tree(self, policy, codes, as_of):
+            sixes = [row for row in HEADINGS if row["hs_code"][:4] in codes]
+            return [{"code": row["hs_code"], "parent": row["hs_code"][:4], "name": row["name_ko"]} for row in sixes] + [
+                {"code": hsk, "parent": row["hs_code"], "name": name} for row in sixes for hsk, name in NATIONALS[row["hs_code"]]]
+
         def heading_sixes(self, policy, codes, as_of):
             return {code: [{"code": row["hs_code"], "name": row["name_ko"]} for row in HEADINGS if row["hs_code"].startswith(code)] for code in codes}
 

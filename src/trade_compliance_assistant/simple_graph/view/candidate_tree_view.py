@@ -244,27 +244,14 @@ def send_tree(result: ScreenResult, selected: dict, talks: list[dict], review: b
 
 
 # ==============================================================
-# 고른 번호 카드(result_view) 아래: 다시 고르기
+# 다시 고르기: 같은 트리를 고른 번호가 체크된 채로 엶. 고른 번호 카드(result_view)의 위쪽에서 부름
 # ==============================================================
-def render_tree_review() -> bool:
-    result: ScreenResult | None = st.session_state.get("result")
-    case: dict = (result or {}).get("classification") or {}
-    review: list[dict] = (case.get("tree") or {}).get("review") or []
-
-    if not review or not (result.get("choices") or {}).get("case"):
-        return False
-    run: str = tree_run(result)
-
-    if st.session_state.get("tree_reopen") == run:                                  # 다시 고르기: 같은 트리를 고른 번호가 체크된 채로 엶
-        plain: dict = {key: value for key, value in case["tree"].items() if key not in ("selected", "review")}
-        asked: ClassificationCase = result["choices"]["case"] | {"tree": plain, "turn": case["turn"]}
-        st.session_state.setdefault(f"tree_selected_{run}", dict(case["tree"]["selected"]))
-        tree_box(result | {"classification": asked})
-        st.button("다시 고르기 취소", key=f"tree_cancel_{run}", on_click=st.session_state.pop, args=("tree_reopen", None))
-        return True
-    if followups_used() < RULE_MAX_FOLLOWUPS:
-        st.button("다시 고르기", key=f"tree_reopen_button_{run}", on_click=st.session_state.__setitem__, args=("tree_reopen", run))
-    return False
+def reopen_tree(result: ScreenResult) -> None:
+    case: ClassificationCase = result["classification"]
+    plain: dict = {key: value for key, value in case["tree"].items() if key not in ("selected", "review")}
+    asked: ClassificationCase = result["choices"]["case"] | {"tree": plain, "turn": case["turn"]}
+    st.session_state.setdefault(f"tree_selected_{tree_run(result)}", dict(case["tree"]["selected"]))
+    tree_box(result | {"classification": asked})
 
 
 # ==============================================================

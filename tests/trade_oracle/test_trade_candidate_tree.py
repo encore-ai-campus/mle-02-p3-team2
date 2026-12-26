@@ -20,10 +20,15 @@ ITEMS = [{"item_id": "I1", "name": "냄새 제거 스프레이", "role": "SINGLE
           "candidates": [], "options": [], "reference_candidates": [], "selected": {}, "excluded": [], "conditions": [], "hold_reason": "",
           "hold_text": "", "proposal": None, "grade": "", "verified": False}]
 NAMES = {"3402": "유기계면활성제와 조제 세제", "3808": "살충제와 소독제"}
-SIXES = {"3402": [{"code": "340242", "name": "비이온성"}, {"code": "340250", "name": "소매용 조제품"}],
-         "3808": [{"code": "380894", "name": "소독제"}, {"code": "380899", "name": "기타"}]}
-NATIONALS = {"340250": [{"code": "3402501000", "name": "조제 세제"}, {"code": "3402502000", "name": "조제 청정제"}],
-             "380894": [{"code": "3808940000", "name": "소독제"}], "380899": [{"code": "3808999000", "name": "기타"}]}
+
+
+def db_rows(*rows: tuple) -> list[dict]:                                # DB 가 돌려주는 모양: (번호, 부모 번호, 품명)
+    return [{"code": code, "parent": parent, "name": name} for code, parent, name in rows]
+
+
+ROWS = db_rows(("3402", "34", ""), ("340242", "3402", "비이온성"), ("340250", "3402", "소매용 조제품"), ("3402501000", "340250", "조제 세제"),
+               ("3402502000", "340250", "조제 청정제"), ("3808", "38", ""), ("380894", "3808", "소독제"), ("3808940000", "380894", "소독제"),
+               ("380899", "3808", "기타"), ("3808999000", "380899", "기타"))
 
 
 def question(number: int, text: str, options: list, parent: tuple = (0, 0)) -> dict:
@@ -45,7 +50,7 @@ def plan() -> "tree_service.TreeStep":
 
 
 def built() -> tuple:
-    nodes = tree_service.build_nodes({"I1": ["3402", "3808"]}, NAMES, SIXES, NATIONALS)
+    nodes = tree_service.build_nodes({"I1": ["3402", "3808"]}, NAMES, ROWS)
     tree = tree_service.checked_tree(plan(), ITEMS, nodes, {}, SOURCE)
     case = {"turn": 1, "kind": "single", "items": [dict(row) for row in ITEMS], "history": [], "changes": [], "carry": {}}
     return tree, case
@@ -95,7 +100,7 @@ def test_unknown_holds_and_none_of_these_asks_for_research():
 
 
 def test_no_model_question_still_asks_between_remaining_candidates():
-    nodes = tree_service.build_nodes({"I1": ["3402", "3808"]}, NAMES, SIXES, NATIONALS)
+    nodes = tree_service.build_nodes({"I1": ["3402", "3808"]}, NAMES, ROWS)
     tree = tree_service.checked_tree(None, ITEMS, nodes, {}, SOURCE)
 
     assert [row["id"] for row in tree_service.follow(tree, {})[0]] == ["C|I1|3402|3808"]
@@ -121,13 +126,36 @@ def test_supervisor_skips_answer_and_verification_while_asking():
     assert update["next_agent"] == "finish" and update["status"] == "ANSWERED" and "아래 질문에 답해" in update["answer"]
 
 
+def part_case() -> tuple:                                              # 실제 9403 의 일부: 5자리 묶음 아래 6자리, 8자리 묶음 아래 10자리
+    nodes = tree_service.build_nodes({"I1": ["9403"]}, {"9403": "그 밖의 가구와 그 부분품"}, db_rows(
+        ("9403", "94", ""), ("940330", "9403", "사무실용 목제가구"), ("94033010", "940330", "책상"), ("9403301010", "94033010", "높이 조절식"),
+        ("9403301090", "94033010", "기타"), ("9403309000", "940330", "기타"), ("94039", "9403", "부분품"), ("940391", "94039", "목재로 만든 것"),
+        ("9403910000", "940391", "목재로 만든 것"), ("940399", "94039", "기타"), ("9403990000", "940399", "기타")))
+    return {"nodes": nodes, "questions": [], "notes": {}}, {"items": [dict(row) for row in ITEMS]}
+
+
+def test_middle_levels_reach_every_screen_but_are_never_selectable():
+    tree, case = part_case()
+    assert {len(node["code"]) for node in tree["nodes"]} == {4, 6, 10}            # 묶음은 고를 수 있는 노드가 아님
+    assert tree_service.path_names(tree, "I1", "9403910000") == ["그 밖의 가구와 그 부분품", "부분품", "목재로 만든 것", "목재로 만든 것"]
+    assert tree_service.path_names(tree, "I1", "9403301010")[1:] == ["사무실용 목제가구", "책상", "높이 조절식"]
+    desk, part = tree_service.hierarchy(case, tree, {})["items"][0]["nodes"][0]["children"]
+    assert (part["label"], part["pick"], part["code"]) == ("부분품", "", "") and [row["pick"] for row in part["children"]] == ["9403910000", "9403990000"]
+    assert (desk["children"][0]["label"], desk["children"][0]["pick"]) == ("책상", "")
+    assert [row["text"] for row in tree_service.chosen_conditions(tree, "I1", "9403910000")][1:] == ["그 밖의 가구 또는 그 부분품", "부분품", "목재로 만든 것"]
+    assert tree_service.outline(tree, "I1").count("부분품") == 2                  # 호 품명 한 번, 묶음 한 번
+
+
+def test_heading_without_its_own_row_keeps_its_code():
+    nodes = tree_service.build_nodes({"I1": ["2424"]}, {}, db_rows(("242400", "24", "이사화물"), ("2424000000", "242400", "이사화물")))
+    assert [(node["code"], node["parent"]) for node in nodes] == [("2424", "24"), ("242400", "2424"), ("2424000000", "242400")]
+
+
 def group_case() -> tuple:
-    group = ["식탁용품과 주방용품"]
     nodes = tree_service.build_nodes({"I1": ["6912", "3924"]}, {"6912": "도자제 식탁용품(자기제의 것은 제외한다)", "3924": "플라스틱 식탁용품"},
-                                     {"6912": [{"code": "691200", "name": "도자제 식탁용품"}], "3924": [{"code": "392410", "name": "식탁용품과 주방용품"}]},
-                                     {"691200": [{"code": "6912001020", "name": "공기, 대접과 접시", "groups": group},
-                                                 {"code": "6912002000", "name": "가정용품"}],
-                                      "392410": [{"code": "3924100000", "name": "식탁용품과 주방용품"}]})
+                                     db_rows(("6912", "69", ""), ("691200", "6912", "도자제 식탁용품"), ("69120010", "691200", "식탁용품과 주방용품"),
+                                             ("6912001020", "69120010", "공기, 대접과 접시"), ("6912002000", "691200", "가정용품"),
+                                             ("3924", "39", ""), ("392410", "3924", "식탁용품과 주방용품"), ("3924100000", "392410", "식탁용품과 주방용품")))
     tree = tree_service.checked_tree(None, ITEMS, nodes, {}, SOURCE)
     return tree, {"turn": 1, "kind": "single", "items": [dict(row) for row in ITEMS], "history": [], "changes": [], "carry": {}}
 
@@ -397,7 +425,7 @@ def test_match_becomes_check_when_a_closer_candidate_exists():
 
 def selected_app(module: str) -> None:
     from importlib import import_module
-    import_module(module).show_saved_result()
+    import_module(module).show_saved_result(import_module(module.replace("result_view", "candidate_tree_view")).reopen_tree)
 
 
 # 번호를 고른 뒤의 화면: 카드 하나에 고른 번호·알려 준 정보·번호 설명·확인 부탁만 보이고 판정 이름은 보이지 않음
@@ -441,6 +469,21 @@ def test_selected_number_is_shown_as_one_card(package, verdict, without_db):
     app.radio(key=next(radio.key for radio in app.radio if radio.key.startswith("form_kind_"))).set_value("declaration")
     press("공식 서식 작성")                                                       # 시험 도구는 팝업만 다시 그리지 못해 버튼을 다시 누름
     assert "1인용 밥그릇임." in app.code[-1].value and "수입신고서 초안" in app.code[-1].value and app.text_area[0].value == "도자기로 만들었음. 1인용 밥그릇임."
+    assert "69류" in shown and "6912호 · 도자제 식탁용품" in shown and "└ 식탁용품과 주방용품" in shown and "6912.00-1020 · 공기" in shown     # 위쪽의 분류 경로
+    assert app.button[0].label == "다시 고르기"                                  # 카드의 첫 단추
+    press("다시 고르기")
+    assert not app.exception and [button.label for button in app.button][:2] == ["다시 고르기 취소", "이 번호로 정리하기"]
+    assert not app.button[1].disabled and app.text_area[0].value == "도자기로 만들었음. 1인용 밥그릇임."   # 고른 번호와 고친 글이 남음
+    press("다시 고르기 취소")
+    assert not app.exception and app.button[0].label == "다시 고르기" and app.text_area[0].value == "도자기로 만들었음. 1인용 밥그릇임."
+
+
+def test_path_steps_keep_the_middle_groups():
+    tree, _ = group_case()
+    assert tree_service.path_steps(tree, "I1", "6912001020")[1:] == [("6912호", "도자제 식탁용품(자기제의 것은 제외한다)"), ("6912.00", "도자제 식탁용품"),
+                                                                     ("", "식탁용품과 주방용품"), ("6912.00-1020", "공기, 대접과 접시")]
+    assert [code for code, _ in tree_service.path_steps(tree, "I1", "3924100000")] == ["39류", "3924호", "3924.10-0000"]        # 이름이 같으면 10자리 한 줄
+    assert tree_service.path_steps(tree, "I1", "691200")[-1][0] == "6912.00"
 
 
 def test_details_keep_only_what_the_user_said():

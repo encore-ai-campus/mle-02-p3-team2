@@ -8,6 +8,7 @@
 보여 주지 않는 것: 차단(BLOCKED)되거나 범위 밖인 요청의 검색 자료, 검증을 통과하지 못한 답변의 문장.
 """
 
+from collections.abc import Callable
 from dataclasses import dataclass, field                                                                                    # 화면 질문 요청 값을 담는 데이터 클래스
 import hashlib                                                                                                              # 위젯 키에 붙일 결과 지문
 import html                                                                                                                 # 마우스 풍선(title) 글 이스케이프
@@ -17,6 +18,7 @@ from datetime import date                                                       
 from time import perf_counter                                                                                               # 실행 버튼부터 결과가 돌아올 때까지 시간을 측정
 
 import pandas as pd                                                                                                         # 행 dict 목록을 Streamlit이 표시할 DataFrame으로 변환
+import streamlit.components.v2 as components
 import streamlit as st                                                                                                      # 위젯·세션 상태·결과 표시 API
 
 from ..detail_log import log_exception, write                                                  # 상세 로그(켠 경우에만)
@@ -38,7 +40,7 @@ from ..service.trade_rule_navigation_service import rule_navigation_enabled, tid
 from ..model.trade_result_model import ScreenResult, TradeResult                                                            # Controller 결과와 화면 저장 결과 자료형
 from ..config import DATA_SOURCE_NOTICE, DATA_SOURCE_TITLE, RULE_MAX_FACTS, RULE_MAX_FOLLOWUPS                              # 화면에 표시할 데이터 출처·이용 조건
 from .golden_example_view import golden_groups, render_golden_hint, render_golden_source                                    # 예시 질문: 단계별 골든셋 초안 20건 (docs/05_평가/골든셋/ATaR_단계별_초안)
-from ..service.trade_candidate_tree_service import DETAIL_FIELDS, NOT_KNOWN, RATIO, RATIO_QUESTION, is_asking, path_names, selection_record
+from ..service.trade_candidate_tree_service import DETAIL_FIELDS, NOT_KNOWN, RATIO, RATIO_QUESTION, is_asking, path_names, path_steps, selection_record
 from ..service.question_intent_service import is_unclear                                                    # 되묻는 답인지
 from .goods_description_view import condition_lines, goods_description, render_description_check, render_goods_description  # 물품 설명 (복사·수정)
 from ..service.goods_description_service import sentence_fields  # 고친 문장을 항목에 나눔
@@ -264,7 +266,7 @@ def render_ragas(result: ScreenResult) -> None:
 # ==============================================================
 # 이번 상담의 대화를 말풍선으로 그린다. 마지막 답변만 전체 결과(갈림 질문·후보·근거)를, 지난 답변은 본문만 보인다
 # ==============================================================
-def show_saved_result() -> None:
+def show_saved_result(reopened: Callable[[ScreenResult], None] | None = None) -> None:
     result: ScreenResult | None = st.session_state.get("result")                                                            # 최근 결과
     turns: list[dict[str, str]] = list(st.session_state.get("turns") or [])                                                 # 이번 상담의 말풍선
 
@@ -276,7 +278,7 @@ def show_saved_result() -> None:
             if turn["role"] == "user":                                                                                      # 사용자 말: 고른 답이면 "내 답 N개" 줄, 아니면 그대로
                 render_user_turn(turn)
             elif index == len(turns) - 1 and result:                                                                        # 최신 답변은 전체 결과
-                render_result(result)
+                render_result(result, reopened)
             else:
                 render_previous_answer(turn)
 
@@ -403,7 +405,7 @@ def document_title(result: ScreenResult, doc: EvidenceDocument) -> str:
 # 저장된 실행 dict를 대화 말풍선 안에 표시: 핵심 결론 → 후보 요약 → 갈림 질문 → (자세히 보기) 나머지
 # 정상 응답은 따로 알리지 않는다. 차단 또는 범위 밖이면 후보·근거를 그리기 전에 반환한다.
 # ==============================================================
-def render_result(result: ScreenResult) -> None:
+def render_result(result: ScreenResult, reopened: Callable[[ScreenResult], None] | None = None) -> None:
     remember_national(result)                                                                                               # 말풍선 □□□□ 풍선에 쓸 10자리 목록
 
     if "error" in result:                                                                                                   # 예외 결과에는 정상 상태·근거 키가 없어 오류 안내만
@@ -451,9 +453,12 @@ def render_result(result: ScreenResult) -> None:
         if withheld_rule:                                                                                                   # 보류면 결론 자리에 좁혀진 후보·사전심사, 걸린 점은 주의사항 칸
             render_withheld_help(result)
         elif picked:
-            render_selected_card(result)
+            if not asked:                                                                                                   # 결과가 나오면 카드 위쪽(번호·분류 경로)부터 보임
+                scroll_here(data={"run": detail_key(result)}, key="scroll_here")
+            render_selected_card(result, reopened)
 
-            if asked:                                                                                                       # 화면이 맨 아래로 내려가므로 답은 입력창 가까이에 둠
+            if asked:                                                                                                       # 답은 카드 아래, 입력창 가까이에 두고 화면을 그 자리로 옮김
+                scroll_here(data={"run": detail_key(result)}, key="scroll_here")
                 st.info(readable, title="물어보신 것에 대한 답")
                 remainder = ""
         elif conclusion and not conclusion.lstrip().startswith(("#", "|", "-")):                                            # 일반 문장인 첫 단락만 강조 카드로
@@ -1398,11 +1403,52 @@ def detail_dialog(result: ScreenResult, row: dict, item: str, names: list[str], 
         render_outside(row["code"])
 
 
+# 결과마다 한 번 이 자리가 보이게 화면을 옮김. 아래 내용이 늦게 그려져 밀리므로 3초 동안 맞추고, 사용자가 움직이면 멈춤
+scroll_here = components.component("trade_scroll_here", css="i { display: block; height: 1px; scroll-margin-top: 5rem; }", js="""
+export default function ({ data, parentElement }) {
+  const mark = parentElement.querySelector("i") || parentElement.appendChild(document.createElement("i"));
+  if (mark.dataset.run === data.run) return;
+  mark.dataset.run = data.run;
+  let moved = false;
+  const stop = () => { moved = true; };
+  for (const name of ["wheel", "touchstart", "pointerdown", "keydown"]) window.addEventListener(name, stop, { once: true, capture: true });
+  for (const wait of [300, 900, 1800, 3000]) setTimeout(() => { if (!moved && mark.dataset.run === data.run) mark.scrollIntoView({ block: "start" }); }, wait);
+}
+""")
+
+
 # ==============================================================
-# 고른 번호 카드: 번호와 품목명 → 세율·요건 요약 → 물품 설명 → 추가 확인 사항 요약 → 상세 정보·공식 서식 버튼
+# 고른 번호까지의 분류 경로와 다시 고르기. 트리는 누른 자리 바로 아래에 열리고, 카드의 나머지와 상담 내용은 그대로 둠
+#   reopened: 트리를 그리는 함수 (candidate_tree_view 가 이 파일을 쓰므로 받아서 부름)
+# ==============================================================
+def render_path(result: ScreenResult, row: dict) -> None:
+    steps: list[tuple[str, str]] = path_steps(case_of(result)["tree"], row["item_id"], row["code"])
+    lines: list[str] = []
+
+    for depth, (code, name) in enumerate(steps):
+        text: str = " · ".join(part for part in (code, markdown_text(name)) if part)
+        lines.append("\u2003" * (depth - 1) + ("└ " if depth else "") + (f":green[**{text}**]" if depth == len(steps) - 1 else text))
+    st.caption("선택한 품목분류 경로")
+    st.markdown("  \n".join(lines))
+
+
+def render_reopen(result: ScreenResult, reopened: Callable[[ScreenResult], None] | None) -> None:
+    run: str = tree_run(result)
+
+    if not reopened or not (result.get("choices") or {}).get("case"):
+        return
+    if st.session_state.get("tree_reopen") == run:
+        st.button("다시 고르기 취소", key=f"tree_cancel_{run}", on_click=st.session_state.pop, args=("tree_reopen", None))
+        reopened(result)
+    elif followups_used() < RULE_MAX_FOLLOWUPS:
+        st.button("다시 고르기", key=f"tree_reopen_button_{run}", on_click=st.session_state.__setitem__, args=("tree_reopen", run))
+
+
+# ==============================================================
+# 고른 번호 카드: 번호와 품목명 → 분류 경로와 다시 고르기 → 세율·요건 요약 → 물품 설명 → 추가 확인 사항 요약 → 상세 정보·공식 서식 버튼
 #   긴 내용은 팝업으로 엶. 물품 설명은 사용자가 고친 글이 그대로 서식으로 넘어감
 # ==============================================================
-def render_selected_card(result: ScreenResult) -> None:
+def render_selected_card(result: ScreenResult, reopened: Callable[[ScreenResult], None] | None = None) -> None:
     for index, row in enumerate(reviewed_rows(result)):
         item, names = selected_names(result, row)
         key: str = f"{index}_{card_key(result, row)}"
@@ -1410,6 +1456,10 @@ def render_selected_card(result: ScreenResult) -> None:
         with st.container(border=True, key=f"selected_card_{key}"):
             st.markdown(f"**{markdown_text(item)} · 고르신 번호**")
             st.markdown(f"### {masked_code(row['code'])} {markdown_text(names[-1])}")
+            render_path(result, row)
+
+            if index == 0:                                                          # 트리 하나에 물품이 모두 들어 있어 한 번만 둠
+                render_reopen(result, reopened)
 
             if row["verdict"] == "불일치":
                 text: str = f"**알려 주신 정보와 다른 점이 있어요**  \n{markdown_text(row['reason'])}"
@@ -1419,7 +1469,7 @@ def render_selected_card(result: ScreenResult) -> None:
                 st.warning(text)
             elif row["reason"] and row["verdict"] == "맞음":
                 st.caption(f"살펴본 내용: {markdown_text(row['reason'])}")
-            st.caption("선택하신 항목이 맞는지 확인해 주세요. 관세청이 확정한 번호가 아니에요. 다르면 아래 '다시 고르기'를 눌러 주세요.")
+            st.caption("선택하신 항목이 맞는지 확인해 주세요. 관세청이 확정한 번호가 아니에요. 다르면 위의 '다시 고르기'를 눌러 주세요.")
             standards: list[dict] = standard_items(row["code"])
             basis: Basis = row_basis(result, row)
             asks: list[str] = check_lines(row, basis, standards)
@@ -1922,7 +1972,7 @@ def render_followup_input(choosing: bool = False) -> None:
 
     if not result.get("question") or "error" in result:                                                                     # 이어 갈 상담이 없음
         return
-    place = st.container() if choosing else st                                                                              # 트리에서는 화면 끝에 이어 붙임 (아래에 고정하면 고를 때 화면이 튐)
+    place = st.container() if choosing or reviewed_rows(result) else st                                                                              # 트리에서는 화면 끝에 이어 붙임 (아래에 고정하면 고를 때 화면이 튐)
     if followups_used() >= RULE_MAX_FOLLOWUPS:                                                                              # 상한에 닿으면 입력창만 막아 둠
         place.chat_input(f"이어서 답하기는 한 상담에 {RULE_MAX_FOLLOWUPS}번까지예요. 사이드바의 새 상담을 눌러 주세요.", disabled=True)
         return

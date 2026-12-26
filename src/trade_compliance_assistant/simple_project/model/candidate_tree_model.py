@@ -22,7 +22,7 @@ class TreeNode(TypedDict):
     parent: str                                                    # 상위 번호 (호의 상위는 류 2자리)
     name: str                                                      # DB 의 공식 품명
     component: str                                                 # 분류 대상 item_id
-    groups: list[str]                                              # 10자리 위의 중간 묶음 이름 (없으면 빈 목록)
+    groups: list[str]                                              # 상위 번호와 이 번호 사이의 5·7~9자리 묶음 이름 (위에서부터, 없으면 빈 목록)
 
 
 # ==============================================================

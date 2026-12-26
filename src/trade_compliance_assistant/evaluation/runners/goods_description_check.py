@@ -58,11 +58,10 @@ def load_trees(package: str) -> list[dict]:
         policy = repository.load_policy()
         names: dict[str, str] = {row["hs_code"][:4]: " ".join((row["heading_name_ko"] or row["name_ko"] or "").split())
                                  for row in repository.load_hs_headings(policy)}
-        sixes: dict[str, list[dict]] = repository.heading_sixes(policy, headings)
-        nationals: dict[str, list[dict]] = repository.national_codes(policy, [row["code"] for rows in sixes.values() for row in rows])
+        rows: list[dict] = repository.code_tree(policy, headings)
     finally:
         repository.close()
-    return [{"nodes": tree_service.build_nodes({"I1": [row[1][:4]]}, names, sixes, nationals)} for row in CASES]
+    return [{"nodes": tree_service.build_nodes({"I1": [row[1][:4]]}, names, rows)} for row in CASES]
 
 
 def check(package: str, llm: str, case: tuple, tree: dict) -> dict:
