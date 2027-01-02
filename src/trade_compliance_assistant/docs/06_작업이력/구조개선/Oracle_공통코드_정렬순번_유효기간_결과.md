@@ -59,6 +59,6 @@
 
 ## 기록
 
-- [변경 전 카탈로그](../DB_백업_검증/20261215_TCA_CMN_CD_PERIOD_PRE_CATALOG.json)
-- [변경 후 카탈로그](../DB_백업_검증/20261215_TCA_CMN_CD_PERIOD_POST_CATALOG.json)
-- [105번 실행 결과](../DB_백업_검증/20261215_TCA_CMN_CD_PERIOD_VERIFY_RESULT.json)
+- 변경 전 카탈로그
+- 변경 후 카탈로그
+- 105번 실행 결과

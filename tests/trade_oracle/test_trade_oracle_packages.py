@@ -13,9 +13,11 @@ import re                                                                       
 from importlib.util import resolve_name                                                                                 # 상대 import를 절대 모듈 경로로 정규화한다
 from pathlib import Path                                                                                                # 패키지 루트와 검사 대상 파일 경로를 구성한다
 
+import os
 import pytest                                                                                                           # 패키지 조합별 동일성 검사를 반복 실행한다
 
-from trade_compliance_assistant.tools.data_pipeline.apply_ddl import DDL_PATH, statements            # DDL 파서의 허용·거부 규칙을 실제 함수로 검사
+from trade_compliance_assistant.tools.data_pipeline.apply_ddl import DDL_NAME, statements            # DDL 파서의 허용·거부 규칙을 실제 함수로 검사
+from trade_compliance_assistant.tools.data_pipeline.ddl_dir import ddl_file                                         # 환경 변수로 지정한 DDL 위치
 
 ROOT = Path(__file__).resolve().parents[2] / "src" / "trade_compliance_assistant"                # 네 독립 업무 패키지의 공통 경로
 ALL = ("simple", "simple_graph", "simple_project", "simple_project_graph")                                              # import 독립성을 확인할 네 패키지
@@ -26,6 +28,8 @@ SHARED = [                                                                      
                                    "service/advanced_search_service.py", "service/guardrails_config/chat/config.yml",
                                    "service/guardrails_config/documents/config.yml")),
 ]
+
+needs_ddl = pytest.mark.skipif(not os.environ.get("TCA_DDL_DIR", "").strip(), reason="TCA_DDL_DIR 이 없어 DDL 파일을 읽지 않음")
 
 
 # ==============================================================
@@ -79,16 +83,22 @@ def test_does_not_import_postgresql_implementation():
 
 
 # ==============================================================
-# DDL 파서가 무역 스키마의 허용 객체만 받아들이고 위험하거나 스키마 없는 DDL을 거부하는지 검사
+# DDL 파서가 위험하거나 스키마 없는 DDL을 거부하는지 검사
 # ==============================================================
-def test_ddl_only_creates_objects_in_the_trade_schema():
-    found = statements(DDL_PATH.read_text(encoding="utf-8"))                                                            # 보관된 DDL 파일을 파서에 전달해 허용 문장만 추출
-    assert sum(item.startswith("CREATE TABLE") for item in found) == 16                                                 # 무역 스키마의 승인 테이블 문장 수를 확인
-    assert sum(item.startswith("CREATE SEQUENCE") for item in found) == 4                                               # 식별자 시퀀스 문장 수를 확인
-
+def test_ddl_parser_rejects_unsafe_statements():
     # pytest.raises는 지정 예외가 실제로 발생해야 통과하며, 아래 문자열을 DB에 실행하지 않는다.
     with pytest.raises(ValueError):                                                                                     # 파괴적 DDL은 파서 단계에서 거부되어야 함
         statements("DROP TABLE TRADE_COMPLIANCE_ASSISTANT.TC_COUNTRY;")                                                 # SQL 텍스트만 파서에 전달하며 DB에는 실행하지 않음
 
     with pytest.raises(ValueError):                                                                                     # 스키마명을 생략한 DDL도 승인하지 않음
         statements("CREATE TABLE IF NOT EXISTS TC_COUNTRY (X NUMBER);")                                                 # 스키마 생략
+
+
+# ==============================================================
+# 보관한 DDL 이 무역 스키마의 허용 객체만 만드는지 검사
+# ==============================================================
+@needs_ddl
+def test_ddl_only_creates_objects_in_the_trade_schema():
+    found = statements(ddl_file(DDL_NAME).read_text(encoding="utf-8"))                                                            # 보관된 DDL 파일을 파서에 전달해 허용 문장만 추출
+    assert sum(item.startswith("CREATE TABLE") for item in found) == 16                                                 # 무역 스키마의 승인 테이블 문장 수를 확인
+    assert sum(item.startswith("CREATE SEQUENCE") for item in found) == 4                                               # 식별자 시퀀스 문장 수를 확인
