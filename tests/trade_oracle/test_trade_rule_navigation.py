@@ -16,6 +16,7 @@ import importlib
 from pathlib import Path
 from types import SimpleNamespace
 
+import os
 import pytest
 
 from classification_case import done_item, fact_question, stage_case, stage_item
@@ -511,6 +512,7 @@ def test_output_block_drops_grade_a_and_badge(package, blocked, monkeypatch):
 # (PC 실행) 실제 Oracle 을 읽고 모델만 고정 응답으로 바꿔 Controller 전체에서 rule_agent 를 거치는지 본다
 # TRADE_TCA_INTEGRATION=1 일 때만 실행한다. 모델 품질이 아니라 실행 경로와 결과 키만 확인한다.
 # ==============================================================
+needs_ddl = pytest.mark.skipif(not os.environ.get("TCA_DDL_DIR", "").strip(), reason="TCA_DDL_DIR 이 없어 DDL 파일을 읽지 않음")
 needs_oracle = pytest.mark.skipif(__import__("os").environ.get("TRADE_TCA_INTEGRATION") != "1",
                                   reason="TRADE_TCA_INTEGRATION=1 일 때만 실제 Oracle 을 조회")
 
@@ -1522,9 +1524,18 @@ def test_customs_confirm_loader_reads_latest_ok_rows(tmp_path):
         assert set(loader.binds(statement, [row], common)[0]) == set(re.findall(r":([a-z]\w*)", statement)), statement[:40]
 
 
+def test_customs_confirm_codes_and_verify_statements():
+    loader = importlib.import_module("trade_compliance_assistant.tools.data_pipeline.load_customs_confirm")
+    assert [len(loader.statements(kind)) for kind in ("codes", "verify")] == [11, 11]                             # 허용한 문장만
+    codes = (loader.SQL_DIR / loader.SQL_FILES["codes"]).read_text(encoding="utf-8")
+    assert all(f"'{group}'" in codes for group in ("IMEX", "CFRM_LAW", "CFRM_AGNC", "CFRM_SRC_KIND", "JSONL", "OPEN_API"))
+    assert not re.search(r"^\s*COMMIT\s*;", codes, re.M)
+
+
+@needs_ddl
 def test_customs_confirm_ddl_has_primary_keys_without_foreign_keys_and_full_comments():
-    folder = Path(__file__).resolve().parents[2] / "database" / "oracle" / "trade_compliance_assistant"
-    ddl = (folder / "150_proposed_customs_confirm_create.sql").read_text(encoding="utf-8")
+    loader = importlib.import_module("trade_compliance_assistant.tools.data_pipeline.load_customs_confirm")
+    ddl = loader.ddl_file(loader.SQL_FILES["ddl"]).read_text(encoding="utf-8")
     body = "\n".join(line for line in ddl.splitlines() if not line.lstrip().startswith("--"))
     assert "FOREIGN KEY" not in body and "REFERENCES" not in body and "CHECK (" not in body and "UNIQUE" not in body     # 사용자 결정: 물리 FK·CHECK 없음
     assert body.count("CREATE SEQUENCE") == 1 and "SEQ_TCA_CSTM_CFRM START WITH 1" in body                     # 기준 표만 채번
@@ -1540,11 +1551,7 @@ def test_customs_confirm_ddl_has_primary_keys_without_foreign_keys_and_full_comm
         assert f"COMMENT ON TABLE TRADE_COMPLIANCE_ASSISTANT.{table} IS" in body
         assert all(f"COMMENT ON COLUMN TRADE_COMPLIANCE_ASSISTANT.{table}.{column} IS" in body for column in columns), table
         assert columns[-4:] == ["CREATE_DATE", "CREATE_USER_ID", "UPDATE_DATE", "UPDATE_USER_ID"]
-    loader = importlib.import_module("trade_compliance_assistant.tools.data_pipeline.load_customs_confirm")
-    assert [len(loader.statements(kind)) for kind in ("ddl", "codes", "verify", "drop_old")] == [81, 11, 11, 4]   # 허용한 문장만 (시퀀스 1·테이블 4·인덱스 9·PK 4·코멘트 63)
-    codes = (folder / "153_proposed_customs_confirm_codes.sql").read_text(encoding="utf-8")
-    assert all(f"'{group}'" in codes for group in ("IMEX", "CFRM_LAW", "CFRM_AGNC", "CFRM_SRC_KIND", "JSONL", "OPEN_API"))
-    assert not re.search(r"^\s*COMMIT\s*;", codes, re.M)
+    assert [len(loader.statements(kind)) for kind in ("ddl", "drop_old")] == [81, 4]                             # 허용한 문장만 (시퀀스 1·테이블 4·인덱스 9·PK 4·코멘트 63)
     old = {"objects": {"TCA_CSTM_CFRM": "TABLE", "TCA_CSTM_CFRM_CHK": "TABLE", "SEQ_TCA_CSTM_CFRM": "SEQUENCE", "SEQ_TCA_CSTM_CFRM_CHK": "SEQUENCE"},
            "old_main": True, "old_chk": True}
     assert len(loader.old_drops(old)) == 4                                                                    # 1차 구조면 4개 모두

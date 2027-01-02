@@ -4,7 +4,8 @@
   uv run python -m trade_compliance_assistant.tools.data_pipeline.apply_ddl              # 실행할 문장과 현재 상태 (읽기)
   uv run python -m trade_compliance_assistant.tools.data_pipeline.apply_ddl --execute    # 생성
 
-선행 조건: ADMIN 이 database/oracle/trade_compliance_assistant/01_create_schema_admin.sql 을 실행해야 합니다.
+DDL 위치: 환경 변수 TCA_DDL_DIR 로 지정합니다.
+선행 조건: ADMIN 이 01_create_schema_admin.sql 을 실행해야 합니다.
 생성 문장은 IF NOT EXISTS 이며 삭제 문장은 없습니다. 모든 객체 이름에 스키마를 명시합니다.
 """
 
@@ -13,10 +14,11 @@ import re                                                                       
 
 import oracledb                                                                                                         # Oracle 연결·커서 타입 표기
 
-from ...simple.config import DB_SCHEMA, PROJECT_ROOT                                                                    # 저장소 기준 경로와 무역 Oracle 스키마 이름
+from ...simple.config import DB_SCHEMA                                                                                  # 무역 Oracle 스키마 이름
+from .ddl_dir import ddl_file                                                                                           # 환경 변수로 지정한 DDL 위치
 from .oracle_connection import connect                                                                                  # 대상 스키마 관리에 사용할 Oracle 연결
 
-DDL_PATH = PROJECT_ROOT / "database" / "oracle" / "trade_compliance_assistant" / "02_create_tables.sql"                 # 적용 대상 DDL 파일은 경로로만 읽고 Python에 SQL을 복제하지 않음
+DDL_NAME = "02_create_tables.sql"                                                                                       # 적용 대상 DDL 파일은 경로로만 읽고 Python에 SQL을 복제하지 않음
 ALLOWED = ("CREATE SEQUENCE IF NOT EXISTS", "CREATE TABLE IF NOT EXISTS", "CREATE INDEX IF NOT EXISTS",                 # 미리 승인된 생성·설명 문장 시작부만 허용
            "COMMENT ON TABLE", "COMMENT ON COLUMN")
 REQUIRED_PRIVILEGES = {"CREATE ANY TABLE", "CREATE ANY INDEX", "CREATE ANY SEQUENCE", "SELECT ANY SEQUENCE",            # 실행 계정에서 선행 확인할 객체 생성·조회 권한 목록
@@ -63,7 +65,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="무역 Oracle 테이블 생성 (기본: 계획만)")                                          # 기본 동작이 계획 출력임을 CLI 도움말에 표시
     parser.add_argument("--execute", action="store_true", help="DDL 실행")                                                # 명시적으로 선택해야 Oracle 객체 생성 문장을 실행
     args = parser.parse_args()                                                                                          # --execute 플래그를 argparse가 Boolean으로 파싱
-    planned = statements(DDL_PATH.read_text(encoding="utf-8"))                                                          # SQL 파일을 UTF-8로 읽어 안전 검사를 거친 문장 목록 구성
+    planned = statements(ddl_file(DDL_NAME).read_text(encoding="utf-8"))                                                          # SQL 파일을 UTF-8로 읽어 안전 검사를 거친 문장 목록 구성
     counts = {prefix: sum(item.startswith(prefix) for item in planned) for prefix in ALLOWED}                           # 문장 종류별로 실행 예정 건수를 먼저 계산
 
     with connect() as connection, connection.cursor() as cursor:                                                        # 연결과 cursor를 함께 관리하고 블록 종료 시 모두 닫음
@@ -73,7 +75,7 @@ def main() -> None:
 
         if not state["exists"] or state["missing_privileges"]:                                                          # 스키마 미생성 또는 권한 부족이면 DDL 실행 불가
             print(f"선행 조건 미충족. 부족한 권한: {state['missing_privileges']}")                                                  # 필요한 조치만 출력하고 접속 비밀은 노출하지 않음
-            print("ADMIN 이 database/oracle/trade_compliance_assistant/01_create_schema_admin.sql 을 실행해야 합니다.")          # 스키마 준비를 위한 별도 사전 절차 안내
+            print("ADMIN 이 01_create_schema_admin.sql 을 실행해야 합니다.")          # 스키마 준비를 위한 별도 사전 절차 안내
             raise SystemExit(1 if args.execute else 0)                                                                  # 계획 모드는 정상 종료, 실제 실행 모드는 오류 코드 반환
 
         if not args.execute:                                                                                            # 권한 확인과 계획 출력 뒤 실제 DDL 실행을 건너뜀

@@ -2,7 +2,8 @@
 
 대상: TCA_CSTM_CFRM(요건 기준), TCA_CSTM_CFRM_LINK(HS 번호-요건 연결), TCA_CSTM_CFRM_CHK(번호별 조회 기록),
       TCA_CSTM_CFRM_EVD(연결 근거: 응답 한 줄). 원천 파일 items.jsonl 은 TCA_SOURCE_ARTIFACT 에 한 행으로 등록한다.
-SQL: database/oracle/trade_compliance_assistant/150(만들기)·151(검증)·152(되돌리기)·153(출처·이용 조건·공통코드)·154(1차 구조 지우기)
+SQL: 151(검증)·152(되돌리기)·153(출처·이용 조건·공통코드)은 database/oracle/trade_compliance_assistant/.
+     150(만들기)·154(1차 구조 지우기)는 DDL 이라 환경 변수 TCA_DDL_DIR 위치에서 읽는다
 수집 파일: research/trade_compliance_assistant/data/raw/open/kr_customs_confirm (collect_customs_confirm 이 만든다)
 
 실행 위치: 프로젝트 루트 (사용자 PC). 모듈 이름 앞부분은 아래에서 ... 로 줄였다
@@ -32,6 +33,8 @@ import json                                                                     
 import re                                                                                             # 날짜 숫자만 남기기
 from pathlib import Path                                                                              # 수집 폴더
 
+from .ddl_dir import ddl_file                                                                         # 환경 변수로 지정한 DDL 위치
+
 ROOT = Path(__file__).resolve().parents[4]                                                            # 저장소 루트
 OUT_DIR = ROOT / "research" / "trade_compliance_assistant" / "data" / "raw" / "open" / "kr_customs_confirm"
 SCHEMA = "TRADE_COMPLIANCE_ASSISTANT"
@@ -48,6 +51,7 @@ TIMESTAMP_FORMAT = 'YYYY-MM-DD"T"HH24:MI:SSTZH:TZM'                             
 SQL_DIR = ROOT / "database" / "oracle" / "trade_compliance_assistant"
 SQL_FILES = {"ddl": "150_proposed_customs_confirm_create.sql", "verify": "151_proposed_customs_confirm_verify.sql",
              "codes": "153_proposed_customs_confirm_codes.sql", "drop_old": "154_proposed_customs_confirm_v1_drop.sql"}
+DDL_KINDS = ("ddl", "drop_old")                                                                       # TCA_DDL_DIR 에서 읽는 종류
 NEW_OBJECTS = ("TCA_CSTM_CFRM", "TCA_CSTM_CFRM_LINK", "TCA_CSTM_CFRM_CHK", "TCA_CSTM_CFRM_EVD", "SEQ_TCA_CSTM_CFRM")
 RAW_KEYS = ("hs_raw", "start_raw", "law_cd_raw", "law_nm_raw", "agency_cd_raw", "agency_nm_raw", "doc_raw", "src_kind_raw")
 ALLOWED = {                                                                                           # 파일마다 실행을 허용하는 문장 시작 (그 밖의 문장이 있으면 멈춤)
@@ -395,7 +399,9 @@ def load(folder: Path, territory_code: str, edition_key: str, execute: bool) -> 
 # SQL 파일을 문장으로 나눈다: 주석 줄·SET 줄을 빼고 ; 로 끊는다 (문자열 안에 ; 가 없는 파일만 다룬다)
 # ==============================================================
 def statements(kind: str) -> list[str]:
-    text = "\n".join(line for line in (SQL_DIR / SQL_FILES[kind]).read_text(encoding="utf-8").splitlines()
+    # ddl·drop_old 는 DDL 파일이라 저장소 밖에서 읽는다
+    path = ddl_file(SQL_FILES[kind]) if kind in DDL_KINDS else SQL_DIR / SQL_FILES[kind]
+    text = "\n".join(line for line in path.read_text(encoding="utf-8").splitlines()
                      if not line.lstrip().startswith("--") and not line.upper().startswith("SET "))
     parts = [part.strip() for part in text.split(";") if part.strip()]
     for part in parts:
